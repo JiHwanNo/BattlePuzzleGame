@@ -1,166 +1,117 @@
-﻿using TMPro;
+﻿using DG.Tweening;
 using UnityEngine;
-using DG.Tweening;
 using UnityEngine.UI;
 
 namespace Battle.Pivot
 {
-    /// <summary> 기존 게임 UI의 폰트를 사용해 피벗 상태와 게이지를 표시합니다. </summary>
+    /// <summary>보드 위의 별 장식과 막대 색, 길이로 피벗 충전과 활성 상태를 표시한다.</summary>
     public sealed class PivotGaugeView
     {
-        /// <summary> 이 표시 객체가 소유하는 UI 루트입니다. </summary>
-        private readonly GameObject _root;
-        /// <summary> 충전 또는 활성 상태를 표시하는 텍스트입니다. </summary>
-        private readonly TextMeshProUGUI _label;
-        private readonly TextMeshProUGUI _activationLabel;
-        private Sequence _announcement;
-        /// <summary> 상태에 따라 색상을 변경하는 채움 이미지입니다. </summary>
+        private readonly RectTransform _host;
+        private readonly RectTransform _root;
+        private readonly Sprite _slicedFrame;
         private readonly Image _fillImage;
-        /// <summary> 표시할 피벗 상태입니다. </summary>
         private readonly PivotMode _mode;
-        /// <summary> 마지막으로 표시한 게이지 백분율입니다. </summary>
-        private int _lastDisplayedPercent = -1;
-        /// <summary> 마지막으로 표시한 활성 상태입니다. </summary>
+        private Tween _pulse;
         private bool _lastActive;
 
-        /// <summary>보드 바로 위 <paramref name="host"/>에 <paramref name="template"/>의 글꼴로 <paramref name="mode"/>의 충전량과 발동을 표시한다.</summary>
-        public PivotGaugeView(RectTransform host, TMP_Text template, PivotMode mode)
+        /// <summary>보드 위 <paramref name="host"/>에 <paramref name="mode"/>의 상태를 나타낼 별 장식 게이지를 만든다.</summary>
+        public PivotGaugeView(RectTransform host, PivotMode mode)
         {
             _mode = mode;
-            RectTransform root = CreateRect("PivotGauge", host);
-            _root = root.gameObject;
-            root.anchorMin = Vector2.zero;
-            root.anchorMax = Vector2.one;
-            root.offsetMin = root.offsetMax = Vector2.zero;
+            _host = host;
+            Image frame = CreateImage("PivotGauge", host, "PivotGaugeFrame");
+            _root = frame.rectTransform;
+            _root.anchorMin = Vector2.zero;
+            _root.anchorMax = Vector2.one;
+            _root.offsetMin = _root.offsetMax = Vector2.zero;
 
-            RectTransform labelRect = CreateRect("State", root);
-            labelRect.anchorMin = new Vector2(0.04f, 0f);
-            labelRect.anchorMax = new Vector2(0.31f, 1f);
-            labelRect.offsetMin = Vector2.zero;
-            labelRect.offsetMax = Vector2.zero;
-            _label = labelRect.gameObject.AddComponent<TextMeshProUGUI>();
-            _label.font = template.font;
-            _label.fontSharedMaterial = template.fontSharedMaterial;
-            _label.enableAutoSizing = true;
-            _label.fontSizeMin = 12f;
-            _label.fontSizeMax = 21f;
-            _label.textWrappingMode = TextWrappingModes.NoWrap;
-            _label.color = new Color32(216, 255, 246, 255);
-            _label.alignment = TextAlignmentOptions.Right;
-            _label.raycastTarget = false;
+            // 원화의 별과 양 끝 곡선은 고정하고 시간·점수 사이에 맞춰 가운데만 늘린다.
+            Sprite source = frame.sprite;
+            Rect rect = source.rect;
+            float density = rect.height / host.rect.height;
+            Vector4 border = new Vector4(154f, 0f, 68f, 0f);
+            _slicedFrame = Sprite.Create(source.texture, rect, new Vector2(0.5f, 0.5f),
+                density, 0, SpriteMeshType.FullRect, border);
+            frame.sprite = _slicedFrame;
+            frame.type = Image.Type.Sliced;
+            frame.pixelsPerUnitMultiplier = frame.canvas.referencePixelsPerUnit;
 
-            RectTransform announcement = CreateRect("PivotActivation", root);
-            announcement.anchorMin = new Vector2(0.74f, 0f);
-            announcement.anchorMax = Vector2.one;
-            announcement.offsetMin = announcement.offsetMax = Vector2.zero;
-            _activationLabel = announcement.gameObject.AddComponent<TextMeshProUGUI>();
-            _activationLabel.font = template.font;
-            _activationLabel.fontSharedMaterial = template.fontSharedMaterial;
-            _activationLabel.enableAutoSizing = true;
-            _activationLabel.fontSizeMin = 12f;
-            _activationLabel.fontSizeMax = 24f;
-            _activationLabel.textWrappingMode = TextWrappingModes.NoWrap;
-            _activationLabel.alignment = TextAlignmentOptions.Left;
-            _activationLabel.color = new Color32(255, 221, 112, 255);
-            _activationLabel.text = "피벗 발동!";
-            _activationLabel.raycastTarget = false;
-            _activationLabel.gameObject.SetActive(false);
-
-            RectTransform track = CreateRect("Track", root);
-            track.anchorMin = new Vector2(0.32f, 0.5f);
-            track.anchorMax = new Vector2(0.72f, 0.5f);
-            track.anchoredPosition = Vector2.zero;
-            track.sizeDelta = new Vector2(0f, 34f);
-            Image background = track.gameObject.AddComponent<Image>();
-            background.sprite = AssetManager.Instance.LoadAsset<Sprite>("PivotGaugeFrame");
-            background.raycastTarget = false;
-
-            // 별 장식과 금색 테두리 안쪽에만 충전량을 표시합니다.
-            RectTransform fill = CreateRect("Fill", track);
-            fill.anchorMin = new Vector2(0.12f, 0.22f);
-            fill.anchorMax = new Vector2(0.97f, 0.79f);
-            fill.offsetMin = Vector2.zero;
-            fill.offsetMax = Vector2.zero;
-            _fillImage = fill.gameObject.AddComponent<Image>();
-            _fillImage.sprite = AssetManager.Instance.LoadAsset<Sprite>("PivotGaugeFill");
+            // 별과 금색 테두리 사이의 짙은 홈 안쪽만 채운다.
+            _fillImage = CreateImage("Fill", _root, "PivotGaugeFill");
+            RectTransform fill = _fillImage.rectTransform;
+            fill.anchorMin = new Vector2(0f, 0.22f);
+            fill.anchorMax = new Vector2(1f, 0.79f);
+            fill.offsetMin = new Vector2(95f / density, 0f);
+            fill.offsetMax = new Vector2(-24f / density, 0f);
             _fillImage.type = Image.Type.Filled;
             _fillImage.fillMethod = Image.FillMethod.Horizontal;
             _fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-            _fillImage.raycastTarget = false;
-            Refresh();
+            Refresh(0f);
         }
 
-        /// <summary> 피벗 게이지와 활성 표시를 갱신합니다. 게임 종료 시 표시를 숨깁니다. </summary>
-        public void Refresh()
+        /// <summary><paramref name="parent"/> 아래 <paramref name="name"/> 이미지에 <paramref name="address"/> 원화를 연결한다.</summary>
+        private static Image CreateImage(string name, RectTransform parent, string address)
+        {
+            GameObject child = new GameObject(name, typeof(RectTransform), typeof(Image));
+            child.layer = parent.gameObject.layer;
+            child.transform.SetParent(parent, false);
+            Image image = child.GetComponent<Image>();
+            image.sprite = AssetManager.Instance.LoadAsset<Sprite>(address);
+            image.raycastTarget = false;
+            return image;
+        }
+
+        /// <summary>충전 중에는 민트색으로, 활성 중에는 보드의 <paramref name="pulse"/>에 맞춘 금색으로 잔량을 표시한다.</summary>
+        public void Refresh(float pulse)
         {
             if (_root == null)
             {
                 return;
             }
             bool visible = _mode.IsEnabled && !_mode.IsStopped;
-            _root.SetActive(visible);
+            if (_root.gameObject.activeSelf != visible)
+            {
+                _root.gameObject.SetActive(visible);
+            }
             if (!visible)
             {
                 return;
             }
 
-            float ratio = _mode.GaugeRatio;
-            _fillImage.fillAmount = ratio;
-            int percent = _mode.GaugePercent;
-            if (percent != _lastDisplayedPercent || _mode.IsActive != _lastActive)
+            bool active = _mode.IsActive;
+            _fillImage.fillAmount = _mode.GaugeRatio;
+            _fillImage.color = active ? BattleHudLayout.PivotGold(pulse) : new Color32(81, 238, 220, 255);
+            if (active && !_lastActive)
             {
-                _lastDisplayedPercent = percent;
-                if (_mode.IsActive && !_lastActive)
-                {
-                    PlayActivationLabel();
-                }
-                _lastActive = _mode.IsActive;
-                string state = _mode.IsActive ? "피벗 모드" : "피벗 충전";
-                _label.text = $"{state} · {percent}%";
-                _fillImage.color = _mode.IsActive ? new Color32(255, 177, 61, 255) : new Color32(81, 238, 220, 255);
+                PlayActivationPulse();
             }
+            _lastActive = active;
         }
 
-        /// <summary>게이지 옆에 발동 문구를 한 번 띄우고 잠시 유지한 뒤 지운다.</summary>
-        private void PlayActivationLabel()
+        /// <summary>발동 시 별 장식과 금색 테두리가 같은 비율로 커졌다 돌아오도록 부모를 확대한다.</summary>
+        private void PlayActivationPulse()
         {
-            if (_announcement != null)
+            if (_pulse != null)
             {
-                _announcement.Kill();
+                _pulse.Kill();
             }
-            _activationLabel.gameObject.SetActive(true);
-            _activationLabel.alpha = 1f;
-            _activationLabel.rectTransform.localScale = Vector3.one * 0.75f;
-            _announcement = DOTween.Sequence();
-            _announcement.Append(_activationLabel.rectTransform.DOScale(1f, 0.22f).SetEase(Ease.OutBack));
-            _announcement.AppendInterval(0.55f);
-            _announcement.Append(_activationLabel.DOFade(0f, 0.25f));
-            _announcement.OnComplete(() => _activationLabel.gameObject.SetActive(false));
+            _host.localScale = Vector3.one;
+            _pulse = _host.DOScale(1.08f, 0.16f).SetEase(Ease.OutQuad).SetLoops(2, LoopType.Yoyo);
         }
 
-        /// <summary> 이 표시 객체가 생성한 UI를 제거합니다. </summary>
+        /// <summary>발동 연출을 중단하고 게이지를 제거한다.</summary>
         public void Dispose()
         {
-            if (_announcement != null)
+            if (_pulse != null)
             {
-                _announcement.Kill();
+                _pulse.Kill();
             }
             if (_root != null)
             {
-                Object.Destroy(_root);
+                Object.Destroy(_root.gameObject);
             }
-        }
-
-        /// <summary> 지정한 부모 아래에 UI 사각 영역을 생성합니다. </summary>
-        /// <param name="name">생성할 객체 이름</param>
-        /// <param name="parent">배치할 부모 변환</param>
-        /// <returns>생성한 UI 사각 영역</returns>
-        private static RectTransform CreateRect(string name, Transform parent)
-        {
-            GameObject created = new GameObject(name, typeof(RectTransform));
-            RectTransform rect = (RectTransform)created.transform;
-            rect.SetParent(parent, false);
-            return rect;
+            Object.Destroy(_slicedFrame);
         }
     }
 }

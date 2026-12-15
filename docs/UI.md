@@ -20,7 +20,7 @@
 | 캔버스 가장자리 정렬과 크기 변화 반영 | [CanvasEdgeAnchor.cs](../Assets/02_Scripts/UI/CanvasEdgeAnchor.cs) | `SetEdge`, `HasLayoutChanged`, `Apply` |
 | 공용 버튼 입력·젤리 패널·상태 배지 | [UIButton.cs](../Assets/02_Scripts/UI/UIButton.cs) | `UIButton.OnClickEvent`, `LagoonUI.Surface`, `LagoonUI.Backplate` |
 | 로비 하단 탭·페이지 배색·공통 상단 자산 바 | [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `BuildPage`, `ShowSelectedTab`, `UpdateMotionIndicator`, `BuildResourceBar`, `LayoutResourceBar`, `RefreshResources` |
-| 배틀 시간 게이지·작은 점수·보드 위 피벗, 최상단 내 전장·로비 상대 전장 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `SetTime`, `BuildHudSurfaces`, `CreateDefender`, `RefreshCombat`, `ShowRoundResult` |
+| 보드 위 시계·피벗·점수, 최상단 내 전장·로비 상대 전장 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `CreateClock`, `SetTime`, `PlayScorePulse`, `RefreshEffects`, `BuildHudSurfaces`, `CreateDefender`, `RefreshCombat`, `ShowRoundResult` |
 | 스테이지·90초 대전 준비·슬롯 연출·게임 진입 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | `ConfigureBattle`, `OnClickStart`, `SpinAndStart`, `OnClickClose` |
 | 로비 플레이·배치 방패·튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BuildPlacementButton`, `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `TryRestoreBattleSpec` |
 | 20×10 전장 가로 스크롤·왼쪽 3열 스폰 구역·첫 사수 사거리 안내·배치·이동 시 봉쇄 확인·셀 배치·저장 이전·스테이지 방어 | [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [전장 캐릭터 연출](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) · [흙길·울타리 배경](../Assets/02_Scripts/Lobby/LobbyMeadowImage.cs) | `FitBattlefield`, `LobbyMeadowImage.SetPlacementMode`, `LobbyMeadowImage.OnPopulateMesh`, `PointerCell`, `IsSpawnCell`, `GetSpawnCell`, `GetSpawnCoverage`, `DrawSpawnCells`, `PreviewCutsRoute`, `ResolveSiegePlacement`, `PreviewCard`, `GetPlacementHint`, `AnimateCombat`, `TryRestoreLayout`, `BeginPlacement`, `PlaceCard`, `MoveUnit`, `StartNextAttempt`, `ShowGhosts`, `CaptureDefense`, `CaptureBattleDefense` |
@@ -31,11 +31,10 @@
 | 로비 팝업 등록·로비 직접 실행 시 매니저 대기 | [LobbyPopupController.cs](../Assets/02_Scripts/Lobby/LobbyPopupController.cs) | `ControllerName`, `RegisterWhenReady` |
 | 게임 팝업 등록 | [GamePopupController.cs](../Assets/02_Scripts/PuzzleCore/Controller/GamePopupController.cs) | `ControllerName` |
 | 로비 탭 컴포넌트 (TabBase 상속) | [LobbyTabController.cs](../Assets/02_Scripts/Lobby/LobbyTabController.cs) | `LobbyTabController` |
-| 대전 전용 피벗 게이지·발동 알림 | [PivotGaugeView.cs](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) | `PivotGaugeView`, `Refresh`, `PlayActivationLabel`, `Dispose` |
+| 대전 전용 피벗 게이지·발동 강조 | [PivotGaugeView.cs](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) | `PivotGaugeView`, `Refresh`, `PlayActivationPulse`, `Dispose` |
 
-내 퍼즐 보드 바로 위에 피벗 충전율과 발동 중 잔량을 0~100%로 표시한다. 피벗이 활성인 동안 보드 바깥의 금빛 테두리(링크는 엇갈린 육각 셀의 외곽선)가 은은하게 맥동하며, 종료하면 꺼진다. 배틀에서는 최상단 전장 아래에 시간 게이지와 작은 점수를 두고, 첫 기록에서만 첫 매칭 전까지 보드 위에 조작법을 표시한다.
-상대 기록의 선택·호환 조건과 재생 실패 시 판정은 [인게임 사양서](INGAME-BATTLE.md#현재-승패와-기록)를 따른다.
-상대는 각 퍼즐의 최신 기록 중 규칙과 맵을 복원할 수 있는 호환 경기에서 고른다. 양쪽은 같은 맵을 쓰고 내 보드는 새 시드로, 상대는 기록된 시드로 시작한다. 양쪽에 확정된 배치가 봉쇄 상태여도 바로 진입한다. 배틀에서는 작은 상대 퍼즐 바로 아래에 점수 또는 재생 오류만 한 줄로 표시한다.
+내 퍼즐판 바로 위에는 시계와 남은 시간, 피벗, 금색 테두리 가운데의 점수 숫자를 한 줄로 모은다. 피벗은 글자 없이 별과 막대만 두며 충전 중에는 민트색, 발동 중에는 금색 막대의 길이로 잔량을 나타낸다. 피벗 발동 중에는 보드 테두리(링크는 육각 셀 외곽선), 두 게이지와 점수의 금빛이 같은 박자로 밝아졌다 옅어진다. 피벗이 끝나면 기본 색으로 돌아간다. 튜토리얼에서는 첫 매칭 전까지만 경기 정보 줄 위에 조작법을 표시한다. 안내가 사라져도 보드는 안전 영역 하단에 그대로 둔다.
+상대 기록의 선택·호환 조건과 재생 실패 시 판정은 [인게임 사양서](INGAME-BATTLE.md#현재-승패와-기록)를 따른다. 상대는 각 퍼즐의 최신 기록 중 규칙과 맵을 복원할 수 있는 호환 경기에서 고른다. 양쪽은 같은 맵을 쓰고 내 보드는 새 시드로, 상대는 기록된 시드로 시작한다. 양쪽에 확정된 배치가 봉쇄 상태여도 바로 진입한다. 배틀에서는 작은 상대 퍼즐 바로 아래에 점수 또는 재생 오류만 한 줄로 표시한다.
 
 ## 도메인 시스템 개요
 

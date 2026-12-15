@@ -105,6 +105,7 @@ public class PuzzleGameController : MonoBehaviour
             _opponent = StageInjection.Instance.GetReplayData();
             AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
             art.Add<Sprite>("PivotGaugeFrame", "PivotGaugeFill");
+            art.Add<Texture2D>("LobbyResourceBar");
             if (_opponent != null)
             {
                 art.Add<Shader>("BattleReplayInk");
@@ -112,6 +113,10 @@ public class PuzzleGameController : MonoBehaviour
                 {
                     art.Add<Texture2D>("LobbyBattleMeadow", "LobbyRaiders", "LobbyArcher8Way", "LobbyCardIcons", "LobbyTerrain");
                 }
+            }
+            else
+            {
+                art.Add<Sprite>(TutorialBackdrop.Address);
             }
             yield return art;
             if (art.Failed)
@@ -354,14 +359,14 @@ public class PuzzleGameController : MonoBehaviour
         }
     }
 
-    /// <summary>배틀에는 시간 게이지·중앙 전장·보드 위 피벗을 배치하고 개별 스테이지에는 목표 배지를 표시한다.</summary>
+    /// <summary>배틀에는 방어 전장과 보드 위 시간·피벗·점수 줄을 배치하고 개별 스테이지에는 목표 배지를 표시한다.</summary>
     private void BuildHudSurfaces()
     {
         if (_mode == GameMode.Battle && boardView != null && _mainCamera != null &&
             _timerText != null && _scoreText != null && _resultText != null)
         {
             _battleHud = new BattleHudLayout(_timerText, _scoreText, _resultText, boardView, _mainCamera, _opponent != null, _playerField != null);
-            _pivotGaugeView = new PivotGaugeView(_battleHud.PivotHost, _timerText, _pivotSession.Mode);
+            _pivotGaugeView = new PivotGaugeView(_battleHud.PivotHost, _pivotSession.Mode);
             if (_playerField != null)
             {
                 _playerFieldView = new BattleSummonFieldView(_battleHud.FieldHost, _timerText, _playerField, true);
@@ -448,13 +453,18 @@ public class PuzzleGameController : MonoBehaviour
         // 4. UI 갱신
         UpdateTimerUI();
         UpdateScoreUI();
+        bool pivotActive = _pivotSession != null && _pivotSession.Mode.IsActive;
         if (_pivotSession != null && boardView != null)
         {
-            boardView.SetPivotBorderVisible(_pivotSession.Mode.IsActive);
+            boardView.SetPivotBorderVisible(pivotActive);
+        }
+        if (_battleHud != null)
+        {
+            _battleHud.RefreshEffects(pivotActive);
         }
         if (_pivotGaugeView != null)
         {
-            _pivotGaugeView.Refresh();
+            _pivotGaugeView.Refresh(boardView.PivotPulse);
         }
         if (_playerFieldView != null)
         {
@@ -662,7 +672,7 @@ public class PuzzleGameController : MonoBehaviour
             }
             else
             {
-                _timerText.SetText("<size=19>남은 시간</size>   {0}:{1:00}", min, sec);
+                _timerText.SetText("{0}:{1:00}", min, sec);
             }
         }
     }
@@ -680,8 +690,12 @@ public class PuzzleGameController : MonoBehaviour
         int score = _board.Objective.CurrentScore;
         if (score != _lastDisplayedScore)
         {
+            if (_battleHud != null && _lastDisplayedScore >= 0 && score > _lastDisplayedScore)
+            {
+                _battleHud.PlayScorePulse();
+            }
             _lastDisplayedScore = score;
-            string format = _battleHud == null ? "<size=17>점수</size>\n{0}" : "<size=16>점수</size>  {0}";
+            string format = _battleHud == null ? "<size=17>점수</size>\n{0}" : "{0}";
             _scoreText.SetText(format, score);
         }
     }

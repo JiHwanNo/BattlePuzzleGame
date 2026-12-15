@@ -25,7 +25,7 @@
 | 셀 상태와 블럭 보관 | [PuzzleCell.cs](../../02_Scripts/PuzzleCore/Module/PuzzleCell.cs) | `PuzzleCell` |
 | 바닥 패널 기본 타입 | [PuzzlePanel.cs](../../02_Scripts/PuzzleCore/Module/PuzzlePanel.cs) | `PuzzlePanel`, `NormalPanel` |
 | 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../../02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `IsResolvingOpening`, `OnMatchEvent`, `OnBlockDestroyed`, `UpdateTimer`, `ShouldFinish`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
-| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
+| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `FitBattleBoard`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
 | 블럭 스프라이트·3매치 파괴 전 원색 유지·클릭/이동/낙하/파괴 연출 | [PuzzleBlockView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBlockView.cs) | `UpdateVisual`, `CompleteMovement`, `UpdateStateVisual`, `PlayMoveAnimation`, `PlayFallAnimation`, `PlayDestroyAnimation` |
 | 사각·육각 보드 타일과 셀 상태 표시 | [PuzzleCellView.cs](../../02_Scripts/PuzzleCore/View/PuzzleCellView.cs) | `Initialize`, `UpdateVisual` |
 | 입력 충돌체와 블럭 뷰 연결 | [PuzzleBlockCollider.cs](../../02_Scripts/PuzzleCore/PuzzleBlockCollider.cs) | `PuzzleBlockCollider` |
@@ -36,7 +36,7 @@
 | 피벗 발동 기준·소모 총점·콤보 회복 설정 | [PivotSettings.cs](../../02_Scripts/Battle/Pivot/PivotSettings.cs) | `Capacity`, `DrainCapacity`, `ActiveCapacity`, `RefillPercentPerRapidCombo`, `IsValid`, `CopyValidated`, `HasSameRules` |
 | 보드 통계·모드별 효과와 독립 피벗 모듈 연결 | [BattlePivotSession.cs](../../02_Scripts/Battle/Pivot/BattlePivotSession.cs) | `BattlePivotSession`, `AdvanceAfterBoardTick`, `Dispose` |
 | 세 모드 피벗의 이웃 한 겹 추가 파괴 | [LinkPivotEffect.cs](../../02_Scripts/Battle/Pivot/LinkPivotEffect.cs) | `LinkPivotEffect`, `ExpandTargets`, `ExpandSquareTargets`, `ExpandNeighbors` |
-| 플레이어 피벗 게이지·발동 문구·활성 중 보드 테두리 | [PivotGaugeView.cs](../../02_Scripts/Battle/Pivot/PivotGaugeView.cs), [PuzzleBoardView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `Refresh`, `PlayActivationLabel`, `SetPivotBorderVisible`, `Dispose` |
+| 플레이어 피벗 게이지·발동 강조·활성 중 보드 테두리 | [PivotGaugeView.cs](../../02_Scripts/Battle/Pivot/PivotGaugeView.cs), [PuzzleBoardView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `Refresh`, `PlayActivationPulse`, `SetPivotBorderVisible`, `PivotPulse`, `Dispose` |
 
 규칙/좌표/입력 기록 타입과 리플레이 파일 저장은 [DATA.md](../../../docs/DATA.md)의 코드 표를 함께 확인하세요.
 
@@ -139,4 +139,4 @@ Finish
 **목표 종류**: `Score` (점수 달성), `CollectBlock` (특정 블럭 수집).
 - 알 수 없는 목표 종류도 미달성으로 판정한다. 현재 플레이용 Rule에는 지원하는 목표만 사용한다.
 
-플레이 HUD는 좌상단의 청록 조작 안내, 민트색 시간, 레몬색 점수 배지로 구성한다. 종료하면 HUD를 닫고 민트색 결과 카드에 점수와 재도전·복귀 버튼을 표시한다. [뷰 동기화와 리플레이·대전](../../../docs/INGAME-VIEW-AND-BATTLE.md#스테이지와-90초-대전)
+개별 스테이지는 청록색 조작 안내, 민트색 시간, 레몬색 점수 배지를 쓴다. 배틀은 보드 위에 시계·피벗·점수를 모으고 첫 기록 튜토리얼은 보드를 안전 영역 하단에 둔다. 종료하면 HUD를 닫고 민트색 결과 카드에 점수와 재도전·복귀 버튼을 표시한다. [뷰 동기화와 리플레이·대전](../../../docs/INGAME-VIEW-AND-BATTLE.md#스테이지와-90초-대전)

@@ -41,7 +41,8 @@
 | 로비 미리보기와 배틀이 공유하는 최단 경로·봉쇄 접근 | [DefenseGridPath](../Assets/02_Scripts/Battle/BattleSummonField.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) | `FillDistances`, `Next`, `StepTowardExit` |
 | 최상단 내 전장의 지형·배치·정찰병 이동·투사체·착탄 | [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) · [로비 전투 연출](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) | `FitField`, `DrawRoute`, `CreateDefender`, `AnimateRaiders`, `RefreshCombat`, `BattleRouteGraphic`, `RenderProjectile` |
 | 세 모드 피벗의 이웃 한 겹 추가 파괴 | [LinkPivotEffect.cs](../Assets/02_Scripts/Battle/Pivot/LinkPivotEffect.cs) | `LinkPivotEffect`, `ExpandTargets`, `ExpandSquareTargets`, `ExpandNeighbors` |
-| 플레이어 보드 맞춤·윗변의 피벗 게이지·발동 및 활성 테두리 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PivotGaugeView.cs](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) · [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `RefreshLayout`, `FitBattleBoard`, `PlayActivationLabel`, `SetPivotBorderVisible` |
+| 첫 기록 튜토리얼 보드 하단 배치·배경·조작 안내 음영 | [TutorialBackdrop.cs](../Assets/02_Scripts/Battle/TutorialBackdrop.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) | `Create`, `Fit`, `RefreshLayout` |
+| 보드 맞춤·시간과 피벗 게이지·점수·활성 테두리 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PivotGaugeView.cs](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) · [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `RefreshLayout`, `LayoutClock`, `PlayScorePulse`, `RefreshEffects`, `FitBattleBoard`, `PlayActivationPulse`, `SetPivotBorderVisible`, `PivotPulse` |
 
 규칙/좌표/입력 기록 타입과 리플레이 파일 저장은 [DATA.md](DATA.md)의 코드 표를 함께 확인하세요.
 

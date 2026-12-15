@@ -17,7 +17,7 @@
 | 탭 검색·활성화·비활성화 | [TabController.cs](../../02_Scripts/Manager/TabController.cs) | `ActivateTab`, `DeactivateTab` |
 | 탭 생명주기·애니메이션 확장 | [TabBase.cs](../../02_Scripts/Manager/TabBase.cs) | `Activate`, `Deactivate`, `ActivateAnimation`, `DeactivateAnimation` |
 | 공용 버튼 입력·젤리 패널·상태 배지 | [UIButton.cs](../../02_Scripts/UI/UIButton.cs) | `UIButton.OnClickEvent`, `LagoonUI.Surface`, `LagoonUI.Backplate` |
-| 배틀 시간 게이지·작은 점수·최상단 내 전장 | [BattleHudLayout.cs](../../02_Scripts/Battle/BattleHudLayout.cs) · [BattleSummonFieldView.cs](../../02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `RefreshCombat` |
+| 보드 위 시계·피벗·점수와 최상단 내 전장 | [BattleHudLayout.cs](../../02_Scripts/Battle/BattleHudLayout.cs) · [BattleSummonFieldView.cs](../../02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `PlayScorePulse`, `RefreshEffects`, `RefreshCombat` |
 | 스테이지·90초 대전 준비·슬롯 연출·게임 진입 | [PopupReady.cs](../../02_Scripts/UI/Popup/PopupReady.cs) | `ConfigureBattle`, `OnClickStart`, `SpinAndStart`, `OnClickClose` |
 | 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../../02_Scripts/Lobby/LobbyMain.cs) | `OnClickPlay`, `PrepareBattle`, `TryRestoreBattleSpec` |
 | 준비 팝업 라이프·오프라인 충전 | [PlayerLives.cs](../../02_Scripts/Lobby/PlayerLives.cs) | `GetRemaining`, `TrySpend` |
@@ -27,11 +27,9 @@
 | 로비 탭 컴포넌트 (TabBase 상속) | [LobbyTabController.cs](../../02_Scripts/Lobby/LobbyTabController.cs) | `LobbyTabController` |
 | 대전 전용 피벗 충전·활성 게이지 | [PivotGaugeView.cs](../../02_Scripts/Battle/Pivot/PivotGaugeView.cs) | `PivotGaugeView`, `Refresh`, `Dispose` |
 
-내 퍼즐 보드 바로 위에 피벗 충전율과 발동 중 잔량을 0~100%로 표시한다. 피벗이 활성인 동안 보드 바깥의 금빛 테두리(링크는 엇갈린 육각 셀의 외곽선)가 은은하게 맥동하며, 종료하면 꺼진다. 배틀에서는 최상단 전장 아래에 시간 게이지와 작은 점수를 두고, 첫 기록에서만 첫 매칭 전까지 보드 위에 조작법을 표시한다.
+내 퍼즐판 바로 위에는 시계와 남은 시간, 피벗, 금색 테두리 가운데의 점수 숫자를 한 줄로 모은다. 피벗은 글자 없이 별과 막대만 두며 충전 중에는 민트색, 발동 중에는 금색 막대의 길이로 잔량을 나타낸다. 피벗 발동 중에는 보드 테두리(링크는 육각 셀 외곽선), 두 게이지와 점수의 금빛이 같은 박자로 밝아졌다 옅어진다. 피벗이 끝나면 기본 색으로 돌아간다. 튜토리얼에서는 첫 매칭 전까지만 경기 정보 줄 위에 조작법을 표시한다. 안내가 사라져도 보드는 안전 영역 하단에 그대로 둔다.
 
-상대 기록의 선택·호환 조건과 재생 실패 시 판정은 [인게임 사양서](../../../docs/INGAME-BATTLE.md#현재-승패와-기록)를 따른다.
-
-상대는 각 퍼즐의 최신 완주 기록 중 호환되는 가장 최근 경기에서 고른다. 양쪽에 같은 규칙·맵을 적용하고 내 보드는 새 시드로, 상대는 기록된 시드로 시작한다. 배틀에서는 작은 상대 퍼즐 바로 아래에 점수 또는 재생 오류만 한 줄로 표시한다.
+상대 기록의 선택·호환 조건과 재생 실패 시 판정은 [인게임 사양서](../../../docs/INGAME-BATTLE.md#현재-승패와-기록)를 따른다. 상대는 각 퍼즐의 최신 완주 기록 중 호환되는 가장 최근 경기에서 고른다. 양쪽에 같은 규칙·맵을 적용하고 내 보드는 새 시드로, 상대는 기록된 시드로 시작한다. 배틀에서는 작은 상대 퍼즐 바로 아래에 점수 또는 재생 오류만 한 줄로 표시한다.
 
 ## 도메인 시스템 개요
 

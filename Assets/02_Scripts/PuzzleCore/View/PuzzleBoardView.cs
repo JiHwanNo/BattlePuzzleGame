@@ -108,6 +108,8 @@ public class PuzzleBoardView : MonoBehaviour
     private LineRenderer _linkRing;
     private LineRenderer _pivotBorder;
     private LineRenderer _pivotGlow;
+    /// <summary>보드 테두리와 경기 정보 줄이 공유하는 현재 프레임의 금빛 강도다.</summary>
+    internal float PivotPulse { get; private set; }
     private readonly List<Vector3> _pivotOutlinePoints = new List<Vector3>();
     private Tween _linkTipTravel;
     private Tween _linkTipPulse;
@@ -848,6 +850,7 @@ public class PuzzleBoardView : MonoBehaviour
     /// <summary><paramref name="active"/>인 동안 보드 외곽에 금빛 테두리를 표시합니다.</summary>
     public void SetPivotBorderVisible(bool active)
     {
+        PivotPulse = 0f;
         if (!active)
         {
             if (_pivotBorder != null)
@@ -880,8 +883,8 @@ public class PuzzleBoardView : MonoBehaviour
             _pivotBorder.enabled = true;
             _pivotGlow.enabled = true;
         }
-        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 4f);
-        _pivotGlow.widthMultiplier = cellSize * Mathf.Lerp(0.12f, 0.20f, pulse);
+        PivotPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 4f);
+        _pivotGlow.widthMultiplier = cellSize * Mathf.Lerp(0.12f, 0.20f, PivotPulse);
     }
 
     /// <summary>셀 배치에 맞춰 보드의 바깥 꼭짓점을 시계 방향으로 수집합니다.</summary>
