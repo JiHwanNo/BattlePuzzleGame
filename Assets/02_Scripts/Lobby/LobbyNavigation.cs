@@ -91,7 +91,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         nav._cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
         nav._motion = PlayerPrefs.GetInt(MotionKey, 1) == 1;
         nav.Build();
-        nav.BuildReplayButton((RectTransform)status.transform.parent.Find("PlayButton"));
         field.ReturnGoldReceived += nav.ShowReturnReward;
         field.SettleReturnGold();
         field.PlacementChanged += nav.RefreshBottomBar;
@@ -607,10 +606,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>전환을 마친 뒤 가려진 전장 렌더링을 쉬고 마지막 탭 요청을 처리한다.</summary>
     private void Update()
     {
-        if (_historyView != null)
-        {
-            _historyView.Refresh();
-        }
         if (_current == MainPage && _placementGlow != null && _placementGlow.isActiveAndEnabled)
         {
             float brightness = _motion ? .82f + .18f * Mathf.Cos(Time.unscaledTime * 4f) : 1f;

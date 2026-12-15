@@ -24,7 +24,6 @@
 | 리플레이 저장 형식과 방어선 호환 | [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `ReplayData`, `BattleDefenseSnapshot`, `PlacedCard`, `GetAttackIntervalFrames`, `IsCompleteBattleRecord`, `HasCompatibleBattleRules`, `EffectiveScoutHealth`, `puzzleType`, `RecordedPuzzleType`, `pivotSettings`, `comboRuleVersion`, `numericRuleVersion` |
 | Rule JSON 및 리플레이에 보관하는 피벗 충전·소모·회복 규칙 | [PivotSettings.cs](../Assets/02_Scripts/Battle/Pivot/PivotSettings.cs) | `Capacity`, `DrainCapacity`, `RefillPercentPerRapidCombo`, `IsValid`, `CopyValidated`, `HasSameRules` |
 | 퍼즐별 최신 완주 기록 저장·조회와 구형 파일 이전 | [ReplayStorage.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayStorage.cs) | `Save`, `Load`, `TryLoadLatest`, `MigrateLegacyRecords`, `GetReplayDirectoryPath` |
-| 로비 기록 목록과 당시 상대 전장의 재생 | [LobbyNavigation.Replays.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Replays.cs) · [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs) | `OpenBattleHistory`, `BuildHistoryRows`, `HasReplayField`, `PlayHistoryRow`, `ReplayOpponent`, `StopHistoryPlayback` |
 | 대전 상대 보드의 원색 영상 합성과 UI 마스킹 | [BattleReplayPreview.cs](../Assets/02_Scripts/Battle/BattleReplayPreview.cs) · [BattleReplayInk.shader](../Assets/04_Resources/Ingame/BattleReplayInk.shader) | `ShowBoard`, Addressables 주소 `BattleReplayInk` |
 
 ---
@@ -157,7 +156,7 @@ GameSpec
 | `numericRuleVersion` | int | 2는 세 퍼즐 모두 대전 마지막 틱까지 득점. 1은 시간 오차 보정·정수 점수, 0은 이전 실수 계산. 버전 0·1은 당시의 마지막 틱 판정을 복원 |
 | `frameCount` | ulong | 기록에서 실제로 완료한 총 논리 틱 수 |
 | `ScoutStepFrames` | int | 양쪽 전장의 정찰병이 한 칸 걷는 논리 틱 수. 첫 기록은 GameScene의 `PuzzleGameController._scoutStepFrames`를 저장하고 대전·재도전은 상대 기록의 값을 복원한다. 필드가 없거나 0이면 50틱, 음수인 배틀 기록은 배제한다. |
-| `ScoutHealth` | int | 양쪽 정찰병의 시작 체력. 첫 기록은 GameScene의 `_scoutHealth`를 사용한다. 이후 경기와 재도전은 상대 기록의 체력을 쓰며 누락·0이면 12로 시작한다. 로비에서 누락·0인 과거 경기를 관람할 때는 당시의 소환·이동만 복원한다. 음수는 거부한다. |
+| `ScoutHealth` | int | 양쪽 정찰병의 시작 체력. 첫 기록은 GameScene의 `_scoutHealth`를 사용한다. 이후 경기와 재도전은 상대 기록의 체력을 쓰며 누락·0이면 12로 시작한다. 음수는 거부한다. |
 | `finalScore` | int | 재생 결과와 비교할 최종 점수. 새 규칙은 int.MaxValue에서 포화 |
 | `ruleFingerprint` | string | 파싱한 Rule 내용의 해시. 값이 있는 기록은 현재 내용과 일치해야 대전 상대로 선택한다. |
 | `playerDefense`, `opponentDefense` | BattleDefenseSnapshot | 각자의 20×10 입·출구, 경로 길이(봉쇄 −1), 배치 카드·능력치·사거리와 트랩 마비·재충전·잔여 시간을 저장한다. 버전 2는 카드별 `AttackIntervalFrames`에 사격 주기(0이면 사격 없음)를 기록한다. 버전 1에서는 사거리 2 이상인 기존 원거리 카드의 50틱 주기를 복원한다. 첫 판과 구형 기록에는 상대 배치가 없을 수 있다. |
@@ -172,7 +171,7 @@ GameSpec
 
 ### 리플레이 입력 순서
 
-로비의 [대전 리플레이](LOBBY-TABS.md#메인)는 퍼즐별 최신 90초 완주 기록 중 양쪽 배치가 유효하고 규칙과 맵을 복원할 수 있는 판을 표시한다. 저장된 내 퍼즐 입력·시드를 별도 보드에 적용하고 그 보드의 매칭을 같은 틱에 `opponentDefense`로 보낸다. 상대 배치가 없는 첫 판·구형 기록은 목록에서 제외한다. 관람 결과를 새 경기로 저장하지 않는다.
+로컬 기록은 현재 대전 상대 선정과 재생 검증에 사용한다. [시즌 대전 이력](LOBBY-TABS.md#시즌-대전-이력)은 상대별 기록을 대상으로 하며, 퍼즐별 로컬 파일을 목록으로 노출하지 않는다.
 
 - 새 `InputRecord`와 `InputEndRecord`는 공통 증가 순서인 `ulong sequence`를 저장한다. 같은 고정 틱 안에서 좌표 입력과 손 떼기 이벤트가 섞여도 원래 순서로 복원한다.
 - 기록 프레임은 입력 판정을 실행한 고정 틱이며 0부터 시작한다. 이전 형식의 기록은 읽을 수 있지만 이전 가변 프레임 게임 결과의 완전한 재현은 보장하지 않는다.
@@ -185,5 +184,5 @@ GameSpec
 
 - `ReplayStorage.Load()`는 저장 형식, 모드, 시간, 알려진 계산 버전을 검사한다. `IsCompleteBattleRecord()`는 대전 모드와 종료 틱의 일치, 입력 프레임의 범위·정렬, 스냅샷이 있는 경우 피벗 설정의 유효성을 검사한다. 재생기는 구형 60초/3,000틱과 현재 90초/4,500틱을 모두 읽으며, 로비의 저장·조회·이전은 90초 완주만 대상으로 한다.
 - `ReplayController.Initialize()`는 기록의 판정 버전으로 `UseLegacyAutomaticCombos`, `UseLegacyNumericRules`, `UseLegacyFinalTickScoring`, `UseLegacyLinkLayout`을 설정한다. 현재 저장 형식의 재생은 `UseRecordedBattleDuration`으로 기록 당시 제한 시간을 복원한다.
-- `HasCompatibleBattleRules`는 현재 대전 시간·콤보 규칙·피벗 설정과 일치하는 완주 기록에서 수치 버전 2 또는 버전 1 탭 매치를 허용한다. 버전 1의 3매치·링크와 버전 0은 관람 조건을 충족하면 당시 규칙으로 재생한다. 링크 대전은 막힌 보드 복구 플래그도 검사한다. 이 조건을 쓰는 상대 선택과 승패 판정은 [인게임 사양](INGAME-BATTLE.md#현재-승패와-기록)을 따른다.
-- 대전은 선택한 기록의 스테이지를 공유한다. 내 보드는 재도전을 포함해 매 판 새 시드로, 상대와 관람 보드는 각각의 기록 시드로 시작한다. 맵 사본이 없는 구형 기록은 주소의 현행 맵을 두 보드에 함께 쓴다. 규칙 해시가 없는 구형 기록은 당시 콘텐츠와의 일치를 보장할 수 없다. `ReplayController`는 재생한 종료 틱과 점수를 기록값과 대조한다.
+- `HasCompatibleBattleRules`는 현재 대전 시간·콤보 규칙·피벗 설정과 일치하는 완주 기록에서 수치 버전 2 또는 버전 1 탭 매치를 허용한다. 버전 1의 3매치·링크와 버전 0은 대전 상대에서 제외한다. 링크 대전은 막힌 보드 복구 플래그도 검사한다. 이 조건을 쓰는 상대 선택과 승패 판정은 [인게임 사양](INGAME-BATTLE.md#현재-승패와-기록)을 따른다.
+- 대전은 선택한 기록의 스테이지를 공유한다. 내 보드는 재도전을 포함해 매 판 새 시드로, 상대 보드는 기록에 저장된 시드로 시작한다. 맵 사본이 없는 구형 기록은 주소의 현행 맵을 두 보드에 함께 쓴다. 규칙 해시가 없는 구형 기록은 당시 콘텐츠와의 일치를 보장할 수 없다. `ReplayController`는 재생한 종료 틱과 점수를 기록값과 대조한다.

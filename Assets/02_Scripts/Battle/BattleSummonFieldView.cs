@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>대전 중인 내 전장 또는 로비에서 다시 보는 상대 전장에 고정 배치와 실시간 방어 전투를 그린다.</summary>
+/// <summary>대전 전장에 고정 배치와 실시간 방어 전투를 그린다.</summary>
 internal sealed class BattleSummonFieldView
 {
     private const float CellSize = 36f;

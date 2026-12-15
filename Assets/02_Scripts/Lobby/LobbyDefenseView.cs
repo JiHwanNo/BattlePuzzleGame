@@ -393,12 +393,15 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         BuildPlacementButton();
     }
 
-    /// <summary>플레이 옆에 하단 탭을 배치 목록으로 전환하는 방패 버튼을 만든다.</summary>
+    /// <summary>플레이 오른쪽에 같은 높이의 정사각형 방패 버튼을 만들어 배치 목록을 연다.</summary>
     private void BuildPlacementButton()
     {
+        const float gap = 24f;
         RectTransform play = (RectTransform)_play.transform;
-        Vector2 position = play.anchoredPosition;
-        RectTransform icon = Element("PlacementIcon", _mainTab, position.x + 228, position.y, 96, 96);
+        float size = play.rect.height;
+        float offset = (play.rect.width + size) * .5f + gap;
+        Vector2 position = play.anchoredPosition + Vector2.right * offset;
+        RectTransform icon = Element("PlacementIcon", _mainTab, position.x, position.y, size, size);
         RawImage card = icon.gameObject.AddComponent<RawImage>();
         card.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyPlaceIcon");
         Button toggle = icon.gameObject.AddComponent<Button>();

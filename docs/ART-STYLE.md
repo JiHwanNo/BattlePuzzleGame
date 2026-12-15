@@ -29,7 +29,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 작업할 화면 | 색과 글자 위계 | 기준 리소스 |
 |---|---|---|
 | 타이틀·로딩 | 타이틀은 검정에서 짙은 초록색(`#1A5C2D`)으로 밝아지고 중앙의 크림색·연두색 72pt 영문 로고가 넓은 자간에서 제자리로 모인다. 로딩은 장면마다 3072×3072 원화 한 장을 사용한다. 토끼·새싹거북·병아리를 중앙에 모아 긴 화면까지 얼굴이 보이도록 하고, 하단의 어두운 받침에 연두색 게이지와 한글 안내를 겹친다. | [TitleScene](../Assets/01_Scenes/TitleScene.unity) · [LoadingScene](../Assets/01_Scenes/LoadingScene.unity) · [빌드 내장 원화](../Assets/Resources/Texture/Loading) |
-| 로비 | 하단 탭은 청록 바탕과 크림색 글자, 선택한 탭은 민트 받침과 짙은 글자를 쓴다. 전장 아래에는 레몬색 플레이 버튼과 방패 배치 버튼을 나란히 놓고 상점·인벤토리·옵션에서는 연한 민트 바탕으로 전환한다. | [LobbyScene](../Assets/01_Scenes/LobbyScene.unity) · [다섯 탭 아이콘](../Assets/04_Resources/Images/LobbyNavigation.png) |
+| 로비 | 하단 탭은 청록 바탕과 크림색 글자, 선택한 탭은 민트 받침과 짙은 글자를 쓴다. 전장 아래에는 레몬색 플레이 버튼과 배치 방패를 나란히 놓고 상점·인벤토리·옵션에서는 연한 민트 바탕으로 전환한다. | [LobbyScene](../Assets/01_Scenes/LobbyScene.unity) · [다섯 탭 아이콘](../Assets/04_Resources/Images/LobbyNavigation.png) |
 | 준비 팝업 | 버터색 패널 안에서 진청록 제목(52), 안내(29), 민트 라이프 배지(26)를 읽는다. START는 하늘색, 닫기는 산호색이다. | [PopupReady](../Assets/Resources/Prefab/UI/Popup/PopupReady.prefab) · [한글 TMP 폰트](../Assets/Resources/Font/font_Ko.asset) |
 | 인게임 HUD·결과 | 청록 바탕에 남은 시간은 민트, 점수는 레몬 배지로 구분한다. 결과 카드도 민트색이며 재도전은 노랑, 로비 복귀는 하늘색이다. | [GameScene](../Assets/01_Scenes/GameScene.unity) · [피벗 게이지](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) |
 | 로비 디펜스 | 배치 모드의 20×10 격자는 빈 셀을 잔디, 배치된 셀을 흙으로 그린다. 일반 전투에서는 버들 울타리 사이의 발자국 흙길과 잔디 위에 유닛을 표시한다. 현재 경로는 청록색 `#1DA9B9`, 배치 미리보기는 금색 `#FFDC55`으로 구별한다. 적은 정찰 여우·병사 멧돼지·호위 오소리로 구분하며, 왼쪽 세 열 전체에 녹색 띠를 깔고 4열과 맞닿는 경계에 방향 화살표를 둔다. 배치 후보 사수의 사거리가 닿는 스폰 칸은 금색으로 표시한다. 출구는 연보라색이다. | [로비 디펜스 기획](LOBBY-DEFENSE.md) |
@@ -114,6 +114,8 @@ Unity에서 프리팹을 Canvas 아래에 두고 Animator에서 `Walk_SE`나 `Sp
 | 공용 버튼 | 레몬색 상판의 왼쪽 위에 흰 반사광을 두고, 아래를 진한 노랑으로 마무리한다. 기본 프리팹의 라벨은 30pt 고동색(#5B3816)이며 실제 화면에서 크기를 조정한다. [Button 프리팹](../Assets/Resources/Prefab/UI/Module/Button.prefab) · [노란 버튼](../Assets/04_Resources/Images/Btn_MainButton_Yellow.Png) |
 | 준비 팝업 조작 | START에는 하늘색 젤리 버튼을 쓰고, 닫기는 산호색 원 안에 흰색 ×를 표시한다. [하늘색 버튼](../Assets/04_Resources/Images/Btn_MainButton_Sky.Png) · [닫기 아이콘](../Assets/04_Resources/Images/Icon_PictoIcon_Close01.png) |
 | 슬라이더 원화 | 짙은 남색 홈, 밝은 파란 채움, 청록색 방패 아이콘이 한 세트다. 프레임과 채움은 양 끝의 테두리를 보존하며 가로로 늘리고, 아이콘은 비율을 유지한다. 대전 HUD의 피벗 게이지는 아래 별 장식 원화를 쓴다. [프레임](../Assets/04_Resources/Images/Slider05_Frame.png) · [채움](../Assets/04_Resources/Images/Slider05_Fill.png) · [아이콘](../Assets/04_Resources/Images/Slider05_Icon.png) |
+
+[로비 씬](../Assets/01_Scenes/LobbyScene.unity)은 800 × 1422 기준으로 노란 플레이 버튼을 원본 크기인 220 × 96에 맞춘다. 플레이 버튼은 화면 가운데에 놓고 오른쪽에 24px 간격을 두고 96 × 96 방패를 놓는다. 화면이 짧을 때 두 버튼은 같은 배율로 줄어든다.
 
 버튼 원화를 교체할 때는 Sprite Editor의 Border를 원본과 대조한다. 왼쪽·아래·오른쪽·위 순서로 노란 버튼은 `20 / 40 / 20 / 20`, 하늘색 버튼은 `27 / 0 / 27 / 0`이다. 임포트 값은 파일마다 다르므로 같은 역할의 원본을 기준으로 삼는다.
 

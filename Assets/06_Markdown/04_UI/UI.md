@@ -17,7 +17,7 @@
 | 탭 검색·활성화·비활성화 | [TabController.cs](../../02_Scripts/Manager/TabController.cs) | `ActivateTab`, `DeactivateTab` |
 | 탭 생명주기·애니메이션 확장 | [TabBase.cs](../../02_Scripts/Manager/TabBase.cs) | `Activate`, `Deactivate`, `ActivateAnimation`, `DeactivateAnimation` |
 | 공용 버튼 입력·젤리 패널·상태 배지 | [UIButton.cs](../../02_Scripts/UI/UIButton.cs) | `UIButton.OnClickEvent`, `LagoonUI.Surface`, `LagoonUI.Backplate` |
-| 배틀 시간 게이지·작은 점수·최상단 내 전장과 로비 상대 전장 관람 | [BattleHudLayout.cs](../../02_Scripts/Battle/BattleHudLayout.cs) · [BattleSummonFieldView.cs](../../02_Scripts/Battle/BattleSummonFieldView.cs) · [LobbyNavigation.Replays.cs](../../02_Scripts/Lobby/LobbyNavigation.Replays.cs) | `RefreshLayout`, `RefreshCombat`, `BuildHistoryRows`, `PlayHistoryRow` |
+| 배틀 시간 게이지·작은 점수·최상단 내 전장 | [BattleHudLayout.cs](../../02_Scripts/Battle/BattleHudLayout.cs) · [BattleSummonFieldView.cs](../../02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `RefreshCombat` |
 | 스테이지·90초 대전 준비·슬롯 연출·게임 진입 | [PopupReady.cs](../../02_Scripts/UI/Popup/PopupReady.cs) | `ConfigureBattle`, `OnClickStart`, `SpinAndStart`, `OnClickClose` |
 | 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../../02_Scripts/Lobby/LobbyMain.cs) | `OnClickPlay`, `PrepareBattle`, `TryRestoreBattleSpec` |
 | 준비 팝업 라이프·오프라인 충전 | [PlayerLives.cs](../../02_Scripts/Lobby/PlayerLives.cs) | `GetRemaining`, `TrySpend` |

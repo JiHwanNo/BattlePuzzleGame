@@ -360,7 +360,7 @@ public class ReplayController : MonoBehaviour
         }
         if (replayBoardView == null && (_isComplete || _frameCount % GameSpec.LogicFramesPerSecond == 0))
         {
-            // 상대 전장만 재생하는 로비에서는 소비할 퍼즐 뷰가 없으므로 연출 요청을 초마다 비운다.
+            // 퍼즐 뷰가 연결되지 않은 재생에서는 연출 요청을 매초와 종료 시점에 비운다.
             _board.FetchActions();
         }
     }
