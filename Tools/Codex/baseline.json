@@ -1,0 +1,23 @@
+{
+  "inventory": {
+    "full": 179639,
+    "docs": 28603,
+    "context": 2257,
+    "methods": 7986,
+    "selected": 38846
+  },
+  "swap": {
+    "full": 128718,
+    "docs": 30799,
+    "context": 614,
+    "methods": 6263,
+    "selected": 37676
+  },
+  "loading": {
+    "full": 73430,
+    "docs": 25518,
+    "context": 1716,
+    "methods": 1808,
+    "selected": 29042
+  }
+}

@@ -1,57 +1,14 @@
-# PuzleBattleGame 문서 네비게이션
+# 작업 지도
 
-작업 전 이 문서에서 대상 문서를 확인하고 이동하세요.
-
----
-
-## 문서 목록
-
-| 문서 | 내용 | 언제 읽을까? |
-|------|------|-------------|
-| [../AGENTS.md](../AGENTS.md) | Codex 작업 원칙, 코딩 규칙, 주의사항(Known Pitfalls), 작업별 참고 링크 | 항상 (기본 규칙) |
-| [../CLAUDE.md](../CLAUDE.md) | Claude Code 호환용 기존 가이드 | Claude Code 사용 시 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | MVC, 데이터 흐름, 리플레이, 게임 흐름, 폴더 구조 | 아키텍처 이해 시 |
-| [게임 사양서](SPEC.md) | 게임 목표, 전체 플레이 흐름과 영역별 사양 목차 | 게임 규칙을 찾거나 수정할 때 |
-| [게임 플로우 사양서](GAME-FLOW.md) | 스플래시·로딩·로비·인게임의 준비 작업, 화면 전환과 복귀 조건 | 앱 시작·다운로드·게임 진입을 설계할 때 |
-| [구현 현황](IMPLEMENTATION.md) | 각 영역의 구현 여부와 확인할 코드 | 사양의 현재 반영 범위를 확인할 때 |
-| [로비 사양서](LOBBY-DEFENSE.md) | 로비 탭, 전장 배치, 자동 방어·보상·스테이지 진행 | 로비 플레이 설계 시 |
-| [로비 검증 기준](LOBBY-VERIFICATION.md) | 로비 단계별 통과 기준, 첫 전투 검증 시나리오, 남은 결정 | 로비 규칙을 검증할 때 |
-| [로비 탭 사양서](LOBBY-TABS.md) | 하단 다섯 탭의 역할, 상단 바·탭 전환·배치 모드 공통 규칙, 소셜·클랜 탭과 옵션 아이콘 | 탭 화면과 탭 사이 흐름 설계 시 |
-| [인게임 사양서](INGAME-BATTLE.md) | 퍼즐 한 판의 진행·득점·승패, 리플레이 상대, 방어선 연동안 | 인게임 배틀 설계 시 |
-| [배틀 리그 사양 위치](LEAGUE.md) | 리그의 집계·티어·시즌과 프로필 티어 표시가 적힌 곳 안내 | 리그 사양을 찾을 때 |
-| [카드 사양서](LOBBY-CARDS.md) | 카드 팩 선택과 등급별 공개 연출, 별의 모래 강화, 합성 | 상점 개봉과 카드 수집·성장 설계 시 |
-| [아이템·재화 사양서](ITEMS-AND-CURRENCIES.md) | 재화의 획득·소비, 일반·황금 모래와 3개월 시즌 정산 | 성장 경제와 등급별 보상 설계 시 |
-| [CONVENTIONS.md](CONVENTIONS.md) | 코드 리뷰 체크리스트, 위반 예시, 수정 가이드 | 코드 리뷰 및 [호출 시점 커밋 검증](../.agents/skills/review-commit/SKILL.md) 시 |
-| [INGAME.md](INGAME.md) | 게임 루프, 보드 상태, 블럭, 매칭, 뷰 동기화, 애니메이션, 리플레이 | 인게임 퍼즐 작업 시 |
-| [DATA.md](DATA.md) | JSON 구조, GameSpec, Rule/Stage/Replay 데이터, 추가 방법 | 데이터/설정 작업 시 |
-| [UI.md](UI.md) | 도메인 시스템, 팝업/탭 생명주기, UIButton, 추가 방법 | UI 작업 시 |
-| [ART-STYLE.md](ART-STYLE.md) | 화면별 색·글자, 버튼·게이지·팝업 원본, 로비 유닛·퍼즐 블록의 기준 원화와 임포트 규격 | UI를 구성하거나 게임 이미지를 만들 때 |
-| [SCENE.md](SCENE.md) | 씬 전환, SharedScene, 매니저, AssetManager, PoolManager | 인프라 작업 시 |
-| [SERVER.md](SERVER.md) | 서버 통신, 공유 DLL, 네트워크 레이어, API 연동 | 서버 API 작업 시 |
-| [SERVER-API-GUIDE.md](SERVER-API-GUIDE.md) | 공유 DTO·데이터 레이어·POST 요청 추가 절차 | 새 서버 API를 붙일 때 |
-| [RULES-AND-STAGES.md](RULES-AND-STAGES.md) | 규칙·스테이지 JSON과 피벗 설정 | 게임 데이터 추가 시 |
-| [INGAME-VIEW-AND-BATTLE.md](INGAME-VIEW-AND-BATTLE.md) | 뷰 동기화·리플레이·대전 | 연출과 대전 처리 확인 시 |
-| [CHANGELOG.md](CHANGELOG.md) | 전체 변경 이력 | 이전 작업 맥락 파악 시 |
-
----
+[게임 사양서](SPEC.md)에서 전체 흐름과 담당 사양을 읽고 [구현 현황](IMPLEMENTATION.md)을 대조한다. [문서 목록](README.md#문서-목록) · [Unity 기술 자료](../Assets/06_Markdown/MAP.md)
 
 ## 디버깅/최적화 시 필독
 
-| 상황 | 읽을 곳 |
-|------|---------|
-| 정렬 변경 후 버그 | [../AGENTS.md](../AGENTS.md) → "주의사항 - 정렬 안정성" |
-| 뷰 블럭 미씽/소실 | [ExecuteBatchMovement 처리 순서 규칙](INGAME-VIEW-AND-BATTLE.md#executebatchmovement-처리-순서-규칙) |
-| LINQ 제거 최적화 | [../AGENTS.md](../AGENTS.md) → "주의사항 - 최적화 체크리스트" |
-| 씬 전환 후 에셋 미씽 | [../AGENTS.md](../AGENTS.md) → "주의사항 - Pool/Addressable 생명주기" |
-| struct null 비교 에러 | [../AGENTS.md](../AGENTS.md) → "주의사항 - 데이터 타입" |
-| Model에서 Debug.Log 사용 | [../AGENTS.md](../AGENTS.md) → "주의사항 - Model 레이어 로깅" |
-| 데이터 타입 확인 | [DATA.md](DATA.md) → "데이터 타입 주의" |
-
----
+[개발 주의사항](DEVELOPMENT.md#주의사항-known-pitfalls)에서 해당 주제의 규칙을 확인한다. 블럭 소실은 [뷰 액션 처리 순서](INGAME-VIEW-AND-BATTLE.md#executebatchmovement-처리-순서-규칙), 데이터 타입은 [데이터 문서](DATA.md)도 확인한다.
 
 ## 작업별 빠른 경로
 
-기능 이름으로 찾은 뒤 **시작 파일 → 상세 문서의 콘텐츠와 C# 매핑 → 주요 메서드** 순서로 따라가세요. 전체 경로는 링크 대상에 포함되어 있습니다.
+기능 이름으로 찾은 뒤 **시작 파일 → 상세 문서의 콘텐츠와 C# 매핑 → 주요 메서드** 순서로 따라가세요. 기능명 또는 심볼로 [탐색 도구](../Tools/Codex/README.md)를 실행하면 관련 행과 위치를 모아 볼 수 있습니다.
 
 | 찾는 기능·수정할 내용 | 먼저 볼 C# 파일 | 관련 코드 전체 표 |
 |---|---|---|
@@ -79,7 +36,7 @@
 | 보드 좌표·링크 선·배치 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | [INGAME.md](INGAME.md#콘텐츠와-c-매핑) |
 | 퍼즐 모드별 최신 대전 기록 저장·조회와 이전 | [ReplayStorage.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayStorage.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 리플레이 재생·전장 우측 최상단의 상대 퍼즐 미리보기 | [ReplayController.cs](../Assets/02_Scripts/PuzzleCore/Controller/ReplayController.cs) · [BattleReplayPreview.cs](../Assets/02_Scripts/Battle/BattleReplayPreview.cs) | [인게임 코드 매핑](INGAME.md#콘텐츠와-c-매핑) |
-| 스테이지 맵 편집·테스트 플레이 | [StageMapToolController.cs](../Assets/02_Scripts/StageMapTool/Runtime/StageMapToolController.cs) | [맵 툴 가이드](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL.md) |
+| 스테이지 맵 편집·테스트 플레이 | [StageMapToolController.cs](../Assets/02_Scripts/StageMapTool/Runtime/StageMapToolController.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) · [맵 툴 가이드](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL.md) |
 | 새 스테이지·Rule JSON 로드 | [StageInjection.cs](../Assets/02_Scripts/StageMapTool/StageInjection.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | JSON 필드·enum·입력 타입 추가 | [PuzzleDefine.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzleDefine.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 팝업·탭·뒤로 가기 | [DomainManager.cs](../Assets/02_Scripts/Manager/DomainManager.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |

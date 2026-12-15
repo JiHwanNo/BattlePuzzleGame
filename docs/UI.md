@@ -6,9 +6,9 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| 로비 상단 재화·프로필, 상점 카드 뽑기·도감 보유 수량·미보유 표시, 개별 인벤토리·20×10 전장 배치 모드 | [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BuildResourceBar`, `RefreshProfile`, `LobbyUnit.TryInitialize`, `LobbyCard.GetTags`, `DrawCard`, `RefreshCatalog`, `LobbyCard.Grade`, `SelectCard` |
-| 인벤토리·배치 목록, 상세의 전신 초상·능력치 펼침과 돋보기 공격·범위 시연 | [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyCardPortrait.cs](../Assets/02_Scripts/Lobby/LobbyCardPortrait.cs) | `BuildInventoryList`, `FilterOwnedCards`, `SelectTag`, `BindCombatDetails`, `LayoutPlacementArea`, `RefreshBottomBar`, `ShowSiegeConfirmation`, `RefreshPlacementCards`, `InspectCard`, `BuildDetailHero`, `ToggleDetailStat`, `OpenAttackPreview`, `BindDetailState`, `PlayAttack` |
-| 카드 상세 배치·회수, 분해·강화·합성 확인과 저장 | [확인 화면](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [비용과 거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `ChangeCardPlacement`, `TryRecall`, `RecallCard`, `RefreshGrowthPreview`, `ConfirmGrowth`, `SalvageRestriction`, `QuoteUpgrade`, `TrySalvage`, `TryUpgrade`, `SalvageCard`, `UpgradeCard`, `RefreshFusionPreview`, `PreviewFusion`, `TryFuse`, `FuseCards` |
+| 로비 상단 재화·프로필, 상점 카드 뽑기·도감 보유 수량·미보유 표시, 개별 인벤토리 태그 생성·20×10 전장 배치 모드 | [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BuildResourceBar`, `RefreshProfile`, `LobbyUnit.TryInitialize`, `LobbyCard.GetTags`, `DrawCard`, `RefreshCatalog`, `LobbyCard.Grade`, `SelectCard` |
+| 인벤토리 태그 검색·배치 목록, 상세의 전신 초상·능력치 펼침과 돋보기 공격·범위 시연 | [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyCardPortrait.cs](../Assets/02_Scripts/Lobby/LobbyCardPortrait.cs) | `BuildInventoryList`, `FilterOwnedCards`, `SelectTag`, `BindCombatDetails`, `LayoutPlacementArea`, `RefreshBottomBar`, `ShowSiegeConfirmation`, `RefreshPlacementCards`, `InspectCard`, `BuildDetailHero`, `ToggleDetailStat`, `OpenAttackPreview`, `BindDetailState`, `PlayAttack` |
+| 카드 상세 배치·회수, 분해·강화·합성 확인과 저장 | [확인 화면](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [합성 미리보기](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [비용과 거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `ChangeCardPlacement`, `TryRecall`, `RecallCard`, `RefreshGrowthPreview`, `ConfirmGrowth`, `SalvageRestriction`, `QuoteUpgrade`, `TrySalvage`, `TryUpgrade`, `SalvageCard`, `UpgradeCard`, `RefreshFusionPreview`, `PreviewFusion`, `TryFuse`, `FuseCards` |
 | 팝업/탭 스택·뒤로 가기·전체 닫기 | [DomainManager.cs](../Assets/02_Scripts/Manager/DomainManager.cs) | `OpenPopup`, `OpenTab`, `Back`, `CloseAll` |
 | 팝업/탭 공통 계약 | [IDomainNode.cs](../Assets/02_Scripts/Manager/IDomainNode.cs) | `IDomainNode` |
 | 팝업 생성·파괴·씬별 등록 | [PopupController.cs](../Assets/02_Scripts/Manager/PopupController.cs) | `CreatePopup`, `CancelPendingPopups`, `DestroyPopup` |
@@ -16,6 +16,8 @@
 | 팝업 버튼 처리용 기반 클래스 | [PopupHandler.cs](../Assets/02_Scripts/Manager/PopupHandler.cs) | `ClosePopup`, `BackPopup` |
 | 탭 검색·활성화·비활성화 | [TabController.cs](../Assets/02_Scripts/Manager/TabController.cs) | `ActivateTab`, `DeactivateTab` |
 | 탭 생명주기·애니메이션 확장 | [TabBase.cs](../Assets/02_Scripts/Manager/TabBase.cs) | `Activate`, `Deactivate`, `ActivateAnimation`, `DeactivateAnimation` |
+| 버튼 그룹 선택과 해제 | [UIButtonGroup.cs](../Assets/02_Scripts/UI/UIButtonGroup.cs) | `Select`, `ClearSelection`, `RefreshButtons` |
+| 캔버스 가장자리 정렬과 크기 변화 반영 | [CanvasEdgeAnchor.cs](../Assets/02_Scripts/UI/CanvasEdgeAnchor.cs) | `SetEdge`, `HasLayoutChanged`, `Apply` |
 | 공용 버튼 입력·젤리 패널·상태 배지 | [UIButton.cs](../Assets/02_Scripts/UI/UIButton.cs) | `UIButton.OnClickEvent`, `LagoonUI.Surface`, `LagoonUI.Backplate` |
 | 로비 하단 탭·페이지 배색·공통 상단 자산 바 | [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `BuildPage`, `ShowSelectedTab`, `UpdateMotionIndicator`, `BuildResourceBar`, `LayoutResourceBar`, `RefreshResources` |
 | 배틀 시간 게이지·작은 점수·보드 위 피벗, 최상단 내 전장·로비 상대 전장 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `SetTime`, `BuildHudSurfaces`, `CreateDefender`, `RefreshCombat`, `ShowRoundResult` |
@@ -32,9 +34,7 @@
 | 대전 전용 피벗 게이지·발동 알림 | [PivotGaugeView.cs](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) | `PivotGaugeView`, `Refresh`, `PlayActivationLabel`, `Dispose` |
 
 내 퍼즐 보드 바로 위에 피벗 충전율과 발동 중 잔량을 0~100%로 표시한다. 피벗이 활성인 동안 보드 바깥의 금빛 테두리(링크는 엇갈린 육각 셀의 외곽선)가 은은하게 맥동하며, 종료하면 꺼진다. 배틀에서는 최상단 전장 아래에 시간 게이지와 작은 점수를 두고, 첫 기록에서만 첫 매칭 전까지 보드 위에 조작법을 표시한다.
-
 상대 기록의 선택·호환 조건과 재생 실패 시 판정은 [인게임 사양서](INGAME-BATTLE.md#현재-승패와-기록)를 따른다.
-
 상대는 각 퍼즐의 최신 기록 중 규칙과 맵을 복원할 수 있는 호환 경기에서 고른다. 양쪽은 같은 맵을 쓰고 내 보드는 새 시드로, 상대는 기록된 시드로 시작한다. 양쪽에 확정된 배치가 봉쇄 상태여도 바로 진입한다. 배틀에서는 작은 상대 퍼즐 바로 아래에 점수 또는 재생 오류만 한 줄로 표시한다.
 
 ## 도메인 시스템 개요
