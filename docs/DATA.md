@@ -121,7 +121,7 @@ GameSpec
 {
     "formatVersion": 1,
     "comboRuleVersion": 1,
-    "numericRuleVersion": 2,
+    "numericRuleVersion": 3,
     "restoresBlockedLinks": true,
     "mode": 1,
     "puzzleType": 2,
@@ -153,7 +153,7 @@ GameSpec
 | `mode` | GameMode | Stage(0), Battle(1). 신규 저장은 Battle만 지원 |
 | `puzzleType` | PuzzleType | 3매치(1), 링크(2), 탭 매치(3). 이 필드가 없는 구형 기록은 규칙 주소로 퍼즐 종류를 확인 |
 | `timeLimit` | float | 기록 당시 제한 시간(초). 유한·음이 아닌 값이며 정수 틱 범위 이내 |
-| `numericRuleVersion` | int | 2는 세 퍼즐 모두 대전 마지막 틱까지 득점. 1은 시간 오차 보정·정수 점수, 0은 이전 실수 계산. 버전 0·1은 당시의 마지막 틱 판정을 복원 |
+| `numericRuleVersion` | int | 3부터 초기 보충을 앞당기고 첫 자동 연쇄의 점수·피벗을 제외한다. 2부터 세 퍼즐 모두 대전 마지막 틱까지 득점. 1은 시간 오차 보정·정수 점수, 0은 이전 실수 계산. 버전 0·1은 당시의 마지막 틱 판정을 복원 |
 | `frameCount` | ulong | 기록에서 실제로 완료한 총 논리 틱 수 |
 | `ScoutStepFrames` | int | 양쪽 전장의 정찰병이 한 칸 걷는 논리 틱 수. 첫 기록은 GameScene의 `PuzzleGameController._scoutStepFrames`를 저장하고 대전·재도전은 상대 기록의 값을 복원한다. 필드가 없거나 0이면 50틱, 음수인 배틀 기록은 배제한다. |
 | `ScoutHealth` | int | 양쪽 정찰병의 시작 체력. 첫 기록은 GameScene의 `_scoutHealth`를 사용한다. 이후 경기와 재도전은 상대 기록의 체력을 쓰며 누락·0이면 12로 시작한다. 음수는 거부한다. |
@@ -183,6 +183,6 @@ GameSpec
 ### 대전 기록 호환성
 
 - `ReplayStorage.Load()`는 저장 형식, 모드, 시간, 알려진 계산 버전을 검사한다. `IsCompleteBattleRecord()`는 대전 모드와 종료 틱의 일치, 입력 프레임의 범위·정렬, 스냅샷이 있는 경우 피벗 설정의 유효성을 검사한다. 재생기는 구형 60초/3,000틱과 현재 90초/4,500틱을 모두 읽으며, 로비의 저장·조회·이전은 90초 완주만 대상으로 한다.
-- `ReplayController.Initialize()`는 기록의 판정 버전으로 `UseLegacyAutomaticCombos`, `UseLegacyNumericRules`, `UseLegacyFinalTickScoring`, `UseLegacyLinkLayout`을 설정한다. 현재 저장 형식의 재생은 `UseRecordedBattleDuration`으로 기록 당시 제한 시간을 복원한다.
-- `HasCompatibleBattleRules`는 현재 대전 시간·콤보 규칙·피벗 설정과 일치하는 완주 기록에서 수치 버전 2 또는 버전 1 탭 매치를 허용한다. 버전 1의 3매치·링크와 버전 0은 대전 상대에서 제외한다. 링크 대전은 막힌 보드 복구 플래그도 검사한다. 이 조건을 쓰는 상대 선택과 승패 판정은 [인게임 사양](INGAME-BATTLE.md#현재-승패와-기록)을 따른다.
+- `ReplayController.Initialize()`는 기록의 판정 버전으로 `UseLegacyAutomaticCombos`, `UseLegacyNumericRules`, `UseLegacyFinalTickScoring`, `UseLegacyOpening`, `UseLegacyLinkLayout`을 설정한다. 현재 저장 형식의 재생은 `UseRecordedBattleDuration`으로 기록 당시 제한 시간을 복원한다.
+- `HasCompatibleBattleRules`는 현재 대전 시간·콤보 규칙·피벗 설정과 일치하는 완주 기록에서 수치 버전 3과 득점 규칙이 같은 기록을 허용한다. 3매치는 버전 3, 링크는 2·3, 탭 매치는 1~3이 대상이다. 이전 3매치 기록은 재생 시 초기 자동 득점과 충전을 복원한다. 링크 대전은 막힌 보드 복구 플래그도 검사한다. 이 조건을 쓰는 상대 선택과 승패 판정은 [인게임 사양](INGAME-BATTLE.md#현재-승패와-기록)을 따른다.
 - 대전은 선택한 기록의 스테이지를 공유한다. 내 보드는 재도전을 포함해 매 판 새 시드로, 상대 보드는 기록에 저장된 시드로 시작한다. 맵 사본이 없는 구형 기록은 주소의 현행 맵을 두 보드에 함께 쓴다. 규칙 해시가 없는 구형 기록은 당시 콘텐츠와의 일치를 보장할 수 없다. `ReplayController`는 재생한 종료 틱과 점수를 기록값과 대조한다.

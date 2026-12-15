@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Battle.Pivot;
 using Puzzle.Core;
 
 /// <summary>Unity 없이 실제 보드 모델에서 시간 경계, 자동 연쇄 복구와 연출 목록의 소유권을 검증한다.</summary>
@@ -10,15 +11,19 @@ internal static class BoardRegression
     {
         foreach (PuzzleType type in new[] { PuzzleType.ThreeMatch, PuzzleType.Link, PuzzleType.TapMatch })
         {
+            CheckInitialFill(type);
             CheckFinalTick(type, GameMode.Stage, false);
             CheckFinalTick(type, GameMode.Battle, false);
             CheckFinalTick(type, GameMode.Battle, true);
         }
+        CheckOpeningRewards(false);
+        CheckOpeningRewards(true);
+        CheckReplayCompatibility();
         ThreeMatchPuzzleBoard board = new ThreeMatchPuzzleBoard();
         CheckCascade(board, 1, GameMode.Stage);
         CheckCascade(board, 2, GameMode.Stage);
         CheckCascade(board, 1, GameMode.Battle);
-        Console.WriteLine("세 모드의 마지막 틱, 연출 목록, 반복 연쇄와 재초기화 검증 통과");
+        Console.WriteLine("초기 배치·연쇄·피벗·리플레이 호환, 마지막 틱, 연출 목록과 재초기화 검증 통과");
     }
 
     /// <summary><paramref name="type"/>의 <paramref name="rows"/>행을 아래부터 채운다. <paramref name="generate"/>가 참이면 각 칸은 같은 색만 다시 생성한다.</summary>
@@ -57,15 +62,112 @@ internal static class BoardRegression
         return spec;
     }
 
-    /// <summary><paramref name="type"/> 보드에 <paramref name="mode"/>의 마지막 틱 입력을 주고 <paramref name="legacy"/> 여부에 맞는 점수를 검사한다.</summary>
-    private static void CheckFinalTick(PuzzleType type, GameMode mode, bool legacy)
+    /// <summary><paramref name="type"/>에 맞는 빈 보드를 만든다.</summary>
+    private static IPuzzleBoard CreateBoard(PuzzleType type)
     {
-        IPuzzleBoard board = type switch
+        return type switch
         {
             PuzzleType.ThreeMatch => new ThreeMatchPuzzleBoard(),
             PuzzleType.Link => new LinkPuzzleBoard(),
             _ => new TapMatchPuzzleBoard()
         };
+    }
+
+    /// <summary><paramref name="type"/> 보드의 미등록 블럭을 보충하고 구형 첫 틱과 같은 배치가 나오는지 확인한다.</summary>
+    private static void CheckInitialFill(PuzzleType type)
+    {
+        GameSpec spec = CreateSpec(type, true, "AAA", "BBB");
+        spec.stageData.cells[1].block_id = "Unknown";
+        IPuzzleBoard board = CreateBoard(type);
+        board.Initialize(spec);
+        if (board.FetchActions().Count != 0 || board.Objective.TotalDestroyedBlocks != 0)
+        {
+            throw new InvalidOperationException($"{type} 초기화 중 연출 또는 제거 발생");
+        }
+        GameSpec legacy = CreateSpec(type, true, "AAA", "BBB");
+        legacy.stageData.cells[1].block_id = "Unknown";
+        legacy.UseLegacyOpening = true;
+        IPuzzleBoard old = CreateBoard(type);
+        old.Initialize(legacy);
+        if (old.GetCell(new GridPos(1, 0)).Block != null)
+        {
+            throw new InvalidOperationException($"{type} 구형 빈칸 보충 시점 오류");
+        }
+        old.FixedUpdate();
+        foreach (CellData cell in spec.stageData.cells)
+        {
+            GridPos pos = new GridPos(cell.x, cell.y);
+            Block block = board.GetCell(pos).Block;
+            if (block == null || block.State != BlockState.Idle || block.GetBlockId() != old.GetCell(pos).Block.GetBlockId())
+            {
+                throw new InvalidOperationException($"{type} 초기 배치 불일치");
+            }
+        }
+    }
+
+    /// <summary><paramref name="legacy"/>에 맞춰 첫 자동 파괴와 그 뒤 직접 교환의 점수·피벗을 구분한다.</summary>
+    private static void CheckOpeningRewards(bool legacy)
+    {
+        GameSpec spec = CreateSpec(PuzzleType.ThreeMatch, false, "AAB", "BBA", "AAA");
+        spec.mode = GameMode.Battle;
+        spec.UseLegacyOpening = legacy;
+        ThreeMatchPuzzleBoard board = new ThreeMatchPuzzleBoard();
+        board.Initialize(spec);
+        PivotSettings settings = new PivotSettings();
+        using BattlePivotSession pivot = new BattlePivotSession(board, spec.mode, settings);
+        for (int i = 0; i < 3; i++)
+        {
+            board.FixedUpdate();
+            pivot.AdvanceAfterBoardTick();
+        }
+        int counted = legacy ? 3 : 0;
+        if (board.State != BoardState.Waiting || board.Objective.TotalDestroyedBlocks != 3 ||
+            board.Objective.CurrentScore != counted * 10 || board.Objective.ComboCount != 0 ||
+            pivot.Mode.GaugeUnits != counted * settings.ChargePerBlockUnits || board.FetchActions().Count != 3)
+        {
+            throw new InvalidOperationException($"초기 제거와 보상 오류 (구형={legacy})");
+        }
+        board.Input(new GridPos(2, 0));
+        board.Input(new GridPos(2, 1));
+        board.InputEnd();
+        board.FixedUpdate();
+        pivot.AdvanceAfterBoardTick();
+        if (board.Objective.CurrentScore != (counted + 6) * 10 || board.Objective.TotalPlayerMatches != 1 ||
+            pivot.Mode.GaugeUnits != (counted + 6) * settings.ChargePerBlockUnits)
+        {
+            throw new InvalidOperationException($"첫 직접 교환의 보상 오류 (구형={legacy})");
+        }
+    }
+
+    /// <summary>완주 기록 중 최초 자동 매칭의 득점 규칙이 다른 3매치만 대전 상대에서 제외한다.</summary>
+    private static void CheckReplayCompatibility()
+    {
+        ReplayData replay = new ReplayData
+        {
+            mode = GameMode.Battle, formatVersion = ReplayData.CurrentFormatVersion,
+            numericRuleVersion = 2, comboRuleVersion = ReplayData.CurrentComboRuleVersion,
+            timeLimit = GameSpec.BattleDurationSeconds, frameCount = GameSpec.BattleFrameCount,
+            inputs = new List<InputRecord>(), inputEnds = new List<InputEndRecord>(),
+            stageAddress = "Stage", ruleAddress = "ThreeMatchRule", restoresBlockedLinks = true,
+            pivotSettings = new PivotSettings()
+        };
+        if (!replay.IsCompleteBattleRecord() || replay.HasCompatibleBattleRules(replay.pivotSettings, PuzzleType.ThreeMatch) ||
+            !replay.HasCompatibleBattleRules(replay.pivotSettings, PuzzleType.Link) ||
+            !replay.HasCompatibleBattleRules(replay.pivotSettings, PuzzleType.TapMatch))
+        {
+            throw new InvalidOperationException("이전 득점 규칙의 대전 호환 오류");
+        }
+        replay.numericRuleVersion = ReplayData.CurrentNumericRuleVersion;
+        if (!replay.HasCompatibleBattleRules(replay.pivotSettings, PuzzleType.ThreeMatch))
+        {
+            throw new InvalidOperationException("현재 3매치 기록의 대전 호환 오류");
+        }
+    }
+
+    /// <summary><paramref name="type"/> 보드에 <paramref name="mode"/>의 마지막 틱 입력을 주고 <paramref name="legacy"/> 여부에 맞는 점수를 검사한다.</summary>
+    private static void CheckFinalTick(PuzzleType type, GameMode mode, bool legacy)
+    {
+        IPuzzleBoard board = CreateBoard(type);
         GameSpec spec = type == PuzzleType.ThreeMatch
             ? CreateSpec(type, false, "AAB", "BBA")
             : CreateSpec(type, false, "AAA", "AAA");
@@ -132,14 +234,15 @@ internal static class BoardRegression
         board.FixedUpdate();
         if (mode == GameMode.Battle)
         {
-            if (board.State != BoardState.Falling || board.Objective.CurrentScore <= score)
+            if (board.State != BoardState.Falling || board.Objective.TotalDestroyedBlocks != 33 * 3 * height ||
+                board.Objective.CurrentScore != 0)
             {
                 throw new InvalidOperationException("배틀에서 33번째 연쇄 누락");
             }
             return;
         }
         BoardState expected = height == 1 ? BoardState.Finish : BoardState.Waiting;
-        if (board.State != expected || board.HasUnresolvableCascade != (height == 1) || board.Objective.CurrentScore != score)
+        if (board.State != expected || board.HasUnresolvableCascade != (height == 1) || score != 0 || board.Objective.CurrentScore != 0)
         {
             throw new InvalidOperationException($"반복 연쇄 처리 오류 ({height}행)");
         }

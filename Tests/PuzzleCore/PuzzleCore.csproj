@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Scripts)/PuzzleCore/Module/**/*.cs" Exclude="$(Scripts)/PuzzleCore/Module/ReplayStorage.cs" />
-    <Compile Include="$(Scripts)/Battle/Pivot/PivotSettings.cs" />
+    <Compile Include="$(Scripts)/Battle/Pivot/*.cs" Exclude="$(Scripts)/Battle/Pivot/PivotGaugeView.cs" />
   </ItemGroup>
 </Project>

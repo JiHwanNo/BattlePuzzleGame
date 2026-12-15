@@ -167,7 +167,7 @@ PuzzleGameController.Start()
         → 보드 뷰 준비 및 상대가 있으면 ReplayController.Initialize(replayData)
           → 필수 보드와 스프라이트 준비 확인 후 공용 로딩 종료
             → StageInjection.TryConfirmBattleEntry()로 로비 입장만 차감
-              → 3·2·1이 끝나면 입력·양쪽 보드·전장 틱 시작
+              → 3·2·1이 끝나면 양쪽 보드·전장 틱 시작 → 초기 연출 종료 후 새 입력 허용
 
 PuzzleGameController.Update()
   → BoardState.Finish 감지

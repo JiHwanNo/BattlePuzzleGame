@@ -33,6 +33,9 @@ namespace Puzzle.Core
         /// <summary>수치 규칙 0·1의 대전 기록에서는 마지막 틱의 3매치·링크 득점을 생략한다.</summary>
         [NonSerialized]
         public bool UseLegacyFinalTickScoring;
+        /// <summary>수치 규칙 0~2의 기록에서는 첫 틱의 빈칸 보충과 초기 연쇄 보상을 복원한다.</summary>
+        [NonSerialized]
+        public bool UseLegacyOpening;
         /// <summary>이전 링크 기록의 막힌 배치를 그대로 재생합니다.</summary>
         [NonSerialized]
         public bool UseLegacyLinkLayout;

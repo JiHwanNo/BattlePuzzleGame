@@ -13,7 +13,7 @@
 |---|---|---|
 | 매 판 시드 생성, 입력·게임 루프·HUD·결과와 대전 완주 기록 | [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `Start`, `PrepareRound`, `WaitForRoundStart`, `CanDismissLoadingScreen`, `Update`, `FixedUpdate`, `SaveReplay`, `GetBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
 | 보드 공통 계약 | [IPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/IPuzzleBoard.cs) | `IPuzzleBoard`, `BoardViewAction.FetchSorted` |
-| 마지막 틱·연쇄 복구·빈 연출 목록 회귀 검사 | [BoardRegression.cs](../Tests/PuzzleCore/BoardRegression.cs) | .NET 10에서 `dotnet run --project Tests/PuzzleCore` 실행 |
+| 초기 보충·득점·피벗·기록 호환·마지막 틱·연쇄 복구 회귀 검사 | [BoardRegression.cs](../Tests/PuzzleCore/BoardRegression.cs) | .NET 10에서 `dotnet run --project Tests/PuzzleCore` 실행 |
 | 3매치 스왑·매칭·동시 파괴 연출 순서·낙하·셔플 | [ThreeMatchPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/ThreeMatchPuzzleBoard.cs) | `ProcessSwapInput`, `FindMatches`, `ProcessMatching`, `AddView`, `ProcessFallingAndFilling`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `HasUnresolvableCascade`, `MatchTargetsExpanding` |
 | 드래그 링크 성립 기준·연결·해제·낙하·매칭 대상 확장 | [LinkPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/LinkPuzzleBoard.cs) | `MinimumLinkLength`, `Input`, `InputEnd`(큐 등록), `FixedUpdate`, `UpdateState`, `ProcessFallingAndFilling`, `FillFromGenerator`, `HasEmptyCell`, `EnsurePlayableLink`, `MatchTargetsExpanding` |
 | 탭 매치 연결 블럭 탐색·파괴 | [TapMatchPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/TapMatchPuzzleBoard.cs) | `Input`, `InputEnd`(큐 등록), `FixedUpdate`, `UpdateState`, `GetConnectedBlocks`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `MatchTargetsExpanding` |
@@ -25,7 +25,7 @@
 | 공통 파괴·목표 갱신·뷰 액션 등록 | [GimmickUtil.cs](../Assets/02_Scripts/PuzzleCore/Module/Gimmick/GimmickUtil.cs) | `DestroyBlock` |
 | 셀 상태와 블럭 보관 | [PuzzleCell.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzleCell.cs) | `PuzzleCell` |
 | 바닥 패널 기본 타입 | [PuzzlePanel.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzlePanel.cs) | `PuzzlePanel`, `NormalPanel` |
-| 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `OnMatchEvent`, `OnBlockDestroyed`, `UpdateTimer`, `ShouldFinish`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
+| 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `IsResolvingOpening`, `OnMatchEvent`, `OnBlockDestroyed`, `UpdateTimer`, `ShouldFinish`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
 | 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
 | 블럭 스프라이트·3매치 파괴 전 원색 유지·클릭/이동/낙하/파괴 연출 | [PuzzleBlockView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBlockView.cs) | `UpdateVisual`, `CompleteMovement`, `UpdateStateVisual`, `PlayMoveAnimation`, `PlayFallAnimation`, `PlayDestroyAnimation` |
 | 사각·육각 보드 타일과 셀 상태 표시 | [PuzzleCellView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleCellView.cs) | `Initialize`, `UpdateVisual` |
@@ -49,7 +49,7 @@
 
 ### Controller (PuzzleGameController)
 - `Update()`: 마우스/터치 입력 → `Physics2D.OverlapPoint` → `PuzzleBlockCollider` → `board.Input(gridPos)`
-- 포인터 릴리즈 시 `board.InputEnd()` 호출
+- 카운트다운이나 초기 연출 중 누른 손은 뗄 때까지 무시하고 해제도 기록하지 않는다. 이후 새로 누른 손을 떼면 `board.InputEnd()`를 호출한다.
 - `FixedUpdate()`: `board.FixedUpdate()` 후 `replayController.AdvanceFrame()` 호출. 양쪽 입력 판정·타이머·상태 전환을 동일한 공통 틱에서 진행
 - `boardView.IsAnimating` 동안에는 포인터 아래 블럭을 새로 선택하지 않는다. 포인터 해제는 별도로 감지해 `InputEnd()`를 전달한다.
 
@@ -143,7 +143,7 @@ Block : IGimmickHost — State: Idle, Selected, Moving, Matched, Falling, None
 ## 입력 안전성과 초기화
 
 - `PuzzleGameController.GetGridPosFromCollider()`는 `PuzzleBlockView.BoardView`가 플레이어 보드인 경우만 입력을 받습니다. 리플레이의 `PuzzleBoardView.InputEnabled`는 꺼 두며, 뷰를 직접 클릭해도 모델에 사용자 입력을 전달하지 않습니다.
-- 3매치는 `Close`/`Lock` 셀을 선택 및 스왑 대상에서 제외합니다. 초기 빈칸이 있으면 첫 고정 틱에서 낙하·생성을 한 번 처리한 뒤 매칭으로 이동합니다. 생성기가 없어 채울 수 없는 빈칸은 무한 재시도하지 않습니다.
+- 3매치는 `Close`/`Lock` 셀을 선택 및 스왑 대상에서 제외한다. 새 판은 세 모드 모두 처음 그리기 전에 낙하와 생성기로 빈칸을 채우고 초기 이동 연출은 만들지 않는다. 수치 규칙 버전 3 미만의 리플레이는 첫 틱에 빈칸을 보충한다. 생성기가 없는 구간은 빈칸을 허용한다. 3매치 판정은 카운트다운이 끝난 뒤 첫 틱에 시작한다.
 - [스테이지 반복 연쇄](INGAME-BATTLE.md#퍼즐-조작과-득점)를 끊는 셔플이 실패하면 `HasUnresolvableCascade`를 설정한다. 컨트롤러는 완주 시간을 기록하기 전에 오류를 안내한다.
 - 3매치/탭 매치의 셔플은 100회 내 유효 배치를 찾지 못하면 원래 블럭 참조와 배치를 복원합니다. 성공했을 때만 새 배치의 뷰 액션을 전달합니다.
 - 탭 매치의 셔플 성공 시 같은 논리 틱의 연출 순서는 **파괴 → 낙하/생성 낙하 → 셔플 생성**입니다. 순서 인덱스는 셔플 등록 후 초기화합니다.
@@ -162,7 +162,7 @@ Block : IGimmickHost — State: Idle, Selected, Moving, Matched, Falling, None
 2. **드래그**: 홀드 후 드래그 → 첫-마지막 인접 블럭 스왑
 
 ### 링크 (Link)
-- 초기 빈칸이 있으면 첫 고정 틱에서 낙하·생성을 한 번 처리한 뒤 입력 대기로 이동합니다. 생성기 없는 빈칸은 반복 재시도하지 않습니다.
+- 링크는 초기 보충 후 가능한 경로를 확인하고 입력 대기 상태로 시작한다.
 - `ProcessFallingAndFilling()` → `FillFromGenerator()`는 3매치와 동일하게 각 생성기 자신의 목록으로 아래 공급 구간을 채웁니다. `Close`/`Lock`/누락 셀과 이전 생성기가 구간을 나눕니다.
 - `PuzzleBoardView.CacheLinkPathIfChanged()`는 전체 경로의 좌표 복사본을 비교합니다. 길이와 끝점이 같아도 중간 경로가 바뀌면 선과 마커를 갱신하며, 보드를 다시 그릴 때 캐시를 비웁니다.
 - 드래그로 같은 종류 블럭 연결 → 릴리즈 시 경로상 블럭 파괴
@@ -170,7 +170,7 @@ Block : IGimmickHost — State: Idle, Selected, Moving, Matched, Falling, None
 - 매칭을 확정한 뒤 같은 고정 틱에 종료 입력이 다시 들어와도 확정된 링크 경로는 유지한다.
 
 ### 탭 매치 (TapMatch)
-- `Initialize()`는 `Falling`으로 시작합니다. 첫 고정 틱에서 빈칸 보충과 `CheckAndShuffleIfNoMoves()`를 한 번 수행한 뒤 입력 대기로 이동합니다. 불가능한 셔플/빈 생성 목록을 매 틱 반복하지 않습니다. 첫 초기화 틱 이전 입력은 처리하지 않습니다.
+- 탭 매치는 초기 보충 후 `Falling`으로 시작한다. 첫 고정 틱에서 보충을 반복하지 않고 `CheckAndShuffleIfNoMoves()`를 거쳐 입력 대기로 이동한다.
 - `ProcessInputEnd()`는 첫 입력 셀의 선택 상태를 먼저 해제합니다. `Touch` 권한 부족이나 셀 상태 변경으로 거절되어도 선택 표시가 남지 않습니다.
 - `ProcessFallingAndFilling()` → `FillFromGenerator()`는 각 생성기의 목록으로 아래 공급 구간을 채웁니다. `Close`/`Lock`/누락 셀과 이전 생성기가 경계이며, 생성기 없는 구간은 보충하지 않습니다. 성공한 셔플은 보충 이후 순서로 화면에 반영합니다.
 - 블럭 터치/릴리즈를 큐에 저장하고 고정 틱에서 파괴 판정.
@@ -179,9 +179,9 @@ Block : IGimmickHost — State: Idle, Selected, Moving, Matched, Falling, None
 ## 점수 및 콤보 (ObjectiveManager)
 
 - 콤보는 **유저 조작으로 성공한 매칭 횟수**다. 3매치는 성공한 교환의 첫 매칭만, 링크는 3개 이상 연결 확정만, 탭 매치는 2개 이상 그룹 파괴 성공만 한 번씩 센다.
-- 초기 보드 자동 매칭, 낙하 후 자동 연쇄, 폭탄과 피벗 추가 파괴는 별도 콤보를 올리거나 유지 타이머를 갱신하지 않는다. 점수·수집·파괴 개수는 정상 반영한다.
+- `IsResolvingOpening`은 3매치의 첫 입력 대기 전까지 참이다. 초기 연쇄와 폭탄 파괴는 수집·파괴 수만 올린다. 이후 유저 교환에 따른 연쇄와 추가 파괴는 점수·피벗에 반영하되 별도 콤보나 유지 시간은 주지 않는다.
 - `TotalPlayerMatches`는 피버 중에도 유저 성공 횟수를 기록한다. 피벗은 이 누적값과 `TotalDestroyedBlocks`를 분리해서 전달받는다.
-- 새 점수는 배율을 1/5 단위 정수로 표현하고 `long` 중간값에서 곱셈·절삭한다. 점수·수집·파괴·유저 성공 누적값은 `int.MaxValue`에서 포화하며 음수 기본 점수는 거부한다. 버전 0은 실수 배율·절삭을 복원한다. 수치 규칙 버전 2의 배틀은 세 모드 모두 4,499번 틱에 성립한 매칭까지 반영하고 종료한다.
+- 새 점수는 배율을 1/5 단위 정수로 표현하고 `long` 중간값에서 곱셈·절삭한다. 점수·수집·파괴·유저 성공 누적값은 `int.MaxValue`에서 포화하며 음수 기본 점수는 거부한다. 버전 0은 실수 배율·절삭을 복원한다. 수치 규칙 버전 2부터 배틀은 세 모드 모두 4,499번 틱에 성립한 매칭까지 반영하고 종료한다.
 - 이전 리플레이(`comboRuleVersion: 0`)의 3매치만 `GameSpec.UseLegacyAutomaticCombos`로 당시 자동 연쇄 포함 규칙을 재현한다.
 
 | 항목 | 값 |

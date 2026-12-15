@@ -101,8 +101,11 @@ namespace Puzzle.Core
                 }
             }
 
-            // 첫 고정 틱에서 빈칸 보충과 가능한 수 검사를 한 번 수행한 뒤 입력을 받습니다.
-            // 셔플이 실패하거나 생성기가 없는 경우에도 대기 상태로 돌아가 반복하지 않습니다.
+            // 보충된 배치를 먼저 그리되 가능한 수 검사와 셔플은 카운트다운 뒤 첫 틱에 처리한다.
+            if (!spec.UseLegacyOpening)
+            {
+                ProcessFallingAndFilling(initial: true);
+            }
             State = BoardState.Falling;
         }
 
@@ -336,7 +339,10 @@ namespace Puzzle.Core
                     break;
 
                 case BoardState.Falling:
-                    ProcessFallingAndFilling();
+                    if (_frameCount != 0 || gameSpec.UseLegacyOpening)
+                    {
+                        ProcessFallingAndFilling();
+                    }
                     
                     // 탭 매치에서는 연쇄 폭발(Cascade) 없이 바로 대기 상태로 돌아감
                     State = BoardState.Waiting;
@@ -386,11 +392,11 @@ namespace Puzzle.Core
             _frameCount++;
         }
 
-        /// <summary> 블럭을 아래로 이동하고 각 생성기의 공급 구간에 빈칸을 채웁니다. </summary>
-        private void ProcessFallingAndFilling()
+        /// <summary>블럭을 내리고 생성기로 빈칸을 채운다. <paramref name="initial"/>이면 처음 그릴 배치만 만들고 연출은 생략한다.</summary>
+        private void ProcessFallingAndFilling(bool initial = false)
         {
             bool anyChanged = false;
-            uint fallOrder = _currentOrderIndex++;
+            uint? fallOrder = initial ? null : _currentOrderIndex++;
 
             for (int x = 0; x < Width; x++)
             {
@@ -421,16 +427,18 @@ namespace Puzzle.Core
                                 Block movingBlock = cell.Block;
                                 cell.Block = null;
                                 targetCell.Block = movingBlock;
-                                targetCell.Block.SetState(BlockState.Falling);
-
-                                AddView(new BoardViewAction
+                                if (fallOrder.HasValue)
                                 {
-                                    type = ViewType.Fall,
-                                    frame = (uint)_frameCount,
-                                    position = new GridPos(x, y),
-                                    targetPosition = new GridPos(x, writeY)
-                                }, fallOrder);
+                                    targetCell.Block.SetState(BlockState.Falling);
 
+                                    AddView(new BoardViewAction
+                                    {
+                                        type = ViewType.Fall,
+                                        frame = (uint)_frameCount,
+                                        position = new GridPos(x, y),
+                                        targetPosition = new GridPos(x, writeY)
+                                    }, fallOrder);
+                                }
                                 anyChanged = true;
                             }
                         }
@@ -461,20 +469,15 @@ namespace Puzzle.Core
                 }
             }
 
-            if (!anyChanged)
+            if (!anyChanged && fallOrder.HasValue)
             {
                 _currentOrderIndex--;
             }
         }
 
-        /// <summary> 생성기의 설정으로 바로 아래 공급 구간의 빈 셀을 채웁니다. </summary>
-        /// <param name="x">처리할 열 좌표</param>
-        /// <param name="startY">공급 구간의 아래쪽 경계</param>
-        /// <param name="generatorY">생성기 셀의 높이</param>
-        /// <param name="generator">블럭 목록을 제공하는 생성기</param>
-        /// <param name="fallOrder">이번 낙하 연출의 공통 순서</param>
-        /// <returns>블럭을 하나 이상 생성했으면 참</returns>
-        private bool FillFromGenerator(int x, int startY, int generatorY, PuzzleCell generator, uint fallOrder)
+        /// <summary><paramref name="generator"/>로 <paramref name="x"/>열의 <paramref name="startY"/>부터 <paramref name="generatorY"/>까지 채운다.
+        /// <paramref name="fallOrder"/>가 있으면 같은 순서로 생성 낙하를 등록한다. 하나라도 생성하면 참을 반환한다.</summary>
+        private bool FillFromGenerator(int x, int startY, int generatorY, PuzzleCell generator, uint? fallOrder)
         {
             bool changed = false;
             int spawnSequence = 0;
@@ -493,6 +496,11 @@ namespace Puzzle.Core
                     continue;
                 }
 
+                changed = true;
+                if (!fallOrder.HasValue)
+                {
+                    continue;
+                }
                 cell.Block.SetState(BlockState.Falling);
                 AddView(new BoardViewAction
                 {
@@ -502,7 +510,6 @@ namespace Puzzle.Core
                     blockData = cell.Block
                 }, fallOrder);
                 spawnSequence++;
-                changed = true;
             }
             return changed;
         }

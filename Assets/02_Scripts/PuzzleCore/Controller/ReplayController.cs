@@ -193,6 +193,7 @@ public class ReplayController : MonoBehaviour
         replaySpec.UseLegacyLinkLayout = !replayData.restoresBlockedLinks;
         replaySpec.UseLegacyNumericRules = _replayData.numericRuleVersion == 0;
         replaySpec.UseLegacyFinalTickScoring = _replayData.numericRuleVersion < 2;
+        replaySpec.UseLegacyOpening = _replayData.numericRuleVersion < 3;
         if (_replayData.formatVersion == ReplayData.CurrentFormatVersion)
         {
             replaySpec.mode = _replayData.mode;

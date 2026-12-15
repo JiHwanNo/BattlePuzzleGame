@@ -69,6 +69,11 @@ namespace Battle.Pivot
             int destroyedCount = _board.Objective.TotalDestroyedBlocks;
             int destroyedThisTick = destroyedCount - _lastDestroyedCount;
             _lastDestroyedCount = destroyedCount;
+            // 초기 연쇄의 파괴 수는 소비하되, 첫 입력에 이전 파괴량이 합산되지 않게 한다.
+            if (_board.Objective.IsResolvingOpening)
+            {
+                destroyedThisTick = 0;
+            }
             int playerMatches = _board.Objective.TotalPlayerMatches;
             int matchesThisTick = playerMatches - _lastPlayerMatches;
             _lastPlayerMatches = playerMatches;

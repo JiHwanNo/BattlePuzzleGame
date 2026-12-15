@@ -322,14 +322,24 @@ public class PuzzleGameController : MonoBehaviour
         plate.SetActive(false);
         Destroy(countdown.gameObject);
         Destroy(plate);
-        // 카운트 중 누르고 있던 손은 한 번 떼고 새로 누른 순간부터 입력으로 기록한다.
-        boardView.InputEnabled = !IsPointerHeld();
         if (_mode == GameMode.Stage)
         {
             _resultText.gameObject.SetActive(true);
         }
         UpdatePlayHint();
         _isInitialized = true;
+
+        // 뷰가 이번 틱의 연출을 수집한 뒤에 확인한다. 카운트다운이나 연쇄 중 누른 손은 떼고 다시 눌러야 한다.
+        while (_board.State != BoardState.Finish)
+        {
+            yield return null;
+            if (_board.State == BoardState.Waiting && !boardView.IsAnimating && !IsPointerHeld() &&
+                (Main.Instance == null || !Main.Instance.IsAppInactive))
+            {
+                boardView.InputEnabled = true;
+                yield break;
+            }
+        }
     }
 
     /// <summary><paramref name="paused"/>가 바뀐 경계 프레임의 실제 경과 시간을 카운트에서 제외한다.</summary>
@@ -389,10 +399,6 @@ public class PuzzleGameController : MonoBehaviour
         }
         // 1. 마우스/터치를 누르고 있는 중인가?
         bool allowPointer = boardView.InputEnabled;
-        if (!allowPointer && !IsPointerHeld())
-        {
-            boardView.InputEnabled = true;
-        }
         if (allowPointer && _board.State != BoardState.Finish && IsPointerHeld())
         {
             // 뷰가 애니메이션 연출 중일 때는 어떠한 입력도 받지 않도록 차단합니다!

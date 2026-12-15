@@ -16,6 +16,9 @@ namespace Puzzle.Core
         /// <summary> 기믹 연쇄를 포함하여 실제로 파괴된 블럭의 누적 개수입니다. </summary>
         public int TotalDestroyedBlocks { get; private set; }
 
+        /// <summary>첫 조작 전에 보드를 정리하는 동안 수집과 파괴 수만 기록하고 득점과 피벗 충전은 보류한다.</summary>
+        internal bool IsResolvingOpening { get; set; }
+
         /// <summary> 유저 조작으로 매칭을 성공한 누적 횟수이며 자동 연쇄는 포함하지 않습니다. </summary>
         public int TotalPlayerMatches { get; private set; }
 
@@ -222,6 +225,10 @@ namespace Puzzle.Core
                 throw new ArgumentOutOfRangeException(nameof(score), "파괴 점수는 음수일 수 없습니다.");
             }
             TotalDestroyedBlocks = (int)Math.Min(int.MaxValue, (long)TotalDestroyedBlocks + 1);
+            if (IsResolvingOpening)
+            {
+                score = 0;
+            }
             if (_useLegacyNumericRules)
             {
                 AddLegacyScore(score);
