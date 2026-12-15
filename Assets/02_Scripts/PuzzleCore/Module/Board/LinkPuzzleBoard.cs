@@ -268,7 +268,8 @@ namespace Puzzle.Core
 
             if (Objective != null && Objective.ShouldFinish())
             {
-                if (gameSpec.ScoresFinalBattleTick && State == BoardState.Matching)
+                bool finalStageTick = gameSpec.mode == GameMode.Stage && Objective.IsTimeOver() && !gameSpec.UseLegacyFinalTickScoring;
+                if (State == BoardState.Matching && (gameSpec.ScoresFinalBattleTick || finalStageTick))
                 {
                     ProcessMatching();
                 }
@@ -651,20 +652,8 @@ namespace Puzzle.Core
         /// <summary> 기록한 입력 종료 목록의 복사본을 반환합니다. </summary>
         public List<InputEndRecord> GetRecordedInputEnds() => new List<InputEndRecord>(_recordedInputEnds);
 
-        /// <summary> 연출 액션을 프레임과 순서로 정렬하고 목록의 소유권을 호출자에게 넘깁니다. </summary>
-        public List<BoardViewAction> FetchActions()
-        {
-            // LINQ 대신 List.Sort로 GC 할당 방지
-            _views.Sort((a, b) =>
-            {
-                int cmp = a.frame.CompareTo(b.frame);
-                return cmp != 0 ? cmp : a.orderIndex.CompareTo(b.orderIndex);
-            });
-            // 리스트 복사 대신 참조 스왑으로 GC 할당 방지
-            List<BoardViewAction> res = _views;
-            _views = new List<BoardViewAction>();
-            return res;
-        }
+        /// <summary>등록된 연출을 틱과 실행 순서로 정렬해 반환한다.</summary>
+        public IReadOnlyList<BoardViewAction> FetchActions() => BoardViewAction.FetchSorted(ref _views);
 
         /// <summary> 연출 액션에 현재 프레임과 처리 순서를 부여해 등록합니다. </summary>
         /// <param name="view">등록할 연출 액션</param>

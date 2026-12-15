@@ -672,8 +672,8 @@ public class PuzzleBoardView : MonoBehaviour
             }
         }
 
-        List<BoardViewAction> actions = _board.FetchActions();
-        if (actions != null && actions.Count > 0)
+        IReadOnlyList<BoardViewAction> actions = _board.FetchActions();
+        if (actions.Count > 0)
         {
             // LINQ 대신 수동 그룹화로 GC 할당 방지
             GroupActionsByFrameAndOrder(actions);
@@ -1178,7 +1178,7 @@ public class PuzzleBoardView : MonoBehaviour
     /// LINQ GroupBy/OrderBy 대신 수동 정렬/그룹화로 GC 할당을 방지합니다.
     /// </summary>
     /// <param name="actions">그룹화할 뷰 액션 리스트 (정렬 완료 상태)</param>
-    private void GroupActionsByFrameAndOrder(List<BoardViewAction> actions)
+    private void GroupActionsByFrameAndOrder(IReadOnlyList<BoardViewAction> actions)
     {
         // FetchActions()에서 이미 frame → orderIndex 순으로 정렬되어 반환됨
         List<BoardViewAction> currentGroup = GetActionGroupList();

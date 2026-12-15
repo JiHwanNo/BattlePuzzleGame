@@ -11,21 +11,31 @@ internal sealed class LobbyMeadowImage : RawImage
     private const float BottomV = 1f - 876f / 1422f;
     private const float TopV = 1f - 366f / 1422f;
     private const int VerticesPerColumn = 4;
-    private Texture _meadow;
+    private bool _placing;
     private RectTransform _viewport;
 
     /// <summary>일반 전투의 <paramref name="meadow"/> 원화를 같은 부모의 <paramref name="viewport"/> 경계에 맞춘다.</summary>
     internal void Bind(Texture meadow, RectTransform viewport)
     {
-        _meadow = meadow;
+        texture = meadow;
         _viewport = viewport;
         SetVerticesDirty();
     }
 
-    /// <summary><paramref name="mesh"/>에 일반 전투 지형을 그리거나 배치 모드의 숲을 기본 이미지로 표시한다.</summary>
+    /// <summary><paramref name="placing"/>이 바뀔 때만 전장 맞춤과 전체 화면 표시를 전환한다.</summary>
+    internal void SetPlacementMode(bool placing)
+    {
+        if (_placing != placing)
+        {
+            _placing = placing;
+            SetVerticesDirty();
+        }
+    }
+
+    /// <summary>일반 전투는 흙길을 전장에 맞추고 배치 모드는 원화 비율을 유지해 <paramref name="mesh"/>에 그린다.</summary>
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
-        if (_meadow == null || texture != _meadow || _viewport == null)
+        if (_placing || texture == null || _viewport == null)
         {
             base.OnPopulateMesh(mesh);
             return;

@@ -36,14 +36,14 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 로비 하단 탭과 플레이·배치 버튼의 개편 기준으로 [라군 젤리 A안](art/LobbyUI-LagoonJelly.png)을 선택했다. 아이콘은 퍼즐 블럭처럼 모서리를 둥글게 잡고 왼쪽 위에 밝은 반사광을 둔다. 짙은 청록 탭 바 위에서 선택한 탭은 밝은 민트색으로 강조하고, 플레이 버튼에는 레몬색을 쓴다. 상단 재화 바는 젤리 캡슐 D안으로 확정했다. 짙은 청록 바탕에 크림색 숫자를 놓고, 하트·골드·잼 테두리를 각각 메달과 같은 분홍·금색·하늘색으로 표시한다. 바로 아래 왼쪽에 닉네임 첫 글자와 이름을 담은 프로필을 배치한다. [재화 바 아틀라스](../Assets/04_Resources/Images/LobbyResourceBar.png)
 
-숲 전경과 지면, 배치 아이콘은 ImageGen으로 제작했다. 숲은 세로형 카툰 공터와 청록색 수관을, 지면은 위에서 본 잔디·황갈색 흙을, 아이콘은 하늘색 젤리 버튼 위의 크림색 방패와 청록 더하기 표식을 기준으로 삼았다. [숲 배경](../Assets/04_Resources/Images/LobbyForest.png) · [지면 아틀라스](../Assets/04_Resources/Images/LobbyTerrain.png) · [배치 아이콘](../Assets/04_Resources/Images/LobbyPlaceIcon.png)
+배치 화면은 일반 전투와 같은 버들 울타리 원화를 화면 비율에 맞춰 가운데부터 잘라 표시한다. 격자에는 잔디와 황갈색 흙을 쓰고 배치 버튼에는 크림색 방패와 청록 더하기 표식을 쓴다. [지면 아틀라스](../Assets/04_Resources/Images/LobbyTerrain.png) · [배치 아이콘](../Assets/04_Resources/Images/LobbyPlaceIcon.png)
 
 로비 일반 전투에는 [버들 울타리 배경](../Assets/04_Resources/Images/LobbyWillowMeadow.png)을 쓴다. 왼쪽 세 열은 발자국이 찍힌 황토색 스폰 구역이고 4열부터 잔디다. 엮은 버들 울타리와 수풀은 전장 위아래 바깥에만 두어 몬스터가 드나드는 좌우를 열어 둔다. [습격대와 투사체 아틀라스](../Assets/04_Resources/Images/LobbyRaiders.png)는 위쪽에 정찰·병사·호위 세 캐릭터를, 아래쪽에 화살·마법탄·착탄 빛을 둔다. 유닛은 발밑의 행을 기준으로 겹치고 미리보기보다 크게 표시한다.
 
 새 전장 배경 시안은 세로 **800 × 1422**에서 비교한다. [하단 탭](../Assets/04_Resources/Images/LobbyNavigation.png)과 [배치 방패](../Assets/04_Resources/Images/LobbyPlaceIcon.png)의 둥근 덩어리와 왼쪽 위 광원을 수관·돌에 반영한다. 지면은 명암 차를 줄여 [토끼 사수와 새싹거북](art/lobby-units/Puzzle-unit-scale.png)이 전장 크기에서도 읽히게 한다. 전장 10행이 모두 보이도록 울타리 위치를 확인하고, 화면 비율이 바뀌어도 흙길 끝을 3열과 4열 사이에 맞춘다.
 
 <details>
-<summary>로비 숲·지면·배치 아이콘 제작 프롬프트</summary>
+<summary>초기 로비 숲·지면·배치 아이콘 제작 프롬프트</summary>
 
 - **숲 배경** — Portrait 9:16 game background illustration, lush blue-green forest clearing for a mobile casual cartoon animal tower defense. Hand-painted 2D storybook game art, rounded oak and fern silhouettes framing the sides, deep teal shaded foreground leaves, layered mint and azure distant trees, shafts of soft morning light in an airy clearing. Near the lower middle a small sunlit grassy clearing for a hero character to stand. Calm low-detail center where gameplay UI will overlay. Edge framing and foliage richness, no busy detail in center. Edge to edge, no text, no lettering, no characters, no board or grid, no icons, no border, no watermark.
 - **잔디·흙** — A horizontal 2:1 atlas of exactly TWO equal square top-down ground material textures for a hand-painted casual animal game. The left half is only softly textured grassy turf in fresh medium sage / meadow green with a few very small blade clusters and variation; the right half is only rich light chestnut / warm ochre exposed garden soil with small faint grains and a few tiny speckles. Flat overhead view, subtle painterly shapes, deliberately understated, equal lighting, no shadows from large objects. Each texture fills its exact half edge to edge. Crisp straight vertical split exactly halfway. No frames, no grid, no rims, no characters, no writing or logos, no horizon, no isometric sides.

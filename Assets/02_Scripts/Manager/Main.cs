@@ -354,11 +354,20 @@ public class Main : MonoBehaviour
         }
         PoolManager.ClearIfCreated();
         AssetManager.Instance.ReleaseAll();
+        if (pre == SceneEnum.LobbyScene)
+        {
+            // 도감에서 열어 본 캐릭터 원화를 배틀 내내 잡아 두지 않는다.
+            yield return AssetManager.Instance.UnloadUnusedResources();
+        }
         loading.SetProgress(1f / totalSteps);
 
         if (prepareLobby)
         {
             yield return EnsureLobbyData(loading.Caption, completed => loading.SetProgress((1f + completed) / totalSteps));
+        }
+        if (next == SceneEnum.LobbyScene)
+        {
+            yield return EnsureLobbyArt(loading.Caption);
         }
 
         // 목적 씬의 로드 진행량을 표시하고, 활성화 후에도 화면 준비를 기다린다.
@@ -469,6 +478,22 @@ public class Main : MonoBehaviour
                 onProgress(3);
             }
             status.text = "게임 데이터 준비 완료";
+        }
+    }
+
+    /// <summary>로비 전장과 메뉴 원화를 미리 읽고 <paramref name="status"/>에 진행 상태와 재시도를 표시한다.</summary>
+    internal IEnumerator EnsureLobbyArt(TMP_Text status)
+    {
+        while (true)
+        {
+            status.text = "로비 화면을 준비하는 중…";
+            AssetManager.PreloadBatch art = LobbyMain.PreloadArt();
+            yield return art;
+            if (!art.Failed)
+            {
+                yield break;
+            }
+            yield return WaitForLobbyRetry(status, "로비 원화를 불러오지 못했습니다.");
         }
     }
 

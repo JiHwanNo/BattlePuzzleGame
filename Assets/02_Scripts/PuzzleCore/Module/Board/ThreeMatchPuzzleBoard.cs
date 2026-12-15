@@ -12,6 +12,9 @@ namespace Puzzle.Core
         /// <summary> 보드의 현재 논리적 상태 </summary>
         public BoardState State { get; private set; } = BoardState.Waiting;
 
+        /// <summary>스테이지 자동 연쇄를 멈출 수 있는 배치를 찾지 못해 종료했는지 나타낸다.</summary>
+        public bool HasUnresolvableCascade { get; private set; }
+
         /// <summary> 게임 내 공용 난수 생성기 </summary>
         public PuzzleRandom Random { get; private set; }
 
@@ -67,6 +70,9 @@ namespace Puzzle.Core
         private bool _pendingPlayerMatch;
         /// <summary>현재 매칭·낙하가 유저의 성공한 교환에서 이어졌는지 기록합니다.</summary>
         private bool _resolvingPlayerSwap;
+        // 같은 블럭만 반복해서 공급하는 스테이지에서 입력 없이 연쇄가 계속되는 것을 막는다.
+        private const int MaxStageAutomaticMatches = 32;
+        private int _automaticMatches;
 
         /// <summary> 현재 보드에 적용된 게임 사양서 </summary>
         internal GameSpec gameSpec;
@@ -115,6 +121,8 @@ namespace Puzzle.Core
             _inputSequence = 0;
             _pendingPlayerMatch = false;
             _resolvingPlayerSwap = false;
+            _automaticMatches = 0;
+            HasUnresolvableCascade = false;
             _currentOrderIndex = 0;
             gameSpec = spec;
             Random = new PuzzleRandom(spec.randomSeed);
@@ -353,7 +361,8 @@ namespace Puzzle.Core
 
             if (Objective != null && Objective.ShouldFinish())
             {
-                if (gameSpec.ScoresFinalBattleTick && State == BoardState.Matching)
+                bool finalStageTick = gameSpec.mode == GameMode.Stage && Objective.IsTimeOver() && !gameSpec.UseLegacyFinalTickScoring;
+                if (State == BoardState.Matching && (gameSpec.ScoresFinalBattleTick || finalStageTick))
                 {
                     ProcessMatching();
                 }
@@ -367,14 +376,19 @@ namespace Puzzle.Core
                     break;
 
                 case BoardState.Matching:
-                    if (ProcessMatching())
+                    // 배틀은 기록된 시드와 기존 득점 순서를 유지한다.
+                    bool breakCascade = gameSpec.mode == GameMode.Stage && _automaticMatches >= MaxStageAutomaticMatches &&
+                        FindMatches().Count > 0;
+                    if (!breakCascade && ProcessMatching())
                     {
                         State = BoardState.Falling;
                     }
                     else
                     {
+                        _automaticMatches = 0;
+                        _resolvingPlayerSwap = false;
                         State = BoardState.Waiting;
-                        _currentOrderIndex = 0; 
+                        _currentOrderIndex = 0;
 
                         foreach (PuzzleCell cell in Cells.Values)
                         {
@@ -384,7 +398,14 @@ namespace Puzzle.Core
                             }
                         }
 
-                        CheckAndShuffleIfNoMoves();
+                        bool playable = CheckAndShuffleIfNoMoves(breakCascade);
+                        if (breakCascade && !playable)
+                        {
+                            // 재배치에 실패한 무제한 스테이지도 결과 화면으로 복귀할 수 있어야 한다.
+                            HasUnresolvableCascade = true;
+                            State = BoardState.Finish;
+                            Log("[ThreeMatchBoard] 반복 연쇄를 중단할 수 있는 배치를 찾지 못했습니다.");
+                        }
                     }
                     break;
 
@@ -460,6 +481,10 @@ namespace Puzzle.Core
             if (_resolvingPlayerSwap && !isPlayerMatch)
             {
                 Objective.OnCascadeMatch();
+            }
+            if (gameSpec.mode == GameMode.Stage && !isPlayerMatch)
+            {
+                _automaticMatches++;
             }
 
             if (Objective != null && (isPlayerMatch || gameSpec.UseLegacyAutomaticCombos))
@@ -717,21 +742,8 @@ namespace Puzzle.Core
         /// <summary> 기록한 입력 종료 목록의 복사본을 반환합니다. </summary>
         public List<InputEndRecord> GetRecordedInputEnds() => new List<InputEndRecord>(_recordedInputEnds);
 
-        /// <summary> 연출 액션을 프레임과 순서로 정렬하고 목록의 소유권을 호출자에게 넘깁니다. </summary>
-        public List<BoardViewAction> FetchActions()
-        {
-            // 프레임 우선, 프레임이 같다면 orderIndex가 작은 순서대로 정렬하여 반환
-            // LINQ 대신 List.Sort로 GC 할당 방지
-            _views.Sort((a, b) =>
-            {
-                int cmp = a.frame.CompareTo(b.frame);
-                return cmp != 0 ? cmp : a.orderIndex.CompareTo(b.orderIndex);
-            });
-            // 리스트 복사 대신 참조 스왑으로 GC 할당 방지
-            List<BoardViewAction> res = _views;
-            _views = new List<BoardViewAction>();
-            return res;
-        }
+        /// <summary>등록된 연출을 틱과 실행 순서로 정렬해 반환한다.</summary>
+        public IReadOnlyList<BoardViewAction> FetchActions() => BoardViewAction.FetchSorted(ref _views);
 
         /// <summary><paramref name="view"/>에 현재 틱과 연출 순서를 기록합니다.
         /// <paramref name="customOrder"/>를 생략한 연속 파괴는 같은 틱의 직전 파괴와 함께 재생합니다.</summary>
@@ -873,12 +885,13 @@ namespace Puzzle.Core
             return false;
         }
 
-        /// <summary> 가능한 조작이 없으면 재배치를 시도하고 실패 시 기존 배치를 복원합니다. </summary>
-        private void CheckAndShuffleIfNoMoves()
+        /// <summary>가능한 조작이 없거나 <paramref name="breakCascade"/>로 연쇄를 끊어야 하면 재배치하고, 실패 시 원래 배치를 복원한다.</summary>
+        private bool CheckAndShuffleIfNoMoves(bool breakCascade)
         {
-            if (HasPossibleMoves())
+            // 자동 매칭이 남아 있으면 어떤 교환도 유효한 것처럼 보이므로 먼저 섞는다.
+            if (!breakCascade && HasPossibleMoves())
             {
-                return;
+                return true;
             }
 
             List<Block> blocks = new List<Block>();
@@ -899,7 +912,7 @@ namespace Puzzle.Core
 
             if (blocks.Count == 0)
             {
-                return;
+                return false;
             }
 
             // 실패 시 원래 블럭 참조와 배치를 그대로 복원하여 뷰와 일치시킵니다.
@@ -936,27 +949,25 @@ namespace Puzzle.Core
                 {
                     GetCell(positions[i]).Block = originalBlocks[i];
                 }
-                return;
+                return false;
             }
 
-            if (success)
+            uint shuffleOrder = _currentOrderIndex++;
+            foreach (GridPos pos in positions)
             {
-                uint shuffleOrder = _currentOrderIndex++;
-                foreach (GridPos pos in positions)
+                PuzzleCell cell = GetCell(pos);
+                if (cell != null && cell.Block != null)
                 {
-                    PuzzleCell cell = GetCell(pos);
-                    if (cell != null && cell.Block != null)
+                    AddView(new BoardViewAction
                     {
-                        AddView(new BoardViewAction
-                        {
-                            type = ViewType.Create,
-                            frame = (uint)_frameCount,
-                            position = pos,
-                            blockData = cell.Block
-                        }, shuffleOrder);
-                    }
+                        type = ViewType.Create,
+                        frame = (uint)_frameCount,
+                        position = pos,
+                        blockData = cell.Block
+                    }, shuffleOrder);
                 }
             }
+            return true;
         }
     }
 }

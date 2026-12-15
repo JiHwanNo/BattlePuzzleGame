@@ -19,6 +19,24 @@ namespace Puzzle.Core
         public GridPos targetPosition;
         /// <summary> 생성하거나 파괴한 블럭으로, 파괴 시점의 폭탄 기믹도 포함합니다. </summary>
         public Block blockData;
+
+        /// <summary><paramref name="pending"/>이 비면 빈 배열을 공유하고, 연출이 있으면 틱과 순서로 정렬한 목록의 소유권을 넘긴다.</summary>
+        internal static IReadOnlyList<BoardViewAction> FetchSorted(ref List<BoardViewAction> pending)
+        {
+            if (pending.Count == 0)
+            {
+                return System.Array.Empty<BoardViewAction>();
+            }
+            pending.Sort((a, b) =>
+            {
+                int frameOrder = a.frame.CompareTo(b.frame);
+                return frameOrder != 0 ? frameOrder : a.orderIndex.CompareTo(b.orderIndex);
+            });
+            // 뷰가 이전 연출을 재생하는 동안 보드는 새 목록에만 액션을 추가한다.
+            List<BoardViewAction> actions = pending;
+            pending = new List<BoardViewAction>();
+            return actions;
+        }
     }
 
     /// <summary>
@@ -68,8 +86,8 @@ namespace Puzzle.Core
         /// <param name="customOrder">직접 지정할 연출 순서이며 생략하면 내부 순서를 사용</param>
         public void AddView(BoardViewAction view, uint? customOrder = null);
 
-        /// <summary> 발생한 View 액션 리스트를 가져오고 보드 내역을 비웁니다. (소비형) </summary>
-        List<BoardViewAction> FetchActions();
+        /// <summary>발생한 연출을 소비해 읽기 전용 목록으로 반환한다. 연출이 없으면 빈 배열을 공유한다.</summary>
+        IReadOnlyList<BoardViewAction> FetchActions();
 
         /// <summary> 지금까지 기록된 유저의 모든 조작 내역을 반환합니다. (리플레이용) </summary>
         List<InputRecord> GetRecordedInputs();

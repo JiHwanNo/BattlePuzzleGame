@@ -45,7 +45,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     internal bool IsPlacing => _placing;
     private Rect _placementBounds;
     private LobbyCardPortrait _previewActor;
-    private RawImage _forest;
+    private LobbyMeadowImage _background;
     private Texture2D _terrain;
     public override Texture mainTexture => _terrain != null ? _terrain : base.mainTexture;
     private LobbyCard _selectedCard;
@@ -180,14 +180,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         view._canvasRect = (RectTransform)status.canvas.rootCanvas.transform;
         view._backdrop = Element("LobbyBackground", field.transform, 0, 0, 1, 1);
         view._backdrop.SetAsFirstSibling();
-        LobbyMeadowImage background = view._backdrop.gameObject.AddComponent<LobbyMeadowImage>();
-        view._forest = background;
-        view._placementForest = AssetManager.Instance.LoadAsset<Texture2D>("LobbyForest");
-        view._meadow = AssetManager.Instance.LoadAsset<Texture2D>("LobbyWillowMeadow");
-        background.Bind(view._meadow, viewport);
+        view._background = view._backdrop.gameObject.AddComponent<LobbyMeadowImage>();
+        view._background.Bind(AssetManager.Instance.LoadAsset<Texture2D>("LobbyWillowMeadow"), viewport);
+        view._background.raycastTarget = false;
         view._raiders = AssetManager.Instance.LoadAsset<Texture2D>("LobbyRaiders");
-        view._forest.texture = view._meadow;
-        view._forest.raycastTarget = false;
         Image rim = Panel("FieldFrame", field.transform, 0, 160, FieldWidth + 10, FieldHeight + 10, DeepTeal);
         view._rim = rim;
         rim.transform.SetSiblingIndex(viewport.GetSiblingIndex());
@@ -348,12 +344,13 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _canvasSize = size;
         float scale = Mathf.Min(1f, Mathf.Min(size.x / 780f, size.y / 1400f));
         _backdrop.sizeDelta = size / scale;
-        if (_placementForest != null)
+        Texture meadow = _background.texture;
+        if (meadow != null)
         {
-            float ratio = size.x * _placementForest.height / (size.y * _placementForest.width);
+            float ratio = size.x * meadow.height / (size.y * meadow.width);
             float u = Mathf.Min(1f, ratio);
             float v = Mathf.Min(1f, 1f / ratio);
-            _forest.uvRect = new Rect((1f - u) / 2f, (1f - v) / 2f, u, v);
+            _background.uvRect = new Rect((1f - u) / 2f, (1f - v) / 2f, u, v);
         }
         _mainTab.localScale = new Vector3(scale, scale, 1f);
         float worldScale = 2f * _world.worldCamera.orthographicSize / size.y * scale;

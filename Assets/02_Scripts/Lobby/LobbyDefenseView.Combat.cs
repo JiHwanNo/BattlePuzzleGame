@@ -17,8 +17,6 @@ internal sealed partial class LobbyDefenseView
     private Image _rim;
     private RectMask2D _fieldMask;
     private ScrollRect _fieldScroll;
-    private Texture2D _placementForest;
-    private Texture2D _meadow;
     private Texture2D _raiders;
     private int _shotCount;
 
@@ -93,7 +91,7 @@ internal sealed partial class LobbyDefenseView
         _rim.rectTransform.localScale = viewport.localScale;
         _rim.rectTransform.anchoredPosition = center;
         _rim.enabled = _placing;
-        _forest.texture = _placing ? _placementForest : _meadow;
+        _background.SetPlacementMode(_placing);
         _stageHeader.localScale = Vector3.one * headerScale;
         _stageHeader.anchoredPosition = headerCenter;
     }

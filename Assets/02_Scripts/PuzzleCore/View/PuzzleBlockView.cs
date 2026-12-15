@@ -21,6 +21,7 @@ public class PuzzleBlockView : MonoBehaviour
 
     /// <summary> 이 뷰와 연결된 블럭 모델 데이터 </summary>
     private Block _blockData;
+    private BlockState? _displayedState;
 
     /// <summary> 이 블럭이 위치한 보드상의 그리드 좌표 </summary>
     private GridPos _gridPos;
@@ -52,6 +53,7 @@ public class PuzzleBlockView : MonoBehaviour
     public void Initialize(Block blockData, GridPos pos, PuzzleBoardView boardView)
     {
         _blockData = blockData;
+        _displayedState = null;
         _gridPos = pos;
         _boardView = boardView;
 
@@ -136,12 +138,13 @@ public class PuzzleBlockView : MonoBehaviour
     /// </summary>
     public void UpdateStateVisual()
     {
-        if (_blockData == null || _spriteRenderer == null)
+        if (_blockData == null || _displayedState == _blockData.State || _spriteRenderer == null)
         {
             return;
         }
 
-        switch (_blockData.State)
+        _displayedState = _blockData.State;
+        switch (_displayedState.Value)
         {
             case BlockState.Selected:
                 // 선택 시 노란색 강조

@@ -8,11 +8,11 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| SharedScene 로드·빌드 환경 확인·씬 전환·앱 비활성 시간 기록·종료 정리 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `SceneEnum`, `AutoCreate`, `ReadBuildEnvironment`, `MoveScene`, `CoMoveScene`, `EnsureLobbyData`, `IsMovingScene`, `AwayClock.SetInactive`, `OnApplicationPause`, `OnApplicationFocus`, `OnApplicationQuit` |
+| SharedScene 로드·빌드 환경 확인·씬 전환·앱 비활성 시간 기록·종료 정리 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `SceneEnum`, `AutoCreate`, `ReadBuildEnvironment`, `MoveScene`, `CoMoveScene`, `EnsureLobbyData`, `EnsureLobbyArt`, `IsMovingScene`, `AwayClock.SetInactive`, `OnApplicationPause`, `OnApplicationFocus`, `OnApplicationQuit` |
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
-| 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
-| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll` |
+| 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
+| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
 | 오브젝트 풀 대여·반환·씬 전환 시 정리 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | `Get`, `Release`, `ClearIfCreated`, `Clear` |
 | 메인 카메라 접근·중복 처리 | [CameraController.cs](../Assets/02_Scripts/CameraController.cs) | `MainCamera` |
 | 사운드 매니저 틀 (스텁) | [SoundManager.cs](../Assets/02_Scripts/Manager/SoundManager.cs) | `Awake` |
@@ -57,14 +57,14 @@ Main.MoveScene(preScene, nextScene)
   → LoadingScene Additive 로드 후 로딩 화면 첫 프레임 표시
     → DomainManager.CloseAll()로 이전 화면의 팝업과 탭 닫기
       → preScene 언로드 후 기존 풀 정리 및 비영구 에셋 해제
-        → 첫 로비라면 카탈로그·소비 비용표·카드 정보를 확인한 뒤 nextScene 비동기 로드
+        → 로비 진입 시 원화 준비 후 nextScene 비동기 로드 (첫 진입은 카탈로그와 XML부터 확인)
           → 90% 대기
             → nextScene 활성화
               → 목적 화면의 준비 또는 오류 안내 확인 후 로딩 원화 반환 및 LoadingScene 언로드
 ```
 
 - `_isMovingScene` 플래그로 중복 호출 방지.
-- `CoMoveScene` 코루틴 기반.
+- `LobbyMain.PreloadArt`와 `PuzzleGameController.Start`는 `AssetManager.PreloadBatch`로 필요한 화면 원화를 동시에 요청한다. 로비 원화 로드에 실패하면 로딩 화면에서 재시도하고, 대전 원화 로드에 실패하면 라이프 차감 전에 재도전과 복귀를 안내한다.
 
 ## 매니저 시스템
 
@@ -102,7 +102,7 @@ Main.MoveScene(preScene, nextScene)
 | `LoadGameObjectFromResources(path, parent?)` | 동기 프리팹 인스턴스 생성 |
 | `LoadGameObjectFromResourcesAsync(AssetArguments<GameObject>, parent?)` | 비동기 프리팹 인스턴스 생성 |
 | `MarkPersistent(address)` | 씬 전환 시에도 캐시 유지할 에셋 등록 |
-| `ReleaseAll()` | 비영구 Addressables 핸들 해제와 이전 씬의 비동기 프리팹 요청 취소 |
+| `ReleaseAll()` | 비영구 Addressables 핸들 해제, Resources 캐시 비우기와 이전 씬의 비동기 프리팹 요청 취소 |
 
 - 공유 요청: `_requests` (주소 → 로딩 핸들·완료 결과·대기 콜백). 동기/비동기 호출이 같은 주소의 핸들을 공유하며 타입 불일치는 오류로 반환한다.
 - 시작 XML 동시 요청은 같은 원문을 받고, 프리팹의 비동기 요청은 원본 로드를 공유한다. 씬이 바뀌거나 요청 화면이 닫히면 늦은 팝업 생성을 취소한다.
@@ -132,7 +132,7 @@ Main.MoveScene(preScene, nextScene)
 
 - 인스턴스 → 프리팹 역참조 딕셔너리로 반환 시 올바른 풀에 배치.
 - 이미 풀에서 대기 중인 인스턴스의 중복 반환은 무시한다. 대여할 때는 큐에서 파괴된 항목을 건너뛰고 남은 인스턴스를 먼저 재사용한다.
-- 이전 씬의 대여 객체가 언로드된 후 `ClearIfCreated()`가 대기 객체를 파괴 예약하고 역참조를 비운다. 이어서 `AssetManager.ReleaseAll()`이 비영구 에셋을 해제한다.
+- 이전 씬의 대여 객체가 언로드된 후 `ClearIfCreated()`가 대기 객체를 파괴 예약하고 역참조를 비운다. 이어서 `AssetManager.ReleaseAll()`이 비영구 핸들과 Resources 캐시 참조를 놓는다. 로비를 떠날 때는 다음 프레임에 `UnloadUnusedResources()`로 더 이상 사용하지 않는 도감 프리팹과 원화를 회수한다.
 
 ## CameraController 상세
 

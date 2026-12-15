@@ -16,6 +16,17 @@ public class LobbyMain : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetReplayMigration() => _checkedLegacyReplays = false;
 
+    /// <summary>로비 전장과 탭을 구성할 때 사용하는 공통 원화를 한 번에 요청한다.</summary>
+    internal static AssetManager.PreloadBatch PreloadArt()
+    {
+        AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
+        art.Add<Texture2D>("LobbyTerrain", "LobbyArcher8Way", "LobbyCardIcons", "LobbyWillowMeadow",
+            "LobbyRaiders", "LobbyPlaceIcon", "LobbyNavigation", "LobbyInventoryCard", "LobbyResourceBar",
+            "LobbyCardDetailIcons");
+        art.Add<Sprite>("LobbyCardBack");
+        return art;
+    }
+
     /// <summary>로비 탭이 열리면 방치형 전장을 표시하고 방어전을 시작하거나 이어간다.</summary>
     private System.Collections.IEnumerator Start()
     {
@@ -29,6 +40,10 @@ public class LobbyMain : MonoBehaviour
         Vector2 lobbyPosition = _statusText.rectTransform.anchoredPosition;
         _statusText.rectTransform.anchoredPosition = Vector2.zero;
         yield return Main.Instance.EnsureLobbyData(_statusText);
+        if (!Main.Instance.IsMovingScene)
+        {
+            yield return Main.Instance.EnsureLobbyArt(_statusText);
+        }
         if (!_checkedLegacyReplays)
         {
             _statusText.text = "이전 대전 기록을 정리하는 중…";

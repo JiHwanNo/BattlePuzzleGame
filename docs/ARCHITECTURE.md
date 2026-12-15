@@ -57,8 +57,8 @@
 - `PuzzleBoardView`는 `IPuzzleBoard`를 참조해 초기 보드를 그린다. 이후 보드가 생성·이동·파괴 결과를 `BoardViewAction`으로 쌓으면 뷰가 `FetchActions()`로 가져와 연출한다.
 
 ### FetchActions() 소유권 이전
-- 참조 스왑 패턴(`var res = _views; _views = new List<>(); return res;`)으로 복사 없이 반환.
-- 반환 리스트는 호출자 소유 — 코루틴 yield 중에도 변경 없음 보장.
+- 세 보드는 `BoardViewAction.FetchSorted`로 연출을 정렬해 `IReadOnlyList<BoardViewAction>`를 반환한다. 비어 있으면 빈 배열을 공유한다.
+- 액션이 있으면 기존 목록을 호출자에게 넘기고 새 목록에 기록하므로 코루틴 대기 중에도 이전 목록은 유지된다.
 
 ### 정렬 규약
 - `frame` + `orderIndex` 기준 `List.Sort()` 정렬(**불안정 정렬**).

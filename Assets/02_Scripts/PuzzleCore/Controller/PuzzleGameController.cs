@@ -96,8 +96,30 @@ public class PuzzleGameController : MonoBehaviour
     private int _lastDisplayedScore = -1;
 
     /// <summary>게임 진입 시 스테이지를 준비하고 새 시드로 플레이어 보드를 초기화한다.</summary>
-    private void Start()
+    private IEnumerator Start()
     {
+        GameSpec spec = StageInjection.Instance.GetGameSpec();
+        if (spec != null && spec.mode == GameMode.Battle)
+        {
+            // 원화 준비 단계에서 실패하더라도 재시도에 같은 상대를 전달한다.
+            _opponent = StageInjection.Instance.GetReplayData();
+            AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
+            art.Add<Sprite>("PivotGaugeFrame", "PivotGaugeFill");
+            if (_opponent != null)
+            {
+                art.Add<Shader>("BattleReplayInk");
+                if (spec.PlayerDefense != null && spec.OpponentDefense != null)
+                {
+                    art.Add<Texture2D>("LobbyBattleMeadow", "LobbyRaiders", "LobbyArcher8Way", "LobbyCardIcons", "LobbyTerrain");
+                }
+            }
+            yield return art;
+            if (art.Failed)
+            {
+                ShowStartError("대전 원화를 불러올 수 없습니다.");
+                yield break;
+            }
+        }
         try
         {
             PrepareRound();
@@ -436,6 +458,11 @@ public class PuzzleGameController : MonoBehaviour
         if (_board.State == BoardState.Finish)
         {
             _replaySaved = true;
+            if (_board is ThreeMatchPuzzleBoard threeMatch && threeMatch.HasUnresolvableCascade)
+            {
+                ShowStartError("자동 매칭이 반복되어 스테이지를 진행할 수 없습니다.");
+                return;
+            }
             LobbyDefenseView.RecordPuzzleRound(_elapsedFrames);
             string summary = _mode == GameMode.Battle ? GetBattleResult() :
                 $"{(_board.Objective.IsAllObjectivesCleared() ? "스테이지 클리어" : "시간 종료")}\n최종 점수 {_board.Objective.CurrentScore}점";

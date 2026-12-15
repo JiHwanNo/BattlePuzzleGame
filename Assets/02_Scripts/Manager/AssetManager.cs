@@ -32,6 +32,43 @@ public class AssetManager
         public Action failedCallback;
     }
 
+    /// <summary>화면 구성에 필요한 원화를 동시에 요청하고 캐시에 모두 준비될 때까지 기다린다.</summary>
+    internal sealed class PreloadBatch : CustomYieldInstruction
+    {
+        private int _pending;
+        public bool Failed { get; private set; }
+        public override bool keepWaiting => _pending > 0;
+
+        /// <summary><paramref name="addresses"/>에 있는 같은 타입의 원화를 공유 로드에 등록한다.</summary>
+        internal void Add<T>(params string[] addresses) where T : UnityEngine.Object
+        {
+            // 캐시 적중 시 콜백이 즉시 실행되므로 먼저 대기 수를 반영한다.
+            _pending += addresses.Length;
+            foreach (string address in addresses)
+            {
+                Instance.LoadAssetAsync(new AssetArguments<T>
+                {
+                    address = address,
+                    successCallback = OnLoaded,
+                    failedCallback = OnFailed
+                });
+            }
+        }
+
+        /// <summary>준비된 <paramref name="asset"/>이 유효한지 확인하고 대기 수를 줄인다.</summary>
+        private void OnLoaded(UnityEngine.Object asset)
+        {
+            if (asset == null)
+            {
+                Failed = true;
+            }
+            _pending--;
+        }
+
+        /// <summary>로드 실패 또는 씬 전환으로 취소된 요청을 처리한다.</summary>
+        private void OnFailed() => OnLoaded(null);
+    }
+
     /// <summary> 하나의 주소에 대해 동기 및 비동기 호출이 공유하는 요청입니다. </summary>
     private sealed class LoadRequest
     {
@@ -289,6 +326,8 @@ public class AssetManager
     internal void ReleaseAll()
     {
         _sceneVersion++;
+        // 취소 콜백에서 시작한 다음 씬의 요청은 유지하도록 이전 참조부터 비운다.
+        _resourcePacket.Clear();
         Dictionary<string, List<Action<GameObject>>> pendingPrefabs = _pendingPrefabs;
         _pendingPrefabs = new Dictionary<string, List<Action<GameObject>>>();
         List<LoadRequest> releases = new List<LoadRequest>();
@@ -399,6 +438,13 @@ public class AssetManager
     }
 
     #region Resources
+
+    /// <summary>전장과 풀의 객체가 파괴된 뒤 참조가 사라진 프리팹과 원화를 회수한다.</summary>
+    internal IEnumerator UnloadUnusedResources()
+    {
+        yield return null;
+        yield return Resources.UnloadUnusedAssets();
+    }
 
     /// <summary>
     /// Resources 폴더에서 에셋을 동기적으로 로드합니다. 이미 캐싱된 경우 즉시 반환합니다.
