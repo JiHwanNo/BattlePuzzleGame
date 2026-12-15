@@ -13,6 +13,7 @@
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
 | 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
 | 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
+| 모바일 설치 팩과 주소 우선순위 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` |
 | 오브젝트 풀 대여·반환·씬 전환 시 정리 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | `Get`, `Release`, `ClearIfCreated`, `Clear` |
 | 메인 카메라 접근·중복 처리 | [CameraController.cs](../Assets/02_Scripts/CameraController.cs) | `MainCamera` |
 | 사운드 매니저 틀 (스텁) | [SoundManager.cs](../Assets/02_Scripts/Manager/SoundManager.cs) | `Awake` |
@@ -105,6 +106,7 @@ Main.MoveScene(preScene, nextScene)
 | `ReleaseAll()` | 비영구 Addressables 핸들 해제, Resources 캐시 비우기와 이전 씬의 비동기 프리팹 요청 취소 |
 
 - 공유 요청: `_requests` (주소 → 로딩 핸들·완료 결과·대기 콜백). 동기/비동기 호출이 같은 주소의 핸들을 공유하며 타입 불일치는 오류로 반환한다.
+- [독립 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)은 첫 로비의 XML보다 먼저 등록한다. 불완전한 팩은 제외하고 작업 핸들은 해제한다. 정상 카탈로그는 재시도 때 다시 등록하지 않으며 같은 주소와 타입은 설치 팩을 우선한다.
 - 시작 XML 동시 요청은 같은 원문을 받고, 프리팹의 비동기 요청은 원본 로드를 공유한다. 씬이 바뀌거나 요청 화면이 닫히면 늦은 팝업 생성을 취소한다.
 - `LoadAsset<T>`: 빈 주소 전달 시 `Debug.LogError` 출력 후 `default` 반환
 - `ReleaseAll()`: 영구 주소를 제외한 완료 캐시와 진행 중인 요청을 분리·해제하고, 취소된 요청에는 실패 콜백을 전달한다. 실패한 로드는 핸들을 해제하여 재시도할 수 있다.

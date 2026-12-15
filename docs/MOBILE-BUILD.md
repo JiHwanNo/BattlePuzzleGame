@@ -1,0 +1,83 @@
+# 모바일 빌드
+
+[프로젝트 문서](README.md) · [구현 현황](IMPLEMENTATION.md) · [게임 시작 흐름](GAME-FLOW.md#스플래시)
+
+## 로컬 실행
+
+Git으로 받은 프로젝트 루트에서 실행한다. 각 실행은 `Builds/` 아래 새 폴더를 만들고 시작할 때 경로를 출력한다.
+
+C# 컴파일만 검사하려면 다음 명령을 사용한다. 검사 결과로 로컬 로그만 남는다.
+
+```sh
+python3 -B Tools/Build/mobile.py Android --compile-only
+python3 -B Tools/Build/mobile.py iOS --compile-only
+```
+
+앱 파일이 필요하면 아래 명령 중 하나를 실행한다.
+
+```sh
+python3 -B Tools/Build/mobile.py Android
+python3 -B Tools/Build/mobile.py iOS
+```
+
+| 대상 | 결과 | 사용 범위 |
+|---|---|---|
+| Android | `PuzleBattleGame.apk` | ARM64 기기에 설치하는 테스트용 APK. Unity 기본 디버그 서명을 사용한다. |
+| iOS | `PuzleBattleGame-Xcode.zip` | 압축을 풀고 `Unity-iPhone.xcodeproj`에서 팀과 서명을 설정해 기기용 앱을 만들 수 있다. |
+| iOS | `PuzleBattleGame-unsigned.zip` | Xcode가 실제 기기용 Release로 컴파일한 미서명 앱이다. iPhone에 바로 설치하거나 시뮬레이터에서 실행할 수 없다. |
+
+현재 전달 범위는 빌드 파일까지다. 스토어 서명, IPA 내보내기와 스토어 업로드는 포함하지 않는다.
+
+각 결과 폴더의 `build.json`에 플랫폼, 앱 식별자, 빌드 번호, Unity 버전과 `sourceSha256`을 기록한다. 두 플랫폼의 해시가 같으면 임포트 전 임시 프로젝트의 파일 경로와 내용이 같다. 플랫폼별 빌드 옵션이나 설치된 SDK는 해시에 포함하지 않는다.
+
+## Mac 준비
+
+- Git, Python 3.9 이상, [프로젝트 버전](../ProjectSettings/ProjectVersion.txt)과 일치하고 실행 가능한 Unity 에디터가 필요하다. 에디터 기본 경로는 `/Applications/Unity/Hub/Editor/<버전>/Unity.app/Contents/MacOS/Unity`다. 다른 경로에서는 `UNITY_EDITOR`에 실행 파일의 절대 경로를 지정한다.
+- 컴파일 검사에는 해당 플랫폼의 Unity Build Support가 필요하다. 앱을 만들 때는 Android에 SDK, NDK, OpenJDK가 필요하고 iOS에 기기용 SDK가 설치된 Xcode가 필요하다. `xcrun --sdk iphoneos --show-sdk-path`로 확인한다.
+- 처음 빌드할 때는 [의존 패키지](../Packages/manifest.json)를 받을 수 있어야 한다. 플랫폼마다 별도 임시 프로젝트를 만들므로 에디터에서 열어 둔 원본의 설정과 캐시를 변경하지 않는다.
+
+## GitHub Actions
+
+신뢰하는 브랜치 전용 Mac 러너에 위 도구를 준비하고 `self-hosted`, `macOS`, `unity-mobile` 레이블을 지정한다. 두 워크플로 모두 `Develop`, `main`에서 실행하며, 기본 브랜치에 반영하면 수동 실행 메뉴를 사용할 수 있다.
+
+| 워크플로 | 실행 시점 | 결과 |
+|---|---|---|
+| [Mobile CI](../.github/workflows/mobile-ci.yml) | `Assets/`, `Packages/`, `ProjectSettings/`, `Tools/Build/` 또는 CI 워크플로 변경을 푸시하거나 수동 실행 | Android와 iOS의 에디터·플레이어 C# 컴파일 성공 여부를 표시한다. 같은 브랜치에서 새 검사가 시작되면 이전 검사를 취소한다. |
+| [Mobile CD](../.github/workflows/mobile.yml) | **Actions → Mobile CD → Run workflow**에서 브랜치와 `Both`, `Android`, `iOS` 중 하나를 선택 | `pack`을 비우면 앱을, 그룹명을 입력하면 해당 팩만 빌드한다. 실행 요약의 **Artifacts**에서 성공한 플랫폼별 결과와 `build.json`을 14일간 받을 수 있다. |
+
+CI는 플레이어에서만 활성화되는 코드까지 검사한다. Addressables 빌드, IL2CPP 변환, 네이티브 컴파일과 패키징 오류는 CD에서 확인한다. CI 성공 후에도 CD는 수동으로 시작한다. 두 워크플로 모두 원본 로그를 업로드하지 않는다.
+
+## 독립 콘텐츠 팩
+
+기존 [Addressables 그룹](../Assets/AddressableAssetsData/AssetGroups) 하나를 앱과 별도로 빌드한다. 기존 그룹 구성과 기본 앱의 내장 콘텐츠는 유지한다. 아래 그룹은 실행 예시다.
+
+```sh
+python3 -B Tools/Build/mobile.py Android --pack BuildIn_Document
+python3 -B Tools/Build/mobile.py iOS --pack BuildIn_Resource
+```
+
+- `--pack`은 영문자·숫자로 시작하고 영문자·숫자·밑줄·하이픈으로 구성한 1~80자 그룹명을 받는다. 빈 그룹이나 번들 스키마가 없는 그룹은 실패한다.
+- 임시 프로젝트에서 선택한 그룹만 활성화한다. 그룹이 참조하는 의존 에셋은 번들에 포함될 수 있다. APK 생성과 Xcode 빌드는 생략한다.
+- `<플랫폼>-<그룹>.zip` 안에 `ContentPacks/<플랫폼>/<그룹>/catalog.bin`, `catalog.hash`, `*.bundle`이 있다. 함께 제공하는 `build.json`의 `pack`과 `catalogHash`로 팩을 구분한다.
+- 팩 로더를 포함한 앱을 종료한 상태에서 일치하는 플랫폼의 ZIP을 `Application.persistentDataPath` 기준으로 풀면 다음 시작 시 읽는다. 그룹 폴더명은 유지한다. 이전 앱에는 로더가 없으므로 최초 한 번은 새 앱이 필요하다.
+- 첫 로비 진입 전 설치된 그룹별 카탈로그를 연다. 같은 주소와 타입은 팩을 우선하고 나머지는 기존 조회 경로를 쓴다. 팩 사이에 같은 주소를 등록하지 않는다.
+- 설치 도중 앱을 실행하거나 세션 중 파일을 교체하지 않는다. 카탈로그나 해시가 비어 있거나 참조 번들이 누락된 팩은 경고 후 건너뛰고 기존 주소 조회를 유지한다. 서버 목록 수신, CDN 게시와 자동 설치는 이번 범위에 포함하지 않는다.
+
+## 앱 정보와 접속 환경
+
+- 앱 버전은 [PlayerSettings](../ProjectSettings/ProjectSettings.asset)의 `bundleVersion`을 유지한다. 빌드 번호는 로컬에서 기본 1이며 `--number 42`처럼 지정할 수 있다. CD는 두 플랫폼에 동일한 `GITHUB_RUN_NUMBER`를 사용한다. 같은 실행을 재시도하면 번호가 유지된다.
+- 모바일 식별자 기본값은 테스트용 `com.puzlebattle.game`이다. 로컬 `--app-id` 또는 GitHub 저장소 변수 `MOBILE_APP_ID`로 바꾼다. 모바일 앱 이름은 `PuzleBattleGame`이다.
+- 두 플랫폼 모두 서버 주소나 접속 환경을 빌드 옵션으로 주입하지 않는다. [Main.ReadBuildEnvironment](../Assets/02_Scripts/Manager/Main.cs)가 플랫폼·앱 버전·빌드 종류를 읽는다. [서버·CDN 주소 수신](GAME-FLOW.md#스플래시)은 별도 연동 항목이다.
+
+## 콘텐츠와 C# 매핑
+
+| 단계 | 구현 | 검증 내용 |
+|---|---|---|
+| 입력 준비 | [mobile.py](../Tools/Build/mobile.py)의 `snapshot`, `build` | Git 관리 파일과 무시되지 않은 신규 파일을 현재 작업 트리에서 읽어 임시 프로젝트를 만든다. CI에서는 체크아웃한 버전을 사용한다. |
+| C# 컴파일 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `ValidateTarget`, `Compile` | Unity 버전과 플랫폼을 확인하고 `PlayerBuildInterface.CompilePlayerScripts`로 게임 어셈블리 생성을 확인한다. [실행 도구](../Tools/Build/mobile.py)의 `report_compile_errors`가 실패 시 C# 오류 위치와 번호를 표시한다. |
+| 앱 빌드 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `Run`, `GetScenes`, `ConfigurePlayer`, `BuildContent` | 임시 프로젝트의 `Assets/Editor`에서 실행한다. [활성 씬](../ProjectSettings/EditorBuildSettings.asset)의 시작 순서와 필수 씬 5개를 검사하고 Addressables와 플레이어 빌드 실패를 전파한다. |
+| 그룹 단독 빌드 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `Pack`, `PrepareSettings`, `VerifyPack` · [mobile.py](../Tools/Build/mobile.py)의 `archive_pack` | 생성한 카탈로그를 다시 열고 그룹의 주소와 팩 내부 번들 경로를 검사해 ZIP으로 묶는다. |
+| 설치된 팩 조회 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs)의 `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` | 팩별 설치 경로를 연결해 번들 위치와 크기를 검사하고 씬을 이동해도 카탈로그를 유지한다. |
+| 산출물 | [mobile.py](../Tools/Build/mobile.py)의 `verify_apk`, `build_ios`, `verify_content` | APK 무결성·ARM64 라이브러리, Xcode 빌드 결과·앱 정보·실행 파일을 확인한다. 양쪽 모두 같은 aa 폴더에 설정·카탈로그·해시·로컬 번들이 있고 비어 있지 않아야 한다. |
+
+실패하면 출력 폴더의 `unity.log`와 iOS의 `xcode.log`에서 해당 단계의 오류를 확인한다. [도구 테스트](../Tools/Build/test_mobile.py)는 `python3 -B -m unittest discover -s Tools/Build -v`로 별도 실행할 수 있다.

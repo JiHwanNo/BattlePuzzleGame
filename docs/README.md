@@ -18,6 +18,7 @@
 |------|------|-------------|
 | [../AGENTS.md](../AGENTS.md) | Codex 공통 원칙, 작업 순서, 상세 규칙 진입점 | 항상 (기본 규칙) |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | C# 코딩 규칙, 주제별 주의사항, 이미지 시안 절차 | 개발·이미지 작업 시 |
+| [모바일 빌드](MOBILE-BUILD.md) | GitHub Actions에서 C# 컴파일 검사와 Android·iOS 앱 또는 독립 콘텐츠 팩 빌드 | 로컬 실행·러너 준비·결과 다운로드 시 |
 | [../CLAUDE.md](../CLAUDE.md) | Claude Code 호환용 기존 가이드 | Claude Code 사용 시 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | MVC, 데이터 흐름, 리플레이, 게임 흐름, 폴더 구조 | 아키텍처 이해 시 |
 | [게임 사양서](SPEC.md) | 게임 목표, 전체 플레이 흐름과 영역별 사양 목차 | 게임 규칙을 찾거나 수정할 때 |

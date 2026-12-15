@@ -1,0 +1,63 @@
+name: Mobile CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 빌드 대상
+        type: choice
+        options: [Both, Android, iOS]
+        default: Both
+        required: true
+      pack:
+        description: 독립 팩으로 빌드할 Addressables 그룹명 (비우면 앱 빌드)
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    if: github.ref == 'refs/heads/Develop' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'Android' && '["Android"]' || inputs.platform == 'iOS' && '["iOS"]' || '["Android","iOS"]') }}
+    name: ${{ matrix.platform }}
+    runs-on: [self-hosted, macOS, unity-mobile]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 빌드 도구 테스트
+        run: python3 -B -m unittest discover -s Tools/Build -v
+
+      - name: 앱 또는 독립 콘텐츠 팩 빌드 및 검사
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          APP_ID: ${{ vars.MOBILE_APP_ID || 'com.puzlebattle.game' }}
+          PACK: ${{ inputs.pack }}
+        run: |
+          mode=()
+          if [[ -n "$PACK" ]]; then
+            mode=(--pack "$PACK")
+          fi
+          python3 -B Tools/Build/mobile.py "$PLATFORM" "${mode[@]}" --app-id "$APP_ID" \
+            --number "$GITHUB_RUN_NUMBER" --output "Builds/$PLATFORM"
+
+      - name: 검증된 빌드 보관
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: PuzleBattleGame-${{ matrix.platform }}-${{ inputs.pack || 'app' }}-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            Builds/${{ matrix.platform }}/*.apk
+            Builds/${{ matrix.platform }}/*.zip
+            Builds/${{ matrix.platform }}/build.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

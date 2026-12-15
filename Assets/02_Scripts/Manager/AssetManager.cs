@@ -1,10 +1,14 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.AddressableAssets.Initialization;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceLocations;
+using UnityEngine.ResourceManagement.ResourceProviders;
 
 /// <summary> 주소별 로딩 요청과 완료 에셋을 공유하고 핸들의 소유권을 관리합니다. </summary>
 public class AssetManager
@@ -89,6 +93,8 @@ public class AssetManager
     private Dictionary<string, List<Action<GameObject>>> _pendingPrefabs = new Dictionary<string, List<Action<GameObject>>>();
     private ulong _sceneVersion;
     private readonly HashSet<string> _persistentAddresses = new HashSet<string>();
+    private readonly SortedList<string, ResourceLocatorInfo> _packs =
+        new SortedList<string, ResourceLocatorInfo>(StringComparer.Ordinal);
 
     /// <summary>설치된 카탈로그의 변경을 확인하고 새 목록까지 적용한 결과를 <paramref name="completed"/>에 전달한다.</summary>
     internal IEnumerator RefreshCatalogs(Action<bool> completed)
@@ -103,17 +109,140 @@ public class AssetManager
             completed(false);
             yield break;
         }
-        if (changed.Count == 0)
+        if (changed.Count > 0)
         {
+            AsyncOperationHandle<List<IResourceLocator>> update = Addressables.UpdateCatalogs(changed, false);
+            yield return update;
+            bool updated = update.Status == AsyncOperationStatus.Succeeded;
+            Addressables.Release(update);
+            if (!updated)
+            {
+                completed(false);
+                yield break;
+            }
+        }
+
+        if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer)
+        {
+            string platform = Application.platform == RuntimePlatform.Android ? "Android" : "iOS";
+            string root = Path.Combine(Application.persistentDataPath, "ContentPacks", platform);
+            yield return LoadInstalledPacks(root, completed);
+            yield break;
+        }
+        completed(true);
+    }
+
+    /// <summary><paramref name="folder"/>를 번들 루트로 지정하고 호출자가 해제할 카탈로그 핸들을 반환한다.</summary>
+    public static AsyncOperationHandle<IResourceLocator> OpenPackCatalog(string folder)
+    {
+        string root = folder.Replace('\\', '/').TrimEnd('/');
+        AddressablesRuntimeProperties.SetPropertyValue("Pack_" + Path.GetFileName(root), root);
+        return Addressables.LoadContentCatalogAsync(root + "/catalog.bin", false);
+    }
+
+    /// <summary><paramref name="catalog"/>의 번들이 모두 <paramref name="folder"/> 안에 있으면 개수를 반환하고 누락 시 0을 반환한다.</summary>
+    public static int CountValidPackBundles(IResourceLocator catalog, string folder)
+    {
+        int count = 0;
+        foreach (IResourceLocation location in catalog.AllLocations)
+        {
+            if (!(location.Data is AssetBundleRequestOptions options))
+            {
+                continue;
+            }
+            string path = location.InternalId;
+            if (Path.GetDirectoryName(path) != folder)
+            {
+                return 0;
+            }
+            FileInfo file = new FileInfo(path);
+            if (!file.Exists || file.Length == 0 || (options.BundleSize > 0 && file.Length != options.BundleSize))
+            {
+                return 0;
+            }
+            count++;
+        }
+        return count;
+    }
+
+    /// <summary><paramref name="folder"/>의 선택 팩이 미완성이라면 내장 콘텐츠를 가리지 않도록 제외한다.</summary>
+    private static bool HasCatalogFiles(string folder)
+    {
+        FileInfo catalog = new FileInfo(Path.Combine(folder, "catalog.bin"));
+        FileInfo hash = new FileInfo(Path.Combine(folder, "catalog.hash"));
+        return catalog.Exists && catalog.Length > 0 && hash.Exists && hash.Length > 0;
+    }
+
+    /// <summary><paramref name="root"/>의 팩을 세션당 한 번 등록하고 결과를 <paramref name="completed"/>에 전달한다.</summary>
+    private IEnumerator LoadInstalledPacks(string root, Action<bool> completed)
+    {
+        string[] folders;
+        try
+        {
+            folders = Directory.Exists(root) ? Directory.GetDirectories(root) : Array.Empty<string>();
+        }
+        catch (Exception error)
+        {
+            Debug.LogWarning($"[콘텐츠 팩] 설치 폴더 조회 실패. 내장 데이터를 사용합니다. {error.Message}");
             completed(true);
             yield break;
         }
+        foreach (string folder in folders)
+        {
+            if (_packs.ContainsKey(folder))
+            {
+                continue;
+            }
+            if (!HasCatalogFiles(folder))
+            {
+                Debug.LogWarning($"[콘텐츠 팩] 미완성 팩을 건너뜁니다. {Path.GetFileName(folder)}");
+                continue;
+            }
+            AsyncOperationHandle<IResourceLocator> handle = OpenPackCatalog(folder);
+            yield return handle;
+            ResourceLocatorInfo info = null;
+            IResourceLocator catalog = handle.Status == AsyncOperationStatus.Succeeded ? handle.Result : null;
+            try
+            {
+                if (catalog != null && CountValidPackBundles(catalog, folder) > 0)
+                {
+                    info = Addressables.GetLocatorInfo(catalog);
+                }
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning($"[콘텐츠 팩] 번들 검사 실패. {error.Message}");
+            }
+            finally
+            {
+                if (catalog != null && info == null)
+                {
+                    Addressables.RemoveResourceLocator(catalog);
+                }
+                Addressables.Release(handle);
+            }
+            if (info == null)
+            {
+                Debug.LogWarning($"[콘텐츠 팩] 유효하지 않은 팩을 건너뜁니다. {Path.GetFileName(folder)}");
+                continue;
+            }
+            _packs.Add(folder, info);
+        }
+        completed(true);
+    }
 
-        AsyncOperationHandle<List<IResourceLocator>> update = Addressables.UpdateCatalogs(changed, false);
-        yield return update;
-        bool updated = update.Status == AsyncOperationStatus.Succeeded;
-        Addressables.Release(update);
-        completed(updated);
+    /// <summary>설치한 팩에서 <paramref name="address"/>의 위치를 먼저 찾고 없으면 기존 주소 조회를 사용한다.</summary>
+    private AsyncOperationHandle<T> LoadFromCatalog<T>(string address)
+    {
+        for (int i = 0; i < _packs.Count; i++)
+        {
+            ResourceLocatorInfo pack = _packs.Values[i];
+            if (pack.Locator.Locate(address, typeof(T), out IList<IResourceLocation> locations) && locations.Count > 0)
+            {
+                return Addressables.LoadAssetAsync<T>(locations[0]);
+            }
+        }
+        return Addressables.LoadAssetAsync<T>(address);
     }
 
     /// <summary>시작 데이터 <paramref name="address"/>의 원문을 <paramref name="completed"/>에 전달하고 다음 시도가 새 카탈로그를 읽도록 핸들을 해제한다.</summary>
@@ -215,7 +344,7 @@ public class AssetManager
         LoadRequest request = new LoadRequest { Address = address, AssetType = typeof(T), KeepCached = keepCached };
         try
         {
-            request.Handle = Addressables.LoadAssetAsync<T>(address);
+            request.Handle = LoadFromCatalog<T>(address);
         }
         catch (Exception exception)
         {

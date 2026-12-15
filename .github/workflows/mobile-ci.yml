@@ -1,0 +1,37 @@
+name: Mobile CI
+
+on:
+  push:
+    branches: [Develop, main]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - 'Tools/Build/**'
+      - '.github/workflows/mobile-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/Develop' || github.ref == 'refs/heads/main'
+    name: Compile ${{ matrix.platform }}
+    runs-on: [self-hosted, macOS, unity-mobile]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [Android, iOS]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 에디터 및 플레이어 C# 컴파일
+        run: python3 -B Tools/Build/mobile.py "${{ matrix.platform }}" --compile-only

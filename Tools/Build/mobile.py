@@ -1,0 +1,266 @@
+"""모바일 C# 컴파일 검사, 앱 빌드 또는 Addressables 그룹 단독 빌드를 실행한다."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+PRODUCT = "PuzleBattleGame"
+MODULES = {"Android": "AndroidPlayer", "iOS": "iOSSupport"}
+
+
+def editor_version():
+    version_file = ROOT / "ProjectSettings/ProjectVersion.txt"
+    match = re.search(r"^m_EditorVersion: (\S+)$", version_file.read_text(), re.M)
+    if not match:
+        raise ValueError("ProjectVersion.txt에 에디터 버전이 없습니다.")
+    return match[1]
+
+
+def find_editor(platform, skip_native):
+    version = editor_version()
+    hub = Path("/Applications/Unity/Hub/Editor") / version
+    editor = Path(os.environ.get("UNITY_EDITOR", hub / "Unity.app/Contents/MacOS/Unity"))
+    if not editor.is_file():
+        raise FileNotFoundError(f"Unity {version} 실행 파일이 없습니다. {editor}")
+    contents = editor.resolve().parents[1]
+    roots = [contents.parent.parent, contents]
+    if not any((root / "PlaybackEngines" / MODULES[platform]).is_dir() for root in roots):
+        raise FileNotFoundError(f"Unity {version}에 {platform} Build Support가 필요합니다.")
+    if platform == "iOS" and not skip_native:
+        subprocess.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], check=True)
+    return editor
+
+
+def snapshot(project):
+    # 작업 트리의 변경 사항을 반영하되 사용자 설정, 캐시, 로컬 리플레이는 제외한다.
+    files = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+         "--", "Assets", "Packages", "ProjectSettings"], cwd=ROOT)
+    for name in os.fsdecode(files).split("\0"):
+        if not name:
+            continue
+        source = ROOT / name
+        if source.is_symlink() or not source.is_file():
+            continue
+        if source.name.startswith(".") or source.suffix.lower() in {
+            ".jks", ".keystore", ".pem", ".cer", ".p12", ".p8", ".key", ".mobileprovision"
+        }:
+            continue
+        dest = project / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, dest)
+    editor = project / "Assets/Editor"
+    editor.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(Path(__file__).with_name("MobileBuild.cs"), editor / "MobileBuild.cs")
+
+
+def source_hash(project):
+    """두 플랫폼에서 파일 경로와 내용이 같은지 임포트 전에 비교할 수 있게 한다."""
+    digest = hashlib.sha256()
+    for path in sorted(project.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(project).as_posix().encode("utf-8"))
+            digest.update(b"\0")
+            file_digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                while chunk := stream.read(1024 * 1024):
+                    file_digest.update(chunk)
+            digest.update(file_digest.digest())
+    return digest.hexdigest()
+
+
+def verify_content(sizes):
+    """앱의 aa 폴더 한 곳에 초기 설정, 카탈로그, 해시와 로컬 번들이 모두 있는지 검사한다."""
+    missing = [name for name in ("settings.json", "catalog.bin", "catalog.hash") if not sizes.get(name)]
+    bundles = [size for name, size in sizes.items() if name.endswith(".bundle")]
+    if missing or not bundles or not all(bundles):
+        raise ValueError(f"앱의 Addressables 파일이 없거나 비었습니다. {missing or ['*.bundle']}")
+
+
+def verify_apk(apk):
+    with zipfile.ZipFile(apk) as archive:
+        sizes = {item.filename: item.file_size for item in archive.infolist() if not item.is_dir()}
+        for path in ("AndroidManifest.xml", "lib/arm64-v8a/libunity.so"):
+            if not sizes.get(path):
+                raise ValueError(f"APK 필수 파일이 없거나 비었습니다. {path}")
+        verify_content({path.removeprefix("assets/aa/"): size for path, size in sizes.items()
+                        if path.startswith("assets/aa/")})
+        if archive.testzip() is not None:
+            raise ValueError("APK 무결성 검사에 실패했습니다.")
+
+
+def build_ios(export, output, args):
+    project = export / "Unity-iPhone.xcodeproj"
+    if not (project / "project.pbxproj").is_file():
+        raise FileNotFoundError("Unity가 iOS Xcode 프로젝트를 만들지 못했습니다.")
+    derived = export.parent / "DerivedData"
+    print("Xcode에서 기기용 앱을 컴파일합니다.", flush=True)
+    with (output / "xcode.log").open("wb") as log:
+        subprocess.run([
+            "xcodebuild", "-project", str(project), "-scheme", "Unity-iPhone",
+            "-configuration", "Release", "-destination", "generic/platform=iOS",
+            "-derivedDataPath", str(derived), "CODE_SIGNING_ALLOWED=NO",
+            "CODE_SIGNING_REQUIRED=NO", "build"
+        ], stdout=log, stderr=subprocess.STDOUT, check=True)
+    products = derived / "Build/Products/Release-iphoneos"
+    apps = list(products.glob("*.app"))
+    if len(apps) != 1:
+        raise ValueError("기기용 앱 한 개가 필요합니다.")
+    app = apps[0]
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    executable = app / info["CFBundleExecutable"]
+    if (info["CFBundleIdentifier"] != args.app_id or
+            info["CFBundleVersion"] != str(args.number) or
+            not executable.is_file() or not executable.stat().st_size):
+        raise ValueError("iOS 앱 식별자, 빌드 번호 또는 실행 파일을 확인하세요.")
+    roots = [p.parent for p in app.rglob("aa/settings.json")]
+    if len(roots) != 1:
+        raise ValueError("iOS 앱의 Addressables 설정을 한 곳에서 찾을 수 있어야 합니다.")
+    root = roots[0]
+    verify_content({p.relative_to(root).as_posix(): p.stat().st_size for p in root.rglob("*") if p.is_file()})
+    # 임시 프로젝트의 Burst 디버그 자료와 macOS 파일 메타데이터를 결과물에서 제외한다.
+    for debug in export.glob("*_DoNotShip"):
+        debug.rename(export.parent / debug.name)
+    for source, label in [(export, "Xcode"), (app, "unsigned")]:
+        archive = output / f"{PRODUCT}-{label}.zip"
+        subprocess.run(["ditto", "-c", "-k", "--norsrc", "--noextattr", "--noacl",
+                        "--keepParent", str(source), str(archive)], check=True)
+        with zipfile.ZipFile(archive) as result:
+            if result.testzip() is not None or not result.namelist():
+                raise ValueError(f"iOS 압축 파일 검사에 실패했습니다. {label}")
+
+
+def archive_pack(target, output, args):
+    """선택한 그룹의 독립 카탈로그와 번들만 설치 경로에 맞추어 묶는다."""
+    catalog = target / "catalog.bin"
+    catalog_hash = target / "catalog.hash"
+    bundles = sorted(target.glob("*.bundle"))
+    files = [catalog, catalog_hash, *bundles]
+    if not bundles or any(not f.is_file() or not f.stat().st_size for f in files):
+        raise ValueError("팩에 카탈로그, 해시 또는 번들이 없습니다.")
+    root = Path("ContentPacks") / args.platform / args.pack
+    archive = output / f"{args.platform}-{args.pack}.zip"
+    with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as result:
+        for file in files:
+            result.write(file, root / file.name)
+    with zipfile.ZipFile(archive) as result:
+        if result.testzip() is not None:
+            raise ValueError("팩 무결성 검사에 실패했습니다.")
+    return catalog_hash.read_text(encoding="utf-8-sig").strip()
+
+
+def report_compile_errors(log):
+    """원본 로그 대신 중복을 제거한 C# 오류 위치와 진단 번호만 표시한다."""
+    if not log.is_file():
+        return
+    pattern = re.compile(r"^((?:Assets|Packages|Library/PackageCache)/[^\r\n:]+\.cs\(\d+,\d+\): )?error (CS\d+):")
+    seen = set()
+    with log.open(encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            match = pattern.match(line.strip())
+            if match and match[0] not in seen:
+                seen.add(match[0])
+                print(match[0].rstrip(":"), file=sys.stderr)
+
+
+def build(args, output):
+    unity = find_editor(args.platform, args.compile_only or bool(args.pack))
+    with tempfile.TemporaryDirectory(prefix="puzzle-mobile-") as folder:
+        project = Path(folder) / "Project"
+        snapshot(project)
+        android = args.platform == "Android"
+        if args.compile_only:
+            method = "MobileBuild.Compile"
+            target = project / "Library/MobileScripts"
+        else:
+            if args.pack:
+                method = "MobileBuild.Pack"
+                target = Path(folder) / "ContentPacks" / args.pack
+                target.mkdir(parents=True)
+            else:
+                method = "MobileBuild.Run"
+                target = Path(folder) / (f"{PRODUCT}.apk" if android else "Xcode")
+            fingerprint = source_hash(project)
+            print(f"Unity 입력 SHA-256  {fingerprint}", flush=True)
+        log = output / "unity.log"
+        print(f"Unity {editor_version()} / {args.platform} / {log}", flush=True)
+        command = [
+            str(unity), "-batchmode", "-nographics", "-quit", "-projectPath", str(project),
+            "-buildTarget", args.platform, "-executeMethod", method,
+            "-logFile", str(log)
+        ]
+        environment = dict(
+            os.environ, MOBILE_TARGET=args.platform, MOBILE_APP_ID=args.app_id,
+            MOBILE_BUILD_NUMBER=str(args.number), MOBILE_OUTPUT=str(target),
+            MOBILE_EDITOR_VERSION=editor_version(), MOBILE_PACK=args.pack or "")
+        try:
+            subprocess.run(command, check=True, cwd=project, env=environment)
+        except subprocess.CalledProcessError:
+            report_compile_errors(log)
+            raise
+        if args.compile_only:
+            if not (target / "Assembly-CSharp.dll").is_file():
+                raise ValueError("플레이어 C# 컴파일 결과가 없습니다.")
+            return
+        metadata = {"platform": args.platform, "appId": args.app_id, "buildNumber": args.number,
+                    "unityVersion": editor_version(), "sourceSha256": fingerprint}
+        if args.pack:
+            metadata["pack"] = args.pack
+            metadata["catalogHash"] = archive_pack(target, output, args)
+        elif android:
+            verify_apk(target)
+            shutil.move(target, output / target.name)
+        else:
+            build_ios(target, output, args)
+        (output / "build.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("platform", choices=MODULES)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--compile-only", action="store_true", help="에디터와 플레이어 C# 컴파일만 확인")
+    mode.add_argument("--pack", help="앱 없이 빌드할 Addressables 그룹 이름")
+    parser.add_argument("--number", type=int, default=1, help="두 플랫폼의 정수 빌드 번호")
+    parser.add_argument("--app-id", default="com.puzlebattle.game")
+    parser.add_argument("--output", type=Path, help="새로 만들 결과 폴더")
+    args = parser.parse_args(argv)
+    if args.pack is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", args.pack):
+        parser.error("팩 이름에는 영문자, 숫자, 밑줄, 하이픈만 사용할 수 있습니다.")
+    if not 1 <= args.number <= 2100000000:
+        parser.error("빌드 번호는 1~2100000000 범위여야 합니다.")
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+", args.app_id):
+        parser.error("앱 식별자는 점으로 구분하고 각 부분은 영문자로 시작해야 합니다.")
+    return args
+
+
+def main():
+    args = parse_args(sys.argv[1:])
+    if args.output:
+        output = args.output.resolve()
+        output.mkdir(parents=True, exist_ok=False)
+    else:
+        builds = ROOT / "Builds"
+        builds.mkdir(exist_ok=True)
+        output = Path(tempfile.mkdtemp(prefix=f"{args.platform}-{args.number}-", dir=builds))
+    print(f"결과 및 로그 폴더 {output}", flush=True)
+    build(args, output)
+    action = "C# 컴파일 확인" if args.compile_only else "빌드"
+    print(f"{args.platform} {action} 완료  {output}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+        sys.exit(f"빌드 실패  {error}")

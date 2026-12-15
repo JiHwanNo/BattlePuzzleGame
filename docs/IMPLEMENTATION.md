@@ -12,6 +12,8 @@
 |---|---|---|
 | 타이틀·로딩·로비 전환 | 구현 | 타이틀 로고가 나타난 뒤 모든 씬 전환이 같은 로딩에서 번호 원화 한 장을 무작위로 표시하고 종료 시 언로드한다. 하단 게이지 아래에 작업을 표시하고 첫 로비에서는 카탈로그와 카드·비용 XML을 확인한다. 로비와 대전의 공통 원화는 화면 구성 전에 비동기로 준비한다. 로비에서 읽기 실패 시 같은 화면에서 다시 시도한다. 로비를 떠날 때는 사용하지 않는 프리팹과 원화를 회수한다. [TitleMain](../Assets/02_Scripts/Title/TitleMain.cs) · [LoadingScreen](../Assets/02_Scripts/Title/LoadingScreen.cs) · [Main](../Assets/02_Scripts/Manager/Main.cs) |
 | 실행 환경과 로비 진입 준비 | 부분 구현 | 공용 씬이 실행 플랫폼·앱 버전·빌드 종류를 보관한다. 서버·CDN 주소와 일정 수신, 로딩 중 계정 확인·콘텐츠 다운로드·운영 제한 확인은 후속 작업이다. 기존 계정 조회는 로비 상단 바에서 시작한다. [게임 플로우 사양서](GAME-FLOW.md) · [서버 연동](SERVER.md) · [씬과 리소스](SCENE.md) |
+| 모바일 CI/CD | 구현 | [Mobile CI](../.github/workflows/mobile-ci.yml)는 관련 변경을 푸시하면 [MobileBuild.Compile](../Tools/Build/MobileBuild.cs)로 Android와 iOS의 C# 컴파일을 검사한다. [Mobile CD](../.github/workflows/mobile.yml)는 수동 실행 시 [빌드 도구](../Tools/Build/mobile.py)로 Android APK 또는 iOS Xcode 프로젝트와 미서명 앱을 만들고 결과를 보관한다. [실행 방법과 서명 범위](MOBILE-BUILD.md) |
+| 독립 콘텐츠 팩 | 구현 | [MobileBuild.Pack](../Tools/Build/MobileBuild.cs)이 기존 그룹 하나를 독립 빌드한다. [AssetManager](../Assets/02_Scripts/Manager/AssetManager.cs)가 설치된 팩의 카탈로그를 첫 로비에서 읽는다. 기본 그룹 구성은 유지하며 서버 배포·자동 설치는 후속 작업이다. [팩 빌드와 설치 경로](MOBILE-BUILD.md#독립-콘텐츠-팩) |
 
 ## 로비
 
