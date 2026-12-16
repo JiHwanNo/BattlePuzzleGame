@@ -16,12 +16,12 @@ internal sealed class LobbyStageRules
     /// <summary>자리를 비운 한 시간마다 지급하는 재화 한 종류와 수량이다.</summary>
     internal readonly struct IdleReward
     {
-        internal readonly RewardCurrency Currency;
+        internal readonly RewardType Currency;
         internal readonly string UnitKey;
         internal readonly int PerHour;
 
         /// <summary><paramref name="currency"/>와 카드 ID <paramref name="unitKey"/>를 시간당 <paramref name="perHour"/>개 지급하도록 기록한다.</summary>
-        internal IdleReward(RewardCurrency currency, string unitKey, int perHour)
+        internal IdleReward(RewardType currency, string unitKey, int perHour)
         {
             Currency = currency;
             UnitKey = unitKey;
@@ -82,8 +82,8 @@ internal sealed class LobbyStageRules
             for (int index = 0; index < items.Length; index++)
             {
                 string[] parts = items[index].Split(':');
-                RewardCurrency currency = RewardKey.Parse(parts[0], out string unitKey);
-                if (parts.Length != 2 || currency == RewardCurrency.None ||
+                RewardType currency = RewardKey.Parse(parts[0], out string unitKey);
+                if (parts.Length != 2 || currency == RewardType.None ||
                     rewards.Any(reward => reward.Currency == currency && reward.UnitKey == unitKey) ||
                     !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int amount) || amount < 1 || amount > MaxValue)
                 {

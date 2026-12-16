@@ -26,7 +26,7 @@ internal sealed class ProgressActions
         List<Grant> granted = new List<Grant>();
         foreach (LobbyStageRules.IdleReward item in table)
         {
-            int count = account.Credit(item.Currency, units * item.PerHour, now, item.UnitKey);
+            int count = account.Credit(item.Currency.ToAssetType(), units * item.PerHour, now, item.UnitKey);
             if (count > 0)
             {
                 granted.Add(new Grant(item.Currency, count, item.UnitKey));
@@ -44,7 +44,7 @@ internal sealed class ProgressActions
         ReturnReward result = new ReturnReward(elapsed, state.HighestClearedStage, state.IdleRemainder, includePuzzle ? state.PendingPuzzleFrames : 0);
         account.Rewards = GrantIdle(account, result.IdleUnits, now);
         state.IdleRemainder = result.IdleRemainder;
-        account.PuzzleGold = account.Credit(RewardCurrency.FreeGold, result.PuzzleGold, now);
+        account.PuzzleGold = account.Credit(RewardType.FreeGold.ToAssetType(), result.PuzzleGold, now);
         if (includePuzzle)
         {
             state.PendingPuzzleFrames = result.PendingPuzzleFrames;

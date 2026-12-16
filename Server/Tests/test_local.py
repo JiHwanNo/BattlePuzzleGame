@@ -121,8 +121,8 @@ class LocalApiTests(unittest.TestCase):
     def test_split_and_restart(self):
         self.action("open", option=True)
         before = self.get("cards")["inventory"]
-        self.assertEqual(set(before), {"Cards", "Sand", "GoldenSand"})
-        self.assertFalse(set(self.get("progress")["defense"]) & {"Gold", "Cards", "Sand", "GoldenSand"})
+        self.assertEqual(set(before), {"Cards", "CardPoints", "AllCardPoint"})
+        self.assertFalse(set(self.get("progress")["defense"]) & {"Gold", "Cards", "CardPoints", "AllCardPoint"})
         request = dict(requestId=uuid.uuid4().hex, revision=1)
         self.action("draw", **request)
         self.stop_server()
@@ -148,7 +148,7 @@ class LocalApiTests(unittest.TestCase):
         self.action("upgrade", first=0, second=0)
         after = self.get("cards")["inventory"]
         self.assertEqual(after["Cards"][0]["AttackGrowth"], 1)
-        self.assertEqual(after["Sand"][0]["Amount"], 0)
+        self.assertEqual(after["CardPoints"][0]["Amount"], 0)
         self.action("upgrade", 422, first=0, second=0)
         user = self.action("draw")["user"]
         self.assertEqual((user["freeGold"], user["paidGold"]), (0, 2))
@@ -220,7 +220,7 @@ class LocalApiTests(unittest.TestCase):
         path = app / "Rules/LobbyStageRules.xml"
         table = ElementTree.parse(path)
         mixed = {"freeGold": 9, "paidGold": 3, "freeDia": 4, "paidDia": 2,
-                 "lives": 1, "goldenSand": 6, "sand/Rabbit": 2}
+                 "lives": 1, "all_CardPoint": 6, "cardPoint/Rabbit": 2}
         table.find("Stages")[0].set("idlePerHour", " ".join(f"{k}:{v}" for k, v in mixed.items()))
         table.write(path, encoding="utf-8")
         self.start_server(app / DLL.name)
@@ -239,12 +239,12 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual([user[k] for k in ("freeGold", "paidGold", "freeDia", "paidDia")], [132, 7, 60, 9])
         self.assertEqual((user["lives"], user["fullAtUtc"]), (3, now + 3600))
         cards = self.get("cards")["inventory"]
-        self.assertEqual(cards["GoldenSand"], 6)
-        self.assertEqual(cards["Sand"], [dict(UnitKey="Rabbit", Amount=2)])
+        self.assertEqual(cards["AllCardPoint"], 6)
+        self.assertEqual(cards["CardPoints"], [dict(UnitKey="Rabbit", Amount=2)])
         self.action("upgrade", first=0, second=0)
-        self.assertEqual(self.get("cards")["inventory"]["Sand"][0]["Amount"], 0)
+        self.assertEqual(self.get("cards")["inventory"]["CardPoints"][0]["Amount"], 0)
 
-    def test_idle_sand_by_stage(self):
+    def test_idle_all_card_point_by_stage(self):
         self.action("open")
         path = self.root / "App_Data/progress.json"
         total = 0
@@ -262,7 +262,8 @@ class LocalApiTests(unittest.TestCase):
                 self.assertEqual(receipt["rewards"], grants)
                 self.assertEqual(self.get("history")["events"][-1]["idleRewards"], grants)
                 total += expected
-                self.assertEqual(self.get("cards")["inventory"]["GoldenSand"], total)
+                self.assertEqual(receipt["allCardPoint"], total)
+                self.assertEqual(self.get("cards")["inventory"]["AllCardPoint"], total)
                 self.assertEqual(receipt["user"]["freeGold"], self.player["freeGold"])
                 self.assertEqual(self.action("resume")["rewards"], [])
 
@@ -273,7 +274,7 @@ class LocalApiTests(unittest.TestCase):
         clock = dict(SinceUtc=0, TotalSeconds=20 + 7200)
         stages = ElementTree.parse(SERVER.parent / "Client/Assets/04_Resources/LobbyStageRules.xml").find("Stages")
         hourly = dict(item.split(":") for item in stages[0].get("idlePerHour").split())
-        expected = [dict(currency=6, amount=int(hourly["goldenSand"]) * 2)]
+        expected = [dict(currency=6, amount=int(hourly["all_CardPoint"]) * 2)]
         args = dict(legacyBoard=json.dumps(board), legacyClock=json.dumps(clock))
         received = self.action("open", **args)
         self.assertTrue(expected)
@@ -284,18 +285,53 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.action("open")["rewards"], [])
         self.assertEqual(self.get("history")["events"][0]["idleRewards"], received["rewards"])
 
+    def test_card_point_legacy_balance(self):
+        # 기기 이관과 이전 서버 저장본을 각각 읽고 잔액이 한 번만 반영되는지 확인한다.
+        board = dict(Version=2, Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=1, GoldenSand=11)
+        self.assertEqual(self.action("open", legacyBoard=json.dumps(board))["allCardPoint"], 11)
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        self.assertEqual(data["Board"].pop("AllCardPoint"), 11)
+        data["Board"]["GoldenSand"] = 17
+        path.write_text(json.dumps(data))
+        self.assertEqual(self.get("cards")["inventory"]["AllCardPoint"], 17)
+        self.assertEqual(self.action("heartbeat")["allCardPoint"], 17)
+        saved = json.loads(path.read_text())["Board"]
+        self.assertEqual(saved["AllCardPoint"], 17)
+        self.assertNotIn("GoldenSand", saved)
+
+    def test_card_point_scope_and_legacy_names(self):
+        # 이전 저장본의 공용 포인트와 다른 카드의 개별 포인트는 합산하지 않는다.
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=1, CardPoint=4,
+                     Sand=[dict(UnitKey="Rabbit", Amount=1), dict(UnitKey="Prefab/LobbyTurtle", Amount=8)])
+        receipt = self.action("open", legacyBoard=json.dumps(board))
+        self.assertEqual(receipt["allCardPoint"], 4)
+        self.action("upgrade", 422, first=0, second=0)
+        self.assertEqual(self.get("cards")["inventory"]["CardPoints"], board["Sand"])
+        self.action("upgrade", first=0, second=0, option=True)
+        cards = self.get("cards")["inventory"]
+        self.assertEqual(cards["AllCardPoint"], 3)
+        self.assertEqual(cards["CardPoints"], [dict(UnitKey="Rabbit", Amount=0), board["Sand"][1]])
+        saved = json.loads((self.root / "App_Data/progress.json").read_text())["Board"]
+        self.assertFalse(set(saved) & {"GoldenSand", "CardPoint", "Sand"})
+        self.assertEqual(saved["CardPoints"], cards["CardPoints"])
+        self.assertEqual(saved["AllCardPoint"], 3)
+
     def test_legacy_currency_history(self):
         self.action("open")
         path = self.root / "App_Data/progress.json"
         data = json.loads(path.read_text())
         data["Events"][0]["IdleRewards"] = [dict(Currency="freeGold", Amount=2),
                                            dict(Currency="goldenSand", Amount=3),
-                                           dict(Currency="sand/Rabbit", Amount=4)]
+                                           dict(Currency="sand/Rabbit", Amount=4),
+                                           dict(Currency="cardPoint", Amount=5),
+                                           dict(Currency="cardPoint/Rabbit", Amount=6)]
         path.write_text(json.dumps(data))
         self.action("heartbeat")
         self.assertEqual(self.get("history")["events"][0]["idleRewards"],
                          [dict(currency=1, amount=2), dict(currency=6, amount=3),
-                          dict(currency=7, amount=4, unitKey="Rabbit")])
+                          dict(currency=7, amount=4, unitKey="Rabbit"), dict(currency=6, amount=5),
+                          dict(currency=7, amount=6, unitKey="Rabbit")])
         self.assertEqual(self.get("identity")["freeGold"], 123)
 
     def test_read_only(self):

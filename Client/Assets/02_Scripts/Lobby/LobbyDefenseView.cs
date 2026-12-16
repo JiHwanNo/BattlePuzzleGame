@@ -261,15 +261,15 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return result;
     }
 
-    /// <summary><paramref name="card"/>의 <paramref name="stat"/> 강화에 성공하면 <paramref name="useGolden"/> 선택에 따른 지출과 상승값을 함께 저장한다.</summary>
-    internal bool UpgradeCard(LobbyCard card, LobbyCard.Stat stat, bool useGolden)
+    /// <summary><paramref name="card"/>의 <paramref name="stat"/> 강화에 성공하면 <paramref name="useAllCardPoint"/> 선택에 따른 지출과 상승값을 함께 저장한다.</summary>
+    internal bool UpgradeCard(LobbyCard card, LobbyCard.Stat stat, bool useAllCardPoint)
     {
         int index = _session.Save.Cards.IndexOf(card);
-        if (!ServerProgress.CanAct || !_session.TryUpgrade(card, stat, useGolden))
+        if (!ServerProgress.CanAct || !_session.TryUpgrade(card, stat, useAllCardPoint))
         {
             return false;
         }
-        ServerProgress.Send("upgrade", index, (int)stat, useGolden);
+        ServerProgress.Send("upgrade", index, (int)stat, useAllCardPoint);
         Refresh();
         return true;
     }

@@ -27,6 +27,29 @@ internal static class LocalizationRegression
             throw new InvalidOperationException("문구 조회 또는 누락 키 처리 결과가 다름");
         }
 
+        // 재화 이름을 바꿔도 각 언어의 강화 문구가 전달받은 이름을 그대로 표시해야 한다.
+        foreach (string language in new[] { "en", "ko" })
+        {
+            if (table.Get(language, "currency.all_card_point") == "currency.all_card_point" ||
+                table.Get(language, "currency.card_point") == "currency.card_point")
+            {
+                throw new InvalidOperationException($"강화 재료 이름 누락 {language}");
+            }
+            const string label = "TestPoint";
+            foreach (string key in new[] { "board.need_all_card_point", "growth.all_card_point_on", "growth.all_card_point_off" })
+            {
+                if (!string.Format(table.Get(language, key), label).Contains(label))
+                {
+                    throw new InvalidOperationException($"재화 이름 누락 {language} {key}");
+                }
+            }
+            if (!string.Format(table.Get(language, "growth.materials"), 1, 3, 2, label).Contains(label) ||
+                !string.Format(table.Get(language, "growth.materials_after"), 2, 1, 0, 3, 2, label).Contains(label))
+            {
+                throw new InvalidOperationException($"강화 전후 재화 이름 누락 {language}");
+            }
+        }
+
         // 카드 데이터가 이름·거리·등급으로 가리키는 로컬 키가 문구 표에 모두 있어야 한다.
         XDocument catalog = XDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "LobbyUnitCatalog.xml")));
         foreach (XElement row in catalog.Descendants())

@@ -50,13 +50,13 @@ internal sealed class LobbyUnit
     /// <summary>등급 한 단계당 분해 보상과 능력치별 강화 상한을 보관한다.</summary>
     internal sealed class GrowthRules
     {
-        public readonly int SandPerGrade;
+        public readonly int CardPointPerGrade;
         public readonly int CapPerGrade;
 
         /// <summary><paramref name="row"/>의 보상·상한이 <paramref name="gradeCount"/>단계까지 안전한 정수인지 확인한다.</summary>
         internal GrowthRules(XElement row, int gradeCount)
         {
-            SandPerGrade = Number(row, "sandPerGrade", 1, int.MaxValue / gradeCount);
+            CardPointPerGrade = Number(row, "cardPointPerGrade", 1, int.MaxValue / gradeCount);
             CapPerGrade = Number(row, "capPerGrade", 1, (int.MaxValue - MaxSupportedBonus - 1) / gradeCount);
         }
     }
@@ -418,7 +418,7 @@ internal sealed class LobbyCard
     internal string Grade => LobbyUnit.Grades[GradeIndex].Name;
     internal LobbyUnit.GradeRule GradeRule => LobbyUnit.Grades[GradeIndex];
     internal int GrowthLimit => (GradeIndex + 1) * LobbyUnit.Growth.CapPerGrade;
-    internal int SalvageSand => (GradeIndex + 1) * LobbyUnit.Growth.SandPerGrade;
+    internal int SalvageCardPoint => (GradeIndex + 1) * LobbyUnit.Growth.CardPointPerGrade;
 
     internal const int FusionOutcomeCount = 8;
 

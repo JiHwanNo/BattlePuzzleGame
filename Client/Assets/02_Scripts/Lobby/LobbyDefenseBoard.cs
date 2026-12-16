@@ -33,7 +33,7 @@ internal sealed class LobbyDefenseBoard
 
     /// <summary>카드 종류의 고정 식별자와 전용 일반 별의 모래 잔액을 저장한다.</summary>
     [Serializable]
-    internal sealed class SandBalance
+    internal sealed class CardPointBalance
     {
         public string UnitKey;
         public int Amount;
@@ -46,8 +46,33 @@ internal sealed class LobbyDefenseBoard
         private const int LegacyWidth = 100;
         public int Version = 2;
         public List<LobbyCard> Cards = new List<LobbyCard>();
-        public List<SandBalance> Sand = new List<SandBalance>();
-        public int GoldenSand;
+        public List<CardPointBalance> CardPoints = new List<CardPointBalance>();
+        public int AllCardPoint;
+#if PUZZLE_SERVER
+        /// <summary>기기 이관과 기존 서버 저장본에서만 이전 잔액 이름을 읽는다. 저장할 때는 AllCardPoint만 쓴다.</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("GoldenSand")]
+        public int LegacyAllCardPoint
+        {
+            set => AllCardPoint = value;
+        }
+
+        /// <summary>이전 서버가 CardPoint로 저장한 공용 잔액을 복원한다.</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("CardPoint")]
+        public int PreviousAllCardPoint
+        {
+            set => AllCardPoint = value;
+        }
+
+        /// <summary>이전 카드별 재료 목록은 카드 종류 ID와 수량을 그대로 유지한다.</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("Sand")]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public List<CardPointBalance> LegacyCardPoints
+        {
+            // 목록을 역직렬화할 수 있게 읽기 접근자를 두되, 이전 필드는 다시 저장하지 않는다.
+            get => null;
+            set => CardPoints = value;
+        }
+#endif
         public List<Monster> Monsters = new List<Monster>();
         public int Gold;
         public bool HasAwayBaseline;
@@ -66,41 +91,41 @@ internal sealed class LobbyDefenseBoard
         public int Seconds;
         public bool Started;
 
-        /// <summary>전투와 서버 정산에서 <paramref name="currency"/>의 <paramref name="amount"/>만큼 보드 잔액을 늘린다.
+        /// <summary>전투와 서버 정산에서 <paramref name="asset"/>의 <paramref name="amount"/>만큼 보드 잔액을 늘린다.
         /// 일반 별의 모래는 <paramref name="unitKey"/>의 잔액에 적립한다.</summary>
-        internal int Credit(RewardCurrency currency, long amount, string unitKey = null)
+        internal int Credit(AssetType asset, long amount, string unitKey = null)
         {
             if (amount < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(amount));
             }
             int count = (int)Math.Min(amount, int.MaxValue);
-            switch (currency)
+            switch (asset)
             {
-                case RewardCurrency.FreeGold:
-                case RewardCurrency.PaidGold:
+                case AssetType.FreeGold:
+                case AssetType.PaidGold:
                     count = Math.Min(count, int.MaxValue - Gold);
                     Gold += count;
                     return count;
-                case RewardCurrency.GoldenSand:
-                    count = Math.Min(count, int.MaxValue - GoldenSand);
-                    GoldenSand += count;
+                case AssetType.AllCardPoint:
+                    count = Math.Min(count, int.MaxValue - AllCardPoint);
+                    AllCardPoint += count;
                     return count;
-                case RewardCurrency.Sand when !string.IsNullOrEmpty(unitKey):
-                    return CreditSand(unitKey, count);
+                case AssetType.CardPoint when !string.IsNullOrWhiteSpace(unitKey):
+                    return CreditCardPoint(unitKey, count);
                 default:
-                    throw new ArgumentOutOfRangeException(nameof(currency));
+                    throw new ArgumentOutOfRangeException(nameof(asset));
             }
         }
 
         /// <summary>카드 <paramref name="unitKey"/>의 일반 별의 모래를 <paramref name="amount"/>만큼 적립하고 실제 증가량을 반환한다.</summary>
-        private int CreditSand(string unitKey, int amount)
+        private int CreditCardPoint(string unitKey, int amount)
         {
-            SandBalance balance = Sand.Find(item => item.UnitKey == unitKey);
+            CardPointBalance balance = CardPoints.Find(item => item.UnitKey == unitKey);
             if (balance == null)
             {
-                balance = new SandBalance { UnitKey = unitKey };
-                Sand.Add(balance);
+                balance = new CardPointBalance { UnitKey = unitKey };
+                CardPoints.Add(balance);
             }
             int credited = Math.Min(amount, int.MaxValue - balance.Amount);
             balance.Amount += credited;
@@ -111,16 +136,16 @@ internal sealed class LobbyDefenseBoard
         internal bool TryRestoreLayout()
         {
             // 성장 기능 이전 저장본에는 모래 목록이 없다.
-            if (Sand == null)
+            if (CardPoints == null)
             {
-                Sand = new List<SandBalance>();
+                CardPoints = new List<CardPointBalance>();
             }
-            if (GoldenSand < 0)
+            if (AllCardPoint < 0)
             {
                 return false;
             }
             HashSet<string> keys = new HashSet<string>();
-            foreach (SandBalance balance in Sand)
+            foreach (CardPointBalance balance in CardPoints)
             {
                 if (balance == null || string.IsNullOrEmpty(balance.UnitKey) || balance.Amount < 0 || !keys.Add(balance.UnitKey))
                 {
@@ -460,7 +485,7 @@ internal sealed class LobbyDefenseBoard
             if (Stage > Save.HighestClearedStage)
             {
                 Save.HighestClearedStage = Stage;
-                Save.AwardedGold = Save.Credit(RewardCurrency.FreeGold, CurrentPlan.FirstClearGold);
+                Save.AwardedGold = Save.Credit(RewardType.FreeGold.ToAssetType(), CurrentPlan.FirstClearGold);
             }
             return;
         }
@@ -488,9 +513,9 @@ internal sealed class LobbyDefenseBoard
     }
 
     /// <summary><paramref name="unitKey"/>에 대응하는 일반 모래 저장 항목을 찾는다.</summary>
-    private SandBalance FindSand(string unitKey)
+    private CardPointBalance FindCardPoint(string unitKey)
     {
-        foreach (SandBalance balance in Save.Sand)
+        foreach (CardPointBalance balance in Save.CardPoints)
         {
             if (balance.UnitKey == unitKey)
             {
@@ -501,9 +526,9 @@ internal sealed class LobbyDefenseBoard
     }
 
     /// <summary><paramref name="card"/> 종류의 일반 별의 모래 잔액을 반환한다.</summary>
-    internal int SandFor(LobbyCard card)
+    internal int CardPointFor(LobbyCard card)
     {
-        SandBalance balance = FindSand(card.Unit.Key);
+        CardPointBalance balance = FindCardPoint(card.Unit.Key);
         return balance == null ? 0 : balance.Amount;
     }
 
@@ -522,9 +547,9 @@ internal sealed class LobbyDefenseBoard
         {
             return "board.recall_before_salvage";
         }
-        if (SandFor(card) > int.MaxValue - card.SalvageSand)
+        if (CardPointFor(card) > int.MaxValue - card.SalvageCardPoint)
         {
-            return "board.sand_cap";
+            return "board.card_point_cap";
         }
         return null;
     }
@@ -537,7 +562,7 @@ internal sealed class LobbyDefenseBoard
             return false;
         }
         Save.Cards.Remove(card);
-        Save.Credit(RewardCurrency.Sand, card.SalvageSand, card.Unit.Key);
+        Save.Credit(RewardType.CardPoint.ToAssetType(), card.SalvageCardPoint, card.Unit.Key);
         RosterVersion++;
         return true;
     }
@@ -585,12 +610,12 @@ internal sealed class LobbyDefenseBoard
         return result;
     }
 
-    /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 강화할 때 <paramref name="useGolden"/> 선택에 따른 일반·황금 비용을
-    /// <paramref name="normalCost"/>·<paramref name="goldenCost"/>로 전달하고, 확정할 수 없으면 사유를 반환한다.</summary>
-    internal string QuoteUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useGolden, out int normalCost, out int goldenCost)
+    /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 강화할 때 <paramref name="useAllCardPoint"/> 선택에 따른 카드별 재료와 공용 재료의 비용을
+    /// <paramref name="normalCost"/>·<paramref name="allCardPointCost"/>로 전달하고, 확정할 수 없으면 사유를 반환한다.</summary>
+    internal string QuoteUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useAllCardPoint, out int normalCost, out int allCardPointCost)
     {
         normalCost = 0;
-        goldenCost = 0;
+        allCardPointCost = 0;
         if (card == null || !Save.Cards.Contains(card))
         {
             return "board.not_owned";
@@ -599,34 +624,34 @@ internal sealed class LobbyDefenseBoard
         {
             return "board.upgrade_cap";
         }
-        int cost = SpendingCosts.Current.CardUpgradeSand;
-        int normal = SandFor(card);
+        int cost = SpendingCosts.Current.CardUpgradePoint;
+        int normal = CardPointFor(card);
         normalCost = cost;
         if (normal >= cost)
         {
             return null;
         }
-        if (!useGolden)
+        if (!useAllCardPoint)
         {
-            return "board.need_sand";
+            return "board.need_card_point";
         }
         normalCost = normal;
-        goldenCost = cost - normal;
-        return Save.GoldenSand < goldenCost ? "board.need_golden" : null;
+        allCardPointCost = cost - normal;
+        return Save.AllCardPoint < allCardPointCost ? "board.need_all_card_point" : null;
     }
 
-    /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 1 올리고 <paramref name="useGolden"/> 선택대로 재료를 차감한다.</summary>
-    internal bool TryUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useGolden)
+    /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 1 올리고 <paramref name="useAllCardPoint"/> 선택대로 재료를 차감한다.</summary>
+    internal bool TryUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useAllCardPoint)
     {
-        if (QuoteUpgrade(card, stat, useGolden, out int normalCost, out int goldenCost) != null)
+        if (QuoteUpgrade(card, stat, useAllCardPoint, out int normalCost, out int allCardPointCost) != null)
         {
             return false;
         }
         if (normalCost > 0)
         {
-            FindSand(card.Unit.Key).Amount -= normalCost;
+            FindCardPoint(card.Unit.Key).Amount -= normalCost;
         }
-        Save.GoldenSand -= goldenCost;
+        Save.AllCardPoint -= allCardPointCost;
         switch (stat)
         {
             case LobbyCard.Stat.Attack:
@@ -1147,7 +1172,7 @@ internal sealed class LobbyDefenseBoard
         Save.Monsters.Remove(target);
         _defeated.Add(target);
         _regularCount--;
-        Save.Credit(RewardCurrency.FreeGold, _rules.KillGold);
+        Save.Credit(RewardType.FreeGold.ToAssetType(), _rules.KillGold);
         return true;
     }
 }

@@ -30,7 +30,7 @@ internal static class ServerProgress
     [Serializable]
     internal sealed class Grant
     {
-        public RewardCurrency currency;
+        public RewardType currency;
         public string unitKey;
         public int amount;
     }
@@ -41,7 +41,7 @@ internal static class ServerProgress
         public UserIdentity user;
         public string lastRequest;
         public int seed;
-        public int goldenSand;
+        public int allCardPoint;
         public int puzzleGold;
         public Grant[] rewards;
     }
@@ -57,8 +57,8 @@ internal static class ServerProgress
     private sealed class Inventory
     {
         public List<LobbyCard> Cards;
-        public List<LobbyDefenseBoard.SandBalance> Sand;
-        public int GoldenSand;
+        public List<LobbyDefenseBoard.CardPointBalance> CardPoints;
+        public int AllCardPoint;
     }
 
     [Serializable]
@@ -211,15 +211,22 @@ internal static class ServerProgress
         if (Board != null)
         {
             Board.Gold = result.user.freeGold + result.user.paidGold;
-            Board.GoldenSand = result.goldenSand;
+            Board.AllCardPoint = result.allCardPoint;
         }
         if (result.rewards != null)
         {
             foreach (Grant grant in result.rewards)
             {
-                if (Board != null && grant.currency == RewardCurrency.Sand)
+                AssetType asset = grant == null ? AssetType.None : grant.currency.ToAssetType();
+                if (asset == AssetType.None || grant.amount <= 0 ||
+                    (asset == AssetType.CardPoint && string.IsNullOrWhiteSpace(grant.unitKey)))
                 {
-                    Board.Credit(grant.currency, grant.amount, grant.unitKey);
+                    Failed = NeedsReload = true;
+                    return;
+                }
+                if (Board != null && asset == AssetType.CardPoint)
+                {
+                    Board.Credit(asset, grant.amount, grant.unitKey);
                 }
                 _awards.Add(grant);
             }
@@ -308,7 +315,7 @@ internal static class ServerProgress
         yield return network.Get<StageResponse>("user/progress", data => stage = data, error => Failed = true);
         yield return network.Get<ReplayResponse>("user/replays", data => replay = data, error => Failed = true);
         if (Failed || cards == null || stage == null || replay == null || cards.inventory == null ||
-            cards.inventory.Cards == null || cards.inventory.Sand == null || stage.defense == null ||
+            cards.inventory.Cards == null || cards.inventory.CardPoints == null || stage.defense == null ||
             replay.records == null || cards.revision != version || stage.revision != version ||
             replay.revision != version || version != _version)
         {
@@ -317,12 +324,37 @@ internal static class ServerProgress
         }
         Board = stage.defense;
         Board.Cards = cards.inventory.Cards;
-        Board.Sand = cards.inventory.Sand;
-        Board.GoldenSand = cards.inventory.GoldenSand;
+        Board.CardPoints = cards.inventory.CardPoints;
+        Board.AllCardPoint = cards.inventory.AllCardPoint;
         Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
         Motion = stage.motion;
         Replays = replay.records;
         LobbyDefenseView.ResetSession();
+    }
+
+    /// <summary>서버가 확인한 계정과 카드 정보에서 <paramref name="asset"/>의 잔액을 조회한다.
+    /// 카드별 포인트는 <paramref name="unitKey"/>에 해당하는 카드 종류의 수량만 반환한다.</summary>
+    internal static int GetBalance(AssetType asset, string unitKey = null)
+    {
+        UserProfile user = UserDataManager.Instance.Profile;
+        switch (asset)
+        {
+            case AssetType.FreeGold: return user.FreeGold;
+            case AssetType.PaidGold: return user.PaidGold;
+            case AssetType.FreeDia: return user.FreeDia;
+            case AssetType.PaidDia: return user.PaidDia;
+            case AssetType.Life: return user.Lives;
+            case AssetType.AllCardPoint: return Board.AllCardPoint;
+            case AssetType.CardPoint:
+                if (string.IsNullOrWhiteSpace(unitKey))
+                {
+                    throw new ArgumentException("카드 종류 ID가 필요합니다.", nameof(unitKey));
+                }
+                LobbyDefenseBoard.CardPointBalance balance = Board.CardPoints.Find(item => item.UnitKey == unitKey);
+                return balance == null ? 0 : balance.Amount;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(asset));
+        }
     }
 
     /// <summary>표시할 퍼즐 보상 <paramref name="gold"/>와 방치형 보상 <paramref name="grants"/>를 한 번만 전달한다.</summary>

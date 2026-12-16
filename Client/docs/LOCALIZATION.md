@@ -38,6 +38,8 @@
 
 **로딩 화면.** 시작 로딩, 씬 전환과 계정 확인 안내(`startup`·`loading`·`scene`·`account` 키)는 언어 폰트를 받기 전에 뜨므로 항상 영어로 지정해 읽는다.
 
+**재화 표시명.** [개별 포인트와 공용 포인트](../../Server/PROGRESS.md#공용-보상-번호)의 표시명은 각각 `currency.card_point`, `currency.all_card_point`에서 읽는다. 표시명을 바꿔도 보상 번호와 재화 종류는 유지한다.
+
 **카드 데이터.** [카드 XML](../Assets/04_Resources/LobbyUnitCatalog.xml)의 카드·등급 `name`과 `distance`에는 문구가 아닌 로컬 키(`card.*`, `grade.*`, `distance.*`)를 적는다. 서버와 함께 쓰는 `LobbyUnit`·`LobbyDefenseBoard`는 문구 표를 읽지 않고 이름과 제한 사유를 키로만 돌려주며, 화면 코드가 `LocalizationManager.Text`로 바꿔 표시한다.
 
 **옮기지 않은 문구.** 로그와 예외 메시지, 오브젝트 이름, 맵 에디터(ToolScene) 문구는 개발용이라 한글로 둔다. 계정·통신 오류의 상세 사유도 화면에 내지 않으므로 옮기지 않았다.

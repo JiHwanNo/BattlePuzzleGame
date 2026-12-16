@@ -23,7 +23,7 @@ internal sealed class Command
 }
 
 /// <summary>한 종류의 보상과 지급량이다.</summary>
-internal sealed record Grant(RewardCurrency Currency, int Amount,
+internal sealed record Grant(RewardType Currency, int Amount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? UnitKey = null);
 
 /// <summary>기존 서버의 문자열 재화 키와 현재 숫자 ID를 읽고, 새 이력에는 공용 번호만 쓴다.</summary>
@@ -41,15 +41,35 @@ internal sealed class StoredGrantConverter : JsonConverter<Grant>
             throw new JsonException("저장된 보상 형식 오류");
         }
         string? unitKey = null;
-        RewardCurrency currency = key.ValueKind == JsonValueKind.String
-            ? RewardKey.Parse(key.GetString(), out unitKey)
-            : key.ValueKind == JsonValueKind.Number && key.TryGetInt32(out int id) ? (RewardCurrency)id : RewardCurrency.None;
+        RewardType currency = RewardType.None;
+        if (key.ValueKind == JsonValueKind.String)
+        {
+            // 이전 이력의 키만 여기서 변환하고 현재 보상표에는 공용 재화 키만 허용한다.
+            string name = key.GetString()!;
+            if (name is "goldenSand" or "cardPoint")
+            {
+                currency = RewardType.AllCardPoint;
+            }
+            else if (name.StartsWith("sand/", StringComparison.Ordinal))
+            {
+                unitKey = name.Substring("sand/".Length);
+                currency = RewardType.CardPoint;
+            }
+            else
+            {
+                currency = RewardKey.Parse(name, out unitKey);
+            }
+        }
+        else if (key.ValueKind == JsonValueKind.Number && key.TryGetInt32(out int id))
+        {
+            currency = (RewardType)id;
+        }
         if (row.TryGetProperty(nameof(Grant.UnitKey), out JsonElement unit) && unit.ValueKind == JsonValueKind.String)
         {
             unitKey = unit.GetString();
         }
-        if (currency == RewardCurrency.None || !Enum.IsDefined(currency) ||
-            (currency == RewardCurrency.Sand && string.IsNullOrWhiteSpace(unitKey)))
+        if (currency == RewardType.None || !Enum.IsDefined(currency) ||
+            (currency == RewardType.CardPoint && string.IsNullOrWhiteSpace(unitKey)))
         {
             throw new JsonException("지원하지 않는 재화 번호 또는 카드 ID");
         }
@@ -101,26 +121,26 @@ internal sealed class Account
     public int PuzzleGold { get; set; }
     public List<History> Events { get; set; } = [];
 
-    /// <summary>콘텐츠 공통으로 서버 시각 <paramref name="now"/>에 <paramref name="currency"/>를 <paramref name="amount"/>만큼 지급한다.
+    /// <summary>콘텐츠 공통으로 서버 시각 <paramref name="now"/>에 <paramref name="asset"/>를 <paramref name="amount"/>만큼 지급한다.
     /// 카드 재료에는 <paramref name="unitKey"/>를 지정하고 실제 증가량만 반환한다.</summary>
-    internal int Credit(RewardCurrency currency, long amount, long now, string? unitKey = null)
+    internal int Credit(AssetType asset, long amount, long now, string? unitKey = null)
     {
         if (amount < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(amount));
         }
         int count = (int)Math.Min(amount, int.MaxValue);
-        switch (currency)
+        switch (asset)
         {
-            case RewardCurrency.FreeDia:
+            case AssetType.FreeDia:
                 count = Math.Min(count, int.MaxValue - FreeDia);
                 FreeDia += count;
                 return count;
-            case RewardCurrency.PaidDia:
+            case AssetType.PaidDia:
                 count = Math.Min(count, int.MaxValue - PaidDia);
                 PaidDia += count;
                 return count;
-            case RewardCurrency.Lives:
+            case AssetType.Life:
                 int lives = PlayerLives.Remaining(FullAt, now, out _);
                 count = Math.Min(count, PlayerLives.Capacity - lives);
                 if (count > 0)
@@ -128,12 +148,12 @@ internal sealed class Account
                     FullAt = Math.Max(now, FullAt - (long)count * PlayerLives.RechargeSeconds);
                 }
                 return count;
-            case RewardCurrency.PaidGold:
-                count = Board.Credit(currency, count);
+            case AssetType.PaidGold:
+                count = Board.Credit(asset, count);
                 PaidGold += count;
                 return count;
             default:
-                return Board.Credit(currency, count, unitKey);
+                return Board.Credit(asset, count, unitKey);
         }
     }
 

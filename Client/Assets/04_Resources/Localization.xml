@@ -55,8 +55,8 @@
   <Text key="currency.paid_gold" en="Paid gold" ko="유료 골드" />
   <Text key="currency.free_dia" en="Free diamonds" ko="무료 다이아" />
   <Text key="currency.paid_dia" en="Paid diamonds" ko="유료 다이아" />
-  <Text key="currency.sand" en="Stardust" ko="별의 모래" />
-  <Text key="currency.golden_sand" en="Golden sand" ko="황금 모래" />
+  <Text key="currency.card_point" en="Stardust" ko="별의 모래" />
+  <Text key="currency.all_card_point" en="Golden sand" ko="황금 별의 모래" />
   <Text key="stat.header" en="Stat" ko="능력치" />
   <Text key="stat.attack" en="Attack" ko="공격력" />
   <Text key="stat.defense" en="Defense" ko="방어력" />
@@ -109,15 +109,15 @@
   <Text key="board.not_owned" en="You do not own this card." ko="보유 카드가 아닙니다." />
   <Text key="board.last_card" en="You must keep at least one card." ko="마지막 보유 카드 한 장은 남겨야 합니다." />
   <Text key="board.recall_before_salvage" en="Recall it from the field before salvaging." ko="전장에서 회수한 뒤 분해할 수 있습니다." />
-  <Text key="board.sand_cap" en="Sand is at its limit." ko="일반 모래 보유 한도에 도달했습니다." />
+  <Text key="board.card_point_cap" en="Sand is at its limit." ko="일반 모래 보유 한도에 도달했습니다." />
   <Text key="board.pick_two" en="Select two cards to fuse." ko="합성할 카드 두 장을 선택하세요." />
   <Text key="board.fuse_owned_only" en="You can only fuse cards you own." ko="보유한 카드만 합성할 수 있습니다." />
   <Text key="board.fuse_same_kind" en="You need two different cards of the same kind." ko="같은 종류의 서로 다른 두 장이 필요합니다." />
   <Text key="board.recall_before_fuse" en="Recall it from the field before fusing." ko="전장에서 회수한 뒤 합성할 수 있습니다." />
   <Text key="board.fuse_gold" en="Not enough gold to fuse." ko="합성에 필요한 골드가 부족합니다." />
   <Text key="board.upgrade_cap" en="This stat is at its upgrade cap." ko="이 능력치의 강화 상한에 도달했습니다." />
-  <Text key="board.need_sand" en="Not enough sand." ko="일반 모래가 부족합니다." />
-  <Text key="board.need_golden" en="Not enough golden sand." ko="황금 모래가 부족합니다." />
+  <Text key="board.need_card_point" en="Not enough sand." ko="일반 모래가 부족합니다." />
+  <Text key="board.need_all_card_point" en="Not enough {0}." ko="{0} 부족" />
   <Text key="nav.shop" en="Shop" ko="상점" />
   <Text key="nav.inventory" en="Inventory" ko="인벤토리" />
   <Text key="nav.main" en="Main" ko="메인" />
@@ -163,8 +163,8 @@
   <Text key="fusion.to_list" en="Back to list" ko="목록으로" />
   <Text key="growth.cannot_salvage" en="Cannot salvage this card" ko="분해할 수 없는 카드" />
   <Text key="growth.salvage_confirm" en="Confirm salvage" ko="분해 확정" />
-  <Text key="growth.golden_off" en="Stop using golden sand" ko="황금 모래 보충 해제" />
-  <Text key="growth.golden_on" en="Cover the shortage with golden sand" ko="부족분을 황금 모래로 보충" />
+  <Text key="growth.all_card_point_off" en="Stop using {0}" ko="{0} 보충 해제" />
+  <Text key="growth.all_card_point_on" en="Cover the shortage with {0}" ko="{0} 사용" />
   <Text key="growth.note" en="Fusion can remove upgrades.&#10;If the grade drops, upgrades above the new cap are reduced." ko="합성하면 강화 값이 사라질 수 있습니다.&#10;등급이 내려가면 새 상한을 넘는 강화 값은 줄어듭니다." />
   <Text key="growth.upgrade_confirm" en="Confirm upgrade" ko="강화 확정" />
   <Text key="combat.legend" en="Yellow - placed cell" ko="노랑 · 배치 칸" />
@@ -197,8 +197,8 @@
   <Text key="growth.preview" en="{0}   {1} -&gt; {2}" ko="{0}   {1} → {2}" />
   <Text key="growth.preview_max" en="{0}   {1} - Max reached" ko="{0}   {1} · 상한 도달" />
   <Text key="growth.progress" en="&lt;size=70%&gt;Upgrade +{0} / +{1}   -   Growth left {2}&lt;/size&gt;" ko="&lt;size=70%&gt;강화 +{0} / +{1}   ·   남은 성장 {2}&lt;/size&gt;" />
-  <Text key="growth.materials" en="Sand   {0}     Golden sand   {1}&#10;Upgrade cost   {2} sand" ko="일반 모래   {0}     황금 모래   {1}&#10;강화 비용   모래 {2}개" />
-  <Text key="growth.materials_after" en="Upgrade cost   {0} sand&#10;Sand   {1} -&gt; {2}&#10;Golden sand   {3} -&gt; {4}" ko="강화 비용   모래 {0}개&#10;일반 모래   {1} → {2}&#10;황금 모래   {3} → {4}" />
+  <Text key="growth.materials" en="Sand   {0}     {3}   {1}&#10;Upgrade cost   {2} sand" ko="일반 모래   {0}     {3}   {1}&#10;강화 비용   모래 {2}개" />
+  <Text key="growth.materials_after" en="Upgrade cost   {0} sand&#10;Sand   {1} -&gt; {2}&#10;{5}   {3} -&gt; {4}" ko="강화 비용   모래 {0}개&#10;일반 모래   {1} → {2}&#10;{5}   {3} → {4}" />
   <Text key="combat.trap_desc" en="On step: {0} damage - {1}s stun&#10;Recharge {2}s" ko="적이 밟으면 피해 {0} · 마비 {1}초&#10;재충전 {2}초" />
   <Text key="combat.attack_title" en="Attack range - {0}" ko="공격 범위 · {0}" />
   <Text key="combat.attack_desc" en="Every {0:0.#}s, deals {1} damage to the enemy in range closest to the exit" ko="{0:0.#}초마다 범위 안에서 출구에 가까운 적 한 기에 피해 {1}" />

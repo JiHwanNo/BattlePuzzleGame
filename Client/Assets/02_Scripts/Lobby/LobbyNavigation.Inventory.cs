@@ -61,9 +61,9 @@ internal sealed partial class LobbyNavigation
     private TMP_Text _growthMaterials;
     private TMP_Text _growthNote;
     private TMP_Text _growthConfirmText;
-    private TMP_Text _goldenText;
+    private TMP_Text _allCardPointText;
     private Button _growthConfirm;
-    private Button _goldenOption;
+    private Button _allCardPointOption;
     private RectTransform _fusionOverlay;
     private TMP_Text _fusionTitle;
     private TMP_Text _fusionSummary;
@@ -87,7 +87,7 @@ internal sealed partial class LobbyNavigation
     private static readonly string[] StatNames = { "stat.attack", "stat.defense", "stat.health" };
     private LobbyCard.Stat _growthStat;
     private bool _salvaging;
-    private bool _useGolden;
+    private bool _useAllCardPoint;
     private Button _detailClose;
     private OwnedSlot _inspectedSlot;
     private RectTransform _detailBounds;
@@ -1155,9 +1155,9 @@ internal sealed partial class LobbyNavigation
         _growthPreview = Label(_growthPanel, "", .065f, .503f, .935f, .638f, 34);
         _growthPreview.fontStyle = FontStyles.Bold;
         _growthMaterials = Label(_growthPanel, "", .065f, .35f, .935f, .499f, 24);
-        _goldenOption = CardButton(_growthPanel, "GoldenSand", "", new Rect(.16f, .267f, .68f, .077f), 22, Mint);
-        _goldenText = _goldenOption.GetComponentInChildren<TMP_Text>();
-        _goldenOption.onClick.AddListener(ToggleGoldenSand);
+        _allCardPointOption = CardButton(_growthPanel, "AllCardPoint", "", new Rect(.16f, .267f, .68f, .077f), 22, Mint);
+        _allCardPointText = _allCardPointOption.GetComponentInChildren<TMP_Text>();
+        _allCardPointOption.onClick.AddListener(ToggleAllCardPoint);
         _growthNote = Label(_growthPanel, "", .065f, .155f, .935f, .259f, 20);
         Button cancel = CardButton(_growthPanel, "Cancel", LocalizationManager.Text("common.back"), new Rect(.055f, .035f, .39f, .105f), 26, Mint);
         cancel.onClick.AddListener(CloseGrowth);
@@ -1171,7 +1171,7 @@ internal sealed partial class LobbyNavigation
     private void OpenGrowth(bool salvage)
     {
         _salvaging = salvage;
-        _useGolden = false;
+        _useAllCardPoint = false;
         _growthStat = LobbyCard.Stat.Attack;
         _detailControls.interactable = false;
         _detailControls.blocksRaycasts = false;
@@ -1188,10 +1188,10 @@ internal sealed partial class LobbyNavigation
         RefreshGrowthPreview();
     }
 
-    /// <summary>일반 모래 부족분에 황금 모래를 사용하는 선택을 전환한다.</summary>
-    private void ToggleGoldenSand()
+    /// <summary>카드별 재료의 부족분을 공용 재료로 보충할지 전환한다.</summary>
+    private void ToggleAllCardPoint()
     {
-        _useGolden = !_useGolden;
+        _useAllCardPoint = !_useAllCardPoint;
         RefreshGrowthPreview();
     }
 
@@ -1200,7 +1200,7 @@ internal sealed partial class LobbyNavigation
     {
         LobbyCard card = _detailCard;
         LobbyDefenseBoard board = _field.Board;
-        int normal = board.SandFor(card);
+        int normal = board.CardPointFor(card);
         _growthTitle.text = LocalizationManager.Text(_salvaging ? "growth.title_salvage" : "growth.title_upgrade", LocalizationManager.Text(card.Unit.Name));
         _growthCardInfo.text = LocalizationManager.Text("common.pair_wide", LocalizationManager.Text(card.Grade), LocalizationManager.Text("unit.stats", card.TotalAttack, card.TotalDefense, card.TotalHealth));
         for (int i = 0; i < _statChoices.Length; i++)
@@ -1208,12 +1208,12 @@ internal sealed partial class LobbyNavigation
             _statChoices[i].gameObject.SetActive(!_salvaging);
             LagoonUI.Surface((Image)_statChoices[i].targetGraphic, i == (int)_growthStat ? Lemon : Mint);
         }
-        _goldenOption.gameObject.SetActive(!_salvaging && normal < SpendingCosts.Current.CardUpgradeSand);
+        _allCardPointOption.gameObject.SetActive(!_salvaging && normal < SpendingCosts.Current.CardUpgradePoint);
         if (_salvaging)
         {
             string restriction = board.SalvageRestriction(card);
-            _growthPreview.text = LocalizationManager.Text("growth.salvage_gain", LocalizationManager.Text(card.Unit.Name), card.SalvageSand);
-            _growthMaterials.text = LocalizationManager.Text("growth.salvage_change", normal, (long)normal + card.SalvageSand, board.Cards.Count, board.Cards.Count - 1);
+            _growthPreview.text = LocalizationManager.Text("growth.salvage_gain", LocalizationManager.Text(card.Unit.Name), card.SalvageCardPoint);
+            _growthMaterials.text = LocalizationManager.Text("growth.salvage_change", normal, (long)normal + card.SalvageCardPoint, board.Cards.Count, board.Cards.Count - 1);
             _growthNote.text = LocalizationManager.Text(restriction == null ? "growth.salvage_note" : restriction);
             if (restriction != null)
             {
@@ -1230,17 +1230,16 @@ internal sealed partial class LobbyNavigation
         string statName = LocalizationManager.Text(StatNames[(int)_growthStat]);
         _growthPreview.text = remaining > 0 ? LocalizationManager.Text("growth.preview", statName, total, total + 1) : LocalizationManager.Text("growth.preview_max", statName, total);
         _growthPreview.text += "\n" + LocalizationManager.Text("growth.progress", points, card.GrowthLimit, remaining);
-        string blocked = board.QuoteUpgrade(card, _growthStat, _useGolden, out int regularCost, out int goldenCost);
-        int golden = board.Save.GoldenSand;
-        _growthMaterials.text = LocalizationManager.Text("growth.materials", normal, golden, SpendingCosts.Current.CardUpgradeSand);
-        if (blocked == null)
-        {
-            _growthMaterials.text = LocalizationManager.Text("growth.materials_after", regularCost + goldenCost, normal, normal - regularCost, golden, golden - goldenCost);
-        }
-        _goldenText.text = _useGolden ? LocalizationManager.Text("growth.golden_off") : LocalizationManager.Text("growth.golden_on");
-        _goldenOption.interactable = remaining > 0 && golden > 0;
+        string blocked = board.QuoteUpgrade(card, _growthStat, _useAllCardPoint, out int regularCost, out int allCardPointCost);
+        int allCardPoint = board.Save.AllCardPoint;
+        string allCardPointName = LocalizationManager.Text("currency.all_card_point");
+        _growthMaterials.text = blocked == null
+            ? LocalizationManager.Text("growth.materials_after", regularCost + allCardPointCost, normal, normal - regularCost, allCardPoint, allCardPoint - allCardPointCost, allCardPointName)
+            : LocalizationManager.Text("growth.materials", normal, allCardPoint, SpendingCosts.Current.CardUpgradePoint, allCardPointName);
+        _allCardPointText.text = LocalizationManager.Text(_useAllCardPoint ? "growth.all_card_point_off" : "growth.all_card_point_on", allCardPointName);
+        _allCardPointOption.interactable = remaining > 0 && allCardPoint > 0;
         _growthNote.text = LocalizationManager.Text("growth.note");
-        _growthConfirmText.text = blocked == null ? LocalizationManager.Text("growth.upgrade_confirm") : LocalizationManager.Text(blocked).TrimEnd('.');
+        _growthConfirmText.text = blocked == null ? LocalizationManager.Text("growth.upgrade_confirm") : LocalizationManager.Text(blocked, allCardPointName).TrimEnd('.');
         _growthConfirm.interactable = blocked == null;
     }
 
@@ -1270,7 +1269,7 @@ internal sealed partial class LobbyNavigation
                 return;
             }
         }
-        else if (_field.UpgradeCard(_detailCard, _growthStat, _useGolden))
+        else if (_field.UpgradeCard(_detailCard, _growthStat, _useAllCardPoint))
         {
             CloseGrowth();
             BindDetailState();

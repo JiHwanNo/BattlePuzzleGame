@@ -30,12 +30,34 @@ internal static class DefenseRegression
         Expect(BattleVerdict.Valid, PlaySolo(11, 5), null, "첫 기록 도전");
         CheckRandomSequence();
         CheckReturnReward();
+        CheckRewardAssets();
         CheckLegacyRandom(opponent);
         CheckSameReplay(opponent);
         CheckTampering(record, opponent);
         CheckServerRules(record, opponent);
         CheckDefenseReplay(record, opponent);
         CheckCardOrder(record, opponent);
+    }
+
+    /// <summary>보상 번호와 보유 재화의 대응, 개별 포인트의 대상 카드와 잘못된 키 거부를 검사한다.</summary>
+    private static void CheckRewardAssets()
+    {
+        AssetType[] expected = { AssetType.None, AssetType.FreeGold, AssetType.PaidGold, AssetType.FreeDia,
+            AssetType.PaidDia, AssetType.Life, AssetType.AllCardPoint, AssetType.CardPoint };
+        for (int id = 0; id < expected.Length; id++)
+        {
+            if (((RewardType)id).ToAssetType() != expected[id])
+            {
+                throw new InvalidOperationException($"보상 번호 {id}의 적립 재화 불일치");
+            }
+        }
+        if (RewardKey.Parse("all_CardPoint", out string common) != RewardType.AllCardPoint || common != null ||
+            RewardKey.Parse("cardPoint/Prefab/LobbyTurtle", out string target) != RewardType.CardPoint || target != "Prefab/LobbyTurtle" ||
+            RewardKey.Parse("cardPoint", out _) != RewardType.None || RewardKey.Parse("cardPoint/", out _) != RewardType.None ||
+            ((RewardType)999).ToAssetType() != AssetType.None)
+        {
+            throw new InvalidOperationException("보상 종류 또는 대상 카드 식별 오류");
+        }
     }
 
     /// <summary>현재 난수열이 다른 언어로 계산해 둔 기준값과 같은지 확인한다. 서버 이식본도 같은 값을 내야 한다.</summary>

@@ -88,7 +88,7 @@ internal sealed class AccountStore
         // Unity JsonUtility의 필드 이름을 보존한다. 잔액과 정산 기준은 별도의 서버 전용 값이다.
         JsonObject board = JsonSerializer.SerializeToNode(account.Board, GameRules.Fields)!.AsObject();
         JsonObject cards = new JsonObject();
-        foreach (string key in new[] { "Cards", "Sand", "GoldenSand" })
+        foreach (string key in new[] { "Cards", nameof(LobbyDefenseBoard.Progress.CardPoints), nameof(LobbyDefenseBoard.Progress.AllCardPoint) })
         {
             JsonNode? value = board[key];
             board.Remove(key);
@@ -151,6 +151,6 @@ internal sealed class AccountStore
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold,
-        account.LastRequest, goldenSand = account.Board.GoldenSand
+        account.LastRequest, allCardPoint = account.Board.AllCardPoint
     });
 }

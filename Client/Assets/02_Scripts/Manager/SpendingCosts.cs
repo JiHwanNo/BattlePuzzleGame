@@ -16,7 +16,7 @@ internal sealed class SpendingCosts
     internal static SpendingCosts Current { get; private set; }
     internal int CardDrawGold { get; }
     internal int CardFusionGold { get; }
-    internal int CardUpgradeSand { get; }
+    internal int CardUpgradePoint { get; }
     internal int PuzzleEntryLives { get; }
 
     /// <summary><paramref name="root"/>의 구매·합성·강화·입장 항목에서 차감할 수량을 읽는다.</summary>
@@ -28,7 +28,7 @@ internal sealed class SpendingCosts
         }
         CardDrawGold = ReadCost(root, "CardDraw", "gold");
         CardFusionGold = ReadCost(root, "CardFusion", "gold");
-        CardUpgradeSand = ReadCost(root, "CardUpgrade", "sand");
+        CardUpgradePoint = ReadCost(root, "CardUpgrade", "cardPoint");
         PuzzleEntryLives = ReadCost(root, "PuzzleEntry", "lives");
         if (PuzzleEntryLives > PlayerLives.Capacity)
         {

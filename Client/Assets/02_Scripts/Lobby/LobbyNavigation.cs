@@ -122,18 +122,18 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             string name = grant.currency switch
             {
-                RewardCurrency.FreeGold => LocalizationManager.Text("currency.free_gold"),
-                RewardCurrency.PaidGold => LocalizationManager.Text("currency.paid_gold"),
-                RewardCurrency.FreeDia => LocalizationManager.Text("currency.free_dia"),
-                RewardCurrency.PaidDia => LocalizationManager.Text("currency.paid_dia"),
-                RewardCurrency.Lives => LocalizationManager.Text("currency.life"),
-                RewardCurrency.GoldenSand => LocalizationManager.Text("currency.golden_sand"),
-                RewardCurrency.Sand => LocalizationManager.Text("currency.sand"),
+                RewardType.FreeGold => LocalizationManager.Text("currency.free_gold"),
+                RewardType.PaidGold => LocalizationManager.Text("currency.paid_gold"),
+                RewardType.FreeDia => LocalizationManager.Text("currency.free_dia"),
+                RewardType.PaidDia => LocalizationManager.Text("currency.paid_dia"),
+                RewardType.Lives => LocalizationManager.Text("currency.life"),
+                RewardType.AllCardPoint => LocalizationManager.Text("currency.all_card_point"),
+                RewardType.CardPoint => LocalizationManager.Text("currency.card_point"),
                 _ => LocalizationManager.Text("lobby.reward_idle")
             };
-            if (grant.currency == RewardCurrency.Sand && LobbyUnit.TryGetById(grant.unitKey, out LobbyUnit unit))
+            if (grant.currency == RewardType.CardPoint && LobbyUnit.TryGetById(grant.unitKey, out LobbyUnit unit))
             {
-                name = LocalizationManager.Text(unit.Name) + " " + LocalizationManager.Text("currency.sand");
+                name = LocalizationManager.Text(unit.Name) + " " + LocalizationManager.Text("currency.card_point");
             }
             _rewardMessages.Enqueue(LocalizationManager.Text("lobby.reward_idle") + $"  {name} +{grant.amount:N0}");
         }
