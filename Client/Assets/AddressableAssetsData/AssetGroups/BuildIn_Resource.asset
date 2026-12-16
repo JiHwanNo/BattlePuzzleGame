@@ -85,6 +85,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a460f5d700644d20bec6dc0204c69b17
+    m_Address: LobbyStageRules
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 507b79eb844c4dc39231fb3813cc8ec9
     m_Address: LobbyNavigation
     m_ReadOnly: 0

@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
+#if !PUZZLE_SERVER
 using UnityEngine;
+#endif
 
 /// <summary>한 세션의 소비 비용을 XML에서 함께 검증해 구매·성장·퍼즐 진입에 제공한다.</summary>
 internal sealed class SpendingCosts
@@ -50,9 +52,11 @@ internal sealed class SpendingCosts
         return cost;
     }
 
+#if !PUZZLE_SERVER
     /// <summary>플레이 세션을 시작할 때 이전 비용표를 비운다.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void Reset() => Current = null;
+#endif
 
     /// <summary><paramref name="xml"/> 전체를 검증해 아직 세션에 적용하지 않은 <paramref name="costs"/> 또는 실패 사유 <paramref name="error"/>를 반환한다.</summary>
     internal static bool TryParse(string xml, out SpendingCosts costs, out string error)

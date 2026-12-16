@@ -12,13 +12,14 @@
 |---|---|---|
 | 서버 URL·HTTP 초기화·GET/POST 진입점 | [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | `Initialize`, `Get`, `Post` |
 | UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs) | `CoGet`, `CoPost`, `Send`, `HandleResponse`, `BuildUrl` |
-| 계정 확인·프로필 변경 알림·로그아웃 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `LoadIdentity`, `Login`, `LinkAuthAccount`, `ClearAll` |
+| 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
-| 기본 정보 요청 합류와 서버 응답 확인 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserProfile`, `TotalDia`, `TotalCoin`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `Fail`, `Clear` |
-| 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `WaitForLobbyRetry`, `Update` |
+| 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsVerified`, `SetData`, `SetLoginData` |
+| 카드·배치, 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `LoadSnapshot`, `Send`, `Dispatch`, `TakeRewards`, `Clear` |
+| 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
 | 서버와 공유하는 대전 판정·기록 재계산 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [ReplayRunner.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs) · [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `Verify`, `BattleVerdict`, `Advance`, `BuildSpec`, `TryCreate`, `ComputeInputHash`, `BattleDefenseResult` |
 
-공유 DTO의 소스는 이 저장소의 C# 파일에 없습니다. 클라이언트는 [PuzleBattleShared.dll](../Assets/Plugins/PuzleBattleShared.dll)을 참조하며, DTO 수정은 서버의 공유 프로젝트에서 진행합니다.
+로그인·연동은 [기존 DLL](../Assets/Plugins/PuzleBattleShared.dll)을 참조한다. 진행 API는 Unity 응답 필드와 [서버 계정 모델](../../Server/Account.cs)을 함께 관리한다.
 
 ---
 
@@ -40,7 +41,7 @@
 네임스페이스: `PuzleBattleShared.Models`
 
 ### UserData (class)
-유저 기본 정보. 서버 응답 및 클라이언트 보관용.
+기존 로그인·연동용 형식이다. 현재 계정 조회는 `UserIdentity`를 사용한다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
@@ -116,7 +117,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ### IdentityLayer
 
-- `UserProfile`은 서버의 유저 ID·닉네임·무료 및 유료 잔액을 복사한다. 코인과 다이아 합계는 각각 64비트로 계산한다. 서버 코인은 방어 골드와 분리한다.
+- `UserProfile`은 UID·닉네임, 무료·유료 골드와 다이아, 라이프·충전 시각, 서버 시각과 변경 번호를 보관한다. `ServerProgress`는 같은 변경 번호의 카드·진행도·기록을 확인한 뒤 전장을 연다.
 - `Request`는 동시 조회를 묶는다. 실패하면 `IsVerified`를 해제하고 실패 콜백을 호출한다. 마지막 프로필이 남아 있어도 진행 조건을 만족하지 않는다.
 - 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
@@ -124,11 +125,15 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ## API 엔드포인트 목록
 
-[로컬 서버](../../Server/README.md#서버-동작)는 아래 표의 계정 조회만 제공한다. 로그인·계정 연결은 클라이언트 호출 규격이다.
+[로컬 서버](../../Server/README.md#서버-동작)는 계정·카드·진행·기록을 별도로 제공한다. 로그인·계정 연결은 클라이언트 호출 규격이다.
 
 | 메서드 | 경로 | 요청 DTO | 응답 DTO | 사용처 |
 |---|---|---|---|---|
-| GET | `user/identity` | — | `UserData` | `IdentityLayer.Request()` |
+| GET | `user/identity` | — | `UserIdentity` | `IdentityLayer.Request()` |
+| GET | `user/cards` | — | `CardResponse` | `ServerProgress.LoadSnapshot()` |
+| GET | `user/progress` | — | `StageResponse` | `ServerProgress.LoadSnapshot()` |
+| GET | `user/replays` | — | `ReplayResponse` | `ServerProgress.LoadSnapshot()` |
+| POST | `user/actions` | `Command` | `Receipt` | `ServerProgress.Dispatch()` |
 | POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |
 | POST | `auth/link` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Link()` |
 
@@ -136,11 +141,11 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ## 대전 기록 검증
 
-아래는 판정 엔진을 서버에 연결할 때의 설계다. 현재 로컬 서버에는 대전 기록 제출과 검증 API가 없다.
+로컬 서버의 [완주 검증](../../Server/GameRules.cs)은 `finish`로 받은 기록을 검사한다. [계정 처리](../../Server/PROGRESS.md)에서 입장·재도전과 정산을 확인한다.
 
 서버는 완주 기록을 처음부터 다시 계산해 치트와 부정 제출을 가려낸다. 판정 코드는 Unity에 의존하지 않으므로 [테스트 프로젝트](../Tests/PuzzleCore/PuzzleCore.csproj)처럼 `PuzzleCore/Module`, `Battle/Pivot`과 [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs), [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs), [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs)를 그대로 빌드해 쓴다. 클라이언트도 같은 엔진으로 경기를 진행하므로 판정을 한 곳에서만 고친다.
 
-1. 제출된 기록과, **서버가 매칭해 준** 상대 기록을 준비한다. 기록이 적어 낸 상대를 그대로 쓰면 상대를 지워 첫 기록 도전으로 위장할 수 있다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣는다.
+1. 제출된 기록과, 입장 시 서버에 보관한 상대 기록을 준비한다. 기록이 적어 낸 상대를 그대로 쓰면 상대를 지워 첫 기록 도전으로 위장할 수 있다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣는다.
 2. 제출자 계정에 방어선이 있으면 `requiresPlayerDefense`를 true로 넘긴다. `BattleSimulation.Verify`는 먼저 두 퍼즐 기록만 0번 틱부터 재생해 전장별 소환 기록을 세고, 이어 `BattleDefenseReplay`로 방어선과 소환 기록만 가지고 각 전장을 따로 재생한 뒤 `BattleVerdict`를 돌려준다. 방어는 퍼즐 결과를 받기만 하고 퍼즐에 영향을 주지 않는다. `hasDefenseResult`가 true이고 검증을 마친 기록의 소환 기록은 신뢰할 수 있으므로, 이후 방어만 다시 계산하거나 보여 줄 때는 `BattleDefenseReplay.Run`만 쓴다. `Valid`가 아니면 해당 경기를 승패·보상 집계에서 제외한다.
 
 | 판정 | 거부 사유 |
@@ -152,9 +157,9 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | `DefenseMismatch` | 방어선이 있어야 하는 기록(첫 기록 포함)에 방어선이 없거나, 전투가 없는 기록에 소환 기록이 있거나, 소환 기록 도입 전에 저장한 방어 대전 기록이거나, 퍼즐에서 다시 센 소환 기록 또는 재계산한 전장별 소환·처치·생존 수·진행 검증값이 기록과 다르다. |
 | `OpponentReplayFailed` | 제출 기록은 재현됐지만 상대 기록이 서버 사양에서 재현되지 않았다. 부정이 아닌 무효 경기로 처리한다. |
 
-`Verify`가 돌려주는 생존 수로 서버가 [최종 점수](INGAME-BATTLE.md#피벗과-점수)와 승패를 직접 계산하고, 이후 보상과 시즌 집계도 이 결과를 기준으로 한다. 엔진은 받은 방어선의 능력치를 그대로 쓰므로, 제출된 `playerDefense`가 유저의 보유 카드와 배치에서 나올 수 있는 값인지는 서버가 계정 데이터로 따로 확인한다. 정찰병 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml)에서 바꾸고 서버 데이터도 함께 배포한다. 판정 코드를 바꿀 때는 `BattleDefenseRules.CurrentVersion`을 올리고 지난 버전의 판정을 보존한다. 난수는 [PuzzleRandom](../Assets/02_Scripts/PuzzleCore/Module/PuzzleRandom.cs)의 정수 난수열이라 서버 런타임과 무관하게 같고, 테스트의 기준값으로 이식본을 확인할 수 있다.
+`Verify`가 돌려주는 생존 수로 서버가 [최종 점수](INGAME-BATTLE.md#피벗과-점수)와 승패를 직접 계산하고, 이후 보상과 시즌 집계도 이 결과를 기준으로 한다. 엔진은 받은 방어선의 능력치와 공격 셀(스냅샷 버전 3의 모양·도달 칸 수, 버전 2 이하는 사거리 마름모)을 그대로 쓰므로, 제출된 `playerDefense`가 유저의 보유 카드와 배치에서 나올 수 있는 값인지는 서버가 계정 데이터로 따로 확인한다. 정찰병 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml)에서 바꾸고 서버 데이터도 함께 배포한다. 판정 코드를 바꿀 때는 `BattleDefenseRules.CurrentVersion`을 올리고 지난 버전의 판정을 보존한다. 난수는 [PuzzleRandom](../Assets/02_Scripts/PuzzleCore/Module/PuzzleRandom.cs)의 정수 난수열이라 서버 런타임과 무관하게 같고, 테스트의 기준값으로 이식본을 확인할 수 있다.
 
-**복귀 보상.** 퍼즐 처치 골드와 방치 골드는 [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 비활성 초, 최고 클리어 단계와 이월값만으로 계산하므로 서버가 같은 식으로 지급액을 정할 수 있다. 다만 비활성 시간은 아직 기기 시계로 재고, 로비 방어전의 처치 골드와 카드 뽑기·합성도 기기에서만 계산한다. 이 값들은 서버 시각과 서버 난수로 옮기기 전까지 검증 대상이 아니다.
+**복귀 보상.** 지급 항목은 [공용 재화 번호](../../Server/PROGRESS.md#공용-보상-번호)와 실제 수량을 담는다. [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 완주 틱과 서버 기준 비활성 구간으로 퍼즐 골드와 방치형 보상 단위를 계산한다. [서버 처리기](../../Server/ProgressActions.cs)가 [로비 스테이지 규칙](../Assets/04_Resources/LobbyStageRules.xml)에서 최고 클리어 단계의 시간당 지급량을 읽어 적용하고 이월값과 이력을 저장한다.
 
 ---
 
@@ -170,7 +175,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 - `JsonUtility`는 **public 필드**만 직렬화/역직렬화. 프로퍼티(`{ get; set; }`)는 무시됨.
 - 공유 DLL의 DTO 클래스는 반드시 public 필드로 선언해야 함.
 - 서버 측 `System.Text.Json`의 네이밍 정책(camelCase)과 클라이언트 필드명이 일치해야 함.
-- 서버에서 `PascalCase`로 직렬화하면 클라이언트에서 파싱 실패 → 서버 직렬화 설정 확인 필수.
+- 카드·전장 내부와 리플레이는 공용 모델의 원래 필드명 및 대소문자를 유지한다.
 
 ### 네트워크 초기화 순서
 

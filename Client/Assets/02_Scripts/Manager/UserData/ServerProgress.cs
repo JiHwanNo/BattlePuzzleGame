@@ -1,0 +1,343 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using Puzzle.Core;
+using UnityEngine;
+
+/// <summary>유저, 카드, 진행도와 대전 기록을 같은 변경 번호로 확인하고 서버에 행동을 한 건씩 요청한다.</summary>
+internal static class ServerProgress
+{
+    [Serializable]
+    private sealed class Command
+    {
+        public string uid;
+        public long revision;
+        public string requestId;
+        public string kind;
+        public int first;
+        public int second;
+        public bool option;
+        public string opponent;
+        public string replay;
+        public string legacyBoard;
+        public long legacyFullAt;
+        public string[] legacyRecords;
+        public string legacyClock;
+    }
+
+    // 응답 필드는 JsonUtility가 채운다.
+#pragma warning disable CS0649
+    [Serializable]
+    internal sealed class Grant
+    {
+        public RewardCurrency currency;
+        public string unitKey;
+        public int amount;
+    }
+
+    [Serializable]
+    private sealed class Receipt
+    {
+        public UserIdentity user;
+        public string lastRequest;
+        public int seed;
+        public int goldenSand;
+        public int puzzleGold;
+        public Grant[] rewards;
+    }
+
+    [Serializable]
+    private sealed class CardResponse
+    {
+        public long revision;
+        public Inventory inventory;
+    }
+
+    [Serializable]
+    private sealed class Inventory
+    {
+        public List<LobbyCard> Cards;
+        public List<LobbyDefenseBoard.SandBalance> Sand;
+        public int GoldenSand;
+    }
+
+    [Serializable]
+    private sealed class StageResponse
+    {
+        public long revision;
+        public LobbyDefenseBoard.Progress defense;
+        public bool motion;
+    }
+
+    [Serializable]
+    private sealed class ReplayResponse
+    {
+        public long revision;
+        public string[] records;
+    }
+#pragma warning restore CS0649
+
+    private static Command _pending;
+    private static bool _paused;
+    private static bool _pauseRequested;
+    private static long _version;
+    private static string _uid;
+    private static double _receivedAt;
+    private static long _serverUtc;
+    private static int _puzzleGold;
+    private static readonly List<Grant> _awards = new List<Grant>();
+    internal static LobbyDefenseBoard.Progress Board { get; private set; }
+    internal static string[] Replays { get; private set; }
+    internal static bool Motion { get; private set; }
+    internal static bool RoundActive { get; private set; }
+    internal static bool CanRetry { get; private set; }
+    internal static bool Busy { get; private set; }
+    internal static bool Failed { get; private set; }
+    internal static bool NeedsReload { get; private set; }
+    internal static bool CanAct => Board != null && !Busy && !Failed && !_paused &&
+        Main.Instance != null && !Main.Instance.IsMovingScene && !Main.Instance.IsAppInactive;
+    internal static int Seed { get; private set; }
+    internal static long FullAt { get; private set; }
+    internal static long Now => _serverUtc + (long)(Time.realtimeSinceStartupAsDouble - _receivedAt);
+
+    /// <summary>계정이 바뀌면 이전 계정의 메모리 사본과 미확인 요청을 비운다.</summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    internal static void Clear()
+    {
+        _pending = null;
+        _uid = null;
+        _version = 0;
+        FullAt = 0;
+        _serverUtc = 0;
+        _paused = _pauseRequested = Busy = Failed = NeedsReload = RoundActive = CanRetry = false;
+        Board = null;
+        Replays = null;
+        _puzzleGold = 0;
+        _awards.Clear();
+        LobbyDefenseView.ResetSession();
+    }
+
+    /// <summary>진행 요청이 끝난 뒤 비활성 시작을 서버에 알린다.</summary>
+    internal static void Pause()
+    {
+        if (_uid == null || _paused)
+        {
+            return;
+        }
+        _pauseRequested = true;
+        if (!Busy && !Failed)
+        {
+            Send("pause");
+        }
+    }
+
+    /// <summary>서버 행동 <paramref name="kind"/>과 대상 <paramref name="first"/>, <paramref name="second"/>, 선택값 <paramref name="option"/>,
+    /// 완주 기록 <paramref name="replay"/> 또는 상대 식별값 <paramref name="opponent"/>를 보낸다.</summary>
+    internal static void Send(string kind, int first = 0, int second = 0, bool option = false,
+        string replay = null, string opponent = null)
+    {
+        if (_pending != null || Busy || Failed)
+        {
+            throw new InvalidOperationException("이전 진행 요청이 아직 완료되지 않았습니다.");
+        }
+        _pending = new Command
+        {
+            uid = _uid, revision = _version, requestId = Guid.NewGuid().ToString("N"), kind = kind,
+            first = first, second = second, option = option, replay = replay, opponent = opponent
+        };
+        if (kind == "open" && _version == 0)
+        {
+            _pending.legacyBoard = PlayerPrefs.GetString("Lobby.Defense.Cards.v1", "");
+            _pending.legacyClock = PlayerPrefs.GetString("Lobby.AwayClock.v1", "");
+            long.TryParse(PlayerPrefs.GetString("StageLives.FullAtUtc", ""), out _pending.legacyFullAt);
+            if (!ReplayStorage.TryReadLegacy(out _pending.legacyRecords))
+            {
+                Clear();
+                Failed = true;
+                return;
+            }
+            _pending.option = PlayerPrefs.GetInt("Lobby.TabMotion", 1) == 1;
+        }
+        Dispatch();
+    }
+
+    /// <summary>응답을 잃었을 때 동일한 요청 번호로 다시 보낸다.</summary>
+    private static void Dispatch()
+    {
+        Busy = true;
+        Command sent = _pending;
+        NetworkManager.Instance.Post<Command, Receipt>("user/actions", sent,
+            result => Complete(sent, result), error => Reject(sent, error));
+    }
+
+    /// <summary>요청 <paramref name="sent"/>의 오류 <paramref name="error"/>가 서버의 명시적 거절이면 잘못된 예측을 다시 제출하지 않는다.</summary>
+    private static void Reject(Command sent, string error)
+    {
+        if (sent == _pending && error != null &&
+            (error.StartsWith("HTTP 409 ", StringComparison.Ordinal) || error.StartsWith("HTTP 422 ", StringComparison.Ordinal)))
+        {
+            if (Board == null)
+            {
+                // 서버가 거부한 첫 이관은 수정된 기기 원본과 최신 변경 번호로 다시 준비한다.
+                Clear();
+                Failed = true;
+                return;
+            }
+            NeedsReload = true;
+        }
+        Complete(sent, null);
+    }
+
+    /// <summary><paramref name="sent"/>와 대응되는 <paramref name="result"/>만 반영한다.</summary>
+    private static void Complete(Command sent, Receipt result)
+    {
+        if (_pending != sent)
+        {
+            return;
+        }
+        Busy = false;
+        if (result == null || result.lastRequest != sent.requestId || !UserProfile.IsValid(result.user) ||
+            result.user.uid != sent.uid || result.user.revision != sent.revision + 1)
+        {
+            Failed = true;
+            return;
+        }
+        _pending = null;
+        _version = result.user.revision;
+        _serverUtc = result.user.serverUtc;
+        FullAt = result.user.fullAtUtc;
+        _receivedAt = Time.realtimeSinceStartupAsDouble;
+        Seed = result.seed;
+        if (Board != null)
+        {
+            Board.Gold = result.user.freeGold + result.user.paidGold;
+            Board.GoldenSand = result.goldenSand;
+        }
+        if (result.rewards != null)
+        {
+            foreach (Grant grant in result.rewards)
+            {
+                if (Board != null && grant.currency == RewardCurrency.Sand)
+                {
+                    Board.Credit(grant.currency, grant.amount, grant.unitKey);
+                }
+                _awards.Add(grant);
+            }
+        }
+        _puzzleGold += result.puzzleGold;
+        switch (sent.kind)
+        {
+            case "pause": _paused = true; _pauseRequested = false; break;
+            case "resume": _paused = false; break;
+            case "motion": Motion = sent.option; break;
+            case "enter":
+            case "retry": RoundActive = true; CanRetry = false; break;
+            case "finish": RoundActive = false; CanRetry = true; break;
+            case "lobby": RoundActive = CanRetry = false; break;
+        }
+        UserDataManager.Instance.Identity.SetData(result.user);
+        if (_pauseRequested)
+        {
+            Send("pause");
+        }
+    }
+
+    /// <summary>처음 접속하거나 <paramref name="lobby"/>로 돌아올 때 같은 시점의 카드와 진행도, 기록을 받는다.</summary>
+    internal static IEnumerator Connect(bool lobby)
+    {
+        UserProfile user = UserDataManager.Instance.Profile;
+        Failed = false;
+        if (_uid == null)
+        {
+            _uid = user.Uid;
+            _version = user.Revision;
+            Send("open");
+        }
+        else if (_uid != user.Uid || (_pending == null && user.Revision != _version))
+        {
+            if (Board == null)
+            {
+                Clear();
+            }
+            else
+            {
+                NeedsReload = _uid == user.Uid && user.Revision > 0;
+            }
+            Failed = true;
+            yield break;
+        }
+        else if (_pending != null)
+        {
+            Dispatch();
+        }
+        while (Busy)
+        {
+            yield return null;
+        }
+        if (!Failed && _paused)
+        {
+            Send("resume");
+            while (Busy)
+            {
+                yield return null;
+            }
+        }
+        if (!Failed && lobby && Board != null)
+        {
+            Send("lobby");
+            while (Busy)
+            {
+                yield return null;
+            }
+        }
+        if (!Failed && (Board == null || lobby))
+        {
+            yield return LoadSnapshot();
+        }
+    }
+
+    /// <summary>클라이언트 전장 구성에 필요한 사본을 조합하며 서버의 각 조회 결과를 따로 검증한다.</summary>
+    private static IEnumerator LoadSnapshot()
+    {
+        NetworkManager network = NetworkManager.Instance;
+        CardResponse cards = null;
+        StageResponse stage = null;
+        ReplayResponse replay = null;
+        long version = _version;
+        yield return network.Get<CardResponse>("user/cards", data => cards = data, error => Failed = true);
+        yield return network.Get<StageResponse>("user/progress", data => stage = data, error => Failed = true);
+        yield return network.Get<ReplayResponse>("user/replays", data => replay = data, error => Failed = true);
+        if (Failed || cards == null || stage == null || replay == null || cards.inventory == null ||
+            cards.inventory.Cards == null || cards.inventory.Sand == null || stage.defense == null ||
+            replay.records == null || cards.revision != version || stage.revision != version ||
+            replay.revision != version || version != _version)
+        {
+            Failed = true;
+            yield break;
+        }
+        Board = stage.defense;
+        Board.Cards = cards.inventory.Cards;
+        Board.Sand = cards.inventory.Sand;
+        Board.GoldenSand = cards.inventory.GoldenSand;
+        Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
+        Motion = stage.motion;
+        Replays = replay.records;
+        LobbyDefenseView.ResetSession();
+    }
+
+    /// <summary>표시할 퍼즐 보상 <paramref name="gold"/>와 방치형 보상 <paramref name="grants"/>를 한 번만 전달한다.</summary>
+    internal static bool TakeRewards(out int gold, out Grant[] grants)
+    {
+        if (_puzzleGold == 0 && _awards.Count == 0)
+        {
+            gold = 0;
+            grants = Array.Empty<Grant>();
+            return false;
+        }
+        gold = _puzzleGold;
+        grants = _awards.ToArray();
+        _puzzleGold = 0;
+        _awards.Clear();
+        return true;
+    }
+}

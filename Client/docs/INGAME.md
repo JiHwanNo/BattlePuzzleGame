@@ -44,7 +44,7 @@
 | 첫 기록 튜토리얼 보드 하단 배치·배경·조작 안내 음영 | [TutorialBackdrop.cs](../Assets/02_Scripts/Battle/TutorialBackdrop.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) | `Create`, `Fit`, `RefreshLayout` |
 | 보드 맞춤·시간과 피벗 게이지·점수·활성 테두리 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PivotGaugeView.cs](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) · [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `RefreshLayout`, `LayoutClock`, `PlayScorePulse`, `RefreshEffects`, `FitBattleBoard`, `PlayActivationPulse`, `SetPivotBorderVisible`, `PivotPulse` |
 
-규칙/좌표/입력 기록 타입과 리플레이 파일 저장은 [DATA.md](DATA.md)의 코드 표를 함께 확인하세요.
+규칙/좌표/입력 기록 타입과 리플레이 서버 저장은 [DATA.md](DATA.md)의 코드 표를 함께 확인하세요.
 
 ## 게임 루프
 

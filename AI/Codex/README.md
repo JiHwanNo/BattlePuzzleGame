@@ -19,7 +19,7 @@ python3 AI/Codex/context.py ExecuteBatchMovement --related --limit 8
 - `server`는 [서버 구현 현황](../../Server/README.md)과 클라이언트의 연동 위치를 찾는다. [API 표](../../Client/docs/SERVER.md#api-엔드포인트-목록)와 [서버 동작 표](../../Server/README.md#서버-동작)를 대조하여 경로별 호출 메서드와 로컬 구현 파일을 찾는다. `GET /health`는 서버에만 있고 로그인과 계정 연결은 클라이언트 규격만 있다. `identity`와 `서버 계정 확인`은 같은 계정 사양을 가리킨다.
 - 기본 출력 목표는 4,096바이트다. 초과 시 연관 요약과 분류별 건수를 줄이고 축소 사실을 표시한다. 각 분류의 첫 결과는 목표를 초과해도 유지한다. `--budget 0 --limit 20`으로 확대한다.
 - 작업 지도와 Unity 지도가 연결한 기술 문서에서도 절 위치를 찾는다. 문서 일치가 없는 영문 메서드명은 프로젝트 C# 선언에서 다시 찾는다.
-- 검색 결과는 후보 목록이다. 예를 들어 태그 오류라면 인벤토리 절과 공통 규칙, 관련 매핑을 읽고 `FilterOwnedCards`에서 `LobbyCard.GetTags`까지 따라간다. 사양에 심볼이 없으면 기능명으로 재검색한다.
+- 검색 결과는 후보 목록이다. 예를 들어 태그 오류라면 인벤토리 절과 공통 규칙, 관련 매핑을 읽고 `FilterOwnedCards`에서 `LobbyNavigation.FillTags`까지 따라간다. 사양에 심볼이 없으면 기능명으로 재검색한다.
 
 ## 2. 메서드 위치와 본문 확인
 
@@ -27,7 +27,7 @@ python3 AI/Codex/context.py ExecuteBatchMovement --related --limit 8
 python3 AI/Codex/methods.py LobbyNavigation.Inventory.cs --filter tag
 python3 AI/Codex/methods.py Lobby/LobbyNavigation.Inventory.cs SelectTag FilterOwnedCards
 python3 AI/Codex/methods.py PuzzleBoardView.cs ExecuteBatchMovement
-rg -n 'SelectTag\(|GetTags\(' Client/Assets/02_Scripts
+rg -n 'SelectTag\(|FillTags\(' Client/Assets/02_Scripts
 ```
 
 파일명만 주면 선언 후보의 행과 이름을 표시한다. 이름을 지정하면 일치하는 오버로드와 바로 위 XML 주석을 함께 출력한다. 경로가 중복되면 스크립트 상대 경로를 사용한다.

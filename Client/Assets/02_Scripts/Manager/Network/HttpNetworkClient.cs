@@ -122,7 +122,7 @@ public class HttpNetworkClient
     {
         if (request.result != UnityWebRequest.Result.Success)
         {
-            string errorMessage = $"[HttpNetworkClient] 요청 실패: {request.url} / {request.error}";
+            string errorMessage = $"HTTP {request.responseCode} [HttpNetworkClient] 요청 실패: {request.url} / {request.error}";
             Debug.LogError(errorMessage);
             if (onFailed != null)
             {

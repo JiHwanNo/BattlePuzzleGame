@@ -13,10 +13,19 @@ public class GameDataManager : MonoBehaviour
     /// <summary>현재 세션에 적용한 대전 종료 점수 규칙이며 시작 데이터를 읽기 전에는 null이다.</summary>
     internal BattleScoreRules BattleScoreRules { get; private set; }
 
+    /// <summary>현재 세션에 적용한 로비 방어전 스테이지 규칙이며 시작 데이터를 읽기 전에는 null이다.</summary>
+    internal LobbyStageRules LobbyStageRules { get; private set; }
+
     /// <summary>검증을 마친 <paramref name="battleScore"/>를 현재 세션의 게임 데이터로 적용한다.</summary>
     internal void Apply(BattleScoreRules battleScore)
     {
         BattleScoreRules = battleScore;
+    }
+
+    /// <summary>검증을 마친 <paramref name="lobbyStages"/>를 현재 세션의 게임 데이터로 적용한다.</summary>
+    internal void Apply(LobbyStageRules lobbyStages)
+    {
+        LobbyStageRules = lobbyStages;
     }
 
     /// <summary>

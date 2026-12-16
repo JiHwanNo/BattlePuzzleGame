@@ -2,20 +2,20 @@
 
 namespace PuzzleGame.Server;
 
-/// <summary>Unity의 UserData와 같은 이름과 정수 범위로 직렬화하는 계정 기본 정보다.</summary>
+/// <summary>서버에서 새 계정에 적용할 기본 정보와 초기 잔액이다.</summary>
 internal sealed class PlayerProfile
 {
     public required string Uid { get; init; }
     public required string Nickname { get; init; }
-    public required int FreeCoin { get; init; }
-    public required int PaidCoin { get; init; }
+    public required int FreeGold { get; init; }
+    public required int PaidGold { get; init; }
     public required int FreeDia { get; init; }
     public required int PaidDia { get; init; }
 
     /// <summary>계정 식별자와 닉네임이 있고 잔액이 모두 유효한지 확인한다.</summary>
     public bool IsValid() =>
         !string.IsNullOrWhiteSpace(Uid) && !string.IsNullOrWhiteSpace(Nickname) &&
-        FreeCoin >= 0 && PaidCoin >= 0 && FreeDia >= 0 && PaidDia >= 0;
+        FreeGold >= 0 && PaidGold >= 0 && (long)FreeGold + PaidGold <= int.MaxValue && FreeDia >= 0 && PaidDia >= 0;
 }
 
 /// <summary>로컬 테스트 계정 한 개를 관리한다. 매 요청에서 파일을 다시 확인한다.</summary>

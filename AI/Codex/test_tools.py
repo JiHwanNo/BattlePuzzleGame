@@ -79,7 +79,7 @@ class ContextTests(unittest.TestCase):
 
     def test_related_and_fallback(self):
         tags = run_tool("context.py", "태그")
-        for symbol in ("FilterOwnedCards", "GetTags", "SelectTag"):
+        for symbol in ("FilterOwnedCards", "FillTags", "SelectTag"):
             self.assertIn(symbol, tags.stdout)
         self.assertIn("STAGE_MAP_TOOL.md", run_tool("context.py", "StageMapValidator").stdout)
         self.assertIn("재검색", run_tool("context.py", "ApplyInventoryFilter").stdout)

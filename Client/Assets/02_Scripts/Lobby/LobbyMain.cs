@@ -6,15 +6,9 @@ using UnityEngine;
 public class LobbyMain : MonoBehaviour
 {
     [SerializeField] private TMP_Text _statusText;
-    [SerializeField] private LobbyDefenseBoard.StagePlan[] _defenseStages = LobbyDefenseBoard.DefaultStages();
-    private static bool _checkedLegacyReplays;
     private bool _ready;
     /// <summary>로비 조작 화면 또는 시작 오류 안내가 표시될 준비를 마쳤는지 반환한다.</summary>
     internal bool CanDismissLoadingScreen { get; private set; }
-
-    /// <summary>새 플레이 세션의 첫 로비에서 이전 파일을 한 번 확인하도록 초기화한다.</summary>
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetReplayMigration() => _checkedLegacyReplays = false;
 
     /// <summary>로비 전장과 탭을 구성할 때 사용하는 공통 원화를 한 번에 요청한다.</summary>
     internal static AssetManager.PreloadBatch PreloadArt()
@@ -45,17 +39,11 @@ public class LobbyMain : MonoBehaviour
         {
             yield return Main.Instance.EnsureLobbyArt(_statusText);
         }
-        if (!_checkedLegacyReplays)
-        {
-            _statusText.text = "이전 대전 기록을 정리하는 중…";
-            yield return ReplayStorage.MigrateLegacyRecords();
-            _checkedLegacyReplays = true;
-        }
         _statusText.text = string.Empty;
         _statusText.rectTransform.anchoredPosition = lobbyPosition;
         try
         {
-            LobbyDefenseView field = LobbyDefenseView.Create(_statusText, CameraController.MainCamera, _defenseStages);
+            LobbyDefenseView field = LobbyDefenseView.Create(_statusText, CameraController.MainCamera);
             if (field != null)
             {
                 LobbyNavigation.Create(_statusText, field);
@@ -81,9 +69,8 @@ public class LobbyMain : MonoBehaviour
         {
             return;
         }
-        long now = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         int entryLives = SpendingCosts.Current.PuzzleEntryLives;
-        if (PlayerLives.GetRemaining(now, out int seconds) < entryLives)
+        if (PlayerLives.GetRemaining(out int seconds) < entryLives)
         {
             _statusText.text = LocalizationManager.Text("lobby.need_lives", entryLives, seconds / 60, seconds % 60);
             return;

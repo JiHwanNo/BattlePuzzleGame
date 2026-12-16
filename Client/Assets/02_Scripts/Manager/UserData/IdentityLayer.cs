@@ -1,31 +1,64 @@
 ﻿using System;
 using PuzleBattleShared.Models;
 
-/// <summary>서버가 확정한 계정 기본 정보다. 로컬 방어 골드와 진행도는 포함하지 않는다.</summary>
+/// <summary>카드와 진행도를 제외한 유저 정보 응답이다. 충전 시각은 UTC 초 단위다.</summary>
+[Serializable]
+public sealed class UserIdentity
+{
+    public string uid;
+    public string nickname;
+    public int freeGold;
+    public int paidGold;
+    public int freeDia;
+    public int paidDia;
+    public int lives;
+    public long serverUtc;
+    public long fullAtUtc;
+    public long nextLifeAtUtc;
+    public long revision;
+}
+
+/// <summary>마지막 서버 확인 시점의 유저 정보다.</summary>
 public sealed class UserProfile
 {
     public string Uid { get; }
     public string Nickname { get; }
-    public int FreeCoin { get; }
-    public int PaidCoin { get; }
+    public int FreeGold { get; }
+    public int PaidGold { get; }
     public int FreeDia { get; }
     public int PaidDia { get; }
-    public long TotalCoin => (long)FreeCoin + PaidCoin;
+    public int Lives { get; }
+    public long FullAtUtc { get; }
+    public long NextLifeAtUtc { get; }
+    public long ServerUtc { get; }
+    public long Revision { get; }
+    public long TotalGold => (long)FreeGold + PaidGold;
     public long TotalDia => (long)FreeDia + PaidDia;
 
     /// <summary>응답 <paramref name="data"/>의 값을 복사해 이후 응답 객체의 수정과 분리한다.</summary>
-    internal UserProfile(UserData data)
+    internal UserProfile(UserIdentity data)
     {
         Uid = data.uid;
         Nickname = data.nickname;
-        FreeCoin = data.freeCoin;
-        PaidCoin = data.paidCoin;
+        FreeGold = data.freeGold;
+        PaidGold = data.paidGold;
         FreeDia = data.freeDia;
         PaidDia = data.paidDia;
+        Lives = data.lives;
+        FullAtUtc = data.fullAtUtc;
+        NextLifeAtUtc = data.nextLifeAtUtc;
+        ServerUtc = data.serverUtc;
+        Revision = data.revision;
     }
 
     /// <summary>조회·로그인·연동 응답 <paramref name="data"/>에 계정 식별자가 있는지 검사한다.</summary>
     internal static bool IsValid(UserData data) => data != null && !string.IsNullOrWhiteSpace(data.uid);
+
+    /// <summary>서버 응답 <paramref name="data"/>에 진행 확인에 필요한 정보가 있는지 검사한다.</summary>
+    internal static bool IsValid(UserIdentity data) => data != null && !string.IsNullOrWhiteSpace(data.uid) &&
+        !string.IsNullOrWhiteSpace(data.nickname) && data.serverUtc > 0 && data.revision >= 0 &&
+        data.lives >= 0 && data.fullAtUtc >= 0 && data.nextLifeAtUtc >= 0 && data.freeGold >= 0 && data.paidGold >= 0 &&
+        (long)data.freeGold + data.paidGold <= int.MaxValue && data.freeDia >= 0 && data.paidDia >= 0;
 }
 
 /// <summary>기본 정보 조회를 하나로 합치고 현재 계정의 마지막 정상 응답을 보관한다.</summary>
@@ -42,7 +75,7 @@ public sealed class IdentityLayer
     public bool IsLoading { get; private set; }
     public event Action<UserProfile> Changed;
 
-    /// <summary>같은 조회를 기다리는 <paramref name="onComplete"/>와 <paramref name="onFailed"/>에 결과를 전달한다.</summary>
+    /// <summary>조회 결과를 <paramref name="onComplete"/> 또는 <paramref name="onFailed"/>로 알린다.</summary>
     public void Request(Action onComplete, Action<string> onFailed)
     {
         _onLoaded += onComplete;
@@ -64,8 +97,8 @@ public sealed class IdentityLayer
             network.Initialize();
         }
 
-        /// <summary>현재 요청의 응답 <paramref name="data"/>만 반영한다.</summary>
-        void Receive(UserData data)
+        /// <summary>최신 <paramref name="data"/>만 반영한다.</summary>
+        void Receive(UserIdentity data)
         {
             if (revision != _revision)
             {
@@ -73,18 +106,18 @@ public sealed class IdentityLayer
             }
             if (!UserProfile.IsValid(data))
             {
-                Fail("서버 응답에 계정 정보가 없습니다.");
+                Fail("계정 정보가 올바르지 않습니다.");
                 return;
             }
             if (Profile != null && Profile.Uid != data.uid)
             {
-                Fail("기존 계정과 다른 응답입니다. 다시 로그인해 주세요.");
+                Fail("계정이 다릅니다. 다시 로그인해 주세요.");
                 return;
             }
             SetData(data);
         }
 
-        /// <summary>현재 요청의 실패 사유 <paramref name="error"/>만 전달한다.</summary>
+        /// <summary>현재 요청의 <paramref name="error"/>를 알린다.</summary>
         void Reject(string error)
         {
             if (revision == _revision)
@@ -93,7 +126,7 @@ public sealed class IdentityLayer
             }
         }
 
-        network.Get<UserData>(Endpoint, Receive, Reject);
+        network.Get<UserIdentity>(Endpoint, Receive, Reject);
     }
 
     /// <summary>진행 중인 요청을 끝내고 늦게 도착하는 이전 응답을 무효화한다.</summary>
@@ -105,7 +138,7 @@ public sealed class IdentityLayer
         _onFailed = null;
     }
 
-    /// <summary>최근 정상 정보는 유지하고 조회 실패 <paramref name="error"/>를 알린다.</summary>
+    /// <summary>프로필을 유지하고 <paramref name="error"/>를 알린다.</summary>
     private void Fail(string error)
     {
         Action<string> failed = _onFailed;
@@ -117,8 +150,18 @@ public sealed class IdentityLayer
         }
     }
 
-    /// <summary>조회나 로그인으로 확인된 <paramref name="data"/>를 반영하고 대기 중인 조회를 완료한다.</summary>
-    internal void SetData(UserData data)
+    /// <summary>기존 로그인 응답 <paramref name="data"/>의 코인 필드를 골드로 변환한다.</summary>
+    internal void SetLoginData(UserData data)
+    {
+        SetData(new UserIdentity
+        {
+            uid = data.uid, nickname = data.nickname, freeGold = data.freeCoin, paidGold = data.paidCoin,
+            freeDia = data.freeDia, paidDia = data.paidDia
+        });
+    }
+
+    /// <summary>유저 정보 <paramref name="data"/>로 대기 중인 조회를 완료한다.</summary>
+    internal void SetData(UserIdentity data)
     {
         Action loaded = _onLoaded;
         EndRequest();

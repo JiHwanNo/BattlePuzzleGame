@@ -8,7 +8,7 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| SharedScene 로드·빌드 환경·계정 확인·씬 전환·앱 비활성 시간 기록·종료 정리 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `SceneEnum`, `AutoCreate`, `ReadBuildEnvironment`, `MoveScene`, `CoMoveScene`, `RequireAccount`, `EnsureLobbyData`, `EnsureLobbyArt`, `IsMovingScene`, `AwayClock.SetInactive`, `OnApplicationPause`, `OnApplicationFocus`, `OnApplicationQuit` |
+| SharedScene 로드·빌드 환경·계정 확인·씬 전환·앱 비활성 시간 기록·종료 정리 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `SceneEnum`, `AutoCreate`, `ReadBuildEnvironment`, `MoveScene`, `CoMoveScene`, `RequireAccount`, `EnsureLobbyData`, `EnsureLobbyArt`, `IsMovingScene`, `UpdateAwayClock`, `OnApplicationPause`, `OnApplicationFocus`, `OnApplicationQuit` |
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
 | 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
@@ -17,7 +17,7 @@
 | 오브젝트 풀 대여·반환·씬 전환 시 정리 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | `Get`, `Release`, `ClearIfCreated`, `Clear` |
 | 메인 카메라 접근·중복 처리 | [CameraController.cs](../Assets/02_Scripts/CameraController.cs) | `MainCamera` |
 | 사운드 매니저 틀 (스텁) | [SoundManager.cs](../Assets/02_Scripts/Manager/SoundManager.cs) | `Awake` |
-| 세션에 적용한 게임 데이터 보관(대전 점수 규칙; 퍼즐 사양 로드는 StageInjection) | [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | `Awake`, `Apply`, `BattleScoreRules` |
+| 세션에 적용한 게임 데이터 보관(대전 점수 규칙·로비 스테이지 규칙; 퍼즐 사양 로드는 StageInjection) | [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | `Awake`, `Apply`, `BattleScoreRules`, `LobbyStageRules` |
 | 공통 UI 매니저 틀 (스텁; 팝업/탭은 DomainManager) | [UIManager.cs](../Assets/02_Scripts/Manager/UIManager.cs) | `Awake` |
 | 언어 설정·텍스트와 폰트 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) · [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `Apply`, `SetLanguage`, `AttachFont`, `TryParse`, `Find`, `Get` |
 | 로딩 중 콘텐츠 팩 설치와 적용 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) | `Install`, `ApplyStaged` |
@@ -174,7 +174,7 @@ PuzzleGameController.Start()
 
 PuzzleGameController.Update()
   → BoardState.Finish 감지
-    → ReplayStorage.Save(replayData) — 모드/시간/완료 틱/점수 포함
+    → ServerProgress.Send("finish") — 모드/시간/완료 틱/점수 포함
       → 결과 버튼에서 Main.MoveScene 호출 (GameScene 재시작 또는 LobbyScene 이동)
 ```
 

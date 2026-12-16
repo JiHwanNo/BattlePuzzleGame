@@ -106,7 +106,7 @@ board.FetchActions()
 게임 중   → Board가 InputRecord / InputEndRecord 자동 기록
 90초 대전 완주 → PuzzleGameController가 Finish 감지
   → board.GetRecordedInputs() + GetRecordedInputEnds()
-    → 실제 board.Random.Seed로 ReplayData 조립 → ReplayStorage.Save() → 해당 퍼즐의 최신 기록 교체
+    → 실제 board.Random.Seed로 ReplayData 조립 → ServerProgress.Send("finish") → 해당 퍼즐의 최신 기록 교체
 ```
 
 ### 재생 흐름 (ReplayRunner)
@@ -141,7 +141,7 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 - `ObjectiveManager`는 시간을 정수 틱으로 관리하고 표시할 때만 초로 변환한다. 콤보/피버도 기존처럼 논리 틱을 사용한다.
 - 배틀에서는 우상단 상대 보드 아래에 점수 또는 복원 실패·불일치를 한 줄로 표시한다. 경기 후 [시즌 대전 이력](LOBBY-TABS.md#시즌-대전-이력)은 기획 단계다.
 - 개별 스테이지에서는 조작법·목표 진행도와 남은 시간·점수 배지를 표시한다. 배틀 중에는 상시 안내를 숨기고 마지막 5초를 시간 게이지에서 알린다.
-- 대전 종료 시 승리/패배/무승부와 양쪽 점수를 표시한다. 첫 기록 도전이면 본인 점수를 표시한다. 90초 완주 기록만 해당 퍼즐의 최신 기록으로 저장하며 실패하면 결과 화면에 알린다. 재도전은 같은 규칙·맵·상대로 내 보드를 새 시드에서 시작한다.
+- 대전 종료 시 승리/패배/무승부와 양쪽 점수를 표시한다. 첫 기록 도전이면 본인 점수를 표시한다. 서버가 검증한 90초 완주 기록을 해당 퍼즐의 최신 기록으로 저장한다. 통신이 끊기면 재시도를 기다린다. 재도전은 같은 규칙·맵·상대로 내 보드를 새 시드에서 시작한다.
 - 기록의 종료 틱·최종 점수가 재생 결과와 다르면 오류 상태를 표시하고 승패 비교에서 제외한다.
 - `PuzzleGameController.ShowRoundResult`는 판 종료 또는 시작 실패 시 `GameUI`를 숨긴다. `RoundResult`의 청록 딤 위 민트색 카드에 결과와 노란 **다시 도전**, 하늘색 **로비로** 버튼을 표시한다.
 

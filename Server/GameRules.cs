@@ -1,0 +1,157 @@
+﻿using System.Text.Json;
+using Puzzle.Core;
+
+namespace PuzzleGame.Server;
+
+/// <summary>서버 빌드에 포함된 클라이언트 공용 규칙을 읽어 새 계정과 경기 재검증에 사용한다.</summary>
+internal sealed class GameRules
+{
+    internal static readonly JsonSerializerOptions Fields = new JsonSerializerOptions
+    {
+        IncludeFields = true,
+        IgnoreReadOnlyProperties = true,
+        Converters = { new StoredGrantConverter() }
+    };
+
+    internal LobbyStageRules Stages { get; }
+    private readonly BattleScoreRules _scoring;
+    private readonly Dictionary<string, string> _rules = new Dictionary<string, string>();
+    private readonly string _stage;
+
+    /// <summary>테스트 서버와 Unity에 적용되는 XML과 퍼즐 사양을 한 번 읽는다.</summary>
+    public GameRules()
+    {
+        if (!LobbyUnit.TryInitialize(Read("LobbyUnitCatalog.xml"), out string message) ||
+            !LobbyStageRules.TryParse(Read("LobbyStageRules.xml"), out LobbyStageRules stages, out message) ||
+            !SpendingCosts.TryParse(Read("SpendingCosts.xml"), out SpendingCosts costs, out message) ||
+            !BattleScoreRules.TryParse(Read("BattleScoreRules.xml"), out BattleScoreRules scoring, out message))
+        {
+            throw new InvalidDataException(message);
+        }
+        for (int index = 1; index <= stages.StageCount; index++)
+        {
+            foreach (LobbyStageRules.IdleReward reward in stages.GetStage(index).IdleRewards)
+            {
+                string? unitKey = reward.UnitKey;
+                if (unitKey != null && !LobbyUnit.TryGetById(unitKey, out _))
+                {
+                    throw new InvalidDataException($"방치형 보상의 카드 ID가 잘못되었습니다. {unitKey}");
+                }
+            }
+        }
+        Stages = stages;
+        _scoring = scoring;
+        costs.Apply();
+        _stage = Read("Stage.json");
+        foreach (string key in new[] { "ThreeMatchRule", "LinkMatchRule", "TapMatchRule" })
+        {
+            _rules.Add(key, Read(key + ".json"));
+        }
+    }
+
+    /// <summary>빌드에 포함된 고정 규칙 <paramref name="name"/>을 읽는다.</summary>
+    private static string Read(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Rules", name));
+
+    /// <summary>문자열 <paramref name="json"/>에서 완주한 퍼즐 기록을 검사한다.</summary>
+    internal static ReplayData Parse(string json)
+    {
+        ReplayData? record = JsonSerializer.Deserialize<ReplayData>(json, Fields);
+        if (record == null || !record.IsCompleteBattleRecord() || record.frameCount != GameSpec.BattleFrameCount ||
+            record.RecordedPuzzleType == PuzzleType.None || record.inputs.Count > 90000 || record.inputEnds.Count > 90000)
+        {
+            throw new InvalidDataException("기록 형식 오류");
+        }
+        return record;
+    }
+
+    /// <summary>기록 <paramref name="record"/>에 들어 있는 임의의 규칙 대신 서버의 대전 사양을 사용한다.</summary>
+    private GameSpec Build(ReplayData record)
+    {
+        if (!_rules.TryGetValue(record.ruleAddress, out string? xml) || record.stageAddress != "Stage")
+        {
+            throw new InvalidDataException("등록되지 않은 규칙");
+        }
+        GameRuleContainer data = JsonSerializer.Deserialize<GameRuleContainer>(xml, Fields)!;
+        StageData stage = JsonSerializer.Deserialize<StageData>(_stage, Fields)!;
+        GameSpec spec = ReplayRunner.BuildSpec(record, data.rule, data.blocks, stage);
+        spec.pivotSettings = data.pivotSettings.CopyValidated();
+        return spec;
+    }
+
+    /// <summary>기존 <paramref name="records"/> 중 현재 서버 맵으로 재현되는 기록만 상대 후보로 돌려준다.</summary>
+    internal string[] CompatibleRecords(string[] records)
+    {
+        List<string> compatible = new List<string>();
+        HashSet<PuzzleType> modes = new HashSet<PuzzleType>();
+        foreach (string text in records)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    continue;
+                }
+                ReplayData record = Parse(text);
+                GameSpec spec = Build(record);
+                if (record.RecordedPuzzleType != spec.rule.puzzleType ||
+                    !record.HasCompatibleBattleRules(spec.pivotSettings, spec.rule.puzzleType) ||
+                    (BattleDefenseSnapshot.IsPresent(record.playerDefense) && !record.playerDefense.IsValid()))
+                {
+                    continue;
+                }
+                using ReplayRunner? runner = ReplayRunner.TryCreate(record, spec, out _);
+                if (runner == null)
+                {
+                    continue;
+                }
+                while (!runner.IsComplete)
+                {
+                    runner.Advance();
+                }
+                if (runner.ResultValid && !runner.HasPendingInputs && modes.Add(record.RecordedPuzzleType))
+                {
+                    record.stageJson = _stage;
+                    compatible.Add(JsonSerializer.Serialize(record, Fields));
+                }
+            }
+            catch (Exception error) when (error is InvalidDataException or JsonException or ArgumentException)
+            {
+                // 이관할 수 없는 기록 하나 때문에 다른 모드와 카드까지 막지 않는다.
+                continue;
+            }
+        }
+        return compatible.ToArray();
+    }
+
+    /// <summary>서버 계정 <paramref name="account"/>의 상대와 방어선으로 <paramref name="json"/>을 재생하고 최신 기록과 점수를 확정한다.</summary>
+    internal (string id, int score, int? opponentScore) Verify(Account account, string json)
+    {
+        ReplayData record = Parse(json);
+        ReplayData? opponent = account.Opponent == null ? null : Parse(account.Opponent);
+        LobbyDefenseBoard board = new LobbyDefenseBoard(Stages, account.Seed, account.Board);
+        if (string.IsNullOrWhiteSpace(record.recordId) ||
+            !BattleDefenseSnapshot.HasSameContent(record.playerDefense, board.CaptureDefense()) ||
+            account.Events.Any(entry => entry.RecordId == record.recordId) ||
+            account.Records.Any(text => Parse(text).recordId == record.recordId))
+        {
+            throw new InvalidDataException("방어선 또는 기록 식별자가 일치하지 않습니다.");
+        }
+        GameSpec spec = Build(record);
+        GameSpec? other = opponent == null ? null : Build(opponent);
+        BattleVerdict verdict = BattleSimulation.Verify(record, spec, opponent, other, _scoring.Defense, true,
+            out BattleDefenseResult player, out BattleDefenseResult rival);
+        if (verdict != BattleVerdict.Valid)
+        {
+            throw new InvalidDataException(verdict.ToString());
+        }
+        // 다음 대전에서 클라이언트가 읽는 맵도 실제 판정에 사용한 서버 데이터로 고정한다.
+        record.stageJson = _stage;
+        string validated = JsonSerializer.Serialize(record, Fields);
+        account.Records = account.Records.Where(text => Parse(text).RecordedPuzzleType != record.RecordedPuzzleType)
+            .Prepend(validated).ToArray();
+        int score = new BattleScore(record.finalScore, player.Survivors, _scoring.SurvivorPenalty).FinalScore;
+        int? opponentScore = opponent == null ? null :
+            new BattleScore(opponent.finalScore, rival.Survivors, _scoring.SurvivorPenalty).FinalScore;
+        return (record.recordId, score, opponentScore);
+    }
+}

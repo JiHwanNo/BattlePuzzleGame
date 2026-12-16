@@ -34,7 +34,7 @@ public class PopupReady : PopupHandler
         LagoonUI.Backplate(_reel.rectTransform, "ReelPlate", new Color32(41, 159, 170, 255), new Vector2(12f, 55f));
         LagoonUI.Backplate(_lifeText.rectTransform, "LifePlate", new Color32(180, 246, 229, 255), Vector2.zero);
         _selectedMode = UnityEngine.Random.Range(0, RulePaths.Length);
-        RefreshLives(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        RefreshLives(ServerProgress.Now);
     }
 
     /// <summary>로비에서 대전을 선택한 팝업에 제목과 대전 진입 경로를 설정합니다.</summary>
@@ -47,7 +47,7 @@ public class PopupReady : PopupHandler
     /// <summary>팝업이 열린 동안 초 단위로 다음 회복 시각과 버튼 상태를 갱신합니다.</summary>
     private void Update()
     {
-        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        long now = ServerProgress.Now;
         if (now != _lastSecond)
         {
             RefreshLives(now);
@@ -59,7 +59,7 @@ public class PopupReady : PopupHandler
     private void RefreshLives(long now)
     {
         _lastSecond = now;
-        int lives = PlayerLives.GetRemaining(now, out int seconds);
+        int lives = PlayerLives.GetRemaining(out int seconds);
         SpendingCosts costs = SpendingCosts.Current;
         if (costs == null)
         {
@@ -111,6 +111,10 @@ public class PopupReady : PopupHandler
         _reel.uvRect = new Rect((float)_selectedMode / RulePaths.Length, 0f, 1f / RulePaths.Length, 1f);
         _statusText.text = LocalizationManager.Text("ready.mode_won", LocalizationManager.Text(ModeNames[_selectedMode]));
         yield return new WaitForSecondsRealtime(resultSeconds);
+        while (Main.Instance != null && Main.Instance.IsAppInactive)
+        {
+            yield return null;
+        }
 
         if (_popup.IsAnimating || Main.Instance == null || Main.Instance.IsMovingScene ||
             StageInjection.Instance == null || !PrepareSelectedGame())
@@ -157,7 +161,7 @@ public class PopupReady : PopupHandler
         _reel.uvRect = new Rect(0f, 0f, 1f, 1f);
         _statusText.text = message;
         _closeButton.interactable = true;
-        RefreshLives(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        RefreshLives(ServerProgress.Now);
     }
 
     /// <summary>추첨 전에는 라이프를 소모하지 않고 팝업을 닫습니다.</summary>

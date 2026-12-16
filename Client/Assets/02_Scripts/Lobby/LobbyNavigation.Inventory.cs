@@ -482,7 +482,7 @@ internal sealed partial class LobbyNavigation
         float offset = 0f;
         foreach (string selected in _selectedTags)
         {
-            if (term.Length == 0 || selected.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+            if (term.Length == 0 || selected.IndexOf(term, System.StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 ShowFilterChip(selected, true, count++, ref offset);
             }
@@ -490,7 +490,7 @@ internal sealed partial class LobbyNavigation
         foreach (string tag in _availableTags)
         {
             bool recommended = tag == LocalizationManager.Text("tag.unplaced") || tag == LocalizationManager.Text("tag.placed") || tag == LocalizationManager.Text("tag.unit") || tag == LocalizationManager.Text("tag.facility");
-            bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
+            bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, System.StringComparison.OrdinalIgnoreCase) >= 0;
             if (matches && !_selectedTags.Contains(tag))
             {
                 ShowFilterChip(tag, false, count++, ref offset);
@@ -1361,13 +1361,13 @@ internal sealed partial class LobbyNavigation
     private void BindCombatDetails(LobbyCard card)
     {
         LobbyUnit unit = card.Unit;
-        int radius = 0;
-        switch (unit.Role)
+        int radius = unit.Role == LobbyDefenseBoard.Piece.Archer ? unit.AttackRange : 0;
+        if (unit.Role == LobbyDefenseBoard.Piece.Trap)
         {
             _combatTitle.text = LocalizationManager.Text("combat.trap_title");
             _combatDescription.text = LocalizationManager.Text("combat.trap_desc", card.TotalAttack, LobbyDefenseBoard.GetStunSeconds(card), LobbyDefenseBoard.GetRechargeSeconds(card));
         }
-        else if (unit.AttackIntervalFrames > 0)
+        else if (unit.Role == LobbyDefenseBoard.Piece.Archer)
         {
             _combatTitle.text = LocalizationManager.Text("combat.attack_title", AreaLabel(unit));
             _combatDescription.text = LocalizationManager.Text("combat.attack_desc", unit.AttackIntervalSeconds, card.TotalAttack);
@@ -1380,7 +1380,7 @@ internal sealed partial class LobbyNavigation
                 ? LocalizationManager.Text("combat.reflect_desc", reflect)
                 : LocalizationManager.Text("combat.block_desc");
         }
-        int diameter = Mathf.Max(3, area.MaxReach * 2 + 1);
+        int diameter = Mathf.Max(3, radius * 2 + 1);
         int center = diameter / 2;
         for (int i = 0; i < diameter * diameter; i++)
         {
@@ -1627,16 +1627,8 @@ internal sealed partial class LobbyNavigation
     /// <summary>도감과 카드 상세에 표시할 <paramref name="unit"/>의 공격 범위 모양과 가로×세로 칸 수를 만든다.</summary>
     private static string AreaLabel(LobbyUnit unit)
     {
-        string shape = "unit.shape_diamond";
-        if (unit.Area.Shape == Puzzle.Core.AttackShape.Cross)
-        {
-            shape = "unit.shape_cross";
-        }
-        else if (unit.Area.Shape == Puzzle.Core.AttackShape.Rect)
-        {
-            shape = unit.Area.Columns == unit.Area.Rows ? "unit.shape_square" : "unit.shape_rect";
-        }
-        return LocalizationManager.Text("unit.area", LocalizationManager.Text(shape), unit.Area.Columns, unit.Area.Rows);
+        int diameter = unit.AttackRange * 2 + 1;
+        return LocalizationManager.Text("unit.area", LocalizationManager.Text("unit.shape_diamond"), diameter, diameter);
     }
 
     /// <summary><paramref name="card"/>의 등급이 차지하는 뽑기 보너스 범위를 만든다. 현재 뽑기 상한을 넘은 카드는 시작점만 표시한다.</summary>

@@ -40,46 +40,13 @@ public class Main : MonoBehaviour
     internal string BuildVersion { get; private set; }
     internal string BuildKind { get; private set; }
 
-    private const string AwayClockKey = "Lobby.AwayClock.v1";
-    private AwayClock _awayClock;
     private bool _paused;
     private bool _unfocused;
     private bool _quitting;
     private bool IsBackground => _paused || _unfocused || _quitting;
     internal bool IsAppInactive => IsBackground || _checkingAccount || _resumeCheck ||
-        (InPlayScene && !HasVerifiedAccount);
+        ServerProgress.Busy || ServerProgress.Failed || (InPlayScene && !HasVerifiedAccount);
     private static bool HasVerifiedAccount => UserDataManager.Instance != null && UserDataManager.Instance.Identity.IsVerified;
-    internal long TotalAwaySeconds => _awayClock.TotalSeconds;
-
-    /// <summary>앱 비활성 구간을 UTC 초로 누적한다. 로비 저장본은 이미 정산한 누적값을 따로 기억한다.</summary>
-    [System.Serializable]
-    internal sealed class AwayClock
-    {
-        private const long MaxSecondsPerAbsence = 8 * 60 * 60;
-        public long SinceUtc;
-        public long LastEndUtc;
-        public long TotalSeconds;
-
-        /// <summary><paramref name="now"/>에 <paramref name="inactive"/> 상태로 전환해 비활성 구간이 열리거나 닫혔으면 참을 반환한다.</summary>
-        internal bool SetInactive(bool inactive, long now)
-        {
-            if (inactive == (SinceUtc > 0))
-            {
-                return false;
-            }
-            if (inactive)
-            {
-                SinceUtc = System.Math.Max(1L, System.Math.Max(now, LastEndUtc));
-                return true;
-            }
-            // 시계가 뒤로 움직여도 이미 정산한 구간을 다시 세지 않는다.
-            LastEndUtc = System.Math.Max(now, SinceUtc);
-            long seconds = System.Math.Min(MaxSecondsPerAbsence, LastEndUtc - SinceUtc);
-            TotalSeconds += System.Math.Min(seconds, long.MaxValue - TotalSeconds);
-            SinceUtc = 0;
-            return true;
-        }
-    }
 
     /// <summary>
     /// 게임 시작 시 SharedScene을 자동 로드합니다. SharedScene 내 Main 컴포넌트가 함께 생성됩니다.
@@ -113,7 +80,6 @@ public class Main : MonoBehaviour
 
         ReadBuildEnvironment();
         _instance = this;
-        LoadAwayClock();
         DontDestroyOnLoad(gameObject);
         SceneManager.sceneLoaded += OnSharedSceneLoaded;
         RemoveDuplicateEventSystems();
@@ -188,37 +154,13 @@ public class Main : MonoBehaviour
         SceneManager.sceneLoaded -= OnSceneLoaded;
     }
 
-    /// <summary>이전 실행의 비활성 구간을 앱 시작 시 닫아 로비 로딩 시간을 제외한다.</summary>
-    private void LoadAwayClock()
-    {
-        if (PlayerPrefs.HasKey(AwayClockKey))
-        {
-            try
-            {
-                _awayClock = JsonUtility.FromJson<AwayClock>(PlayerPrefs.GetString(AwayClockKey));
-            }
-            catch (System.ArgumentException exception)
-            {
-                Debug.LogWarning($"[로비] 방치 시간 기록을 읽지 못했습니다. {exception.Message}");
-            }
-        }
-        if (_awayClock == null || _awayClock.TotalSeconds < 0 || _awayClock.SinceUtc < 0 || _awayClock.LastEndUtc < 0)
-        {
-            _awayClock = new AwayClock();
-        }
-        UpdateAwayClock();
-    }
-
-    /// <summary>활성 상태가 바뀌면 누적 비활성 시간과 현재 방어 진행을 저장한다.</summary>
+    /// <summary>비활성 시작을 서버에 알리고 복귀 때 정산을 확인한다.</summary>
     private void UpdateAwayClock()
     {
-        if (_instance != this || _awayClock == null ||
-            !_awayClock.SetInactive(IsBackground, System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+        if (_instance == this && IsBackground && InPlayScene)
         {
-            return;
+            ServerProgress.Pause();
         }
-        PlayerPrefs.SetString(AwayClockKey, JsonUtility.ToJson(_awayClock));
-        LobbyDefenseView.SaveProgress();
     }
 
     /// <summary><paramref name="paused"/>로 앱의 일시 정지와 복귀를 기록한다.</summary>
@@ -368,6 +310,10 @@ public class Main : MonoBehaviour
             AsyncOperation unloadOp = SceneManager.UnloadSceneAsync(pre.ToString());
             yield return unloadOp;
         }
+        if (ServerProgress.NeedsReload && next == SceneEnum.LobbyScene)
+        {
+            ServerProgress.Clear();
+        }
         PoolManager.ClearIfCreated();
         AssetManager.Instance.ReleaseAll();
         if (pre == SceneEnum.LobbyScene)
@@ -379,7 +325,7 @@ public class Main : MonoBehaviour
 
         if (next == SceneEnum.LobbyScene || next == SceneEnum.GameScene)
         {
-            yield return RequireAccount(loading.Caption);
+            yield return RequireAccount(loading.Caption, next == SceneEnum.LobbyScene);
         }
         if (prepareLobby)
         {
@@ -436,8 +382,8 @@ public class Main : MonoBehaviour
         _isMovingScene = false;
     }
 
-    /// <summary>조회 실패 시 <paramref name="status"/> 아래에 재시도를 표시하고 서버가 확인될 때까지 대기한다.</summary>
-    private IEnumerator RequireAccount(TMP_Text status)
+    /// <summary><paramref name="lobby"/> 진입 확인이 실패하면 <paramref name="status"/>에 재시도를 표시한다.</summary>
+    private IEnumerator RequireAccount(TMP_Text status, bool lobby = false)
     {
         while (true)
         {
@@ -451,14 +397,25 @@ public class Main : MonoBehaviour
             UserDataManager user = UserDataManager.Instance;
             if (user != null)
             {
-                yield return user.VerifyIdentity();
-                if (HasVerifiedAccount)
+                yield return user.VerifyProgress(lobby);
+                if (HasVerifiedAccount && !ServerProgress.Failed)
                 {
                     _nextIdentityCheck = Time.realtimeSinceStartupAsDouble + IdentityCheckSeconds;
                     yield break;
                 }
             }
-            yield return WaitForLobbyRetry(status, "서버에서 유저 정보를 확인하지 못했습니다.");
+            yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "account.check_failed"));
+            if (ServerProgress.NeedsReload)
+            {
+                if (_checkingAccount)
+                {
+                    yield break;
+                }
+                if (lobby)
+                {
+                    ServerProgress.Clear();
+                }
+            }
         }
     }
 
@@ -479,16 +436,24 @@ public class Main : MonoBehaviour
         {
             return;
         }
-        if (_resumeCheck || !HasVerifiedAccount)
+        if (_resumeCheck || !HasVerifiedAccount || ServerProgress.Failed)
         {
-            StartCoroutine(CheckWithLoadingScreen(!HasVerifiedAccount));
+            StartCoroutine(CheckWithLoadingScreen(!HasVerifiedAccount || ServerProgress.Failed));
             return;
         }
-        if (Time.realtimeSinceStartupAsDouble >= _nextIdentityCheck)
+        if (ServerProgress.CanAct && Time.realtimeSinceStartupAsDouble >= _nextIdentityCheck)
         {
             _nextIdentityCheck = Time.realtimeSinceStartupAsDouble + IdentityCheckSeconds;
-            UserDataManager.Instance.LoadIdentity(null, null, true);
+            ServerProgress.Send("heartbeat");
         }
+    }
+
+    /// <summary>서버가 거부한 변경을 다시 보내지 않고, 현재 씬을 닫은 뒤 서버 저장본에서 로비를 연다.</summary>
+    private IEnumerator ReloadLobby()
+    {
+        _isMovingScene = true;
+        _checkingAccount = false;
+        yield return CoMoveScene(_curScene, SceneEnum.LobbyScene);
     }
 
     /// <summary>기존 씬을 보존하고 <paramref name="failed"/>가 참이면 재시도부터 안내한다.</summary>
@@ -500,40 +465,21 @@ public class Main : MonoBehaviour
         LoadingScreen loading = FindAnyObjectByType<LoadingScreen>();
         if (failed)
         {
-            if (ServerProgress.DataMismatch)
-            {
-                // 이번 세션에 읽은 데이터는 바꿀 수 없으므로 새 팩은 받아만 두고 다시 시작하도록 안내한다.
-                yield return SyncGameData(loading.Caption);
-            }
-            string message = ServerProgress.NeedsReload && !ServerProgress.DataMismatch ?
-                LocalizationManager.Text(TextLanguage.English, "startup.progress_reload") : GetAccountFailureText();
+            string message = ServerProgress.NeedsReload ? LocalizationManager.Text(TextLanguage.English, "startup.progress_reload") :
+                LocalizationManager.Text(TextLanguage.English, "account.check_failed");
             yield return WaitForLobbyRetry(loading.Caption, message);
         }
-        yield return RequireAccount(loading.Caption);
+        if (!ServerProgress.NeedsReload)
+        {
+            yield return RequireAccount(loading.Caption);
+        }
         loading.Close();
         yield return SceneManager.UnloadSceneAsync(loadingName);
-        _checkingAccount = false;
-    }
-
-    /// <summary>계정 확인 실패가 게임 데이터 불일치 때문인지에 따라 재시도 화면의 안내 문구를 고른다.</summary>
-    private static string GetAccountFailureText()
-    {
-        string key = ServerProgress.DataMismatch ? "startup.data_mismatch" : "account.check_failed";
-        return LocalizationManager.Text(TextLanguage.English, key);
-    }
-
-    /// <summary>게임 데이터 팩의 CDN 주소가 있으면 최신 팩을 받아 <paramref name="status"/>에 진행을 표시한다.
-    /// 아직 읽지 않은 팩은 바로 교체하고, 이미 읽은 팩은 다음 시작 때 교체한다. 받지 못하면 설치된 팩이나 앱에 포함한 데이터를 쓴다.</summary>
-    private IEnumerator SyncGameData(TMP_Text status)
-    {
-        string baseUrl = LocalizationManager.Instance.DataBaseUrl;
-        if (ContentPackDownloader.Platform == null || baseUrl.Length == 0)
+        if (ServerProgress.NeedsReload)
         {
-            yield break;
+            yield return ReloadLobby();
         }
-        bool applyNow = !AssetManager.Instance.HasPack(GameDataPack);
-        yield return ContentPackDownloader.Install(baseUrl, GameDataPack, applyNow,
-            progress => status.text = LocalizationManager.Text(TextLanguage.English, "startup.data_download", Mathf.FloorToInt(progress * 100f)), null);
+        _checkingAccount = false;
     }
 
     /// <summary>목적 씬 <paramref name="scene"/>에 맞는 안내 이름을 반환한다.</summary>
@@ -554,7 +500,6 @@ public class Main : MonoBehaviour
     {
         while (!_lobbyDataReady)
         {
-            status.text = "게임 데이터 업데이트 확인 중…";
             AssetManager assets = AssetManager.Instance;
             LocalizationManager localization = LocalizationManager.Instance;
             yield return LoadTexts();
@@ -565,8 +510,6 @@ public class Main : MonoBehaviour
                 continue;
             }
             status.text = LocalizationManager.Text(TextLanguage.English, "startup.check_update");
-            // 카탈로그를 열기 전에 받아야 이번 세션부터 서버와 같은 게임 데이터를 읽는다.
-            yield return SyncGameData(status);
             bool catalogReady = false;
             yield return assets.RefreshCatalogs(success => catalogReady = success);
             if (!catalogReady)
@@ -621,6 +564,7 @@ public class Main : MonoBehaviour
             // 모든 표가 유효해진 같은 프레임에만 세션을 연다.
             costs.Apply();
             GameDataManager.Instance.Apply(battleScore);
+            GameDataManager.Instance.Apply(lobbyStages);
             _lobbyDataReady = true;
             if (onProgress != null)
             {

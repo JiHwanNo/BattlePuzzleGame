@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Scripts>../../Client/Assets/02_Scripts</Scripts>
+    <DefineConstants>$(DefineConstants);PUZZLE_SERVER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PuzzleGame.Server" />
+    <Compile Include="$(Scripts)/PuzzleCore/Module/**/*.cs" Exclude="$(Scripts)/PuzzleCore/Module/ReplayStorage.cs" />
+    <Compile Include="$(Scripts)/Battle/Pivot/*.cs" Exclude="$(Scripts)/Battle/Pivot/PivotGaugeView.cs" />
+    <Compile Include="$(Scripts)/Battle/BattleSummonField.cs;$(Scripts)/Battle/BattleSimulation.cs;$(Scripts)/Battle/BattleDefenseReplay.cs" />
+    <Compile Include="$(Scripts)/Lobby/LobbyDefenseBoard.cs;$(Scripts)/Lobby/LobbyUnit.cs;$(Scripts)/Lobby/PlayerLives.cs" />
+    <Compile Include="$(Scripts)/Manager/LobbyStageRules.cs;$(Scripts)/Manager/SpendingCosts.cs;$(Scripts)/Manager/BattleScoreRules.cs" />
+  </ItemGroup>
+</Project>

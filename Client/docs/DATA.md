@@ -11,7 +11,9 @@
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
 | [대전 점수 규칙](../Assets/04_Resources/BattleScoreRules.xml)의 검증과 세션 적용 | [BattleScoreRules.cs](../Assets/02_Scripts/Manager/BattleScoreRules.cs) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) · [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `BattleScoreRules.TryParse`, `SurvivorPenalty`, `Defense`, `GameDataManager.Apply`, `GameDataManager.BattleScoreRules`, `EnsureLobbyData` |
-| [소비 비용표](../Assets/04_Resources/SpendingCosts.xml)와 세션 적용 | [SpendingCosts.cs](../Assets/02_Scripts/Manager/SpendingCosts.cs) · [입장 라이프](../Assets/02_Scripts/Lobby/PlayerLives.cs) | `SpendingCosts.TryParse`, `Apply`, `PlayerLives.TrySpend` |
+| [소비 비용표](../Assets/04_Resources/SpendingCosts.xml)와 세션 적용 | [SpendingCosts.cs](../Assets/02_Scripts/Manager/SpendingCosts.cs) · [입장 라이프](../Assets/02_Scripts/Lobby/PlayerLives.cs) | `SpendingCosts.TryParse`, `Apply`, `PlayerLives.Remaining` |
+| 공용 재화 번호와 보상표 키 | [RewardCurrency.cs](../Assets/02_Scripts/PuzzleCore/Module/RewardCurrency.cs) | `RewardCurrency`, `RewardKey.Parse` |
+| [로비 스테이지 규칙](../Assets/04_Resources/LobbyStageRules.xml)의 검증과 세션 적용 | [LobbyStageRules.cs](../Assets/02_Scripts/Manager/LobbyStageRules.cs) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | `LobbyStageRules.TryParse`, `GetStage`, `GetHealth`, `GetAttack`, `GetTimeLimit`, `GameDataManager.LobbyStageRules`, `ReadIdleRewards` |
 | [카드 종류·기본 능력치·성장 규칙](../Assets/04_Resources/LobbyUnitCatalog.xml), 보유 카드 복원과 전투 반영 | [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) | `Catalog`, `Starters`, `TryGetById`, `ResolveUnit`, `LobbyCard.TotalAttack`, `TryRestoreLayout`, `CaptureDefense` |
 | 스테이지 저장 경로와 JSON 조회 | [StageStorage.cs](../Assets/02_Scripts/StageMapTool/StageStorage.cs) | `TryLoadStageJson`, `GetResourceKey`, `GetDownloadedPath` |
 | [스테이지 맵 툴](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL.md) 편집·저장·로드 | [StageMapToolController.cs](../Assets/02_Scripts/StageMapTool/Runtime/StageMapToolController.cs) | `OnClickEditMode`, `OnClickSave`, `OnClickLoad` |
@@ -24,7 +26,7 @@
 | 규칙·블럭·목표 데이터, enum, 좌표, 입력 기록 | [PuzzleDefine.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzleDefine.cs) | `GameRuleContainer`, `RuleData`, `BlockData`, `ObjectiveData`, `GridPos`, `InputRecord`, `InputEndRecord` |
 | 리플레이 저장 형식과 방어선 호환 | [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `ReplayData`, `BattleDefenseSnapshot`, `PlacedCard`, `GetAttackIntervalFrames`, `IsCompleteBattleRecord`, `HasCompatibleBattleRules`, `ComputeInputHash`, `BattleDefenseResult`, `HasSameContent`, `puzzleType`, `RecordedPuzzleType`, `pivotSettings`, `comboRuleVersion`, `numericRuleVersion` |
 | Rule JSON 및 리플레이에 보관하는 피벗 충전·소모·회복 규칙 | [PivotSettings.cs](../Assets/02_Scripts/Battle/Pivot/PivotSettings.cs) | `Capacity`, `DrainCapacity`, `RefillPercentPerRapidCombo`, `IsValid`, `CopyValidated`, `HasSameRules` |
-| 퍼즐별 최신 완주 기록 저장·조회와 구형 파일 이전 | [ReplayStorage.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayStorage.cs) | `Save`, `Load`, `TryLoadLatest`, `MigrateLegacyRecords`, `GetReplayDirectoryPath` |
+| 퍼즐별 최신 완주 기록 저장·조회와 구형 파일 이전 | [ReplayStorage.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayStorage.cs) | `TryReadLegacy`, `TryLoadLatest` |
 | 대전 상대 보드의 원색 영상 합성과 UI 마스킹 | [BattleReplayPreview.cs](../Assets/02_Scripts/Battle/BattleReplayPreview.cs) · [BattleReplayInk.shader](../Assets/04_Resources/Ingame/BattleReplayInk.shader) | `ShowBoard`, Addressables 주소 `BattleReplayInk` |
 
 ---
@@ -37,7 +39,7 @@
 
 [대전 점수 규칙](../Assets/04_Resources/BattleScoreRules.xml)은 `Score`의 `survivorPenalty`(0 이상의 정수)에 생존 정찰병 한 마리당 감점을, `Scout`의 `health`와 `stepFrames`(각 1 이상의 정수)에 정찰병 체력과 한 칸 이동 틱을 담는다. 첫 로비 로딩에서 비용표와 함께 검증해 `GameDataManager`에 적용하고, 대전은 시작할 때 이 값을 읽는다. 기획 수치는 코드 상수 대신 이런 데이터 파일에 두고 `GameDataManager`로 읽는다. [점수 규칙](INGAME-BATTLE.md#피벗과-점수)
 
-[카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 `Cards`에 각 종류의 고정 ID, 표시명의 [로컬 키](LOCALIZATION.md#문구-표), 역할, 초상·프리팹, 기본 공격력·방어력·체력, 공격 셀(`attackShape`와 네 방향 `reach*` 칸 수)과 역할별 시간을 지정한다. 공격 주기 `attackIntervalTicks`는 50틱이 1초이고 0이면 공격하지 않으며, 트랩의 마비·재충전은 초 단위다. `Starters`는 신규 유저에게 지급할 카드 ID 목록이다. `Draw`는 능력치별 뽑기 보너스의 최댓값, `Grades`는 보너스 합계의 등급 경계, `Growth`는 등급당 분해 보상과 강화 상한이다.
+[카드 XML](../Assets/04_Resources/LobbyUnitCatalog.xml)의 `Cards`에 각 종류의 고정 ID, 표시명의 [로컬 키](LOCALIZATION.md#문구-표), 역할, 초상·프리팹, 기본 공격력·방어력·체력, 공격 셀(`attackShape`와 네 방향 `reach*` 칸 수)과 역할별 시간을 지정한다. 공격 주기 `attackIntervalTicks`는 50틱이 1초이고 0이면 공격하지 않으며, 트랩의 마비·재충전은 초 단위다. `Starters`는 신규 유저에게 지급할 카드 ID 목록이다. `Draw`는 능력치별 뽑기 보너스의 최댓값, `Grades`는 보너스 합계의 등급 경계, `Growth`는 등급당 분해 보상과 강화 상한이다.
 
 보유 카드와 전용 모래는 고정 ID를 저장한다. 프리팹을 교체하거나 표시 순서를 바꿔도 ID는 유지한다. ID가 없는 옛 저장은 XML의 `legacyKind`로 복원한다. 새 세션에서 보유 장의 뽑기 보너스·강화량에 최신 기본값을 더하고, 이미 기록한 배틀은 당시 방어선 값을 사용한다. 보유한 종류가 XML에서 빠졌으면 로비 복원을 멈추고 기존 저장을 보존한다. [카드 보너스와 등급](LOBBY-CARDS.md#뽑기-보너스와-별-등급)
 
@@ -114,12 +116,11 @@ GameSpec
 [규칙과 스테이지 데이터](RULES-AND-STAGES.md)에서 상세 내용을 확인한다.
 
 ## ReplayData JSON 구조
+서버는 검증을 마친 90초 대전 기록을 퍼즐별로 한 개씩 보관한다. `TryLoadLatest`는 서버에서 받은 기록을 최신순으로 읽는다.
 
-90초 대전을 완주하면 해당 퍼즐의 고정 파일 한 개를 교체한다. 파일명은 `replay_ThreeMatch.json`, `replay_Link.json`, `replay_TapMatch.json`이다. 에디터에서는 `Assets/05_Table/Replay/`, 빌드에서는 `Application.persistentDataPath/Replay/`에 저장한다.
+서버에 진행도가 없을 때만 `TryReadLegacy`가 기존 `replay_*.json`에서 퍼즐별 최신 완주 기록을 읽는다. 에디터에서는 `Assets/05_Table/Replay/`, 빌드는 `Application.persistentDataPath/Replay/`를 사용한다. 원본은 보존한다.
 
-세션의 첫 로비에서 `MigrateLegacyRecords`가 기존 날짜별 파일을 여러 프레임에 나누어 읽는다. 퍼즐별로 가장 최근의 90초 완주 기록을 고정 파일로 옮기고, 스테이지·미완주·60초·판독 불가 파일은 원래 위치에 보존한다. 기록 시각이 없으면 파일 수정 시각으로 비교한다. 손상된 고정 파일은 교체 시 `.bak~`로 보관하고, 더 새 버전의 파일은 덮어쓰지 않는다. `TryLoadLatest`는 읽을 수 있는 모드의 완주 기록을 최신순으로 반환한다.
-
-대전 완주 시 `PuzzleGameController.SaveReplay`는 `puzzleType`, `stageJson`, 피벗 설정, 실제 보드의 `_board.Random.Seed`, 입력 순서와 종료 결과를 `ReplayStorage.Save`에 전달한다. 스테이지의 신규 기록 저장은 보류한다. 아래는 기록 형식을 보여주는 필드 발췌다.
+대전 완주 시 `PuzzleGameController.SaveReplay`는 `puzzleType`, `stageJson`, 피벗 설정, 실제 보드의 `_board.Random.Seed`, 입력 순서와 종료 결과를 `ServerProgress.Send("finish")`에 전달한다. 스테이지의 신규 기록 저장은 보류한다. 아래는 기록 형식을 보여주는 필드 발췌다.
 
 ```json
 {
@@ -182,7 +183,7 @@ GameSpec
 
 ### 리플레이 입력 순서
 
-로컬 기록은 현재 대전 상대 선정과 재생 검증에 사용한다. [시즌 대전 이력](LOBBY-TABS.md#시즌-대전-이력)은 상대별 기록을 대상으로 하며, 퍼즐별 로컬 파일을 목록으로 노출하지 않는다.
+서버 기록은 현재 대전 상대 선정과 재생 검증에 사용한다. [시즌 대전 이력](LOBBY-TABS.md#시즌-대전-이력)은 상대별 기록을 대상으로 하며, 퍼즐별 최근 기록을 목록으로 노출하지 않는다.
 
 - 새 `InputRecord`와 `InputEndRecord`는 공통 증가 순서인 `ulong sequence`를 저장한다. 같은 고정 틱 안에서 좌표 입력과 손 떼기 이벤트가 섞여도 원래 순서로 복원한다.
 - 기록 프레임은 입력 판정을 실행한 고정 틱이며 0부터 시작한다. 이전 형식의 기록은 읽을 수 있지만 이전 가변 프레임 게임 결과의 완전한 재현은 보장하지 않는다.
@@ -193,7 +194,7 @@ GameSpec
 
 ### 대전 기록 호환성
 
-- `ReplayStorage.Load()`는 저장 형식, 모드, 시간, 알려진 계산 버전을 검사한다. `IsCompleteBattleRecord()`는 대전 모드와 종료 틱의 일치, 입력 프레임의 범위·정렬, 스냅샷이 있는 경우 피벗 설정의 유효성을 검사한다. 재생기는 구형 60초/3,000틱과 현재 90초/4,500틱을 모두 읽으며, 로비의 저장·조회·이전은 90초 완주만 대상으로 한다.
+- `ReplayStorage.TryLoadLatest()`는 저장 형식, 모드, 시간, 알려진 계산 버전을 검사한다. `IsCompleteBattleRecord()`는 대전 모드와 종료 틱의 일치, 입력 프레임의 범위·정렬, 스냅샷이 있는 경우 피벗 설정의 유효성을 검사한다. 재생기는 구형 60초/3,000틱과 현재 90초/4,500틱을 모두 읽으며, 로비의 저장·조회·이전은 90초 완주만 대상으로 한다.
 - `ReplayRunner.BuildSpec()`은 기록의 판정 버전으로 `UseLegacyAutomaticCombos`, `UseLegacyNumericRules`, `UseLegacyFinalTickScoring`, `UseLegacyOpening`, `UseLegacyLinkLayout`을 설정한다. 현재 저장 형식의 재생은 `UseRecordedBattleDuration`으로 기록 당시 제한 시간을 복원한다.
 - `HasCompatibleBattleRules`는 현재 대전 시간·콤보 규칙·피벗 설정과 일치하는 완주 기록에서 수치 버전 3과 득점 규칙이 같은 기록을 허용한다. 3매치는 버전 3, 링크는 2·3, 탭 매치는 1~3이 대상이다. 이전 3매치 기록은 재생 시 초기 자동 득점과 충전을 복원한다. 링크 대전은 막힌 보드 복구 플래그도 검사한다. 이 조건을 쓰는 상대 선택과 승패 판정은 [인게임 사양](INGAME-BATTLE.md#현재-승패와-기록)을 따른다.
 - 대전은 선택한 기록의 스테이지를 공유한다. 내 보드는 재도전을 포함해 매 판 새 시드로, 상대 보드는 기록에 저장된 시드로 시작한다. 맵 사본이 없는 구형 기록은 주소의 현행 맵을 두 보드에 함께 쓴다. 규칙 해시가 없는 구형 기록은 당시 콘텐츠와의 일치를 보장할 수 없다. `ReplayController`는 재생한 종료 틱과 점수를 기록값과 대조한다.

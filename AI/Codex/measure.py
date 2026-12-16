@@ -24,8 +24,7 @@ CASES = {
     "inventory": (
         {"LOBBY-TABS": ["탭 구성", "공통 규칙", "인벤토리", "다음에 정할 것"],
          "UI": [], "IMPLEMENTATION": ["카드"]},
-        {"LobbyNavigation.Inventory.cs": "BuildInventoryList FilterOwnedCards SelectTag ApplyInventoryFilter RefreshInventoryList",
-         "LobbyUnit.cs": "GetTags"}),
+        {"LobbyNavigation.Inventory.cs": "BuildInventoryList FilterOwnedCards SelectTag ApplyInventoryFilter RefreshInventoryList FillTags"}),
     "swap": (
         {"INGAME-BATTLE": ["한 판의 진행", "퍼즐 조작과 득점", "현재 승패와 기록"],
          "INGAME": ["입력 안전성과 초기화", "3매치 (ThreeMatch)"], "IMPLEMENTATION": ["인게임"],

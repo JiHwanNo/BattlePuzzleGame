@@ -50,6 +50,16 @@ public class UserDataManager : MonoBehaviour
         }
     }
 
+    /// <summary>유저 정보 확인 후 <paramref name="lobby"/> 진입에 필요한 카드와 진행도까지 기다린다.</summary>
+    internal System.Collections.IEnumerator VerifyProgress(bool lobby)
+    {
+        yield return VerifyIdentity();
+        if (Identity.IsVerified)
+        {
+            yield return ServerProgress.Connect(lobby);
+        }
+    }
+
     /// <summary>기본 정보를 조회해 성공·실패를 알린다. 강제 갱신이면 캐시를 건너뛰고 진행 중인 요청에 합류한다.</summary>
     public void LoadIdentity(Action onComplete, Action<string> onFailed, bool forceRefresh = false)
     {
@@ -120,7 +130,11 @@ public class UserDataManager : MonoBehaviour
     /// <summary>검증된 로그인·연동 응답을 먼저 반영한 뒤 호출자에게 알린다.</summary>
     private void ApplyAccount(AuthLoginResponse response, Action<AuthLoginResponse> onComplete)
     {
-        Identity.SetData(response.user);
+        if (Profile != null && Profile.Uid != response.user.uid)
+        {
+            ServerProgress.Clear();
+        }
+        Identity.SetLoginData(response.user);
         if (onComplete != null)
         {
             onComplete(response);
@@ -131,6 +145,7 @@ public class UserDataManager : MonoBehaviour
     public void ClearAll()
     {
         Auth.Clear();
+        ServerProgress.Clear();
         Identity.Clear();
     }
 }

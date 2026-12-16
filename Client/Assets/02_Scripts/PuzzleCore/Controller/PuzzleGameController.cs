@@ -281,10 +281,14 @@ public class PuzzleGameController : MonoBehaviour
         {
             yield return null;
         }
-        if (!StageInjection.Instance.TryConfirmBattleEntry())
+        if (!StageInjection.Instance.TryConfirmBattleEntry(_opponent))
         {
             ShowStartError(LocalizationManager.Text("game.err_lives"));
             yield break;
+        }
+        while (Main.Instance.IsAppInactive)
+        {
+            yield return null;
         }
         TMP_Text countdown = Instantiate(_resultText, _resultText.transform.parent, false);
         countdown.name = "BattleStartCountdown";
@@ -494,7 +498,6 @@ public class PuzzleGameController : MonoBehaviour
         {
             yield return null;
         }
-        LobbyDefenseView.RecordPuzzleRound(_elapsedFrames);
         string summary = _mode == GameMode.Battle ? GetBattleResult() :
             LocalizationManager.Text("game.result_stage", LocalizationManager.Text(_board.Objective.IsAllObjectivesCleared() ? "game.stage_clear" : "game.time_up"), _board.Objective.CurrentScore);
         if (_mode == GameMode.Battle && ServerProgress.RoundActive && !SaveReplay())
@@ -824,7 +827,8 @@ public class PuzzleGameController : MonoBehaviour
             replayData.playerFieldSummons = _simulation.PlayerFieldSummons;
             replayData.opponentFieldSummons = _simulation.OpponentFieldSummons;
         }
-        return ReplayStorage.Save(replayData) != null;
+        ServerProgress.Send("finish", replay: JsonUtility.ToJson(replayData));
+        return true;
     }
 
     /// <summary> 컨트롤러가 생성한 피벗 표시를 정리합니다. </summary>

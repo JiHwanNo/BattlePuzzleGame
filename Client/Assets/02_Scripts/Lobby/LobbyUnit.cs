@@ -6,7 +6,9 @@ using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
 using Puzzle.Core;
+#if !PUZZLE_SERVER
 using UnityEngine;
+#endif
 
 /// <summary>카드 ID로 조회하는 원본 능력치와 전투·표시 방식을 보관하고, 검증된 XML 목록을 한 세션에서 공유한다.</summary>
 internal sealed class LobbyUnit
@@ -294,9 +296,11 @@ internal sealed class LobbyUnit
         return path;
     }
 
+#if !PUZZLE_SERVER
     /// <summary>새 플레이 세션에서 이전 세션의 테이블을 비운다.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetCatalog() => _current = null;
+#endif
 
     /// <summary>로컬 또는 서버에서 받은 <paramref name="xml"/>을 한 세션에 한 번 등록하고 실패 이유를 <paramref name="error"/>로 반환한다.</summary>
     internal static bool TryInitialize(string xml, out string error)

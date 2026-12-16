@@ -11,8 +11,7 @@ internal sealed class LobbyDefenseBoard
     public const int Exit = Entrance + Width - 1;
     public const int SpawnColumnCount = 3;
     public const int SpawnCellCount = SpawnColumnCount * Height;
-    private const int PuzzleFramesPerGold = ReturnReward.PuzzleFramesPerGold;
-    private const int IdleSecondsPerGold = ReturnReward.IdleSecondsPerGold;
+    private const int IdleSecondsPerUnit = ReturnReward.IdleSecondsPerUnit;
     private const int Count = Width * Height;
     public const int InvalidPlacement = -2;
 
@@ -26,58 +25,11 @@ internal sealed class LobbyDefenseBoard
         Math.Max(1, trap.Unit.RechargeSeconds - (trap.Health + trap.HealthGrowth) / trap.Unit.BonusPointsPerSecond);
     /// <summary>빈 땅, 공격 유닛, 길막 유닛, 통과 가능한 트랩을 구분한다.</summary>
     internal enum Piece { Empty, Archer, Wall, Trap }
-    /// <summary>스테이지 편성에서 체력과 봉쇄 공격력이 다른 세 종류의 적을 구분한다.</summary>
+    /// <summary>스테이지 편성에서 체력과 봉쇄 공격력이 다른 세 종류의 적을 구분한다. 수치는 로비 스테이지 규칙 데이터에 있다.</summary>
     internal enum EnemyKind { Scout, Soldier, Guard }
 
     /// <summary>진행 중인 방어와 이번 도전의 종료 사유를 구분한다.</summary>
     internal enum StageResult { Active, Breached, TimedOut, Cleared }
-
-    /// <summary>한 스테이지의 적 순서, 웨이브 크기, 제한 시간과 최초 보상을 지정한다.</summary>
-    [Serializable]
-    internal sealed class StagePlan
-    {
-        public int Interval;
-        public EnemyKind[] Enemies;
-        public int WaveSize = 3;
-        public int TimeLimit = 60;
-        public int FirstClearGold = 15;
-
-        /// <summary><paramref name="interval"/>초마다 <paramref name="enemies"/>의 다음 적을 소환하는 편성을 만든다.</summary>
-        public StagePlan(int interval, params EnemyKind[] enemies)
-        {
-            Interval = interval;
-            Enemies = enemies;
-        }
-    }
-
-    /// <summary>첫 세 스테이지의 기본 편성을 만든다. 이후 세 스테이지 단위로 적 체력이 증가한다.</summary>
-    internal static StagePlan[] DefaultStages()
-    {
-        return new StagePlan[]
-        {
-            new StagePlan(3, EnemyKind.Scout, EnemyKind.Scout, EnemyKind.Scout, EnemyKind.Scout, EnemyKind.Scout, EnemyKind.Scout),
-            new StagePlan(3, EnemyKind.Scout, EnemyKind.Soldier, EnemyKind.Scout, EnemyKind.Soldier, EnemyKind.Scout, EnemyKind.Soldier),
-            new StagePlan(2, EnemyKind.Soldier, EnemyKind.Scout, EnemyKind.Guard, EnemyKind.Soldier, EnemyKind.Scout, EnemyKind.Guard)
-        };
-    }
-
-    /// <summary><paramref name="plans"/>에 소환 가능한 편성과 양수 간격이 있는지 확인한다.</summary>
-    internal static bool ValidStages(StagePlan[] plans)
-    {
-        if (plans == null || plans.Length == 0)
-        {
-            return false;
-        }
-        foreach (StagePlan plan in plans)
-        {
-            if (plan == null || plan.Interval <= 0 || plan.Enemies == null || plan.Enemies.Length == 0 ||
-                plan.WaveSize < 1 || plan.TimeLimit < 1 || plan.FirstClearGold < 0)
-            {
-                return false;
-            }
-        }
-        return true;
-    }
 
     /// <summary>카드 종류의 고정 식별자와 전용 일반 별의 모래 잔액을 저장한다.</summary>
     [Serializable]
@@ -100,7 +52,7 @@ internal sealed class LobbyDefenseBoard
         public int Gold;
         public bool HasAwayBaseline;
         public long AccountedAwaySeconds;
-        public int IdleGoldRemainder;
+        public int IdleRemainder;
         public long PendingPuzzleFrames;
         public int Stage = 1;
         public int Spawned;
@@ -113,6 +65,47 @@ internal sealed class LobbyDefenseBoard
         public StageResult Result;
         public int Seconds;
         public bool Started;
+
+        /// <summary>전투와 서버 정산에서 <paramref name="currency"/>의 <paramref name="amount"/>만큼 보드 잔액을 늘린다.
+        /// 일반 별의 모래는 <paramref name="unitKey"/>의 잔액에 적립한다.</summary>
+        internal int Credit(RewardCurrency currency, long amount, string unitKey = null)
+        {
+            if (amount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(amount));
+            }
+            int count = (int)Math.Min(amount, int.MaxValue);
+            switch (currency)
+            {
+                case RewardCurrency.FreeGold:
+                case RewardCurrency.PaidGold:
+                    count = Math.Min(count, int.MaxValue - Gold);
+                    Gold += count;
+                    return count;
+                case RewardCurrency.GoldenSand:
+                    count = Math.Min(count, int.MaxValue - GoldenSand);
+                    GoldenSand += count;
+                    return count;
+                case RewardCurrency.Sand when !string.IsNullOrEmpty(unitKey):
+                    return CreditSand(unitKey, count);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(currency));
+            }
+        }
+
+        /// <summary>카드 <paramref name="unitKey"/>의 일반 별의 모래를 <paramref name="amount"/>만큼 적립하고 실제 증가량을 반환한다.</summary>
+        private int CreditSand(string unitKey, int amount)
+        {
+            SandBalance balance = Sand.Find(item => item.UnitKey == unitKey);
+            if (balance == null)
+            {
+                balance = new SandBalance { UnitKey = unitKey };
+                Sand.Add(balance);
+            }
+            int credited = Math.Min(amount, int.MaxValue - balance.Amount);
+            balance.Amount += credited;
+            return credited;
+        }
 
         /// <summary>저장 좌표를 검증하고 스폰 구역의 카드를 회수한 뒤 100열 저장본을 현재 전장으로 옮긴다.</summary>
         internal bool TryRestoreLayout()
@@ -224,7 +217,7 @@ internal sealed class LobbyDefenseBoard
             int exit = entrance + width - 1;
             if (Cards == null || Cards.Count == 0 || Monsters == null || Stage < 1 || Gold < 0 ||
                 StageTime < 0 || Seconds < 0 || Escaped < 0 || Spawned < Escaped ||
-                AccountedAwaySeconds < 0 || PendingPuzzleFrames < 0 || IdleGoldRemainder < 0 || IdleGoldRemainder >= IdleSecondsPerGold)
+                AccountedAwaySeconds < 0 || PendingPuzzleFrames < 0 || IdleRemainder < 0 || IdleRemainder >= IdleSecondsPerUnit)
             {
                 return false;
             }
@@ -296,9 +289,12 @@ internal sealed class LobbyDefenseBoard
         }
     }
 
-    private readonly StagePlan[] _stages;
+    private readonly LobbyStageRules _rules;
     private readonly PuzzleRandom _random;
     internal readonly Progress Save;
+
+    /// <summary>같은 거래를 서버와 화면에서 동일하게 예측하도록 서버의 <paramref name="seed"/>를 사용한다.</summary>
+    internal void SetDrawSeed(int seed) => _random.SetSeed(seed);
     private readonly LobbyCard[] _lineup = new LobbyCard[Count];
     /// <summary>사격 또는 방어 유닛 피격이 일어난 논리 초, 상대 방향과 처치 여부를 보관한다.</summary>
     internal struct UnitContact
@@ -339,16 +335,16 @@ internal sealed class LobbyDefenseBoard
         [NonSerialized] public int HealthBeforeHit;
     }
 
-    private StagePlan CurrentPlan => _stages[(Stage - 1) % _stages.Length];
+    private LobbyStageRules.Stage CurrentPlan => _rules.GetStage(Stage);
     public IReadOnlyList<Monster> Monsters => Save.Monsters;
     internal IReadOnlyList<LobbyCard> Cards => Save.Cards;
     public int Gold => Save.Gold;
     public int Stage => Save.Stage;
     public bool Started => Save.Started;
-    private int EnemyCount => CurrentPlan.Enemies.Length + Stage - 1;
-    public int Wave => Cleared ? WaveCount : 1 + Math.Max(0, Save.Spawned - 1) / CurrentPlan.WaveSize;
+    private int EnemyCount => _rules.GetEnemyCount(Stage);
+    public int Wave => Cleared ? WaveCount : Math.Min(WaveCount, 1 + Math.Max(0, Save.Spawned - 1) / CurrentPlan.WaveSize);
     public int WaveCount => 1 + (EnemyCount - 1) / CurrentPlan.WaveSize;
-    public int RemainingTime => Math.Max(0, CurrentPlan.TimeLimit + (Stage - 1) * CurrentPlan.Interval - Save.StageTime);
+    public int RemainingTime => Math.Max(0, _rules.GetTimeLimit(Stage) - Save.StageTime);
     public int NextSpawn => Math.Max(0, CurrentPlan.Interval - (Save.StageTime - Save.LastSpawnTime));
     public bool SpawnsFinished => Save.Spawned >= EnemyCount || (Save.Spawned > 0 && Save.Spawned % CurrentPlan.WaveSize == 0);
     public bool Finished => Save.Result != StageResult.Active;
@@ -377,11 +373,15 @@ internal sealed class LobbyDefenseBoard
         };
     }
 
-    /// <summary><paramref name="stages"/> 편성과 <paramref name="seed"/>로 보드를 열고 <paramref name="saved"/>가 있으면 진행을 복구한다.</summary>
-    internal LobbyDefenseBoard(StagePlan[] stages, int seed, Progress saved)
+    /// <summary><paramref name="rules"/>의 스테이지 규칙과 <paramref name="seed"/>로 보드를 열고 <paramref name="saved"/>가 있으면 진행을 복구한다.</summary>
+    internal LobbyDefenseBoard(LobbyStageRules rules, int seed, Progress saved)
     {
+        if (rules == null)
+        {
+            throw new ArgumentNullException(nameof(rules));
+        }
         _blocksRoute = BlocksRoute;
-        _stages = stages;
+        _rules = rules;
         _random = new PuzzleRandom(seed);
         if (saved == null)
         {
@@ -439,7 +439,7 @@ internal sealed class LobbyDefenseBoard
         {
             FinishAttempt(StageResult.Breached);
         }
-        else if (Started && Save.Spawned >= CurrentPlan.Enemies.Length && _regularCount == 0)
+        else if (Started && Save.Spawned >= EnemyCount && _regularCount == 0)
         {
             FinishAttempt(StageResult.Cleared);
         }
@@ -460,7 +460,7 @@ internal sealed class LobbyDefenseBoard
             if (Stage > Save.HighestClearedStage)
             {
                 Save.HighestClearedStage = Stage;
-                Save.AwardedGold = CreditGold(CurrentPlan.FirstClearGold);
+                Save.AwardedGold = Save.Credit(RewardCurrency.FreeGold, CurrentPlan.FirstClearGold);
             }
             return;
         }
@@ -473,40 +473,6 @@ internal sealed class LobbyDefenseBoard
     internal void RecordPuzzleRound(ulong frames)
     {
         Save.PendingPuzzleFrames += (long)Math.Min(frames, (ulong)(long.MaxValue - Save.PendingPuzzleFrames));
-    }
-
-    /// <summary>누적 비활성 시간 <paramref name="totalAwaySeconds"/>까지 정산하고 실제 지급한 <paramref name="puzzleGold"/>와 <paramref name="idleGold"/>를 반환한다.</summary>
-    internal bool SettleReturnGold(long totalAwaySeconds, out int puzzleGold, out int idleGold)
-    {
-        puzzleGold = 0;
-        idleGold = 0;
-        if (Save.HasAwayBaseline && Save.AccountedAwaySeconds == totalAwaySeconds && Save.PendingPuzzleFrames < PuzzleFramesPerGold)
-        {
-            return false;
-        }
-        long elapsed = 0;
-        if (Save.HasAwayBaseline && totalAwaySeconds > Save.AccountedAwaySeconds)
-        {
-            elapsed = totalAwaySeconds - Save.AccountedAwaySeconds;
-        }
-        // 첫 방문과 이전 버전 저장본은 현재 누적 시각에서 시작한다.
-        Save.HasAwayBaseline = true;
-        Save.AccountedAwaySeconds = totalAwaySeconds;
-        // 금액과 이월값은 서버와 공유하는 계산식에서 구하고, 보유 한도 적용만 여기서 한다.
-        ReturnReward reward = new ReturnReward(elapsed, Save.HighestClearedStage, Save.IdleGoldRemainder, Save.PendingPuzzleFrames);
-        puzzleGold = CreditGold(reward.PuzzleGold);
-        Save.PendingPuzzleFrames = reward.PendingPuzzleFrames;
-        idleGold = CreditGold(reward.IdleGold);
-        Save.IdleGoldRemainder = reward.IdleGoldRemainder;
-        return true;
-    }
-
-    /// <summary><paramref name="amount"/>에서 보유 골드의 정수 상한까지 실제로 더한 금액을 반환한다.</summary>
-    private int CreditGold(long amount)
-    {
-        int credited = (int)Math.Min(amount, int.MaxValue - Save.Gold);
-        Save.Gold += credited;
-        return credited;
     }
 
     /// <summary>골드가 충분하면 무작위 캐릭터 카드 한 장을 뽑아 인벤토리에 넣는다.</summary>
@@ -570,14 +536,8 @@ internal sealed class LobbyDefenseBoard
         {
             return false;
         }
-        SandBalance balance = FindSand(card.Unit.Key);
-        if (balance == null)
-        {
-            balance = new SandBalance { UnitKey = card.Unit.Key };
-            Save.Sand.Add(balance);
-        }
         Save.Cards.Remove(card);
-        balance.Amount += card.SalvageSand;
+        Save.Credit(RewardCurrency.Sand, card.SalvageSand, card.Unit.Key);
         RosterVersion++;
         return true;
     }
@@ -723,9 +683,8 @@ internal sealed class LobbyDefenseBoard
     /// <summary>다음 일반 적을 스폰 구역에 소환하고 <paramref name="awaitingAttack"/>이면 첫 사격까지 그 칸을 유지한다.</summary>
     private void SpawnMonster(bool awaitingAttack)
     {
-        EnemyKind kind = CurrentPlan.Enemies[Save.Spawned % CurrentPlan.Enemies.Length];
-        int cycle = (Stage - 1) / _stages.Length;
-        int health = 12 + (int)kind * 6 + cycle * 4;
+        EnemyKind kind = CurrentPlan.Enemies[Save.Spawned % CurrentPlan.Enemies.Count];
+        int health = _rules.GetHealth(kind, Stage);
         int spawnCell = GetSpawnCell(Save.Spawned);
         Save.Monsters.Add(new Monster
         {
@@ -1015,7 +974,7 @@ internal sealed class LobbyDefenseBoard
             Save.StageTime++;
         }
         AdvanceMonsters();
-        if (Seconds % 5 == 0)
+        if (Seconds % _rules.GhostSpawnSeconds == 0)
         {
             Save.Monsters.Add(new Monster { Ghost = true, SpawnSecond = Seconds });
         }
@@ -1082,12 +1041,17 @@ internal sealed class LobbyDefenseBoard
             {
                 monster.StrikeSecond = Seconds;
                 LobbyCard blocker = _lineup[next];
-                int impact = piece == Piece.Wall ? 2 : 4;
-                blocker.RemainingHealth -= Math.Max(1, impact + (int)monster.Kind - blocker.TotalDefense);
+                // 공격력과 원거리 유닛 배율, 반사 비율은 로비 스테이지 규칙 데이터에서 온다.
+                long impact = monster.Ghost ? _rules.GetGhostAttack(Stage) : _rules.GetAttack(monster.Kind, Stage);
+                if (piece == Piece.Archer)
+                {
+                    impact = impact * _rules.RangedDamagePercent / 100;
+                }
+                blocker.RemainingHealth -= (int)Math.Max(1, impact - blocker.TotalDefense);
                 if (piece == Piece.Wall)
                 {
                     RecordContact(next, monster, false);
-                    if (!monster.Ghost && Damage(monster, blocker.TotalAttack))
+                    if (!monster.Ghost && Damage(monster, GetReflectDamage(blocker)))
                     {
                         i--;
                     }
@@ -1133,7 +1097,10 @@ internal sealed class LobbyDefenseBoard
         }
     }
 
-    /// <summary><paramref name="unit"/>의 사거리에서 출구에 가까운 적을 공격하고 처치 보상을 지급한다.</summary>
+    /// <summary>길을 막은 근접 <paramref name="blocker"/>를 친 적이 되돌려 받는 피해이며 반사 비율이 0이면 없다.</summary>
+    private int GetReflectDamage(LobbyCard blocker) => (int)((long)blocker.TotalAttack * _rules.ReflectPercent / 100);
+
+    /// <summary><paramref name="unit"/>의 공격 범위에서 출구에 가까운 적을 공격하고 처치 보상을 지급한다.</summary>
     private void Attack(int unit)
     {
         LobbyCard attacker = _lineup[unit];
@@ -1180,7 +1147,7 @@ internal sealed class LobbyDefenseBoard
         Save.Monsters.Remove(target);
         _defeated.Add(target);
         _regularCount--;
-        CreditGold(5);
+        Save.Credit(RewardCurrency.FreeGold, _rules.KillGold);
         return true;
     }
 }

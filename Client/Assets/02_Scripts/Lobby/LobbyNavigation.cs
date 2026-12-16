@@ -1,4 +1,5 @@
 ﻿using TMPro;
+using Puzzle.Core;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,6 +32,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private RectTransform _returnReward;
     private TMP_Text _returnRewardText;
     private double _hideReturnRewardAt;
+    private readonly Queue<string> _rewardMessages = new Queue<string>();
     private TMP_Text _gemAmount;
     private TMP_Text _profileName;
     private TMP_Text _profileInitial;
@@ -87,10 +89,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         nav._field = field;
         nav._icons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyNavigation");
         nav._cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
-        nav._motion = PlayerPrefs.GetInt(MotionKey, 1) == 1;
+        nav._motion = ServerProgress.Motion;
         nav.Build();
-        field.ReturnGoldReceived += nav.ShowReturnReward;
-        field.SettleReturnGold();
+        field.ReturnRewardsReceived += nav.ShowReturnReward;
+        field.ShowReturnRewards();
         field.PlacementChanged += nav.RefreshBottomBar;
         nav.RefreshBottomBar();
     }
@@ -104,22 +106,21 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
         if (_field != null)
         {
-            _field.ReturnGoldReceived -= ShowReturnReward;
+            _field.ReturnRewardsReceived -= ShowReturnReward;
             _field.PlacementChanged -= RefreshBottomBar;
         }
     }
 
-    /// <summary>지급한 <paramref name="puzzleGold"/>와 <paramref name="idleGold"/>를 골드 잔액 아래에 표시한다.</summary>
-    private void ShowReturnReward(int puzzleGold, int idleGold)
+    /// <summary>지급한 <paramref name="puzzleGold"/>와 <paramref name="rewards"/>를 골드 잔액 아래에 표시한다.</summary>
+    private void ShowReturnReward(int puzzleGold, ServerProgress.Grant[] rewards)
     {
-        string message = string.Empty;
         if (puzzleGold > 0)
         {
             _rewardMessages.Enqueue(LocalizationManager.Text("lobby.reward_puzzle", puzzleGold));
         }
-        if (idleGold > 0)
+        foreach (ServerProgress.Grant grant in rewards)
         {
-            if (puzzleGold > 0)
+            string name = grant.currency switch
             {
                 RewardCurrency.FreeGold => LocalizationManager.Text("currency.free_gold"),
                 RewardCurrency.PaidGold => LocalizationManager.Text("currency.paid_gold"),
@@ -161,9 +162,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             message += "\n" + _rewardMessages.Dequeue();
         }
         _returnRewardText.text = message;
-        _hideReturnRewardAt = Time.unscaledTimeAsDouble + 8d;
+        _hideReturnRewardAt = Time.unscaledTimeAsDouble + (_rewardMessages.Count == 0 ? 8d : 4d);
         _returnReward.gameObject.SetActive(true);
-        RefreshResources();
     }
 
     /// <summary>페이지와 탭 바를 한 번 생성하고 첫 선택을 메인으로 표시한다.</summary>
@@ -359,12 +359,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         double now = Time.unscaledTimeAsDouble;
         if (_returnReward.gameObject.activeSelf && now >= _hideReturnRewardAt)
         {
-            _returnReward.gameObject.SetActive(false);
+            ShowRewardPage();
         }
         if (now >= _nextLifeCheck)
         {
             _nextLifeCheck = now + 1d;
-            int lives = PlayerLives.GetRemaining(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out _);
+            int lives = PlayerLives.GetRemaining(out _);
             if (lives != _barLives)
             {
                 _barLives = lives;
@@ -505,9 +505,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>전환 효과 사용 여부를 바꾸고 다음 로비 진입에도 적용한다.</summary>
     private void ToggleMotion()
     {
+        if (!ServerProgress.CanAct)
+        {
+            return;
+        }
         _motion = !_motion;
-        PlayerPrefs.SetInt(MotionKey, _motion ? 1 : 0);
-        PlayerPrefs.Save();
+        ServerProgress.Send("motion", option: _motion);
         UpdateMotionIndicator();
     }
 

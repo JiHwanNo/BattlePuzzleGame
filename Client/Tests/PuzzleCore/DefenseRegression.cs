@@ -56,18 +56,18 @@ internal static class DefenseRegression
     /// <summary>복귀 정산이 사양의 예시 금액을 내고, 나눠서 정산해도 한 번에 정산한 것과 같은 합계와 이월값이 되는지 확인한다.</summary>
     private static void CheckReturnReward()
     {
-        // 3단계 클리어 후 1시간 비우면 180골드, 90초 대전 한 판은 15골드다.
+        // 클리어한 단계와 무관하게 1시간 비우면 방치 보상 1단위, 90초 대전 한 판은 15골드다.
         ReturnReward hour = new ReturnReward(3600, 3, 0, GameSpec.BattleFrameCount);
-        if (hour.IdleGold != 180 || hour.PuzzleGold != 15 || hour.IdleGoldRemainder != 0 || hour.PendingPuzzleFrames != 0)
+        if (hour.IdleUnits != 1 || hour.PuzzleGold != 15 || hour.IdleRemainder != 0 || hour.PendingPuzzleFrames != 0)
         {
             throw new InvalidOperationException("복귀 정산의 기준 금액 오류");
         }
-        ReturnReward whole = new ReturnReward(1000, 7, 0, 1000);
-        ReturnReward first = new ReturnReward(333, 7, 0, 450);
-        ReturnReward second = new ReturnReward(667, 7, first.IdleGoldRemainder, first.PendingPuzzleFrames + 550);
-        if (first.IdleGold + second.IdleGold != whole.IdleGold || second.IdleGoldRemainder != whole.IdleGoldRemainder ||
+        ReturnReward whole = new ReturnReward(10000, 7, 0, 1000);
+        ReturnReward first = new ReturnReward(3333, 7, 0, 450);
+        ReturnReward second = new ReturnReward(6667, 7, first.IdleRemainder, first.PendingPuzzleFrames + 550);
+        if (whole.IdleUnits != 2 || whole.IdleRemainder != 2800 || first.IdleUnits + second.IdleUnits != whole.IdleUnits || second.IdleRemainder != whole.IdleRemainder ||
             first.PuzzleGold + second.PuzzleGold != whole.PuzzleGold || second.PendingPuzzleFrames != whole.PendingPuzzleFrames ||
-            new ReturnReward(long.MaxValue, 0, 0, 0).IdleGold != 0)
+            new ReturnReward(long.MaxValue, 0, 59, 0).IdleUnits != 0 || new ReturnReward(long.MaxValue, 1, 3599, 0).IdleUnits < 1)
         {
             throw new InvalidOperationException("복귀 정산의 이월 또는 분할 합계 오류");
         }

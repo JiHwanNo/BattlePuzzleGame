@@ -1,0 +1,258 @@
+﻿using System.Text.Json;
+using Puzzle.Core;
+
+namespace PuzzleGame.Server;
+
+/// <summary>서버 시각, 저장된 카드와 비용표를 바탕으로 한 계정의 요청을 처리한다.</summary>
+internal sealed class ProgressActions
+{
+    private readonly GameRules _rules;
+
+    /// <summary>검증한 <paramref name="rules"/>의 게임 데이터로 행동과 방치형 보상을 판정한다.</summary>
+    public ProgressActions(GameRules rules)
+    {
+        _rules = rules;
+    }
+
+    /// <summary>서버 시각 <paramref name="now"/>에 정산 단위 <paramref name="units"/>에 따라 <paramref name="account"/>에 실제로 적립한 재화 목록을 반환한다.</summary>
+    private Grant[] GrantIdle(Account account, long units, long now)
+    {
+        if (units <= 0)
+        {
+            return [];
+        }
+        // 지급량은 최고 클리어 단계의 게임 데이터에서 읽는다.
+        IReadOnlyList<LobbyStageRules.IdleReward> table = _rules.Stages.GetStage(account.Board.HighestClearedStage).IdleRewards;
+        List<Grant> granted = new List<Grant>();
+        foreach (LobbyStageRules.IdleReward item in table)
+        {
+            int count = account.Credit(item.Currency, units * item.PerHour, now, item.UnitKey);
+            if (count > 0)
+            {
+                granted.Add(new Grant(item.Currency, count, item.UnitKey));
+            }
+        }
+        return granted.ToArray();
+    }
+
+    /// <summary>서버 시각 <paramref name="now"/>까지 비활성 초를 한 번만 반영하고 <paramref name="includePuzzle"/>이면 <paramref name="account"/>의 완주 보상도 함께 갱신한다.</summary>
+    private void Settle(Account account, long now, bool includePuzzle = true)
+    {
+        long since = account.AwaySince > 0 ? account.AwaySince : account.LastSeen;
+        long elapsed = Math.Clamp(now - since, 0, _rules.Stages.IdleMaxSeconds);
+        LobbyDefenseBoard.Progress state = account.Board;
+        ReturnReward result = new ReturnReward(elapsed, state.HighestClearedStage, state.IdleRemainder, includePuzzle ? state.PendingPuzzleFrames : 0);
+        account.Rewards = GrantIdle(account, result.IdleUnits, now);
+        state.IdleRemainder = result.IdleRemainder;
+        account.PuzzleGold = account.Credit(RewardCurrency.FreeGold, result.PuzzleGold, now);
+        if (includePuzzle)
+        {
+            state.PendingPuzzleFrames = result.PendingPuzzleFrames;
+        }
+        account.AwaySince = 0;
+        account.TickAt = now;
+    }
+
+    /// <summary>저장된 계정이 없을 때만 <paramref name="command"/>의 이전 기록을 <paramref name="profile"/>과 합쳐 <paramref name="now"/> 기준으로 초기화한다.</summary>
+    internal Account Create(PlayerProfile profile, Command command, long now)
+    {
+        LobbyDefenseBoard.Progress? legacy = null;
+        if (!string.IsNullOrEmpty(command.LegacyBoard))
+        {
+            using JsonDocument boardJson = JsonDocument.Parse(command.LegacyBoard);
+            legacy = boardJson.RootElement.Deserialize<LobbyDefenseBoard.Progress>(GameRules.Fields);
+            if (legacy != null && boardJson.RootElement.TryGetProperty("IdleGoldRemainder", out JsonElement remainder))
+            {
+                legacy.IdleRemainder = remainder.GetInt32();
+            }
+            if (legacy == null || !legacy.TryRestoreLayout())
+            {
+                throw new InvalidDataException("기존 방어 데이터를 확인하세요.");
+            }
+        }
+        LobbyDefenseBoard board = new LobbyDefenseBoard(_rules.Stages, Random.Shared.Next(), legacy);
+        board.Save.Gold = checked(board.Gold + profile.FreeGold + profile.PaidGold);
+        string[] records = command.LegacyRecords ?? [];
+        if (records.Length > 3)
+        {
+            throw new InvalidDataException("이전 대전 기록 오류");
+        }
+        long lastSeen = now;
+        if (legacy != null && legacy.HasAwayBaseline && !string.IsNullOrEmpty(command.LegacyClock))
+        {
+            using JsonDocument clock = JsonDocument.Parse(command.LegacyClock);
+            long since = clock.RootElement.GetProperty("SinceUtc").GetInt64();
+            long total = clock.RootElement.GetProperty("TotalSeconds").GetInt64();
+            long pending = Math.Clamp(total - legacy.AccountedAwaySeconds, 0, _rules.Stages.IdleMaxSeconds);
+            lastSeen -= pending + (since > 0 ? Math.Clamp(now - since, 0, _rules.Stages.IdleMaxSeconds) : 0);
+        }
+        return new Account
+        {
+            Uid = profile.Uid, Board = board.Save, FreeDia = profile.FreeDia, PaidDia = profile.PaidDia,
+            PaidGold = profile.PaidGold, Motion = command.Option, Records = records,
+            FullAt = Math.Clamp(command.LegacyFullAt, 0, now + PlayerLives.Capacity * PlayerLives.RechargeSeconds),
+            LastSeen = lastSeen, TickAt = now
+        };
+    }
+
+    /// <summary>서버 <paramref name="account"/>에 <paramref name="cmd"/>를 <paramref name="now"/> 기준으로 적용한다. 거부하면 사본을 폐기한다.</summary>
+    internal bool Apply(Account account, Command cmd, long now)
+    {
+        LobbyDefenseBoard.Progress state = account.Board;
+        LobbyDefenseBoard board = new LobbyDefenseBoard(_rules.Stages, account.Seed, state);
+        int oldGold = state.Gold;
+        string? unit = (uint)cmd.First < state.Cards.Count && cmd.Kind is "upgrade" or "place" or "recall" or "salvage"
+            ? state.Cards[cmd.First].UnitKey : null;
+        int oldStage = state.Stage;
+        int oldWave = board.Wave;
+        LobbyDefenseBoard.StageResult oldResult = state.Result;
+        account.Rewards = [];
+        account.PuzzleGold = 0;
+        string? id = null;
+        int? score = null;
+        int? opponentScore = null;
+
+        if (account.AwaySince != 0 && cmd.Kind != "open" && cmd.Kind != "resume")
+        {
+            return false;
+        }
+        switch (cmd.Kind)
+        {
+            case "open":
+                account.Records = _rules.CompatibleRecords(account.Records);
+                account.InRound = false;
+                account.CanRetry = false;
+                account.Opponent = null;
+                Settle(account, now);
+                break;
+            case "resume":
+                if (account.AwaySince > 0)
+                {
+                    Settle(account, now, includePuzzle: false);
+                }
+                break;
+            case "pause":
+                account.AwaySince = now;
+                break;
+            case "heartbeat":
+                break;
+            case "motion":
+                account.Motion = cmd.Option;
+                break;
+            case "enter":
+            case "retry":
+                if (cmd.Kind == "enter")
+                {
+                    if (account.InRound)
+                    {
+                        return false;
+                    }
+                    int cost = SpendingCosts.Current.PuzzleEntryLives;
+                    if (PlayerLives.Remaining(account.FullAt, now, out _) < cost)
+                    {
+                        return false;
+                    }
+                    account.FullAt = Math.Max(account.FullAt, now) + cost * PlayerLives.RechargeSeconds;
+                    account.Opponent = string.IsNullOrEmpty(cmd.Opponent) ? null :
+                        account.Records.FirstOrDefault(text => GameRules.Parse(text).ComputeInputHash() == cmd.Opponent);
+                    if (!string.IsNullOrEmpty(cmd.Opponent) && account.Opponent == null)
+                    {
+                        return false;
+                    }
+                }
+                else if (!account.CanRetry)
+                {
+                    return false;
+                }
+                account.RoundStart = now;
+                account.InRound = true;
+                account.CanRetry = false;
+                break;
+            case "finish":
+                if (!account.InRound || string.IsNullOrEmpty(cmd.Replay) || now - account.RoundStart < GameSpec.BattleDurationSeconds - 1)
+                {
+                    return false;
+                }
+                (id, score, opponentScore) = _rules.Verify(account, cmd.Replay);
+                board.RecordPuzzleRound(GameSpec.BattleFrameCount);
+                account.InRound = false;
+                account.CanRetry = true;
+                break;
+            case "lobby":
+                account.CanRetry = false;
+                account.InRound = false;
+                account.Opponent = null;
+                account.LastSeen = now;
+                Settle(account, now);
+                break;
+            default:
+                if (account.InRound || !ApplyBoard(board, cmd, account, now))
+                {
+                    return false;
+                }
+                break;
+        }
+        // 소비 시 무료 골드를 먼저 쓰며 처치·클리어·복귀 지급분은 모두 무료 잔액에 쌓는다.
+        account.PaidGold = Math.Min(account.PaidGold, state.Gold);
+        account.Revision++;
+        account.LastRequest = cmd.RequestId;
+        account.LastKind = cmd.Kind;
+        account.LastSeen = now;
+        bool changed = state.Gold != oldGold || state.Stage != oldStage || state.Result != oldResult || board.Wave != oldWave;
+        if (changed || (cmd.Kind != "tick" && cmd.Kind != "heartbeat"))
+        {
+            if (cmd.Kind is "draw" or "fuse")
+            {
+                unit = state.Cards[^1].UnitKey;
+            }
+            account.Events.Add(new History(account.Revision, now, cmd.Kind, state.Gold, state.Stage,
+                state.Gold - oldGold, account.PaidGold, account.FreeDia, account.PaidDia, unit, cmd.First, cmd.Second,
+                PlayerLives.Remaining(account.FullAt, now, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore));
+        }
+        return true;
+    }
+
+    /// <summary>서버의 <paramref name="board"/>에서 <paramref name="cmd"/>를 실행하고 <paramref name="account"/>의 난수와 진행 시각을 <paramref name="now"/>로 제한한다.</summary>
+    private static bool ApplyBoard(LobbyDefenseBoard board, Command cmd, Account account, long now)
+    {
+        List<LobbyCard> cards = board.Save.Cards;
+        LobbyCard? first = (uint)cmd.First < cards.Count ? cards[cmd.First] : null;
+        switch (cmd.Kind)
+        {
+            case "tick":
+                if (!board.Started || cmd.First < 1 || cmd.First > 60 || account.TickAt + cmd.First > now + 1)
+                {
+                    return false;
+                }
+                account.TickAt = Math.Max(account.TickAt, now - 60) + cmd.First;
+                for (int i = 0; i < cmd.First; i++)
+                {
+                    board.Tick();
+                }
+                return true;
+            case "draw":
+                account.Seed = Random.Shared.Next();
+                return board.Draw() != null;
+            case "fuse":
+                account.Seed = Random.Shared.Next();
+                return first != null && (uint)cmd.Second < cards.Count && board.TryFuse(first, cards[cmd.Second]) != null;
+            case "salvage":
+                return first != null && board.TrySalvage(first);
+            case "upgrade":
+                return first != null && Enum.IsDefined((LobbyCard.Stat)cmd.Second) &&
+                    board.TryUpgrade(first, (LobbyCard.Stat)cmd.Second, cmd.Option);
+            case "place":
+                return first != null && (uint)cmd.Second < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height &&
+                    board.PlaceCard(cmd.Second, first);
+            case "move":
+                return (uint)cmd.First < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height &&
+                    (uint)cmd.Second < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height && board.MoveUnit(cmd.First, cmd.Second);
+            case "recall":
+                return first != null && board.TryRecall(first);
+            case "next":
+                return board.StartNextAttempt();
+            default:
+                return false;
+        }
+    }
+}

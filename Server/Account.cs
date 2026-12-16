@@ -1,0 +1,150 @@
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
+using Puzzle.Core;
+
+namespace PuzzleGame.Server;
+
+/// <summary>기기 저장본은 첫 연결에서만 받고 이후에는 게임 행동과 대상만 받는다.</summary>
+internal sealed class Command
+{
+    public required string Uid { get; init; }
+    public required string Kind { get; init; }
+    public required string RequestId { get; init; }
+    public required long Revision { get; init; }
+    public int First { get; init; }
+    public int Second { get; init; }
+    public bool Option { get; init; }
+    public string? Replay { get; init; }
+    public string? LegacyClock { get; init; }
+    public string? LegacyBoard { get; init; }
+    public long LegacyFullAt { get; init; }
+    public string[]? LegacyRecords { get; init; }
+    public string? Opponent { get; init; }
+}
+
+/// <summary>한 종류의 보상과 지급량이다.</summary>
+internal sealed record Grant(RewardCurrency Currency, int Amount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? UnitKey = null);
+
+/// <summary>기존 서버의 문자열 재화 키와 현재 숫자 ID를 읽고, 새 이력에는 공용 번호만 쓴다.</summary>
+internal sealed class StoredGrantConverter : JsonConverter<Grant>
+{
+    /// <summary><paramref name="reader"/>의 저장값을 <paramref name="options"/>에 등록된 <paramref name="type"/>으로 복원한다.</summary>
+    public override Grant Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        using JsonDocument document = JsonDocument.ParseValue(ref reader);
+        JsonElement row = document.RootElement;
+        if (!row.TryGetProperty(nameof(Grant.Currency), out JsonElement key) ||
+            !row.TryGetProperty(nameof(Grant.Amount), out JsonElement amount) ||
+            amount.ValueKind != JsonValueKind.Number || !amount.TryGetInt32(out int count) || count <= 0)
+        {
+            throw new JsonException("저장된 보상 형식 오류");
+        }
+        string? unitKey = null;
+        RewardCurrency currency = key.ValueKind == JsonValueKind.String
+            ? RewardKey.Parse(key.GetString(), out unitKey)
+            : key.ValueKind == JsonValueKind.Number && key.TryGetInt32(out int id) ? (RewardCurrency)id : RewardCurrency.None;
+        if (row.TryGetProperty(nameof(Grant.UnitKey), out JsonElement unit) && unit.ValueKind == JsonValueKind.String)
+        {
+            unitKey = unit.GetString();
+        }
+        if (currency == RewardCurrency.None || !Enum.IsDefined(currency) ||
+            (currency == RewardCurrency.Sand && string.IsNullOrWhiteSpace(unitKey)))
+        {
+            throw new JsonException("지원하지 않는 재화 번호 또는 카드 ID");
+        }
+        return new Grant(currency, count, unitKey);
+    }
+
+    /// <summary><paramref name="options"/>로 저장하는 <paramref name="writer"/>에 <paramref name="value"/>의 번호·수량·카드 ID를 기록한다.</summary>
+    public override void Write(Utf8JsonWriter writer, Grant value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        writer.WriteNumber(nameof(Grant.Currency), (int)value.Currency);
+        writer.WriteNumber(nameof(Grant.Amount), value.Amount);
+        if (value.UnitKey != null)
+        {
+            writer.WriteString(nameof(Grant.UnitKey), value.UnitKey);
+        }
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>최근 거래와 경기 결과를 잔액과 같은 파일에 저장한다.</summary>
+internal sealed record History(long Revision, long Utc, string Kind, int Gold, int Stage,
+    int GoldChange, int PaidGold, int FreeDia, int PaidDia, string? UnitKey, int First, int Second,
+    int Lives, Grant[] IdleRewards, int PuzzleGold, string? RecordId, int? Score, int? OpponentScore);
+
+/// <summary>로컬 테스트 계정의 진행 상태다. 공개 API는 용도별로 필요한 필드만 반환한다.</summary>
+internal sealed class Account
+{
+    public required string Uid { get; init; }
+    public required LobbyDefenseBoard.Progress Board { get; init; }
+    public long Revision { get; set; }
+    public string LastRequest { get; set; } = "";
+    public string LastKind { get; set; } = "";
+    public long LastSeen { get; set; }
+    public long AwaySince { get; set; }
+    public long TickAt { get; set; }
+    public long FullAt { get; set; }
+    public bool Motion { get; set; } = true;
+    public int Seed { get; set; } = Random.Shared.Next();
+    public int PaidGold { get; set; }
+    public int FreeDia { get; set; }
+    public int PaidDia { get; set; }
+    public string[] Records { get; set; } = [];
+    public bool InRound { get; set; }
+    public bool CanRetry { get; set; }
+    public string? Opponent { get; set; }
+    public long RoundStart { get; set; }
+    public Grant[] Rewards { get; set; } = [];
+    public int PuzzleGold { get; set; }
+    public List<History> Events { get; set; } = [];
+
+    /// <summary>콘텐츠 공통으로 서버 시각 <paramref name="now"/>에 <paramref name="currency"/>를 <paramref name="amount"/>만큼 지급한다.
+    /// 카드 재료에는 <paramref name="unitKey"/>를 지정하고 실제 증가량만 반환한다.</summary>
+    internal int Credit(RewardCurrency currency, long amount, long now, string? unitKey = null)
+    {
+        if (amount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        }
+        int count = (int)Math.Min(amount, int.MaxValue);
+        switch (currency)
+        {
+            case RewardCurrency.FreeDia:
+                count = Math.Min(count, int.MaxValue - FreeDia);
+                FreeDia += count;
+                return count;
+            case RewardCurrency.PaidDia:
+                count = Math.Min(count, int.MaxValue - PaidDia);
+                PaidDia += count;
+                return count;
+            case RewardCurrency.Lives:
+                int lives = PlayerLives.Remaining(FullAt, now, out _);
+                count = Math.Min(count, PlayerLives.Capacity - lives);
+                if (count > 0)
+                {
+                    FullAt = Math.Max(now, FullAt - (long)count * PlayerLives.RechargeSeconds);
+                }
+                return count;
+            case RewardCurrency.PaidGold:
+                count = Board.Credit(currency, count);
+                PaidGold += count;
+                return count;
+            default:
+                return Board.Credit(currency, count, unitKey);
+        }
+    }
+
+    /// <summary>기본 정보 <paramref name="profile"/>와 서버 시각 <paramref name="now"/>를 이용해 보유 재화와 충전 시각을 반환한다.</summary>
+    internal object Identity(PlayerProfile profile, long now)
+    {
+        int lives = PlayerLives.Remaining(FullAt, now, out int next);
+        return new
+        {
+            Uid, profile.Nickname, freeGold = Board.Gold - PaidGold, PaidGold, FreeDia, PaidDia,
+            lives, fullAtUtc = FullAt, nextLifeAtUtc = next == 0 ? 0 : now + next, serverUtc = now, Revision
+        };
+    }
+}

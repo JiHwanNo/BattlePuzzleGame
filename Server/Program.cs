@@ -10,26 +10,20 @@ internal static class Program
         int port = builder.Configuration.GetValue("LocalPort", 7777);
         builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port));
         builder.Services.AddSingleton<LocalProfileStore>();
+        builder.Services.AddSingleton<GameRules>();
+        builder.Services.AddSingleton<ProgressActions>();
+        builder.Services.AddSingleton<AccountStore>();
 
         WebApplication app = builder.Build();
         app.MapGet("/health", Health);
-        app.MapGet("/user/identity", Identity);
+        foreach (string name in new[] { "identity", "cards", "progress", "replays", "history" })
+        {
+            app.MapGet("/user/" + name, (AccountStore store, HttpRequest request) => store.Handle(request, null));
+        }
+        app.MapPost("/user/actions", (AccountStore store, HttpRequest request, Command command) => store.Handle(request, command));
         app.Run();
     }
 
     /// <summary>서버 프로세스의 응답 여부를 확인한다.</summary>
     private static IResult Health() => Results.Ok(new { status = "ok" });
-
-    /// <summary><paramref name="store"/>에서 유효한 계정을 읽고 <paramref name="response"/>의 캐시를 막는다.</summary>
-    private static async Task<IResult> Identity(LocalProfileStore store, HttpResponse response)
-    {
-        response.Headers.CacheControl = "no-store";
-        PlayerProfile? profile = await store.ReadAsync();
-        if (profile == null)
-        {
-            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-        }
-
-        return Results.Ok(profile);
-    }
 }

@@ -1,12 +1,16 @@
 """임시 계정과 별도 포트로 로컬 HTTP 서버를 검사한다."""
+from xml.etree import ElementTree
 import http.client
 import json
 from pathlib import Path
+import re
+import shutil
 import socket
 import subprocess
 import tempfile
 import time
 import unittest
+import uuid
 
 
 SERVER = Path(__file__).resolve().parents[1]
@@ -18,50 +22,52 @@ class LocalApiTests(unittest.TestCase):
     def setUpClass(cls):
         subprocess.run(["dotnet", "build", "PuzzleGame.Server.csproj", "--nologo",
                         "-p:NuGetAudit=false"], cwd=SERVER, check=True)
-        work = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(work.cleanup)
-        root = Path(work.name)
-        cls.profile = root / "Data/player.json"
-        cls.profile.parent.mkdir()
+
+    def setUp(self):
+        self.work = tempfile.TemporaryDirectory()
+        self.addCleanup(self.work.cleanup)
+        self.root = Path(self.work.name)
+        self.profile = self.root / "Data/player.json"
+        self.profile.parent.mkdir()
+        self.player = dict(uid="test-001", nickname="테스터", freeGold=123,
+                           paidGold=4, freeDia=56, paidDia=7)
+        self.write(self.player)
+        self.start_server()
+
+    def start_server(self, dll=DLL):
+        root = self.root
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
-            cls.port = listener.getsockname()[1]
-        cls.process = subprocess.Popen(
-            ["dotnet", str(DLL), "--LocalPort", str(cls.port)], cwd=root,
+            self.port = listener.getsockname()[1]
+        self.process = subprocess.Popen(
+            ["dotnet", str(dll), "--LocalPort", str(self.port)], cwd=root,
             stdout=subprocess.DEVNULL)
-        cls.addClassCleanup(cls.stop_server)
+        self.addCleanup(self.stop_server)
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
-            if cls.process.poll() is not None:
+            if self.process.poll() is not None:
                 raise RuntimeError("테스트 서버가 시작 중 종료됐습니다.")
             try:
-                if cls.request("/health")[0] == 200:
+                if self.request("/health")[0] == 200:
                     return
             except OSError:
                 pass
             time.sleep(0.1)
         raise TimeoutError("서버 시작 시간 초과")
 
-    @classmethod
-    def stop_server(cls):
-        if cls.process.poll() is None:
-            cls.process.terminate()
-            cls.process.wait(timeout=10)
+    def stop_server(self):
+        if self.process.poll() is None:
+            self.process.terminate()
+            self.process.wait(timeout=10)
 
-    @classmethod
-    def request(cls, path="/user/identity", method="GET"):
-        connection = http.client.HTTPConnection("127.0.0.1", cls.port, timeout=3)
+    def request(self, path="/user/identity", method="GET", data=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
         try:
-            connection.request(method, path)
+            connection.request(method, path, json.dumps(data) if data else None, {"Content-Type": "application/json"})
             response = connection.getresponse()
             return response.status, response.headers, response.read()
         finally:
             connection.close()
-
-    def setUp(self):
-        self.player = dict(uid="test-001", nickname="테스터", freeCoin=123,
-                           paidCoin=4, freeDia=56, paidDia=7)
-        self.write(self.player)
 
     def write(self, player):
         self.profile.write_text(json.dumps(player), encoding="utf-8")
@@ -72,8 +78,9 @@ class LocalApiTests(unittest.TestCase):
         status, _, body = self.request()
         self.assertEqual(status, 200)
         profile = json.loads(body)
-        self.assertEqual(set(profile), set(self.player))
-        self.assertEqual(profile, json.loads(sample))
+        self.assertEqual(set(profile), set(self.player) | {"lives", "serverUtc", "revision", "nextLifeAtUtc", "fullAtUtc"})
+        self.assertEqual({k: profile[k] for k in self.player}, json.loads(sample))
+        self.assertEqual(profile["lives"], 5)
 
     def test_response_and_refresh(self):
         for nickname in ("테스터", "변경한 이름"):
@@ -83,12 +90,12 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(headers.get_content_type(), "application/json")
             self.assertEqual(headers["Cache-Control"], "no-store")
-            self.assertEqual(json.loads(body), self.player)
+            self.assertEqual({k: json.loads(body)[k] for k in self.player}, self.player)
 
     def test_invalid_data_and_recovery(self):
         self.assertEqual(self.request()[0], 200)
         for bad in (dict(self.player, uid=" "), dict(self.player, freeDia=-1),
-                    dict(self.player, freeCoin=2**31), {"uid": "test"}, None):
+                    dict(self.player, freeGold=2**31), {"uid": "test"}, None):
             self.write(bad)
             self.assertEqual(self.request()[0], 503)
         self.profile.write_text("{", encoding="utf-8")
@@ -97,6 +104,199 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.request()[0], 503)
         self.write(self.player)
         self.assertEqual(self.request()[0], 200)
+
+    def get(self, name):
+        status, _, body = self.request("/user/" + name)
+        self.assertEqual(status, 200)
+        return json.loads(body)
+
+    def action(self, kind, expected=200, **args):
+        cmd = dict(uid=self.player["uid"], requestId=uuid.uuid4().hex,
+                   revision=self.get("identity")["revision"], kind=kind)
+        cmd.update(args)
+        status, _, body = self.request("/user/actions", "POST", cmd)
+        self.assertEqual(status, expected, kind)
+        return json.loads(body) if status == 200 else None
+
+    def test_split_and_restart(self):
+        self.action("open", option=True)
+        before = self.get("cards")["inventory"]
+        self.assertEqual(set(before), {"Cards", "Sand", "GoldenSand"})
+        self.assertFalse(set(self.get("progress")["defense"]) & {"Gold", "Cards", "Sand", "GoldenSand"})
+        request = dict(requestId=uuid.uuid4().hex, revision=1)
+        self.action("draw", **request)
+        self.stop_server()
+        self.start_server()
+        user = self.action("draw", **request)["user"]
+        self.assertEqual((user["freeGold"], user["paidGold"]), (108, 4))
+        self.assertEqual(len(self.get("cards")["inventory"]["Cards"]), len(before["Cards"]) + 1)
+        self.action("draw", 409, revision=1)
+        self.action("move", 422, first=-1)
+        self.action("place", first=0, second=86)
+        self.assertEqual(self.get("cards")["inventory"]["Cards"][0]["Cell"], 86)
+        self.action("tick", first=1)
+        self.action("tick", 422, first=60)
+        self.assertEqual(self.get("progress")["defense"]["Seconds"], 1)
+        self.assertEqual([event["kind"] for event in self.get("history")["events"]].count("draw"), 1)
+
+    def test_growth_and_paid_gold(self):
+        self.player.update(freeGold=10, paidGold=7)
+        self.write(self.player)
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)],
+                     Sand=[dict(UnitKey="Rabbit", Amount=2)], HasWaveProgress=True)
+        self.action("open", legacyBoard=json.dumps(board))
+        self.action("upgrade", first=0, second=0)
+        after = self.get("cards")["inventory"]
+        self.assertEqual(after["Cards"][0]["AttackGrowth"], 1)
+        self.assertEqual(after["Sand"][0]["Amount"], 0)
+        self.action("upgrade", 422, first=0, second=0)
+        user = self.action("draw")["user"]
+        self.assertEqual((user["freeGold"], user["paidGold"]), (0, 2))
+        self.action("draw", 422)
+        self.assertEqual(self.get("history")["events"][-1]["goldChange"], -15)
+
+    def test_life_and_records(self):
+        self.action("open")
+        user = self.action("enter")["user"]
+        self.assertEqual(user["lives"], 4)
+        self.assertEqual(user["nextLifeAtUtc"] - user["serverUtc"], 1800)
+        self.assertEqual(user["fullAtUtc"], user["nextLifeAtUtc"])
+        self.action("enter", 422)
+        self.action("finish", 422, replay="{}")
+        self.action("retry", 422)
+        self.assertEqual(self.get("replays")["records"], [])
+        self.assertEqual(self.get("identity")["lives"], 4)
+
+    def solo(self, record_id):
+        assets = SERVER.parent / "Client/Assets"
+        rules = json.loads((assets / "05_Table/Rule/TapMatchRule.json").read_text(encoding="utf-8-sig"))
+        snapshot = (assets / "02_Scripts/PuzzleCore/Module/ReplayData.cs").read_text(encoding="utf-8-sig")
+        version = int(re.search(r"public const int CurrentVersion = (\d+)", snapshot.split("class BattleDefenseSnapshot", 1)[1])[1])
+        score = (assets / "04_Resources/BattleScoreRules.xml").read_text(encoding="utf-8-sig")
+        health, step = map(int, re.search(r'<Scout health="(\d+)" stepFrames="(\d+)"', score).groups())
+        return dict(recordId=record_id, formatVersion=1, mode=1, timeLimit=90, frameCount=4500,
+                    ruleAddress="TapMatchRule", stageAddress="Stage", puzzleType=3, finalScore=0,
+                    numericRuleVersion=3, comboRuleVersion=1, randomVersion=1, randomSeed=73,
+                    inputs=[], inputEnds=[], pivotSettings=rules["pivotSettings"], defenseRuleVersion=1,
+                    ScoutHealth=health, ScoutStepFrames=step,
+                    playerDefense=dict(Version=version, Width=20, Height=10, Entrance=80, Exit=99,
+                                       RouteLength=19, Cards=[]))
+
+    def test_incompatible_import(self):
+        self.action("open", 422, legacyBoard="{")
+        self.assertEqual(self.get("identity")["revision"], 0)
+        stale = dict(self.solo("old"), stageJson="{}", finalScore=123456)
+        self.action("open", legacyRecords=[json.dumps(stale)])
+        self.assertEqual(self.get("replays")["records"], [])
+        self.assertEqual(self.get("identity")["lives"], 5)
+
+    def test_round_history_and_settlement(self):
+        self.action("open")
+        self.action("enter")
+        for record_id, status in (("a", 200), ("b", 200), ("a", 422)):
+            # 임시 계정에서만 시작 시각을 당겨 실제 90초 대기 없이 전체 재생을 검사한다.
+            path = self.root / "App_Data/progress.json"
+            data = json.loads(path.read_text())
+            data["RoundStart"] -= 90
+            path.write_text(json.dumps(data))
+            self.action("finish", status, replay=json.dumps(self.solo(record_id)))
+            if status == 200:
+                self.action("retry")
+        self.action("pause")
+        self.assertEqual(self.action("resume")["puzzleGold"], 0)
+        self.assertEqual(self.action("lobby")["puzzleGold"], 30)
+        self.assertEqual(self.action("lobby")["puzzleGold"], 0)
+        events = self.get("history")["events"]
+        self.assertEqual([e["recordId"] for e in events if e["kind"] == "finish"], ["a", "b"])
+
+    def test_mixed_idle_rewards(self):
+        # 테스트 전용 실행 폴더에만 복합 지급표를 설정한다.
+        self.stop_server()
+        app = self.root / "MixedTest"
+        shutil.copytree(DLL.parent / "Rules", app / "Rules")
+        for name in ("PuzzleGame.Engine.dll", DLL.name, "PuzzleGame.Server.deps.json",
+                     "PuzzleGame.Server.runtimeconfig.json"):
+            shutil.copyfile(DLL.parent / name, app / name)
+        path = app / "Rules/LobbyStageRules.xml"
+        table = ElementTree.parse(path)
+        mixed = {"freeGold": 9, "paidGold": 3, "freeDia": 4, "paidDia": 2,
+                 "lives": 1, "goldenSand": 6, "sand/Rabbit": 2}
+        table.find("Stages")[0].set("idlePerHour", " ".join(f"{k}:{v}" for k, v in mixed.items()))
+        table.write(path, encoding="utf-8")
+        self.start_server(app / DLL.name)
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, HighestClearedStage=1,
+                     HasWaveProgress=True, HasAwayBaseline=True)
+        now = self.get("identity")["serverUtc"]
+        request = dict(legacyBoard=json.dumps(board), legacyClock=json.dumps(dict(SinceUtc=0, TotalSeconds=3600)),
+                       legacyFullAt=now + 5400, revision=0, requestId=uuid.uuid4().hex)
+        receipt = self.action("open", **request)
+        self.assertEqual(self.action("open", **request)["rewards"], receipt["rewards"])
+        expected = [dict(currency=i, amount=v) for i, v in enumerate(mixed.values(), 1)]
+        expected[-1]["unitKey"] = "Rabbit"
+        self.assertEqual(receipt["rewards"], expected)
+        self.assertEqual(self.get("history")["events"][0]["idleRewards"], receipt["rewards"])
+        user = self.get("identity")
+        self.assertEqual([user[k] for k in ("freeGold", "paidGold", "freeDia", "paidDia")], [132, 7, 60, 9])
+        self.assertEqual((user["lives"], user["fullAtUtc"]), (3, now + 3600))
+        cards = self.get("cards")["inventory"]
+        self.assertEqual(cards["GoldenSand"], 6)
+        self.assertEqual(cards["Sand"], [dict(UnitKey="Rabbit", Amount=2)])
+        self.action("upgrade", first=0, second=0)
+        self.assertEqual(self.get("cards")["inventory"]["Sand"][0]["Amount"], 0)
+
+    def test_idle_sand_by_stage(self):
+        self.action("open")
+        path = self.root / "App_Data/progress.json"
+        total = 0
+        for stage, hours, expected in ((0, 1, 0), (1, 1, 1), (5, 1, 1), (6, 1, 2),
+                                       (9, 1, 2), (10, 1, 3), (10, 12, 24)):
+            with self.subTest(stage=stage, hours=hours):
+                self.action("pause")
+                data = json.loads(path.read_text())
+                data["Board"]["Stage"] = stage + 1
+                data["Board"]["HighestClearedStage"] = stage
+                data["AwaySince"] -= hours * 3600
+                path.write_text(json.dumps(data))
+                receipt = self.action("resume")
+                grants = [dict(currency=6, amount=expected)] if expected else []
+                self.assertEqual(receipt["rewards"], grants)
+                self.assertEqual(self.get("history")["events"][-1]["idleRewards"], grants)
+                total += expected
+                self.assertEqual(self.get("cards")["inventory"]["GoldenSand"], total)
+                self.assertEqual(receipt["user"]["freeGold"], self.player["freeGold"])
+                self.assertEqual(self.action("resume")["rewards"], [])
+
+    def test_one_time_import(self):
+        board = dict(Version=2, Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, Gold=9, HasWaveProgress=True,
+                     HighestClearedStage=1, HasAwayBaseline=True, AccountedAwaySeconds=20)
+        # 이전 기록의 미정산 2시간은 최고 클리어 1단계의 게임 데이터 지급량으로 정산한다.
+        clock = dict(SinceUtc=0, TotalSeconds=20 + 7200)
+        stages = ElementTree.parse(SERVER.parent / "Client/Assets/04_Resources/LobbyStageRules.xml").find("Stages")
+        hourly = dict(item.split(":") for item in stages[0].get("idlePerHour").split())
+        expected = [dict(currency=6, amount=int(hourly["goldenSand"]) * 2)]
+        args = dict(legacyBoard=json.dumps(board), legacyClock=json.dumps(clock))
+        received = self.action("open", **args)
+        self.assertTrue(expected)
+        self.assertEqual(received["rewards"], expected)
+        self.assertEqual(received["user"]["freeGold"], 132 + int(hourly.get("freeGold", 0)) * 2)
+        self.assertEqual(received["user"]["freeDia"], 56 + int(hourly.get("freeDia", 0)) * 2)
+        self.action("open", 400, **args)
+        self.assertEqual(self.action("open")["rewards"], [])
+        self.assertEqual(self.get("history")["events"][0]["idleRewards"], received["rewards"])
+
+    def test_legacy_currency_history(self):
+        self.action("open")
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        data["Events"][0]["IdleRewards"] = [dict(Currency="freeGold", Amount=2),
+                                           dict(Currency="goldenSand", Amount=3),
+                                           dict(Currency="sand/Rabbit", Amount=4)]
+        path.write_text(json.dumps(data))
+        self.action("heartbeat")
+        self.assertEqual(self.get("history")["events"][0]["idleRewards"],
+                         [dict(currency=1, amount=2), dict(currency=6, amount=3),
+                          dict(currency=7, amount=4, unitKey="Rabbit")])
+        self.assertEqual(self.get("identity")["freeGold"], 123)
 
     def test_read_only(self):
         self.assertEqual(self.request(method="POST")[0], 405)

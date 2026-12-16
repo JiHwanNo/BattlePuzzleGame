@@ -25,7 +25,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private static readonly Color Honey = new Color32(255, 220, 85, 255);
     private static readonly Color Cocoa = new Color32(95, 55, 19, 255);
     private static readonly Color Cream = new Color32(255, 251, 222, 255);
-    private const string SaveKey = "Lobby.Defense.Cards.v1";
     /// <summary>현재 로비에 열린 방어 보드에서 대전 진입 시점의 배치를 복사한다.</summary>
     internal static Puzzle.Core.BattleDefenseSnapshot CaptureBattleDefense()
     {
@@ -51,7 +50,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private LobbyCard _selectedCard;
     internal LobbyCard SelectedCard => _selectedCard;
     internal event System.Action PlacementChanged;
-    internal event System.Action<int, int> ReturnGoldReceived;
+    internal event System.Action<int, ServerProgress.Grant[]> ReturnRewardsReceived;
     private RectTransform _backdrop;
     private RectTransform _actorsRoot;
     private TMP_Text _waveTime;
@@ -98,30 +97,30 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
 
     /// <summary>새 플레이 세션의 로비 전투 상태를 초기화한다.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetSession()
+    internal static void ResetSession()
     {
         _session = null;
     }
 
-    /// <summary><paramref name="stages"/> 전장을 <paramref name="camera"/> 앞에 만들고 <paramref name="status"/>의 글꼴과 화면 크기를 사용한다.</summary>
-    internal static LobbyDefenseView Create(TMP_Text status, Camera camera, LobbyDefenseBoard.StagePlan[] stages)
+    /// <summary>게임 데이터의 스테이지 규칙으로 전장을 <paramref name="camera"/> 앞에 만들고 <paramref name="status"/>의 글꼴과 화면 크기를 사용한다.</summary>
+    internal static LobbyDefenseView Create(TMP_Text status, Camera camera)
     {
         if (_session == null)
         {
-            if (!LobbyDefenseBoard.ValidStages(stages))
+            LobbyStageRules rules = GameDataManager.Instance == null ? null : GameDataManager.Instance.LobbyStageRules;
+            if (rules == null)
             {
                 Debug.LogError("[로비] 스테이지 규칙 데이터가 없어 방어전을 시작할 수 없습니다.");
                 status.text = LocalizationManager.Text("defense.stage_data_failed");
                 return null;
             }
-            LobbyDefenseBoard.Progress saved = null;
-            if (PlayerPrefs.HasKey(SaveKey))
+            LobbyDefenseBoard.Progress saved = ServerProgress.Board;
+            if (saved == null || !saved.TryRestoreLayout())
             {
                 status.text = LocalizationManager.Text("defense.server_cards_failed");
                 return null;
             }
-            _session = new LobbyDefenseBoard(stages, System.Guid.NewGuid().GetHashCode(), saved);
-            SaveProgress();
+            _session = new LobbyDefenseBoard(rules, ServerProgress.Seed, saved);
         }
         GameObject field = new GameObject("DefenseWorld", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(field, status.gameObject.scene);
@@ -183,58 +182,27 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return view;
     }
 
-    /// <summary>열려 있는 방어 진행과 정산 내역을 한 묶음으로 쓰고 대기 중인 기기 저장을 완료한다.</summary>
-    internal static void SaveProgress()
+    /// <summary>서버에서 정산을 마친 퍼즐과 방치형 보상을 로비에 한 번 표시한다.</summary>
+    internal void ShowReturnRewards()
     {
-        if (_session != null)
+        if (ReturnRewardsReceived != null && ServerProgress.TakeRewards(out int gold, out ServerProgress.Grant[] grants))
         {
-            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(_session.Save));
+            ReturnRewardsReceived(gold, grants);
         }
-        PlayerPrefs.Save();
-    }
-
-    /// <summary>로비에서 출발해 완주한 퍼즐의 <paramref name="frames"/>를 다음 복귀 때 받을 처치 골드로 기록한다.</summary>
-    internal static void RecordPuzzleRound(ulong frames)
-    {
-        if (_session != null)
-        {
-            _session.RecordPuzzleRound(frames);
-            SaveProgress();
-        }
-    }
-
-    /// <summary>현재 로비에서 방어를 진행하기 전에 복귀 수익과 지급 기준점을 함께 저장하고 화면에 알린다.</summary>
-    internal void SettleReturnGold()
-    {
-        Main main = Main.Instance;
-        if (main == null || main.IsAppInactive || !_session.SettleReturnGold(main.TotalAwaySeconds, out int puzzleGold, out int idleGold))
-        {
-            return;
-        }
-        SaveProgress();
-        if ((puzzleGold > 0 || idleGold > 0) && ReturnGoldReceived != null)
-        {
-            ReturnGoldReceived(puzzleGold, idleGold);
-        }
-    }
-
-    /// <summary>로비 씬을 떠나거나 앱이 종료될 때까지 진행한 상태를 저장한다.</summary>
-    protected override void OnDestroy()
-    {
-        if (_session != null)
-        {
-            SaveProgress();
-        }
-        base.OnDestroy();
     }
 
     /// <summary>상점에서 카드 한 장을 뽑아 골드와 획득 결과를 함께 저장한다.</summary>
     internal LobbyCard DrawCard()
     {
+        if (!ServerProgress.CanAct)
+        {
+            return null;
+        }
+        _session.SetDrawSeed(ServerProgress.Seed);
         LobbyCard drawn = _session.Draw();
         if (drawn != null)
         {
-            SaveProgress();
+            ServerProgress.Send("draw");
         }
         return drawn;
     }
@@ -242,11 +210,12 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>정비 중 <paramref name="card"/>를 회수하면 빈 전장 칸과 보유 상태를 저장하고 표시한다.</summary>
     internal bool RecallCard(LobbyCard card)
     {
-        if (!_session.TryRecall(card))
+        int index = _session.Save.Cards.IndexOf(card);
+        if (!ServerProgress.CanAct || !_session.TryRecall(card))
         {
             return false;
         }
-        SaveProgress();
+        ServerProgress.Send("recall", index);
         Refresh();
         return true;
     }
@@ -254,7 +223,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="card"/> 분해에 성공하면 카드 제거와 모래 지급을 한 저장본에 기록한다.</summary>
     internal bool SalvageCard(LobbyCard card)
     {
-        if (!_session.TrySalvage(card))
+        int index = _session.Save.Cards.IndexOf(card);
+        if (!ServerProgress.CanAct || !_session.TrySalvage(card))
         {
             return false;
         }
@@ -262,7 +232,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             _selectedCard = null;
         }
-        SaveProgress();
+        ServerProgress.Send("salvage", index);
         Refresh();
         return true;
     }
@@ -270,6 +240,13 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="first"/>와 <paramref name="second"/>를 합성하면 두 재료의 제거와 결과 카드, 골드 잔액을 함께 저장한다.</summary>
     internal LobbyCard FuseCards(LobbyCard first, LobbyCard second)
     {
+        if (!ServerProgress.CanAct)
+        {
+            return null;
+        }
+        int a = _session.Save.Cards.IndexOf(first);
+        int b = _session.Save.Cards.IndexOf(second);
+        _session.SetDrawSeed(ServerProgress.Seed);
         LobbyCard result = _session.TryFuse(first, second);
         if (result == null)
         {
@@ -279,7 +256,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             _selectedCard = null;
         }
-        SaveProgress();
+        ServerProgress.Send("fuse", a, b);
         Refresh();
         return result;
     }
@@ -287,11 +264,12 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="card"/>의 <paramref name="stat"/> 강화에 성공하면 <paramref name="useGolden"/> 선택에 따른 지출과 상승값을 함께 저장한다.</summary>
     internal bool UpgradeCard(LobbyCard card, LobbyCard.Stat stat, bool useGolden)
     {
-        if (!_session.TryUpgrade(card, stat, useGolden))
+        int index = _session.Save.Cards.IndexOf(card);
+        if (!ServerProgress.CanAct || !_session.TryUpgrade(card, stat, useGolden))
         {
             return false;
         }
-        SaveProgress();
+        ServerProgress.Send("upgrade", index, (int)stat, useGolden);
         Refresh();
         return true;
     }
@@ -394,9 +372,9 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>방어 결과에 따라 다음 스테이지 또는 같은 스테이지의 새 전투를 시작한다.</summary>
     private void StartStage()
     {
-        if (_session.StartNextAttempt())
+        if (ServerProgress.CanAct && _session.StartNextAttempt())
         {
-            SaveProgress();
+            ServerProgress.Send("next");
             CancelPlacement();
         }
     }
@@ -760,8 +738,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             return;
         }
-        SettleReturnGold();
-        if (!_session.Started)
+        ShowReturnRewards();
+        if (!_session.Started || !ServerProgress.CanAct)
         {
             return;
         }
@@ -774,17 +752,14 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             }
             return;
         }
-        bool finished = _session.Finished;
-        int wave = _session.Wave;
-        while (_elapsed >= 1f)
+        int seconds = 0;
+        while (_elapsed >= 1f && seconds < 60)
         {
             _elapsed -= 1f;
             _session.Tick();
+            seconds++;
         }
-        if ((!finished && _session.Finished) || wave != _session.Wave)
-        {
-            SaveProgress();
-        }
+        ServerProgress.Send("tick", seconds);
         if (_world.enabled)
         {
             Refresh();
@@ -926,10 +901,15 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>현재 카드나 이동할 유닛을 <paramref name="cell"/>에 놓을 수 있는지 모델에서 다시 확인하고 성공한 배치를 저장한다.</summary>
     private void CommitPlacement(int cell)
     {
+        if (!ServerProgress.CanAct)
+        {
+            return;
+        }
+        int source = _moving >= 0 ? _moving : _session.Save.Cards.IndexOf(_selectedCard);
         bool placed = _moving >= 0 ? _session.MoveUnit(_moving, cell) : _session.PlaceCard(cell, _selectedCard);
         if (placed)
         {
-            SaveProgress();
+            ServerProgress.Send(_moving >= 0 ? "move" : "place", source, cell);
             _selectedCard = null;
             _moving = -1;
             _selected = -1;

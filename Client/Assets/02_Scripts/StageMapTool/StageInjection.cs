@@ -43,8 +43,7 @@ public class StageInjection
     internal bool TryRequestPaidEntry()
     {
         SpendingCosts costs = SpendingCosts.Current;
-        long now = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (_gameSpec == null || costs == null || PlayerLives.GetRemaining(now, out _) < costs.PuzzleEntryLives)
+        if (_gameSpec == null || costs == null || PlayerLives.GetRemaining(out _) < costs.PuzzleEntryLives)
         {
             return false;
         }
@@ -52,18 +51,23 @@ public class StageInjection
         return true;
     }
 
-    /// <summary>현재 보드의 로비 입장 예약이 있을 때만 라이프를 한 번 차감한다.</summary>
-    internal bool TryConfirmBattleEntry()
+    /// <summary>로비에서 예약한 판의 상대 <paramref name="opponent"/>를 서버에 보내고 무료 재도전을 구분한다.</summary>
+    internal bool TryConfirmBattleEntry(ReplayData opponent)
     {
         if (_pendingEntry == null || _pendingEntry != _gameSpec)
         {
             _pendingEntry = null;
+            if (ServerProgress.CanRetry)
+            {
+                ServerProgress.Send("retry");
+            }
             return true;
         }
-        if (!PlayerLives.TrySpend(System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+        if (PlayerLives.GetRemaining(out _) < SpendingCosts.Current.PuzzleEntryLives)
         {
             return false;
         }
+        ServerProgress.Send("enter", opponent: opponent == null ? null : opponent.ComputeInputHash());
         _pendingEntry = null;
         return true;
     }

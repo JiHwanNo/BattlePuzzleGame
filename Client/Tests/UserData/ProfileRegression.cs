@@ -7,7 +7,7 @@ internal sealed class NetworkManager
     public static NetworkManager Instance { get; set; }
     public bool IsInitialized { get; private set; }
     public int Requests { get; private set; }
-    public Action<UserData> Respond;
+    public Action<UserIdentity> Respond;
     public Action<string> Fail;
     public Action<AuthLoginResponse> Authorize;
 
@@ -71,37 +71,37 @@ internal static class ProfileRegression
         network.Fail("연결 실패");
         Check(failure == 3 && success == 0 && identity.Profile == null, "더미 계정 금지");
         identity.Request(loaded, failed);
-        network.Respond(new UserData { uid = "  " });
+        network.Respond(new UserIdentity { uid = "  " });
         Check(!identity.IsVerified && failure == 4, "빈 ID 차단");
 
-        UserData data = new UserData { uid = "a", nickname = "첫째", freeDia = int.MaxValue, paidDia = 1, freeCoin = 3, paidCoin = 4 };
+        UserIdentity data = new UserIdentity { uid = "a", nickname = "첫째", serverUtc = 1, lives = 5, freeDia = int.MaxValue, paidDia = 1, freeGold = 3, paidGold = 4 };
         identity.Request(loaded, failed);
         identity.Request(loaded, failed);
         network.Respond(data);
         data.freeDia = 0;
         Check(identity.IsVerified && changes == 1 && success == 2, "합류한 요청 완료");
-        Check(identity.Profile.TotalDia == 2147483648L && identity.Profile.TotalCoin == 7, "응답 복사와 합계");
+        Check(identity.Profile.TotalDia == 2147483648L && identity.Profile.TotalGold == 7, "응답 복사와 합계");
 
         identity.Request(loaded, failed);
         network.Fail("갱신 실패");
         Check(!identity.IsVerified && identity.Profile.Uid == "a" && changes == 1, "이전 프로필로 진행 금지");
         identity.Request(loaded, failed);
-        network.Respond(new UserData { uid = "b" });
+        network.Respond(new UserIdentity { uid = "b", nickname = "둘째", serverUtc = 2 });
         Check(!identity.IsVerified && identity.Profile.Uid == "a", "다른 계정 응답 차단");
 
         identity.Request(loaded, failed);
-        Action<UserData> late = network.Respond;
+        Action<UserIdentity> late = network.Respond;
         AuthLayer auth = new AuthLayer();
-        auth.Login(default, "", "", "", "", result => identity.SetData(result.user), failed);
+        auth.Login(default, "", "", "", "", result => identity.SetLoginData(result.user), failed);
         network.Authorize(new AuthLoginResponse { user = new UserData { uid = "b" } });
         late(data);
         Check(identity.IsVerified && identity.Profile.Uid == "b" && changes == 2, "계정 전환 후 이전 조회 무시");
-        auth.Link("b", default, "", "", result => identity.SetData(result.user), failed);
+        auth.Link("b", default, "", "", result => identity.SetLoginData(result.user), failed);
         identity.Request(loaded, failed);
         auth.Clear();
         identity.Clear();
         network.Respond(data);
-        network.Authorize(new AuthLoginResponse { user = data });
+        network.Authorize(new AuthLoginResponse { user = new UserData { uid = data.uid } });
         Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
         Console.WriteLine("서버 기본 정보와 계정 변경 회귀 검사 통과");
     }
