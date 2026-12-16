@@ -13,6 +13,9 @@ internal sealed class AccountStore
     private readonly GameRules _rules;
     private readonly string _path;
     private readonly ILogger<AccountStore> _log;
+    private Account? _lastTick;
+    private DateTime _tickWriteTime;
+    private long _tickFileSize;
 
     /// <summary><paramref name="environment"/>의 저장 경로와 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기, 데이터 버전을 대조할 <paramref name="rules"/>, <paramref name="log"/>를 연결한다.</summary>
     public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules, ILogger<AccountStore> log)
@@ -36,14 +39,18 @@ internal sealed class AccountStore
             {
                 return Results.StatusCode(503);
             }
-            Account? account = null;
-            if (File.Exists(_path))
+            Account? account = command == null ? null : TakeTickState(command);
+            if (account == null && File.Exists(_path))
             {
                 account = JsonSerializer.Deserialize<Account>(await File.ReadAllTextAsync(_path), GameRules.Fields);
-                if (account == null || account.Board == null || account.Revision < 1 || account.Uid != profile.Uid)
+                if (account == null || account.Board == null || account.Revision < 1)
                 {
                     return Results.StatusCode(503);
                 }
+            }
+            if (account != null && account.Uid != profile.Uid)
+            {
+                return Results.StatusCode(503);
             }
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (command == null)
@@ -107,6 +114,24 @@ internal sealed class AccountStore
         return Results.Ok(new { account.Revision, account.Motion, defense = board });
     }
 
+    /// <summary>쓰기 잠금 안에서 <paramref name="command"/>가 연속 전투 요청이면 직전에 저장한 계정을 한 번만 넘긴다.</summary>
+    private Account? TakeTickState(Command command)
+    {
+        // 다음 판정 중 거부되거나 저장에 실패해도 변경된 사본을 다시 쓰지 않는다.
+        Account? saved = _lastTick;
+        _lastTick = null;
+        if (saved == null || command.Kind != "tick" || saved.Revision != command.Revision || saved.Uid != command.Uid)
+        {
+            return null;
+        }
+        FileInfo file = new FileInfo(_path);
+        if (!file.Exists || file.LastWriteTimeUtc != _tickWriteTime || file.Length != _tickFileSize)
+        {
+            return null;
+        }
+        return saved;
+    }
+
     /// <summary><paramref name="cmd"/>를 <paramref name="profile"/>의 <paramref name="account"/> 사본에 적용하고 <paramref name="now"/> 기준으로 한 번만 확정한다.</summary>
     private async Task<IResult> Commit(Command cmd, PlayerProfile profile, Account? account, long now)
     {
@@ -149,8 +174,15 @@ internal sealed class AccountStore
         }
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         string temp = _path + ".next";
-        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(account, GameRules.Fields));
+        await File.WriteAllBytesAsync(temp, JsonSerializer.SerializeToUtf8Bytes(account, GameRules.Fields));
         File.Move(temp, _path, true);
+        if (cmd.Kind == "tick")
+        {
+            FileInfo file = new FileInfo(_path);
+            _tickWriteTime = file.LastWriteTimeUtc;
+            _tickFileSize = file.Length;
+            _lastTick = account;
+        }
         return Receipt(account, profile, now);
     }
 

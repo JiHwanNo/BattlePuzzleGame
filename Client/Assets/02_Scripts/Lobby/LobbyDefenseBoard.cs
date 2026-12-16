@@ -1043,32 +1043,40 @@ internal sealed class LobbyDefenseBoard
         ResolveWave();
     }
 
-    /// <summary>이번 논리 초에 <paramref name="intervalFrames"/>틱 주기가 몇 번 돌아오는지 센다. 대전의 틱 단위 공격 횟수와 같고 주기가 0이면 공격하지 않는다.</summary>
+    /// <summary>도전 시작부터 <paramref name="intervalFrames"/>틱 간격으로 이번 초에 돌아온 공격 횟수를 센다. 주기가 0이면 공격하지 않는다.</summary>
     private int AttackCount(int intervalFrames)
     {
         if (intervalFrames <= 0)
         {
             return 0;
         }
-        long elapsedFrames = (long)Seconds * GameSpec.LogicFramesPerSecond;
-        return (int)(elapsedFrames / intervalFrames - (elapsedFrames - GameSpec.LogicFramesPerSecond) / intervalFrames);
+        // 첫 적이 출현 칸에 있는 첫 초 안에 공격을 시작하고, 이후에도 같은 간격을 유지한다.
+        // 정비 중에도 흐르는 유령 시간은 새 도전의 공격 주기에 영향을 주지 않는다.
+        const int framesPerSecond = GameSpec.LogicFramesPerSecond;
+        int offset = Math.Max(0, intervalFrames - framesPerSecond);
+        long elapsedFrames = (long)Save.StageTime * framesPerSecond + offset;
+        return (int)(elapsedFrames / intervalFrames - (elapsedFrames - framesPerSecond) / intervalFrames);
     }
 
     /// <summary>마지막 초의 처치를 반영한 뒤 제한 시간과 다음 웨이브의 첫 소환을 판정한다.</summary>
     private void ResolveWave()
     {
-        if (_regularCount == 0 && Save.Spawned >= EnemyCount)
+        bool waveCleared = _regularCount == 0 && SpawnsFinished;
+        // 마지막 초에 중간 웨이브를 막아도 처치분은 적립하고 다음 웨이브 소환만 생략한다.
+        if (waveCleared)
         {
             AddIdleWaves(1);
+        }
+        if (waveCleared && Save.Spawned >= EnemyCount)
+        {
             FinishAttempt(StageResult.Cleared);
         }
         else if (RemainingTime == 0)
         {
             FinishAttempt(StageResult.TimedOut);
         }
-        else if (_regularCount == 0 && SpawnsFinished)
+        else if (waveCleared)
         {
-            AddIdleWaves(1);
             SpawnMonster(true);
         }
     }

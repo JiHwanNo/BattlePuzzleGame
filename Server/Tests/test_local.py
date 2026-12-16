@@ -151,6 +151,66 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.get("progress")["defense"]["Seconds"], 1)
         self.assertEqual([event["kind"] for event in self.get("history")["events"]].count("draw"), 1)
 
+    def test_lobby_first_shot_and_cadence(self):
+        # 토끼의 기본 공격은 6, 1단계 첫 적의 체력은 11이다. 첫 초에 맞고 두 번째 초에는 이동만 한다.
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], HasWaveProgress=True)
+        self.action("open", legacyBoard=json.dumps(board))
+        self.action("place", first=0, second=83)
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        data["TickAt"] -= 5
+        path.write_text(json.dumps(data))
+        for cell in (80, 81):
+            self.action("tick", first=1)
+            enemy = self.get("progress")["defense"]["Monsters"][0]
+            self.assertEqual((enemy["Cell"], enemy["Health"]), (cell, 5))
+        self.action("tick", first=1)
+        self.assertEqual(self.get("identity")["freeGold"], self.player["freeGold"] + 3)
+
+    def test_lobby_tick_failed_write_and_reload(self):
+        self.action("open")
+        self.action("place", first=0, second=86)
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        data["TickAt"] -= 10
+        path.write_text(json.dumps(data))
+        self.action("tick", first=1)
+        # 임시 파일 자리에 폴더를 두어 판정 후 저장만 실패시킨다.
+        blocked = path.with_suffix(".json.next")
+        blocked.mkdir()
+        request = dict(requestId=uuid.uuid4().hex, revision=self.get("identity")["revision"], first=1)
+        self.action("tick", 503, **request)
+        blocked.rmdir()
+        self.assertEqual(self.get("progress")["defense"]["Seconds"], 1)
+        self.action("tick", **request)
+        self.assertEqual(self.get("progress")["defense"]["Seconds"], 2)
+        # 같은 변경 번호의 파일을 교체한 경우에도 디스크에 남은 진행을 우선한다.
+        data = json.loads(path.read_text())
+        data["Board"]["IdleWaves"] = 1234
+        path.write_text(json.dumps(data))
+        self.assertEqual(self.action("tick", first=1)["idleWaves"], 1234)
+
+    def test_lobby_last_second_wave(self):
+        # 첫 웨이브를 끝낸 경우, 마지막 웨이브를 끝낸 경우, 아직 소환이 남은 경우를 비교한다.
+        self.action("open")
+        path = self.root / "App_Data/progress.json"
+        for spawned, result, waves, gold in ((3, 2, 1, 3), (5, 3, 1, 18), (2, 2, 0, 3)):
+            with self.subTest(spawned=spawned):
+                data = json.loads(path.read_text())
+                data["TickAt"] -= 5
+                data["Board"].update(Started=True, StageTime=134, Seconds=134, Spawned=spawned,
+                                     LastSpawnTime=134, Result=0, HighestClearedStage=0, AwardedGold=0,
+                                     IdleWaves=0, Gold=127, Cards=[dict(UnitKey="Rabbit", Cell=83, RemainingHealth=12)],
+                                     Monsters=[dict(Cell=80, Health=1, MaxHealth=11)])
+                path.write_text(json.dumps(data))
+                request = dict(requestId=uuid.uuid4().hex, revision=data["Revision"], first=1)
+                receipt = self.action("tick", **request)
+                self.assertEqual((receipt["idleWaves"], receipt["user"]["freeGold"]), (waves, 123 + gold))
+                self.action("tick", **request)
+                defense = self.get("progress")["defense"]
+                self.assertEqual((defense["Result"], defense["Spawned"], defense["IdleWaves"]), (result, spawned, waves))
+                self.assertEqual(self.get("identity")["freeGold"], 123 + gold)
+
     def test_growth_and_paid_gold(self):
         self.player.update(freeGold=10, paidGold=7)
         self.write(self.player)

@@ -27,6 +27,8 @@
 
 [AccountStore.Commit](AccountStore.cs)은 프로세스 안에서 요청을 직렬화하고, 승인된 계정 전체를 `progress.json.next`에 쓴 뒤 `progress.json`을 교체한다. 변경 전 파일을 별도로 보관하지 않는다. 한 저장 폴더는 서버 한 개가 사용한다. 이력이 늘면 계정 조회와 저장 때 처리할 파일도 커진다.
 
+연속된 로비 `tick` 요청은 [AccountStore.TakeTickState](AccountStore.cs)에서 직전 저장에 성공한 계정을 한 번만 재사용한다. UID·변경 번호·파일 크기·수정 시각이 맞아야 하며, 다른 행동이나 판정 거부·저장 실패가 끼면 다음 요청은 파일을 다시 읽는다. 조회는 저장된 파일을 읽고 승인된 전투 진행은 매번 저장한다.
+
 ## 초기 계정과 현재 잔액
 
 [PlayerProfile](LocalProfileStore.cs)은 매 요청에서 읽고, [Account.Identity](Account.cs)는 진행도와 합쳐 `GET /user/identity` 응답을 만든다.

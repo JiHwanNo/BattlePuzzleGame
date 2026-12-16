@@ -16,6 +16,9 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private Button _idleClaim;
     private bool _idleClaiming;
     private int _shownIdleWaves = -1;
+    private int _shownIdleStage;
+    private int _shownIdleSeconds;
+    private string _shownIdleLanguage;
 
     /// <summary>쌓인 웨이브가 생기면 메인 화면에 아이콘을 띄우고, 열린 팝업의 보상·진행 문구와 수령 가능 여부를 맞춘다.</summary>
     private void RefreshIdleReward()
@@ -33,14 +36,25 @@ internal sealed partial class LobbyNavigation
         {
             _idleButton.gameObject.SetActive(visible);
         }
-        if (_shownIdleWaves == board.IdleWaves && !_idlePopup.activeSelf)
+        bool open = _idlePopup.activeSelf;
+        if (open)
+        {
+            // 통신 대기만 끝난 경우에는 문구를 다시 만들지 않고 수령 버튼만 복구한다.
+            _idleClaim.interactable = board.IdlePayouts > 0 && !_idleClaiming && ServerProgress.CanAct;
+        }
+        string language = LocalizationManager.Instance == null ? null : LocalizationManager.Instance.DisplayCode;
+        if (_shownIdleWaves == board.IdleWaves && _shownIdleStage == board.IdleStage &&
+            _shownIdleSeconds == board.IdleWaveSeconds && _shownIdleLanguage == language)
         {
             return;
         }
         _shownIdleWaves = board.IdleWaves;
+        _shownIdleStage = board.IdleStage;
+        _shownIdleSeconds = board.IdleWaveSeconds;
+        _shownIdleLanguage = language;
         _idleBadge.text = board.IdlePayouts > 0 ? LocalizationManager.Text("idle.badge_ready", board.IdlePayouts)
             : LocalizationManager.Text("idle.badge_progress", board.IdleWaves, board.IdleWavesPerPayout);
-        if (!_idlePopup.activeSelf)
+        if (!open)
         {
             return;
         }
@@ -55,7 +69,6 @@ internal sealed partial class LobbyNavigation
         _idleRewardText.text = payouts > 0 ? rewards.ToString() : LocalizationManager.Text("idle.none");
         _idleFeedbackText.text = LocalizationManager.Text("idle.progress", board.IdleWaves, board.IdleWaves % board.IdleWavesPerPayout, board.IdleWavesPerPayout) +
             "\n" + LocalizationManager.Text("idle.rate", board.IdleStage, board.IdleWaveSeconds, board.IdleMaxHours);
-        _idleClaim.interactable = payouts > 0 && !_idleClaiming && ServerProgress.CanAct;
     }
 
     /// <summary>보상 <paramref name="type"/>을 팝업에 적을 재화 이름으로 바꾼다.</summary>
@@ -79,6 +92,7 @@ internal sealed partial class LobbyNavigation
     {
         _idlePopup.transform.SetAsLastSibling();
         _idlePopup.SetActive(true);
+        _shownIdleWaves = -1;
         RefreshIdleReward();
     }
 
