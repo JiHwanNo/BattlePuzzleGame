@@ -4,7 +4,7 @@
 
 ## 로컬 실행
 
-저장소의 `Client` 폴더에서 실행한다. 각 실행은 `Builds/` 아래 새 폴더를 만들고 시작할 때 경로를 출력한다.
+저장소의 `Client` 폴더에서 실행한다. 각 실행은 저장소 루트의 `build/` 아래 새 폴더를 만들고 시작할 때 경로를 출력한다. 이 폴더는 Git에 올리지 않는다.
 
 C# 컴파일만 검사하려면 다음 명령을 사용한다. 검사 결과로 로컬 로그만 남는다.
 
@@ -66,7 +66,7 @@ python3 -B Tools/Build/mobile.py iOS --pack GameData
 ## 앱 정보와 접속 환경
 
 - 접속 환경은 `--env dev|dev_cdn|alpha|live`로 고르며 기본은 `dev`다. `dev` 앱은 CDN에서 팩을 받지 않고 기기에 설치된 팩도 읽지 않으며, CDN 전용 그룹(`Font_Ko`)을 앱에 포함해 어드레서블로 직접 읽는다. `dev_cdn` 앱은 `dev`와 같은 서버·CDN 주소를 쓰되 `alpha`·`live`처럼 이 그룹을 빼고 CDN 팩으로 받는다. 임시 프로젝트의 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)과 CDN 전용 그룹의 빌드 포함 여부만 바꾸므로 저장소의 에셋 값과 무관하고, 선택한 환경은 `build.json`의 `environment`와 결과 폴더 이름에 남는다. CD는 **Run workflow**의 `environment`로 고른다. 팩 내용은 환경과 무관하므로 같은 팩을 CDN의 `dev`·`alpha`·`live` 폴더 중 배포할 곳에 올린다. Dev가 아닌 환경에 서버 주소가 없으면 빌드 때 경고하고, 앱은 로컬 서버로 넘어가지 않고 안내 문구에서 멈춘다. CD의 `live`는 `main`에서만 빌드한다. 데이터를 바꿀 때는 CDN 팩과 서버를 먼저 맞춘 뒤 앱을 배포하며, 새로 설치한 앱은 이전 앱이 받아 둔 `GameData` 팩을 지우고 다시 받는다.
-- `python3 -B Tools/Build/cdn.py GameData --env dev`는 두 플랫폼의 팩을 빌드해 저장소 상위의 `cdn/<환경>/<플랫폼>/<팩>/`에 `build.json`과 ZIP을 둔다([cdn.py](../Tools/Build/cdn.py)). 이 폴더는 Git에 올리지 않으며 S3 버킷 루트에 같은 경로로 그대로 올린다. `--env dev alpha live`처럼 여러 환경을, `--platform Android`로 한 플랫폼만 고를 수 있다.
+- `python3 -B Tools/Build/cdn.py GameData --env dev`는 두 플랫폼의 팩을 빌드해 저장소 루트의 `cdn/<환경>/<플랫폼>/<팩>/`에 `build.json`과 ZIP을 둔다([cdn.py](../Tools/Build/cdn.py)). 이 폴더는 Git에 올리지 않으며 S3 버킷 루트에 같은 경로로 그대로 올린다. `--env dev alpha live`처럼 여러 환경을, `--platform Android`로 한 플랫폼만 고를 수 있다.
 - 앱 버전은 [PlayerSettings](../ProjectSettings/ProjectSettings.asset)의 `bundleVersion`을 유지한다. 빌드 번호는 로컬에서 기본 1이며 `--number 42`처럼 지정할 수 있다. CD는 두 플랫폼에 동일한 `GITHUB_RUN_NUMBER`를 사용한다. 같은 실행을 재시도하면 번호가 유지된다.
 - 모바일 식별자 기본값은 테스트용 `com.puzlebattle.game`이다. 로컬 `--app-id` 또는 GitHub 저장소 변수 `MOBILE_APP_ID`로 바꾼다. 모바일 앱 이름은 `PuzleBattleGame`이다.
 - 두 플랫폼 모두 서버 주소나 접속 환경을 빌드 옵션으로 주입하지 않는다. [Main.ReadBuildEnvironment](../Assets/02_Scripts/Manager/Main.cs)가 플랫폼·앱 버전·빌드 종류를 읽는다. [서버·CDN 주소 수신](GAME-FLOW.md#스플래시)은 별도 연동 항목이다.

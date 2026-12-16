@@ -43,6 +43,7 @@ internal static class ServerProgress
         public string lastRequest;
         public int seed;
         public int allCardPoint;
+        public int idleWaves;
         public int puzzleGold;
         public Grant[] rewards;
     }
@@ -224,6 +225,7 @@ internal static class ServerProgress
         {
             Board.Gold = result.user.freeGold + result.user.paidGold;
             Board.AllCardPoint = result.allCardPoint;
+            Board.IdleWaves = result.idleWaves;
         }
         if (result.rewards != null)
         {
@@ -391,7 +393,7 @@ internal static class ServerProgress
                 AssetType.Life => GetBalance(asset) == PlayerLives.Capacity,
                 _ => GetBalance(asset, grant.unitKey) == int.MaxValue
             };
-            if (!rules.IsValidIdleGrant(Board.HighestClearedStage, grant.currency, grant.amount, grant.unitKey, capped))
+            if (!rules.IsValidIdleGrant(Math.Max(1, Board.HighestClearedStage), grant.currency, grant.amount, grant.unitKey, capped))
             {
                 Debug.LogError($"[게임 데이터] 서버 방치형 보상 불일치. 단계 {Board.HighestClearedStage}: {grant.currency} {grant.amount}");
                 Failed = DataMismatch = true;

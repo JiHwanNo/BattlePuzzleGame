@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+import cdn
 import mobile
 
 
@@ -63,6 +64,22 @@ class MobileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "m_IncludeInBuild"):
             mobile.include_cdn_groups(self.root)
 
+    def test_cdn_folder_mirrors_bucket_layout(self):
+        source = self.root / "out"
+        source.mkdir()
+        with self.assertRaisesRegex(ValueError, "빌드 결과"):
+            cdn.publish(source, "GameData", "Android", ["dev"], self.root / "cdn")
+        (source / "build.json").write_text("{}")
+        (source / "Android-GameData.zip").write_text("zip")
+        stale = self.root / "cdn/dev/Android/GameData/old.bundle"
+        stale.parent.mkdir(parents=True)
+        stale.touch()
+        cdn.publish(source, "GameData", "Android", ["dev", "live"], self.root / "cdn")
+        for environment in ("dev", "live"):
+            folder = self.root / "cdn" / environment / "Android/GameData"
+            self.assertEqual({file.name for file in folder.iterdir()}, {"build.json", "Android-GameData.zip"})
+        self.assertFalse((self.root / "cdn/alpha").exists())
+        self.assertEqual(cdn.parse_args([]).pack, "GameData")
 
     def test_source_hash_uses_relative_names_and_content(self):
         first = self.root / "Android"

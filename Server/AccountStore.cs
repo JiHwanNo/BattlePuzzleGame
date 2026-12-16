@@ -158,6 +158,6 @@ internal sealed class AccountStore
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold,
-        account.LastRequest, allCardPoint = account.Board.AllCardPoint
+        account.LastRequest, allCardPoint = account.Board.AllCardPoint, idleWaves = account.Board.IdleWaves
     });
 }

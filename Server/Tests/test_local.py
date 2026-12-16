@@ -233,21 +233,28 @@ class LocalApiTests(unittest.TestCase):
         table = ElementTree.parse(path)
         mixed = {"freeGold": 9, "paidGold": 3, "freeDia": 4, "paidDia": 2,
                  "lives": 1, "all_CardPoint": 6, "cardPoint/Rabbit": 2}
-        table.find("Stages")[0].set("idlePerHour", " ".join(f"{k}:{v}" for k, v in mixed.items()))
+        # 1분에 한 웨이브로 쌓여 1시간이면 정확히 한 번 받도록 맞춘다.
+        table.find("Stages")[0].set("idleWaves", "60")
+        table.find("Stages")[0].set("idleReward", " ".join(f"{k}:{v}" for k, v in mixed.items()))
         table.write(path, encoding="utf-8")
         self.rules_root = app / "Rules"
         self.start_server(app / DLL.name)
         board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, HighestClearedStage=1,
-                     HasWaveProgress=True, HasAwayBaseline=True)
+                     HasWaveProgress=True, HasAwayBaseline=True, IdleWaveSeconds=60)
         now = self.get("identity")["serverUtc"]
         request = dict(legacyBoard=json.dumps(board), legacyClock=json.dumps(dict(SinceUtc=0, TotalSeconds=3600)),
                        legacyFullAt=now + 5400, revision=0, requestId=uuid.uuid4().hex)
-        receipt = self.action("open", **request)
-        self.assertEqual(self.action("open", **request)["rewards"], receipt["rewards"])
+        opened = self.action("open", **request)
+        self.assertEqual(self.action("open", **request), opened)
+        # 자리를 비운 동안에는 웨이브만 쌓이고, 수령해야 재화가 들어온다.
+        self.assertEqual((opened["rewards"], opened["idleWaves"]), ([], 60))
+        self.assertEqual(self.get("cards")["inventory"]["AllCardPoint"], 0)
+        receipt = self.action("claim")
         expected = [dict(currency=i, amount=v) for i, v in enumerate(mixed.values(), 1)]
         expected[-1]["unitKey"] = "Rabbit"
-        self.assertEqual(receipt["rewards"], expected)
-        self.assertEqual(self.get("history")["events"][0]["idleRewards"], receipt["rewards"])
+        self.assertEqual((receipt["rewards"], receipt["idleWaves"]), (expected, 0))
+        self.assertEqual(self.get("history")["events"][-1]["idleRewards"], receipt["rewards"])
+        self.action("claim", 422)
         user = self.get("identity")
         self.assertEqual([user[k] for k in ("freeGold", "paidGold", "freeDia", "paidDia")], [132, 7, 60, 9])
         self.assertEqual((user["lives"], user["fullAtUtc"]), (3, now + 3600))
@@ -261,42 +268,62 @@ class LocalApiTests(unittest.TestCase):
         self.action("open")
         path = self.root / "App_Data/progress.json"
         total = 0
-        for stage, hours, expected in ((0, 1, 0), (1, 1, 1), (5, 1, 1), (6, 1, 2),
-                                       (9, 1, 2), (10, 1, 3), (10, 12, 24)):
+        stages = ElementTree.parse(DATA / "LobbyStageRules.xml").find("Stages")
+        for stage, hours in ((0, 1), (1, 1), (5, 1), (6, 1), (9, 1), (10, 1), (10, 12)):
+            # 한 시간에 그 단계의 웨이브 수를 조금 넘게 쌓아 시간당 한 번 받도록 맞춘다. 한 번에 최대 8시간만 인정한다.
+            row = stages[max(stage, 1) - 1]
+            waves = int(row.get("idleWaves"))
+            seconds = 3600 // waves
+            expected = 0 if stage == 0 else int(row.get("idleReward").split(":")[1]) * min(hours, 8)
             with self.subTest(stage=stage, hours=hours):
                 self.action("pause")
                 data = json.loads(path.read_text())
                 data["Board"]["Stage"] = stage + 1
                 data["Board"]["HighestClearedStage"] = stage
+                data["Board"]["IdleWaveSeconds"] = seconds
+                # 앞 단계에서 남은 웨이브와 초가 다음 단계 횟수에 섞이지 않게 비운다.
+                data["Board"]["IdleWaves"] = 0
+                data["Board"]["IdleRemainder"] = 0
                 data["AwaySince"] -= hours * 3600
                 path.write_text(json.dumps(data))
-                receipt = self.action("resume")
-                grants = [dict(currency=6, amount=expected)] if expected else []
+                resumed = self.action("resume")
+                self.assertEqual(resumed["rewards"], [])
+                self.assertEqual(resumed["idleWaves"] // waves, min(hours, 8) if stage else 0)
+                if not expected:
+                    self.action("claim", 422)
+                    continue
+                receipt = self.action("claim")
+                grants = [dict(currency=6, amount=expected)]
                 self.assertEqual(receipt["rewards"], grants)
                 self.assertEqual(self.get("history")["events"][-1]["idleRewards"], grants)
                 total += expected
                 self.assertEqual(receipt["allCardPoint"], total)
                 self.assertEqual(self.get("cards")["inventory"]["AllCardPoint"], total)
                 self.assertEqual(receipt["user"]["freeGold"], self.player["freeGold"])
-                self.assertEqual(self.action("resume")["rewards"], [])
+                self.action("claim", 422)
 
     def test_one_time_import(self):
         board = dict(Version=2, Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, Gold=9, HasWaveProgress=True,
-                     HighestClearedStage=1, HasAwayBaseline=True, AccountedAwaySeconds=20)
-        # 이전 기록의 미정산 2시간은 최고 클리어 1단계의 게임 데이터 지급량으로 정산한다.
-        clock = dict(SinceUtc=0, TotalSeconds=20 + 7200)
+                     HighestClearedStage=1, HasAwayBaseline=True, AccountedAwaySeconds=20, IdleWaveSeconds=18)
+        # 이전 기록의 미정산 시간은 18초에 한 웨이브씩 쌓이고, 수령하면 1단계의 게임 데이터 지급량으로 받는다.
         stages = ElementTree.parse(SERVER.parent / "Client/Assets/04_Resources/GameData/LobbyStageRules.xml").find("Stages")
-        hourly = dict(item.split(":") for item in stages[0].get("idlePerHour").split())
-        expected = [dict(currency=6, amount=int(hourly["all_CardPoint"]) * 2)]
+        per = int(stages[0].get("idleWaves"))
+        waves = per * 2 + 3
+        clock = dict(SinceUtc=0, TotalSeconds=20 + 18 * waves)
+        hourly = dict(item.split(":") for item in stages[0].get("idleReward").split())
+        payouts = waves // per
+        expected = [dict(currency=6, amount=int(hourly["all_CardPoint"]) * payouts)]
         args = dict(legacyBoard=json.dumps(board), legacyClock=json.dumps(clock))
-        received = self.action("open", **args)
-        self.assertTrue(expected)
+        opened = self.action("open", **args)
+        self.assertEqual((opened["rewards"], opened["idleWaves"]), ([], waves))
+        self.assertTrue(payouts)
+        received = self.action("claim")
         self.assertEqual(received["rewards"], expected)
-        self.assertEqual(received["user"]["freeGold"], 132 + int(hourly.get("freeGold", 0)) * 2)
-        self.assertEqual(received["user"]["freeDia"], 56 + int(hourly.get("freeDia", 0)) * 2)
+        self.assertEqual(received["idleWaves"], 3)
+        self.assertEqual(received["user"]["freeGold"], 132)
         self.action("open", 400, **args)
         self.assertEqual(self.action("open")["rewards"], [])
-        self.assertEqual(self.get("history")["events"][0]["idleRewards"], received["rewards"])
+        self.assertEqual(self.get("history")["events"][-1]["idleRewards"], [])
 
     def test_data_version(self):
         # 서버와 다른 게임 데이터로 보낸 행동은 판정 전에 거절하고 계정을 만들지 않는다.

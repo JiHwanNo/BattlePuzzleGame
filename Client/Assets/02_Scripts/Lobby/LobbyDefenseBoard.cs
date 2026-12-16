@@ -78,6 +78,10 @@ internal sealed class LobbyDefenseBoard
         public bool HasAwayBaseline;
         public long AccountedAwaySeconds;
         public int IdleRemainder;
+        /// <summary>처치했지만 아직 보상으로 수령하지 않은 방치형 웨이브 수다.</summary>
+        public int IdleWaves;
+        /// <summary>최고 클리어 단계를 마지막으로 클리어할 때 이 배치가 웨이브 하나에 쓴 평균 초다. 0이면 기록이 없다.</summary>
+        public int IdleWaveSeconds;
         public long PendingPuzzleFrames;
         public int Stage = 1;
         public int Spawned;
@@ -242,7 +246,7 @@ internal sealed class LobbyDefenseBoard
             int exit = entrance + width - 1;
             if (Cards == null || Cards.Count == 0 || Monsters == null || Stage < 1 || Gold < 0 ||
                 StageTime < 0 || Seconds < 0 || Escaped < 0 || Spawned < Escaped ||
-                AccountedAwaySeconds < 0 || PendingPuzzleFrames < 0 || IdleRemainder < 0 || IdleRemainder >= IdleSecondsPerUnit)
+                AccountedAwaySeconds < 0 || PendingPuzzleFrames < 0 || IdleRemainder < 0 || IdleRemainder >= IdleSecondsPerUnit || IdleWaves < 0 || IdleWaveSeconds < 0)
             {
                 return false;
             }
@@ -486,6 +490,11 @@ internal sealed class LobbyDefenseBoard
             {
                 Save.HighestClearedStage = Stage;
                 Save.AwardedGold = Save.Credit(RewardType.FreeGold.ToAssetType(), CurrentPlan.FirstClearGold);
+            }
+            if (Stage == Save.HighestClearedStage)
+            {
+                // 자리를 비운 동안에는 지금 배치가 이 단계의 웨이브 하나를 잡는 데 쓴 시간마다 한 웨이브를 인정한다.
+                Save.IdleWaveSeconds = Math.Max(1, Save.StageTime / WaveCount);
             }
             return;
         }
@@ -1050,6 +1059,7 @@ internal sealed class LobbyDefenseBoard
     {
         if (_regularCount == 0 && Save.Spawned >= EnemyCount)
         {
+            AddIdleWaves(1);
             FinishAttempt(StageResult.Cleared);
         }
         else if (RemainingTime == 0)
@@ -1058,8 +1068,38 @@ internal sealed class LobbyDefenseBoard
         }
         else if (_regularCount == 0 && SpawnsFinished)
         {
+            AddIdleWaves(1);
             SpawnMonster(true);
         }
+    }
+
+    /// <summary>방치형 보상의 지급 기준이 되는 단계다. 첫 클리어 전에는 1단계 기준으로 쌓는다.</summary>
+    public int IdleStage => Math.Max(1, Save.HighestClearedStage);
+    /// <summary>처치했지만 아직 수령하지 않은 방치형 웨이브 수다.</summary>
+    public int IdleWaves => Save.IdleWaves;
+    /// <summary>방치형 보상 한 번에 필요한 웨이브 수다.</summary>
+    public int IdleWavesPerPayout => _rules.GetStage(IdleStage).IdleWaves;
+    /// <summary>지금 수령할 수 있는 방치형 보상 횟수다.</summary>
+    public int IdlePayouts => Save.IdleWaves / IdleWavesPerPayout;
+    /// <summary>자리를 비운 동안 웨이브 하나로 인정하는 초다. 최고 단계를 클리어한 기록이 없으면 그 단계의 기준 시간을 쓴다.</summary>
+    public int IdleWaveSeconds => Save.IdleWaveSeconds > 0 ? Save.IdleWaveSeconds : _rules.GetWaveSeconds(IdleStage);
+    /// <summary>자리를 비운 한 번에 방치형 보상으로 인정하는 최대 시간이다.</summary>
+    public int IdleMaxHours => _rules.IdleMaxSeconds / 3600;
+    /// <summary>방치형 보상 한 번에 받는 재화 목록이다.</summary>
+    internal IReadOnlyList<LobbyStageRules.IdleReward> IdleRewards => _rules.GetStage(IdleStage).IdleRewards;
+
+    /// <summary>처치한 웨이브 <paramref name="waves"/>개를 방치형 보상에 쌓고 보관 상한에서 멈춘다.</summary>
+    internal void AddIdleWaves(long waves)
+    {
+        Save.IdleWaves = (int)Math.Min(_rules.IdleMaxWaves, Save.IdleWaves + Math.Max(0, waves));
+    }
+
+    /// <summary>수령할 수 있는 방치형 보상 횟수만큼 쌓인 웨이브를 쓰고 그 횟수를 반환한다. 재화 적립은 호출자가 한다.</summary>
+    internal int TakeIdlePayouts()
+    {
+        int payouts = IdlePayouts;
+        Save.IdleWaves -= payouts * IdleWavesPerPayout;
+        return payouts;
     }
 
     /// <summary><paramref name="cell"/>의 우회로를 우선하며 고립된 적은 출구 방향의 방벽으로 접근한다.</summary>

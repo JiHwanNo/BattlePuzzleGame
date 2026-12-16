@@ -292,7 +292,8 @@ def main():
         output = args.output.resolve()
         output.mkdir(parents=True, exist_ok=False)
     else:
-        builds = ROOT / "Builds"
+        # cdn 폴더와 나란히 저장소 루트의 build 폴더에 실행별 결과 폴더를 만든다.
+        builds = ROOT.parent / "build"
         builds.mkdir(exist_ok=True)
         output = Path(tempfile.mkdtemp(prefix=f"{args.platform}-{args.env}-{args.number}-", dir=builds))
     print(f"결과 및 로그 폴더 {output}", flush=True)

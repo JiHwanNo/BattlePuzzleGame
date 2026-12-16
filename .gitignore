@@ -5,3 +5,9 @@ Thumbs.db
 .vs/
 __pycache__/
 *.pyc
+
+# S3에 올릴 콘텐츠 팩 빌드 결과
+/cdn/
+
+# 로컬 앱·팩 빌드 결과와 로그 (Client/Tools/Build와 겹치지 않도록 루트만 지정)
+/build/

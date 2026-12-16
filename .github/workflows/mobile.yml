@@ -59,16 +59,16 @@ jobs:
             mode=(--pack "$PACK")
           fi
           python3 -B Tools/Build/mobile.py "$PLATFORM" "${mode[@]}" --env "$ENVIRONMENT" --app-id "$APP_ID" \
-            --number "$GITHUB_RUN_NUMBER" --output "Builds/$PLATFORM"
+            --number "$GITHUB_RUN_NUMBER" --output "../build/$PLATFORM"
 
       - name: 검증된 빌드 보관
         uses: actions/upload-artifact@v7.0.2
         with:
           name: PuzleBattleGame-${{ matrix.platform }}-${{ inputs.environment }}-${{ inputs.pack || 'app' }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: |
-            Client/Builds/${{ matrix.platform }}/*.apk
-            Client/Builds/${{ matrix.platform }}/*.zip
-            Client/Builds/${{ matrix.platform }}/build.json
+            build/${{ matrix.platform }}/*.apk
+            build/${{ matrix.platform }}/*.zip
+            build/${{ matrix.platform }}/build.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

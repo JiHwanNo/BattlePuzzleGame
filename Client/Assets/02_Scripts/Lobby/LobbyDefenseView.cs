@@ -274,6 +274,19 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return true;
     }
 
+    /// <summary>쌓인 웨이브로 받을 수 있는 방치형 보상을 수령해 서버에 알린다. 받을 것이 없거나 서버 요청 중이면 false를 반환한다.</summary>
+    internal bool ClaimIdleReward()
+    {
+        if (!ServerProgress.CanAct || _session.IdlePayouts == 0)
+        {
+            return false;
+        }
+        // 재화는 서버가 적립해 응답으로 알려 주고, 여기서는 쌓인 웨이브만 같은 규칙으로 줄인다.
+        _session.TakeIdlePayouts();
+        ServerProgress.Send("claim");
+        return true;
+    }
+
     /// <summary><paramref name="visible"/>에 맞게 전장의 그리기와 입력을 바꾸고 전투 시간은 계속 진행한다.</summary>
     internal void ShowField(bool visible)
     {

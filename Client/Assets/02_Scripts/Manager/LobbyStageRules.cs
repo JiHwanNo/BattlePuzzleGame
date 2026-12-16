@@ -13,19 +13,19 @@ internal sealed class LobbyStageRules
     internal const string Address = "LobbyStageRules";
     private const int MaxValue = 1000000;
 
-    /// <summary>자리를 비운 한 시간마다 지급하는 재화 한 종류와 수량이다.</summary>
+    /// <summary>방치형 보상 한 번에 지급하는 재화 한 종류와 수량이다.</summary>
     internal readonly struct IdleReward
     {
         internal readonly RewardType Currency;
         internal readonly string UnitKey;
-        internal readonly int PerHour;
+        internal readonly int Amount;
 
-        /// <summary><paramref name="currency"/>와 카드 ID <paramref name="unitKey"/>를 시간당 <paramref name="perHour"/>개 지급하도록 기록한다.</summary>
-        internal IdleReward(RewardType currency, string unitKey, int perHour)
+        /// <summary><paramref name="currency"/>와 카드 ID <paramref name="unitKey"/>를 한 번에 <paramref name="amount"/>개 지급하도록 기록한다.</summary>
+        internal IdleReward(RewardType currency, string unitKey, int amount)
         {
             Currency = currency;
             UnitKey = unitKey;
-            PerHour = perHour;
+            Amount = amount;
         }
     }
 
@@ -42,7 +42,9 @@ internal sealed class LobbyStageRules
         internal int FirstClearGold { get; }
         /// <summary>단계 성장으로 구한 적 체력에 이 편성만 곱하는 보정 비율(%)이며 100이면 보정이 없다.</summary>
         internal int HealthPercent { get; }
-        /// <summary>이 스테이지가 최고 클리어 단계일 때 자리를 비운 한 시간마다 받는 보상이며 비어 있을 수 있다.</summary>
+        /// <summary>이 스테이지가 최고 클리어 단계일 때 방치형 보상 한 번에 필요한 처치 웨이브 수다.</summary>
+        internal int IdleWaves { get; }
+        /// <summary>이 스테이지가 최고 클리어 단계일 때 <see cref="IdleWaves"/>마다 받는 보상이며 비어 있을 수 있다.</summary>
         internal IReadOnlyList<IdleReward> IdleRewards { get; }
         /// <summary>출현 순서대로 나열한 적 종류다. 추가 적은 처음부터 다시 따른다.</summary>
         internal IReadOnlyList<LobbyDefenseBoard.EnemyKind> Enemies { get; }
@@ -67,7 +69,8 @@ internal sealed class LobbyStageRules
                 enemies[index] = ReadKind(names[index]);
             }
             Enemies = enemies;
-            IdleRewards = ReadIdleRewards((string)row.Attribute("idlePerHour"));
+            IdleWaves = Number(row, "idleWaves", 1, MaxValue);
+            IdleRewards = ReadIdleRewards((string)row.Attribute("idleReward"));
         }
 
         /// <summary>`재화:수량`을 공백으로 나열한 <paramref name="list"/>를 읽는다. 빈 값이면 보상이 없다.</summary>
@@ -75,7 +78,7 @@ internal sealed class LobbyStageRules
         {
             if (list == null)
             {
-                throw new FormatException("Stage에 idlePerHour가 있어야 합니다. 보상이 없으면 빈 값으로 둡니다.");
+                throw new FormatException("Stage에 idleReward가 있어야 합니다. 보상이 없으면 빈 값으로 둡니다.");
             }
             string[] items = list.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             IdleReward[] rewards = new IdleReward[items.Length];
@@ -87,7 +90,7 @@ internal sealed class LobbyStageRules
                     rewards.Any(reward => reward.Currency == currency && reward.UnitKey == unitKey) ||
                     !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int amount) || amount < 1 || amount > MaxValue)
                 {
-                    throw new FormatException($"Stage의 idlePerHour 항목 '{items[index]}'은 중복 없는 '재화:1 이상의 수량'이어야 합니다.");
+                    throw new FormatException($"Stage의 idleReward 항목 '{items[index]}'은 중복 없는 '재화:1 이상의 수량'이어야 합니다.");
                 }
                 rewards[index] = new IdleReward(currency, unitKey, amount);
             }
@@ -116,6 +119,17 @@ internal sealed class LobbyStageRules
     internal int GhostSpawnSeconds { get; }
     /// <summary>방치형 보상으로 한 번에 인정하는 최대 비활성 시간(초)이다.</summary>
     internal int IdleMaxSeconds { get; }
+    /// <summary>수령하지 않고 쌓아 둘 수 있는 방치형 보상 웨이브 수의 상한이다.</summary>
+    internal int IdleMaxWaves { get; }
+
+    /// <summary>실측 기록이 없을 때 쓰는 <paramref name="stage"/>의 웨이브 하나 기준 시간(초)으로, 제한 시간을 웨이브 수로 나눈 값이다.</summary>
+    public int GetWaveSeconds(int stage)
+    {
+        Stage plan = GetStage(stage);
+        int waves = 1 + (plan.Enemies.Count - 1) / plan.WaveSize;
+        return Math.Max(1, plan.TimeLimit / waves);
+    }
+
     /// <summary>서버가 최고 클리어 <paramref name="stage"/>의 방치형 보상으로 알린 <paramref name="currency"/> <paramref name="amount"/>개가
     /// 카드 ID <paramref name="unitKey"/>와 한도 도달 여부 <paramref name="capped"/>에 맞는지 확인한다.</summary>
     internal bool IsValidIdleGrant(int stage, RewardType currency, int amount, string unitKey, bool capped)
@@ -128,7 +142,7 @@ internal sealed class LobbyStageRules
         {
             if (reward.Currency == currency && reward.UnitKey == unitKey)
             {
-                return (capped || amount % reward.PerHour == 0) && amount <= (long)reward.PerHour * (IdleMaxSeconds / 3600);
+                return (capped || amount % reward.Amount == 0) && amount <= (long)reward.Amount * (IdleMaxWaves / GetStage(stage).IdleWaves);
             }
         }
         return false;
@@ -176,6 +190,7 @@ internal sealed class LobbyStageRules
         XElement reward = Single(root, "Reward");
         KillGold = Number(reward, "killGold", 0, MaxValue);
         IdleMaxSeconds = Number(reward, "idleMaxHours", 1, 240) * 3600;
+        IdleMaxWaves = Number(reward, "idleMaxWaves", 1, MaxValue);
         XElement stages = Single(root, "Stages");
         _stages = stages.Elements("Stage").Select(row => new Stage(row)).ToArray();
         if (_stages.Length == 0)

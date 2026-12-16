@@ -14,19 +14,16 @@ internal sealed class ProgressActions
         _rules = rules;
     }
 
-    /// <summary>서버 시각 <paramref name="now"/>에 정산 단위 <paramref name="units"/>에 따라 <paramref name="account"/>에 실제로 적립한 재화 목록을 반환한다.</summary>
-    private Grant[] GrantIdle(Account account, long units, long now)
+    /// <summary>쌓인 웨이브로 받을 수 있는 방치형 보상을 <paramref name="board"/>에서 꺼내 서버 시각 <paramref name="now"/>에 <paramref name="account"/>에 적립하고 실제 적립한 재화 목록을 반환한다.</summary>
+    private static Grant[] ClaimIdle(Account account, LobbyDefenseBoard board, long now)
     {
-        if (units <= 0)
-        {
-            return [];
-        }
         // 지급량은 최고 클리어 단계의 게임 데이터에서 읽는다.
-        IReadOnlyList<LobbyStageRules.IdleReward> table = _rules.Stages.GetStage(account.Board.HighestClearedStage).IdleRewards;
+        IReadOnlyList<LobbyStageRules.IdleReward> table = board.IdleRewards;
+        long payouts = board.TakeIdlePayouts();
         List<Grant> granted = new List<Grant>();
         foreach (LobbyStageRules.IdleReward item in table)
         {
-            int count = account.Credit(item.Currency.ToAssetType(), units * item.PerHour, now, item.UnitKey);
+            int count = account.Credit(item.Currency.ToAssetType(), payouts * item.Amount, now, item.UnitKey);
             if (count > 0)
             {
                 granted.Add(new Grant(item.Currency, count, item.UnitKey));
@@ -35,14 +32,16 @@ internal sealed class ProgressActions
         return granted.ToArray();
     }
 
-    /// <summary>서버 시각 <paramref name="now"/>까지 비활성 초를 한 번만 반영하고 <paramref name="includePuzzle"/>이면 <paramref name="account"/>의 완주 보상도 함께 갱신한다.</summary>
-    private void Settle(Account account, long now, bool includePuzzle = true)
+    /// <summary>서버 시각 <paramref name="now"/>까지 비활성 초를 한 번만 <paramref name="board"/>의 방치형 웨이브로 쌓고 <paramref name="includePuzzle"/>이면 <paramref name="account"/>의 완주 보상도 함께 갱신한다.</summary>
+    private void Settle(Account account, LobbyDefenseBoard board, long now, bool includePuzzle = true)
     {
         long since = account.AwaySince > 0 ? account.AwaySince : account.LastSeen;
         long elapsed = Math.Clamp(now - since, 0, _rules.Stages.IdleMaxSeconds);
         LobbyDefenseBoard.Progress state = account.Board;
-        ReturnReward result = new ReturnReward(elapsed, state.HighestClearedStage, state.IdleRemainder, includePuzzle ? state.PendingPuzzleFrames : 0);
-        account.Rewards = GrantIdle(account, result.IdleUnits, now);
+        // 자리를 비운 동안에는 지금 배치가 웨이브 하나를 잡는 시간마다 한 웨이브씩 쌓고, 보상은 유저가 수령할 때 준다.
+        ReturnReward result = new ReturnReward(elapsed, state.HighestClearedStage, state.IdleRemainder,
+            includePuzzle ? state.PendingPuzzleFrames : 0, Math.Min(board.IdleWaveSeconds, ReturnReward.IdleSecondsPerUnit));
+        board.AddIdleWaves(result.IdleUnits);
         state.IdleRemainder = result.IdleRemainder;
         account.PuzzleGold = account.Credit(RewardType.FreeGold.ToAssetType(), result.PuzzleGold, now);
         if (includePuzzle)
@@ -123,12 +122,19 @@ internal sealed class ProgressActions
                 account.InRound = false;
                 account.CanRetry = false;
                 account.Opponent = null;
-                Settle(account, now);
+                Settle(account, board, now);
+                break;
+            case "claim":
+                account.Rewards = ClaimIdle(account, board, now);
+                if (account.Rewards.Length == 0)
+                {
+                    return false;
+                }
                 break;
             case "resume":
                 if (account.AwaySince > 0)
                 {
-                    Settle(account, now, includePuzzle: false);
+                    Settle(account, board, now, includePuzzle: false);
                 }
                 break;
             case "pause":
@@ -183,7 +189,7 @@ internal sealed class ProgressActions
                 account.InRound = false;
                 account.Opponent = null;
                 account.LastSeen = now;
-                Settle(account, now);
+                Settle(account, board, now);
                 break;
             default:
                 if (account.InRound || !ApplyBoard(board, cmd, account, now))

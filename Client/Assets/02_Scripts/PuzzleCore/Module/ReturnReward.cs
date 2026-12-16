@@ -8,12 +8,12 @@ namespace Puzzle.Core
     {
         /// <summary>퍼즐 골드 1개에 필요한 완주 논리 틱 수다. 6초에 해당한다.</summary>
         internal const int PuzzleFramesPerGold = GameSpec.LogicFramesPerSecond * 6;
-        /// <summary>방치형 보상 한 단위에 필요한 비활성 초다. 단위당 지급량은 최고 클리어 단계의 게임 데이터가 정한다.</summary>
+        /// <summary>다음 정산으로 넘기는 방치 초의 상한이다. 웨이브 하나로 인정하는 시간은 이보다 짧다.</summary>
         internal const int IdleSecondsPerUnit = 3600;
 
         /// <summary>완주한 퍼즐 시간으로 지급할 골드다.</summary>
         internal readonly long PuzzleGold;
-        /// <summary>비활성 시간으로 구한 방치형 보상 단위(시간) 수다. 한 단계도 클리어하지 않았으면 0이다.</summary>
+        /// <summary>비활성 시간으로 구한 방치형 웨이브 수다. 한 단계도 클리어하지 않았으면 0이다.</summary>
         internal readonly long IdleUnits;
         /// <summary>골드 1개에 못 미쳐 다음 정산으로 넘기는 퍼즐 틱이다.</summary>
         internal readonly long PendingPuzzleFrames;
@@ -21,21 +21,21 @@ namespace Puzzle.Core
         internal readonly int IdleRemainder;
 
         /// <summary>새로 인정한 비활성 <paramref name="elapsedAwaySeconds"/>초와 <paramref name="highestClearedStage"/>,
-        /// 이월된 <paramref name="idleRemainder"/>와 <paramref name="pendingPuzzleFrames"/>로 지급액과 다음 이월값을 구한다.</summary>
-        internal ReturnReward(long elapsedAwaySeconds, int highestClearedStage, int idleRemainder, long pendingPuzzleFrames)
+        /// 이월된 <paramref name="idleRemainder"/>와 <paramref name="pendingPuzzleFrames"/>, 웨이브 하나로 인정하는 <paramref name="idleWaveSeconds"/>초로 지급액과 다음 이월값을 구한다.</summary>
+        internal ReturnReward(long elapsedAwaySeconds, int highestClearedStage, int idleRemainder, long pendingPuzzleFrames, int idleWaveSeconds)
         {
             if (elapsedAwaySeconds < 0 || highestClearedStage < 0 || pendingPuzzleFrames < 0 ||
-                idleRemainder < 0 || idleRemainder >= IdleSecondsPerUnit)
+                idleRemainder < 0 || idleRemainder >= IdleSecondsPerUnit || idleWaveSeconds < 1 || idleWaveSeconds > IdleSecondsPerUnit)
             {
                 throw new ArgumentOutOfRangeException(nameof(elapsedAwaySeconds), "복귀 정산 값은 0 이상이어야 하며 방치 이월은 한 단위 미만이어야 합니다.");
             }
             PuzzleGold = pendingPuzzleFrames / PuzzleFramesPerGold;
             PendingPuzzleFrames = pendingPuzzleFrames % PuzzleFramesPerGold;
 
-            // 첫 클리어 전에는 쌓지 않고, 그 뒤에는 이월한 초를 합쳐 시간 단위로 끊는다.
+            // 첫 클리어 전에는 쌓지 않고, 그 뒤에는 이월한 초를 합쳐 웨이브 하나에 걸리는 시간 단위로 끊는다.
             long seconds = highestClearedStage == 0 ? idleRemainder : Math.Min(elapsedAwaySeconds, long.MaxValue - idleRemainder) + idleRemainder;
-            IdleUnits = seconds / IdleSecondsPerUnit;
-            IdleRemainder = (int)(seconds % IdleSecondsPerUnit);
+            IdleUnits = seconds / idleWaveSeconds;
+            IdleRemainder = (int)(seconds % idleWaveSeconds);
         }
     }
 }

@@ -289,6 +289,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             _rewardLabels[i] = label;
         }
         _returnReward.gameObject.SetActive(false);
+        BuildIdleReward();
         RefreshResources();
     }
 
@@ -702,6 +703,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
         LayoutResourceBar();
         RefreshResources();
+        RefreshIdleReward();
         if (_current == _target)
         {
             if (_current < MainPage && !_detailPanel.activeSelf && _shownRosterVersion != _field.Board.RosterVersion)

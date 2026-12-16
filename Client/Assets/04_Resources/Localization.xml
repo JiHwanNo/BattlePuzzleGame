@@ -124,6 +124,14 @@
   <Text key="nav.pending" en="TBD" ko="미확정" />
   <Text key="nav.options" en="Options" ko="옵션" />
   <Text key="lobby.reward_puzzle" en="Puzzle kills +{0:N0} gold" ko="퍼즐 처치 +{0:N0} 골드" />
+  <Text key="idle.badge_ready" en="Claim x{0}" ko="수령 {0}회" />
+  <Text key="idle.badge_progress" en="{0}/{1}" ko="{0}/{1}" />
+  <Text key="idle.reward_line" en="{0} +{1:N0}" ko="{0} +{1:N0}" />
+  <Text key="idle.none" en="Clear more waves to earn a reward." ko="웨이브를 더 처치하면 보상이 쌓입니다." />
+  <Text key="idle.progress" en="Waves cleared {0} - next reward {1}/{2}" ko="처치한 웨이브 {0}개 · 다음 보상까지 {1}/{2}" />
+  <Text key="idle.rate" en="While away, your stage {0} defense adds a wave every {1}s for up to {2}h." ko="자리를 비우면 {0}단계 기준 배치가 {1}초마다 한 웨이브씩, 최대 {2}시간 쌓습니다." />
+  <Text key="idle.claim" en="Claim" ko="수령" />
+  <Text key="idle.close" en="Close" ko="닫기" />
   <Text key="lobby.reward_idle" en="Idle rewards" ko="방치형 보상" />
   <Text key="lobby.player_default" en="Player" ko="플레이어" />
   <Text key="lobby.profile_blank" en="-" ko="·" />
