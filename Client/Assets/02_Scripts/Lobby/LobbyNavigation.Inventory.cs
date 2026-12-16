@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Puzzle.Core;
 using TMPro;
 using UnityEngine;
@@ -20,7 +21,11 @@ internal sealed partial class LobbyNavigation
     private int _firstInventoryRow = -1;
     private bool _revealNewestCard;
     private Texture2D _cardFrame;
-    [SerializeField] private TMP_Text _inventoryTitle;
+    [SerializeField] private RawImage _inventoryCountIcon;
+    [SerializeField] private TMP_Text _inventoryCount;
+    [SerializeField] private Button _sandButton;
+    [SerializeField] private GameObject _sandTip;
+    [SerializeField] private RawImage _sandTipIcon;
     [SerializeField] private TMP_Text _emptyInventory;
     [SerializeField] private TMP_InputField _tagInput;
     [SerializeField] private ScrollRect _tagScroll;
@@ -185,6 +190,25 @@ internal sealed partial class LobbyNavigation
         }
     }
 
+    /// <summary>황금 별의 모래 잔액을 누르면 설명을 열고 같은 버튼을 다시 눌러도 유지한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowSandTip()
+    {
+        _sandButton.Select();
+        SetSandTipVisible(true);
+    }
+
+    /// <summary><paramref name="visible"/>에 따라 말풍선과 그 뒤의 태그 검색창을 번갈아 표시한다.</summary>
+    private void SetSandTipVisible(bool visible)
+    {
+        if (_sandTip.activeSelf == visible)
+        {
+            return;
+        }
+        _sandTip.SetActive(visible);
+        _tagInput.gameObject.SetActive(!visible);
+    }
+
     /// <summary><paramref name="query"/>가 바뀌면 일치하는 태그의 첫 칩부터 표시한다.</summary>
     private void OnTagQueryChanged(string query)
     {
@@ -330,7 +354,7 @@ internal sealed partial class LobbyNavigation
         if (refresh || layoutChanged)
         {
             _inventorySize = size;
-            _inventoryTitle.text = _selectedTags.Count == 0 ? LocalizationManager.Text("inv.owned_count", count) : LocalizationManager.Text("inv.search_count", count);
+            _inventoryCount.text = count.ToString(CultureInfo.InvariantCulture);
             _emptyInventory.gameObject.SetActive(count == 0);
             float contentHeight = Mathf.Max(size.y, rows * step + InventoryGap);
             _inventoryContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);

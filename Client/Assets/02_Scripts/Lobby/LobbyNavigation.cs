@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>고정된 로비 전장 위에 선택한 페이지를 슬라이드하고 하단 탭과 전장 입력을 관리한다.</summary>
@@ -165,7 +166,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             star.texture = _field.CardIcons;
         }
-        CreatePointSprites(AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardPoints"));
+        Texture2D points = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardPoints");
+        _inventoryCountIcon.texture = points;
+        _inventoryCountIcon.enabled = points != null;
+        _sandTipIcon.texture = points;
+        _sandTipIcon.enabled = points != null;
+        CreatePointSprites(points);
         BindPointIcon(_inventorySandIcon, AssetType.AllCardPoint);
         BindPointIcon(_goldenSandIcon, AssetType.AllCardPoint);
         BindPointIcon(_detailSandIcon, AssetType.CardPoint);
@@ -416,9 +422,13 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary>전투 진행 요청이 시작되거나 끝나면 잔액이 같아도 입력 가능 여부를 갱신한다.</summary>
+    /// <summary>입력 처리 후 재화 버튼 선택이 풀리면 설명을 닫고 서버 요청에 맞춰 카드 거래 가능 여부를 갱신한다.</summary>
     private void LateUpdate()
     {
+        if (_sandTip.activeSelf && (EventSystem.current == null || EventSystem.current.currentSelectedGameObject != _sandButton.gameObject))
+        {
+            SetSandTipVisible(false);
+        }
         RefreshCardAvailability();
     }
 
@@ -525,6 +535,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary><paramref name="index"/>를 마지막 요청으로 기억하고 선택 표시를 갱신한다.</summary>
     private void Select(int index)
     {
+        SetSandTipVisible(false);
         if (index != 1 && _detailPanel.activeSelf)
         {
             HideCardDetail();
