@@ -6,7 +6,7 @@
 
 | 콘텐츠 | 파일 | 주요 심볼 |
 |---|---|---|
-| [문구 표](../Assets/04_Resources/Localization.xml)의 언어·폰트 팩·로컬 키 검증 | [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `TryParse`, `Languages`, `DefaultCode`, `FontBaseUrl`, `Find`, `Get` |
+| [문구 표](../Assets/04_Resources/Localization.xml)의 언어·폰트 팩·로컬 키 검증 | [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `TryParse`, `Languages`, `DefaultCode`, `Find`, `Get` |
 | 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
 | CDN의 콘텐츠 팩 수신·검증·설치와 다음 시작 때의 교체 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `Install`, `ApplyStaged`, `Platform`, `AssetManager.HasPack`, `RefreshCatalogs` |
 | 시작 로딩에서 문구 표 적용과 언어 폰트 준비 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `LoadTexts`, `EnsureLanguageFont`, `EnsureLobbyData` |
@@ -17,7 +17,7 @@
 화면에 보이는 문구는 코드에 쓰지 않고 [문구 표](../Assets/04_Resources/Localization.xml)에 로컬 키로 등록한 뒤 `LocalizationManager.Text("키")`로 읽는다. 값이 들어가는 자리는 `{0}`, `{1}`로 쓰고 `Text("키", 값)`으로 채운다. 언어 설정과 관계없이 한 언어로 고정할 문구는 `Text(TextLanguage.English, "키")`처럼 언어를 지정하고, `TextLanguage.Default`는 언어 설정을 따른다.
 
 ```xml
-<Localization default="en" fontBaseUrl="">
+<Localization default="en">
   <Language code="en" />
   <Language code="ko" fontPack="Font_Ko" fontAddress="Font_Ko" />
   <Text key="startup.retry" en="Retry" ko="다시 시도" />
@@ -28,7 +28,6 @@
 |---|---|
 | `Language` | `code`는 소문자 두 글자다. 앱에 없는 글자를 쓰는 언어는 `fontPack`(콘텐츠 팩 그룹 이름)과 `fontAddress`(폰트 주소)를 함께 적는다. |
 | `default` | 폰트 팩이 없는 언어여야 한다. 폰트를 받기 전이나 받지 못했을 때 이 언어로 표시한다. |
-| `fontBaseUrl` | 폰트 팩을 받을 CDN 기준 주소다. 비우면 내려받지 않고 기기에 설치된 팩만 쓴다. |
 | `Text` | `key`는 소문자·숫자를 점이나 밑줄로 이은 이름이며 중복할 수 없다. 등록한 모든 언어의 문구가 있어야 하고 `{n}` 자리 표시가 언어마다 같아야 한다. |
 | 폰트 팩이 없는 언어의 문구 | 기본 폰트에 있는 ASCII 문자만 쓴다. 말줄임표는 `...`로 적는다. |
 
@@ -57,7 +56,7 @@
 | 폰트 | 위치 | 배포 |
 |---|---|---|
 | `font_En` (Fredoka, ASCII 95자) | `Assets/Resources/Font/` | 앱에 포함. TMP 기본 폰트다. |
-| `font_Ko` (Noto Sans CJK KR, 한글 11,172자를 미리 구운 Static 폰트) | `Assets/04_Resources/Font/` | 어드레서블 그룹 `Font_Ko`. 앱에 넣지 않고 콘텐츠 팩으로만 배포한다. |
+| `font_Ko` (Noto Sans CJK KR, 한글 11,172자를 미리 구운 Static 폰트) | `Assets/04_Resources/Font/` | 어드레서블 그룹 `Font_Ko`. `dev` 앱에만 포함하고, 그 밖의 빌드는 콘텐츠 팩으로 배포한다. |
 | `font_Jp`, `font_Ch`, `font_Tw`, 원본 Noto 폰트 | `Assets/04_Resources/Font/` | 어느 그룹에도 없어 빌드에 들어가지 않는다. 언어를 추가할 때 그룹을 만든다. |
 
 - 씬·프리팹의 글자는 모두 `font_En`을 가리킨다. 앱에 넣지 않을 폰트를 씬이나 TMP 설정의 대체 폰트 목록에서 직접 참조하면 앱에 딸려 들어가므로 참조하지 않는다.
@@ -73,7 +72,7 @@ python3 -B Tools/Build/mobile.py Android --pack Font_Ko
 python3 -B Tools/Build/mobile.py iOS --pack Font_Ko
 ```
 
-결과 폴더의 `build.json`과 `<플랫폼>-Font_Ko.zip`을 CDN의 `<fontBaseUrl>/<플랫폼>/Font_Ko/` 아래에 그대로 올린다.
+결과 폴더의 `build.json`과 `<플랫폼>-Font_Ko.zip`을 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)에 적은 환경별 CDN 폴더의 `<플랫폼>/Font_Ko/` 아래에 그대로 올린다. 게임 데이터 팩과 같은 CDN 폴더를 쓴다.
 
 | 순서 | 동작 |
 |---|---|
@@ -83,6 +82,6 @@ python3 -B Tools/Build/mobile.py iOS --pack Font_Ko
 | 4 | 카탈로그를 다시 읽어 폰트를 불러오고 연결한다. |
 
 - 팩이 이미 있으면 바로 폰트를 연결한다. CDN의 해시가 바뀌었으면 새 팩을 대기 폴더(`ContentPackStaging`)에 받아 두고 다음 시작 때 교체한다.
-- 팩이 없는데 받지 못하거나 검증에 실패하면 로딩을 넘기지 않고 다시 시도 버튼을 보여 준다. `fontBaseUrl`이 비어 있거나 팩을 쓰지 않는 플랫폼에서는 기다리지 않고, 읽을 수 있는 폰트가 없으면 기본 언어로 계속한다.
-- CDN이 없을 때는 ZIP을 기기의 `Application.persistentDataPath`에 직접 풀어도 같은 팩으로 읽는다.
-- 내려받기는 Android와 iOS에서만 한다. `fontBaseUrl`은 임시 설정이며 [서버가 CDN 주소를 내려 주면](GAME-FLOW.md#스플래시) 그 값으로 바꾼다.
+- 팩이 없는데 받지 못하거나 검증에 실패하면 로딩을 넘기지 않고 다시 시도 버튼을 보여 준다. CDN을 쓰지 않는 `dev` 앱이거나 CDN 주소가 비어 있거나 팩을 쓰지 않는 플랫폼에서는 기다리지 않고, 읽을 수 있는 폰트가 없으면 기본 언어로 계속한다.
+- CDN을 쓰는 빌드는 ZIP을 기기의 `Application.persistentDataPath`에 직접 풀어도 같은 팩으로 읽는다. `dev` 앱은 기기에 설치된 팩을 읽지 않고 앱에 포함한 콘텐츠만 쓴다.
+- 내려받기는 `dev_cdn`·`alpha`·`live`로 빌드한 Android와 iOS 앱에서만 한다. `dev` 앱은 CDN을 쓰지 않는다. 빌드 도구가 `dev` 앱에만 `Font_Ko` 그룹을 포함시키므로 앱에 든 폰트를 주소로 바로 읽는다. [빌드 환경](MOBILE-BUILD.md#앱-정보와-접속-환경)

@@ -513,7 +513,8 @@ public class Main : MonoBehaviour
             return;
         }
         string server = settings.ServerBaseUrl;
-        Debug.Log($"[시작 환경] 서비스 {settings.Environment} / CDN {settings.CdnBaseUrl} / 서버 {server}");
+        AssetManager.Instance.UsesInstalledPacks = settings.UsesCdn;
+        Debug.Log($"[시작 환경] 서비스 {settings.Environment} / CDN {(settings.UsesCdn ? settings.CdnBaseUrl : "사용 안 함")} / 서버 {server}");
         // Dev만 주소가 비어 있을 때 기본 로컬 서버를 쓴다. 다른 환경은 로컬 서버로 새지 않게 막고 안내한다.
         _serverMissing = server.Length == 0 && settings.Environment != ServiceEnvironment.Dev;
         if (_serverMissing)
@@ -528,11 +529,20 @@ public class Main : MonoBehaviour
         }
     }
 
-    /// <summary>서비스 설정에 CDN 주소가 있으면 게임 데이터 팩 최신본을 받고, <paramref name="status"/>가 있으면 진행을 표시한다.
+    /// <summary>콘텐츠 팩을 내려받을 CDN 폴더 주소다. CDN을 쓰지 않는 Dev 빌드는 앱에 포함한 어드레서블을 그대로 쓰므로 빈 문자열이다.</summary>
+    private string PackCdnUrl
+    {
+        get
+        {
+            return _serviceSettings != null && _serviceSettings.UsesCdn ? _serviceSettings.CdnBaseUrl : string.Empty;
+        }
+    }
+
+    /// <summary>CDN을 쓰는 빌드에 CDN 주소가 있으면 게임 데이터 팩 최신본을 받고, <paramref name="status"/>가 있으면 진행을 표시한다.
     /// 아직 읽지 않은 팩은 바로 교체하고, 이미 읽은 팩은 다음 시작 때 교체한다. 받지 못하면 설치된 팩이나 앱에 포함한 데이터를 쓴다.</summary>
     internal IEnumerator SyncGameData(TMP_Text status)
     {
-        string baseUrl = _serviceSettings == null ? string.Empty : _serviceSettings.CdnBaseUrl;
+        string baseUrl = PackCdnUrl;
         if (ContentPackDownloader.Platform == null || baseUrl.Length == 0)
         {
             yield break;
@@ -674,7 +684,7 @@ public class Main : MonoBehaviour
         }
         AssetManager assets = AssetManager.Instance;
         LocalizationTable.Language language = localization.RequestedLanguage;
-        string baseUrl = localization.FontBaseUrl;
+        string baseUrl = PackCdnUrl;
         bool canDownload = ContentPackDownloader.Platform != null && baseUrl.Length > 0;
         bool hadPack = assets.HasPack(language.FontPack);
         // 기기에 팩이 없으면 받아서 읽을 때까지 로딩을 넘기지 않는다.

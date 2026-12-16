@@ -18,7 +18,13 @@ PRODUCT = "PuzleBattleGame"
 MODULES = {"Android": "AndroidPlayer", "iOS": "iOSSupport"}
 # ServiceSettings.cs의 ServiceEnvironment 순서와 같다.
 ENVIRONMENTS = ("dev", "alpha", "live")
+# dev 서버·CDN 폴더를 쓰되 팩을 CDN에서 받는 앱이다. dev는 CDN 없이 팩을 앱에 넣는다.
+DEV_CDN = "dev_cdn"
+BUILD_ENVIRONMENTS = ENVIRONMENTS + (DEV_CDN,)
 SETTINGS = "Assets/04_Resources/ServiceSettings.asset"
+# dev_cdn·alpha·live에서는 CDN 팩으로만 배포하고 dev 앱에는 직접 넣는 Addressables 그룹이다.
+CDN_ONLY_GROUPS = ("Font_Ko",)
+SCHEMAS = "Assets/AddressableAssetsData/AssetGroups/Schemas"
 
 
 def editor_version():
@@ -45,16 +51,31 @@ def find_editor(platform, skip_native):
 
 
 def select_environment(project, name):
-    """프로젝트 사본의 서비스 설정에서 접속 환경만 바꾼다. 저장소의 에셋은 건드리지 않는다."""
+    """프로젝트 사본의 서비스 설정에서 접속 환경과 dev의 CDN 사용 여부만 바꾼다. 저장소의 에셋은 건드리지 않는다."""
     asset = project / SETTINGS
     text = asset.read_text(encoding="utf-8")
+    uses_cdn = name == DEV_CDN
+    name = "dev" if uses_cdn else name
     changed, count = re.subn(r"^(  _environment: )\d+$", rf"\g<1>{ENVIRONMENTS.index(name)}", text, flags=re.M)
     if count != 1:
         raise ValueError(f"서비스 설정에서 _environment를 찾지 못했습니다. {SETTINGS}")
+    changed, count = re.subn(r"^(  _devUsesCdn: )\d+$", rf"\g<1>{int(uses_cdn)}", changed, flags=re.M)
+    if count != 1:
+        raise ValueError(f"서비스 설정에서 _devUsesCdn을 찾지 못했습니다. {SETTINGS}")
     asset.write_text(changed, encoding="utf-8")
     section = re.search(rf"^  _{name}:\n((?:    .*\n)+)", changed, flags=re.M)
     if name != "dev" and (not section or not re.search(r"^    ServerBaseUrl: \S", section[1], flags=re.M)):
         print(f"경고  {name} 환경의 서버 주소가 비어 있어 이 빌드는 서버에 접속하지 못합니다.", flush=True)
+
+
+def include_cdn_groups(project):
+    """프로젝트 사본에서 CDN 전용 그룹을 앱 빌드에 포함시킨다. dev 앱은 CDN 없이 이 그룹을 직접 읽는다."""
+    for group in CDN_ONLY_GROUPS:
+        asset = project / SCHEMAS / f"{group}_BundledAssetGroupSchema.asset"
+        changed, count = re.subn(r"^(  m_IncludeInBuild: )\d+$", r"\g<1>1", asset.read_text(encoding="utf-8"), flags=re.M)
+        if count != 1:
+            raise ValueError(f"그룹 설정에서 m_IncludeInBuild를 찾지 못했습니다. {group}")
+        asset.write_text(changed, encoding="utf-8")
 
 
 def snapshot(project, environment):
@@ -79,6 +100,8 @@ def snapshot(project, environment):
     editor.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(__file__).with_name("MobileBuild.cs"), editor / "MobileBuild.cs")
     select_environment(project, environment)
+    if environment == "dev":
+        include_cdn_groups(project)
 
 
 def source_hash(project):
@@ -248,7 +271,8 @@ def parse_args(argv):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compile-only", action="store_true", help="에디터와 플레이어 C# 컴파일만 확인")
     mode.add_argument("--pack", help="앱 없이 빌드할 Addressables 그룹 이름")
-    parser.add_argument("--env", choices=ENVIRONMENTS, default="dev", help="앱이 접속할 서비스 환경 (CDN 폴더와 서버 주소)")
+    parser.add_argument("--env", choices=BUILD_ENVIRONMENTS, default="dev",
+                        help="앱이 접속할 서비스 환경. dev는 CDN 없이 팩을 앱에 넣고, dev_cdn은 dev 주소로 CDN에서 팩을 받는다")
     parser.add_argument("--number", type=int, default=1, help="두 플랫폼의 정수 빌드 번호")
     parser.add_argument("--app-id", default="com.puzlebattle.game")
     parser.add_argument("--output", type=Path, help="새로 만들 결과 폴더")

@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- 지원 언어와 로컬 키별 문구. 화면 문구는 코드에 쓰지 않고 여기 key로 등록해 LocalizationManager로 읽는다. -->
-<!-- default: 폰트 팩 없이 항상 표시할 수 있는 기본 언어. fontBaseUrl: 폰트 팩을 내려받을 CDN 기준 주소(비우면 내려받지 않고 설치된 팩만 사용) -->
-<Localization default="en" fontBaseUrl="">
+<!-- default: 폰트 팩 없이 항상 표시할 수 있는 기본 언어. 폰트 팩은 서비스 설정(ServiceSettings)의 환경별 CDN 주소에서 받는다. -->
+<Localization default="en">
   <!-- code: 언어 코드. fontPack·fontAddress: 이 언어의 글자를 담은 콘텐츠 팩 그룹과 폰트 주소(없으면 앱에 포함한 기본 폰트로 표시) -->
   <Language code="en" />
   <Language code="ko" fontPack="Font_Ko" fontAddress="Font_Ko" />

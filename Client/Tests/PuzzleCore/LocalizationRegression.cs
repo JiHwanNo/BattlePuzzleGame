@@ -77,7 +77,6 @@ internal static class LocalizationRegression
         Reject(Header + "<Text key=\"A B\" en=\"A\" ko=\"가\" /></Localization>", "키 형식");
         Reject("<Localization default=\"ko\"><Language code=\"ko\" fontPack=\"Font_Ko\" fontAddress=\"Font_Ko\" /></Localization>", "폰트 팩이 필요한 기본 언어");
         Reject("<Localization default=\"en\"><Language code=\"en\" /><Language code=\"ko\" fontPack=\"Font_Ko\" /></Localization>", "폰트 주소 누락");
-        Reject("<Localization default=\"en\" fontBaseUrl=\"ftp://cdn\"><Language code=\"en\" /></Localization>", "주소 형식");
         Reject("<Localization default=\"en\"><Language code=\"en\" />", "닫히지 않은 XML");
     }
 

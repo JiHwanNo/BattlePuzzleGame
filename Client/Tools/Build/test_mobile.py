@@ -37,11 +37,32 @@ class MobileTests(unittest.TestCase):
         for index, name in enumerate(mobile.ENVIRONMENTS):
             asset.write_text(source, encoding="utf-8")
             mobile.select_environment(self.root, name)
-            self.assertIn(f"\n  _environment: {index}\n", asset.read_text(encoding="utf-8"))
+            self.assertIn(f"\n  _environment: {index}\n  _devUsesCdn: 0\n", asset.read_text(encoding="utf-8"))
+        asset.write_text(source, encoding="utf-8")
+        mobile.select_environment(self.root, mobile.DEV_CDN)
+        self.assertIn("\n  _environment: 0\n  _devUsesCdn: 1\n", asset.read_text(encoding="utf-8"))
+        self.assertEqual(mobile.parse_args(["Android", "--env", "dev_cdn"]).env, "dev_cdn")
         asset.write_text("m_Name: ServiceSettings\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "_environment"):
             mobile.select_environment(self.root, "live")
         self.assertEqual((mobile.ROOT / mobile.SETTINGS).read_text(encoding="utf-8"), source)
+
+    def test_dev_snapshot_includes_cdn_only_groups(self):
+        for group in mobile.CDN_ONLY_GROUPS:
+            name = f"{mobile.SCHEMAS}/{group}_BundledAssetGroupSchema.asset"
+            source = (mobile.ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("\n  m_IncludeInBuild: 0\n", source)
+            asset = self.root / name
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_text(source, encoding="utf-8")
+        mobile.include_cdn_groups(self.root)
+        for group in mobile.CDN_ONLY_GROUPS:
+            asset = self.root / mobile.SCHEMAS / f"{group}_BundledAssetGroupSchema.asset"
+            self.assertIn("\n  m_IncludeInBuild: 1\n", asset.read_text(encoding="utf-8"))
+            asset.write_text("m_Name: schema\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "m_IncludeInBuild"):
+            mobile.include_cdn_groups(self.root)
+
 
     def test_source_hash_uses_relative_names_and_content(self):
         first = self.root / "Android"

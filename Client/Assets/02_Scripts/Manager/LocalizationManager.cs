@@ -20,8 +20,6 @@ public class LocalizationManager : MonoBehaviour
     internal event Action Changed;
     /// <summary>문구 표를 적용했는지 나타낸다.</summary>
     internal bool HasTable => _table != null;
-    /// <summary>폰트 팩을 내려받을 CDN 기준 주소다. 표가 없거나 주소가 없으면 빈 문자열이다.</summary>
-    internal string FontBaseUrl => _table == null ? string.Empty : _table.FontBaseUrl;
 
     /// <summary>사용자가 고른 언어다. 표를 적용하기 전에는 null이다.</summary>
     internal LocalizationTable.Language RequestedLanguage => _table == null ? null : _table.Find(_requestedCode);

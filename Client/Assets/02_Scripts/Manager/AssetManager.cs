@@ -122,7 +122,9 @@ public class AssetManager
             }
         }
 
-        if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer)
+        bool mobile = Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer;
+        // CDN을 쓰지 않는 빌드는 다른 빌드가 기기에 남긴 팩이 앱에 포함한 콘텐츠를 가리지 않도록 설치 팩을 읽지 않는다.
+        if (mobile && UsesInstalledPacks)
         {
             string platform = Application.platform == RuntimePlatform.Android ? "Android" : "iOS";
             string root = Path.Combine(Application.persistentDataPath, "ContentPacks", platform);
@@ -136,6 +138,9 @@ public class AssetManager
         }
         completed(true);
     }
+
+    /// <summary>기기에 설치한 콘텐츠 팩을 읽을지 나타낸다. CDN을 쓰지 않는 빌드는 끄고 앱에 포함한 콘텐츠만 쓴다.</summary>
+    internal bool UsesInstalledPacks { get; set; } = true;
 
     /// <summary>이번 세션에 <paramref name="group"/> 이름의 콘텐츠 팩을 읽어 두었는지 확인한다.</summary>
     internal bool HasPack(string group)

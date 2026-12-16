@@ -41,8 +41,6 @@ internal sealed class LocalizationTable
     internal IReadOnlyList<Language> Languages => _languages;
     /// <summary>폰트 팩 없이 항상 표시할 수 있는 기본 언어 코드다.</summary>
     internal string DefaultCode { get; }
-    /// <summary>폰트 팩을 내려받을 CDN 기준 주소다. 비어 있으면 내려받지 않고 설치된 팩만 쓴다.</summary>
-    internal string FontBaseUrl { get; }
     /// <summary>등록한 로컬 키 수다.</summary>
     internal int KeyCount => _texts.Count;
 
@@ -62,14 +60,6 @@ internal sealed class LocalizationTable
         if (fallback == null || fallback.FontPack != null)
         {
             throw new FormatException("default는 폰트 팩이 없는 등록 언어여야 합니다.");
-        }
-        string baseUrl = (string)root.Attribute("fontBaseUrl");
-        FontBaseUrl = baseUrl == null ? string.Empty : baseUrl.Trim();
-        bool validUrl = Uri.TryCreate(FontBaseUrl, UriKind.Absolute, out Uri address) &&
-            (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp);
-        if (FontBaseUrl.Length > 0 && !validUrl)
-        {
-            throw new FormatException("fontBaseUrl은 비우거나 http(s) 절대 주소여야 합니다.");
         }
         foreach (XElement element in root.Elements("Text"))
         {

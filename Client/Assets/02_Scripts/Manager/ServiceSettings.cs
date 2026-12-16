@@ -25,12 +25,16 @@ internal sealed class ServiceSettings : ScriptableObject
 
     [Tooltip("이 빌드가 접속할 환경")]
     [SerializeField] private ServiceEnvironment _environment;
+    [Tooltip("Dev 환경에서도 콘텐츠 팩을 CDN에서 받는다. 끄면 Dev 앱은 포함한 어드레서블을 직접 쓴다. Alpha·Live는 항상 CDN에서 받는다.")]
+    [SerializeField] private bool _devUsesCdn;
     [SerializeField] private Endpoint _dev = new Endpoint();
     [SerializeField] private Endpoint _alpha = new Endpoint();
     [SerializeField] private Endpoint _live = new Endpoint();
 
     /// <summary>이 빌드가 접속할 환경이다.</summary>
     internal ServiceEnvironment Environment => _environment;
+    /// <summary>이 빌드가 콘텐츠 팩을 CDN에서 받는지 나타낸다. Dev는 CDN용 빌드일 때만, Alpha·Live는 항상 받는다.</summary>
+    internal bool UsesCdn => _environment != ServiceEnvironment.Dev || _devUsesCdn;
     /// <summary>선택한 환경에서 콘텐츠 팩을 내려받을 CDN 폴더 주소다. 비어 있거나 http(s) 절대 주소가 아니면 빈 문자열이다.</summary>
     internal string CdnBaseUrl => Read(Current.CdnBaseUrl, "CDN");
     /// <summary>선택한 환경의 게임 서버 주소다. 비어 있거나 http(s) 절대 주소가 아니면 빈 문자열이다.</summary>

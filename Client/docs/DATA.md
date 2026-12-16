@@ -33,7 +33,7 @@
 
 ## 데이터 흐름
 
-타이틀이 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)에서 고른 환경(Dev·Alpha·Live)의 CDN 폴더와 서버 주소를 `Main.Apply`로 넘기고 `SyncGameData`로 [게임 데이터 폴더](../Assets/04_Resources/GameData)의 `GameData` 팩 최신본을 받아 둔다. 첫 로비 진입 전 `Main.EnsureLobbyData`가 Addressables 카탈로그의 변경을 확인·적용한 뒤 `AssetManager`를 통해 XML 원문을 읽는다. 모든 표의 검증이 끝나야 유저 저장을 열 수 있고, 읽은 원문으로 [GameDataVersion.cs](../Assets/02_Scripts/Manager/GameDataVersion.cs)의 버전 값을 만들어 [서버와 대조](SERVER.md)한다. 오류 화면에서 재시도하면 카탈로그부터 다시 조회한다. 모바일에서는 [설치한 콘텐츠 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)의 주소와 타입이 일치하면 해당 팩을 우선하고, 없으면 앱에 포함한 데이터를 사용한다. [로딩 사양](GAME-FLOW.md#로딩)
+타이틀이 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)에서 고른 환경(Dev·Alpha·Live)의 CDN 폴더와 서버 주소를 `Main.Apply`로 넘기고 CDN을 쓰는 빌드(`dev_cdn`·`alpha`·`live`)에서는 `SyncGameData`로 [게임 데이터 폴더](../Assets/04_Resources/GameData)의 `GameData` 팩 최신본을 받아 둔다(`dev`는 앱에 포함한 데이터를 쓴다). 첫 로비 진입 전 `Main.EnsureLobbyData`가 Addressables 카탈로그의 변경을 확인·적용한 뒤 `AssetManager`를 통해 XML 원문을 읽는다. 모든 표의 검증이 끝나야 유저 저장을 열 수 있고, 읽은 원문으로 [GameDataVersion.cs](../Assets/02_Scripts/Manager/GameDataVersion.cs)의 버전 값을 만들어 [서버와 대조](SERVER.md)한다. 오류 화면에서 재시도하면 카탈로그부터 다시 조회한다. 모바일에서는 [설치한 콘텐츠 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)의 주소와 타입이 일치하면 해당 팩을 우선하고, 없으면 앱에 포함한 데이터를 사용한다. [로딩 사양](GAME-FLOW.md#로딩)
 
 [소비 비용표](../Assets/04_Resources/GameData/SpendingCosts.xml)는 카드 뽑기·합성의 골드, 능력치 1회 강화의 모래, 퍼즐 입장의 라이프 수량을 담는다. 각 항목은 양의 정수이고 입장 비용은 최대 라이프 이하다. 유저의 실제 잔액은 거래와 함께 유저 데이터에 기록한다. [재화 사양](ITEMS-AND-CURRENCIES.md)
 

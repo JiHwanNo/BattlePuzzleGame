@@ -10,9 +10,9 @@ on:
         default: Both
         required: true
       environment:
-        description: 접속 환경 (CDN 폴더와 서버 주소)
+        description: 접속 환경 (dev는 CDN 없이 팩을 앱에 포함, dev_cdn은 dev 주소로 CDN에서 수신)
         type: choice
-        options: [dev, alpha, live]
+        options: [dev, dev_cdn, alpha, live]
         default: dev
         required: true
       pack:
