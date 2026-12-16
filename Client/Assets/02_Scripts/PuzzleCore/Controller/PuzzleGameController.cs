@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.InputSystem;
 
 /// <summary>
@@ -23,6 +24,9 @@ public class PuzzleGameController : MonoBehaviour
     public ReplayController replayController;
 
     [Header("UI References")]
+    [SerializeField] private Image _platePrefab;
+    [SerializeField] private BattleHudView _hudPrefab;
+    [SerializeField] private BattleSummonFieldView _fieldPrefab;
     /// <summary> 남은 시간을 표시하는 텍스트 (인스펙터에서 연결) </summary>
     [SerializeField]
     private TMP_Text _timerText;
@@ -305,7 +309,7 @@ public class PuzzleGameController : MonoBehaviour
         countdown.fontSize = 94f;
         countdown.color = Color.white;
         countdown.raycastTarget = false;
-        GameObject plate = LagoonUI.Backplate(rect, "CountdownPlate", new Color32(12, 83, 92, 235), Vector2.zero).gameObject;
+        GameObject plate = LagoonUI.Backplate(_platePrefab, rect, "CountdownPlate", new Color32(12, 83, 92, 235), Vector2.zero).gameObject;
         countdown.gameObject.SetActive(true);
         for (int digit = 3; digit >= 1; digit--)
         {
@@ -367,26 +371,27 @@ public class PuzzleGameController : MonoBehaviour
         if (_mode == GameMode.Battle && boardView != null && _mainCamera != null &&
             _timerText != null && _scoreText != null && _resultText != null)
         {
-            _battleHud = new BattleHudLayout(_timerText, _scoreText, _resultText, boardView, _mainCamera, _opponent != null, _playerField != null);
-            _pivotGaugeView = new PivotGaugeView(_battleHud.PivotHost, _pivotSession.Mode);
+            _battleHud = new BattleHudLayout(_hudPrefab, _fieldPrefab, _timerText, _scoreText, _resultText, boardView, _mainCamera, _opponent != null, _playerField != null);
+            _pivotGaugeView = new PivotGaugeView(_battleHud.View, _pivotSession.Mode);
             if (_playerField != null)
             {
-                _playerFieldView = new BattleSummonFieldView(_battleHud.FieldHost, _timerText, _playerField, true);
+                _playerFieldView = _battleHud.Field;
+                _playerFieldView.Initialize(_timerText, _playerField);
                 replayController.AttachBattlePreview(_playerFieldView.PreviewHost);
             }
             return;
         }
         if (_resultText != null)
         {
-            LagoonUI.Backplate(_resultText.rectTransform, "HintPlate", new Color32(12, 94, 108, 255), Vector2.zero);
+            LagoonUI.Backplate(_platePrefab, _resultText.rectTransform, "HintPlate", new Color32(12, 94, 108, 255), Vector2.zero);
         }
         if (_timerText != null)
         {
-            LagoonUI.Backplate(_timerText.rectTransform, "TimePlate", new Color32(166, 247, 237, 255), Vector2.zero);
+            LagoonUI.Backplate(_platePrefab, _timerText.rectTransform, "TimePlate", new Color32(166, 247, 237, 255), Vector2.zero);
         }
         if (_scoreText != null)
         {
-            LagoonUI.Backplate(_scoreText.rectTransform, "ScorePlate", new Color32(255, 221, 113, 255), Vector2.zero);
+            LagoonUI.Backplate(_platePrefab, _scoreText.rectTransform, "ScorePlate", new Color32(255, 221, 113, 255), Vector2.zero);
         }
     }
 
@@ -567,7 +572,8 @@ public class PuzzleGameController : MonoBehaviour
         LocalizationManager.Text("game.score_detail", owner, score.PuzzleScore, score.Survivors, score.Penalty);
 
     /// <summary>같은 맵과 상대 기록으로 게임 씬에 다시 진입해 새 판을 시작한다.</summary>
-    private void OnClickRetry()
+    [UnityEngine.Scripting.Preserve]
+    public void OnClickRetry()
     {
         if (Main.Instance.IsMovingScene)
         {
@@ -578,7 +584,8 @@ public class PuzzleGameController : MonoBehaviour
     }
 
     /// <summary> 결과 확인을 끝내고 로비로 돌아갑니다. </summary>
-    private void OnClickLobby()
+    [UnityEngine.Scripting.Preserve]
+    public void OnClickLobby()
     {
         Main.Instance.MoveScene(SceneEnum.GameScene, SceneEnum.LobbyScene);
     }
@@ -603,7 +610,7 @@ public class PuzzleGameController : MonoBehaviour
         {
             _hud.SetActive(false);
         }
-        RectTransform resultCard = LagoonUI.Backplate(_summaryText.rectTransform, "ResultCard",
+        RectTransform resultCard = LagoonUI.Backplate(_platePrefab, _summaryText.rectTransform, "ResultCard",
             new Color32(188, 252, 235, 255), new Vector2(38f, 130f)).rectTransform;
         resultCard.anchoredPosition = Vector2.zero;
         _summaryText.text = message;
@@ -844,7 +851,7 @@ public class PuzzleGameController : MonoBehaviour
         }
         if (_playerFieldView != null)
         {
-            _playerFieldView.Dispose();
+            Destroy(_playerFieldView.gameObject);
         }
     }
 

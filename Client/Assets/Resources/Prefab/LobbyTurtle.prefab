@@ -731,6 +731,8 @@ GameObject:
   m_Component:
   - component: {fileID: 2634493916032767499}
   - component: {fileID: 959298522617516658}
+  - component: {fileID: 399545718905454639}
+  - component: {fileID: 880020958177001140}
   m_Layer: 0
   m_Name: LobbyTurtle
   m_TagString: Untagged
@@ -4122,3 +4124,30 @@ RectTransform:
   m_AnchoredPosition: {x: -23.928934, y: -62.828426}
   m_SizeDelta: {x: 1, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!225 &399545718905454639
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1708774212059665440}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &880020958177001140
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1708774212059665440}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31f161982c9b54f9698a90881c8bca4e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LobbyUnitRig
+  Animator: {fileID: 959298522617516658}
+  Group: {fileID: 399545718905454639}
+  Portrait: {fileID: 229840235438096890}

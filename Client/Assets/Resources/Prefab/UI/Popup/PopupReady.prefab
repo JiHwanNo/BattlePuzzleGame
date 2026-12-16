@@ -177,6 +177,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b81936a58dab3774bb1895350427d36c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+  _popup: {fileID: 224724532861740246}
+  _platePrefab: {fileID: 6091664464016925957, guid: 85229c2c047844ccbabe862765edab2d, type: 3}
   _titleText: {fileID: 2100000722}
   _statusText: {fileID: 2100000702}
   _lifeText: {fileID: 2100000712}
@@ -754,7 +756,7 @@ PrefabInstance:
     - target: {fileID: 2067200797208832703, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: _root
       value: 
-      objectReference: {fileID: 224724532861740246}
+      objectReference: {fileID: 1701155376339700695}
     - target: {fileID: 2067200797208832703, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: _callbackName
       value: OnClickStart
@@ -892,7 +894,7 @@ PrefabInstance:
     - target: {fileID: 2067200797208832703, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: _root
       value: 
-      objectReference: {fileID: 224724532861740246}
+      objectReference: {fileID: 1701155376339700695}
     - target: {fileID: 2067200797208832703, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: _callbackName
       value: OnClickClose

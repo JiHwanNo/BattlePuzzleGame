@@ -45,6 +45,7 @@ public class ReplayController : MonoBehaviour
     /// <summary> 리플레이 보드의 남은 시간과 재생 상태를 표시합니다. </summary>
     [SerializeField] private TMP_Text _statusText;
     private bool _compactBattlePreview;
+    [SerializeField] private BattleReplayPreview _previewPrefab;
     private BattleReplayPreview _battlePreview;
     /// <summary> 리플레이 안내 문구를 결정하는 표시 상태입니다. </summary>
     private enum ReplayStatusState
@@ -134,7 +135,8 @@ public class ReplayController : MonoBehaviour
         _lastStatusState = ReplayStatusState.None;
         if (_compactBattlePreview && _statusText != null && replayData != null)
         {
-            _battlePreview = new BattleReplayPreview(_statusText);
+            _battlePreview = Instantiate(_previewPrefab, _statusText.transform.parent, false);
+            _battlePreview.Initialize(_statusText);
             _statusText.gameObject.SetActive(false);
         }
         if (_compactBattlePreview && (_battlePreview == null || replayBoardView == null))
@@ -428,7 +430,7 @@ public class ReplayController : MonoBehaviour
             return;
         }
         RectTransform parent = _statusText.rectTransform.parent as RectTransform;
-        Canvas canvas = _statusText.GetComponentInParent<Canvas>();
+        Canvas canvas = _statusText.canvas;
         if (parent == null || canvas == null)
         {
             return;

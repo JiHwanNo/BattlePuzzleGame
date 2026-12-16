@@ -75,10 +75,14 @@ internal static class ProfileRegression
         Check(!identity.IsVerified && failure == 4, "빈 ID 차단");
 
         UserIdentity data = new UserIdentity { uid = "a", nickname = "첫째", serverUtc = 1, lives = 5, freeDia = int.MaxValue, paidDia = 1, freeGold = 3, paidGold = 4 };
+        Check(new UserProfile(data).LeagueRank == null, "리그 등급이 없는 기존 응답");
+        data.leagueRank = "실버 II";
         identity.Request(loaded, failed);
         identity.Request(loaded, failed);
         network.Respond(data);
         data.freeDia = 0;
+        data.leagueRank = null;
+        Check(identity.Profile.LeagueRank == "실버 II", "리그 등급 응답 복사");
         Check(identity.IsVerified && changes == 1 && success == 2, "합류한 요청 완료");
         Check(identity.Profile.TotalDia == 2147483648L && identity.Profile.TotalGold == 7, "응답 복사와 합계");
 

@@ -9,28 +9,20 @@ internal sealed partial class LobbyDefenseView
     internal const float ImpactTime = 0.48f;
     internal const float ImpactEnd = 0.78f;
     private const float CellWidth = FieldWidth / (float)LobbyDefenseBoard.Width;
-    private readonly RectTransform[] _rows = new RectTransform[LobbyDefenseBoard.Height];
-    private readonly List<RaiderActor> _raiderActors = new List<RaiderActor>();
+    [SerializeField] private RectTransform[] _rows = new RectTransform[LobbyDefenseBoard.Height];
+    private readonly List<LobbyRaiderView> _raiderActors = new List<LobbyRaiderView>();
     private readonly List<Shot> _shots = new List<Shot>();
-    private RectTransform _effects;
+    [SerializeField] private RectTransform _effects;
     private RectTransform _stageHeader;
-    private Image _rim;
-    private RectMask2D _fieldMask;
-    private ScrollRect _fieldScroll;
+    [SerializeField] private RectTransform _floor;
+    private readonly List<Image> _soil = new List<Image>();
+    private readonly List<Image> _seals = new List<Image>();
+    private readonly List<RechargeView> _badges = new List<RechargeView>();
+    [SerializeField] private Image _rim;
+    [SerializeField] private RectMask2D _fieldMask;
+    [SerializeField] private ScrollRect _fieldScroll;
     private Texture2D _raiders;
     private int _shotCount;
-
-    /// <summary>실제 적 한 기와 전장에 재사용하는 캐릭터, 체력 바를 연결한다.</summary>
-    private sealed class RaiderActor
-    {
-        public LobbyDefenseBoard.Monster Monster;
-        public RawImage Body;
-        public RectTransform Root;
-        public RectTransform Bar;
-        public RectTransform Fill;
-        public bool Seen;
-        public bool FacesLeft;
-    }
 
     /// <summary>이번 논리 초에 실제로 발사된 투사체와 목표를 보관한다.</summary>
     private sealed class Shot
@@ -45,23 +37,35 @@ internal sealed partial class LobbyDefenseView
     internal void SetPlacementBounds(Rect bounds)
     {
         _placementBounds = bounds;
+        FitTab();
         if (_placing)
         {
-            FitTab();
             Refresh();
+        }
+        else
+        {
+            FitBattlefield();
         }
     }
 
     /// <summary>배치 시 열 개 행을 남은 높이에 맞추고, 화면 너비를 넘는 열은 가로로 스크롤한다.</summary>
     private void FitBattlefield()
     {
-        const float headerSpace = 118f;
+        const float headerSpace = 136f;
         float height = _placing ? FieldHeight : 510f;
         float visibleWidth = FieldWidth;
         float scale = 1f;
         Vector2 center = new Vector2(0f, 90f);
         Vector2 headerCenter = new Vector2(0f, 410f);
         float headerScale = 1f;
+        if (!_placing && _placementBounds.width > 0f)
+        {
+            float tabScale = _mainTab.localScale.x;
+            headerScale = Mathf.Min(_placementBounds.width / FieldWidth, tabScale) / tabScale;
+            // 스테이지 패널의 왼쪽 끝은 전장 축소와 관계없이 화면 가장자리에 붙인다.
+            headerCenter = new Vector2(400f * headerScale - _canvasSize.x * .5f / tabScale,
+                _placementBounds.yMax / tabScale - 65f * headerScale);
+        }
         if (_placing && _placementBounds.width > 0f && _placementBounds.height > 0f)
         {
             float tabScale = _mainTab.localScale.x;
@@ -106,7 +110,12 @@ internal sealed partial class LobbyDefenseView
     }
 
     /// <summary><paramref name="cell"/> 바닥에서 <paramref name="size"/>를 기준으로 캐릭터 몸통 중심을 구한다.</summary>
-    private Vector2 ActorCenter(int cell, float size) => CellCenter(cell, size) + Vector2.up * (_placing ? 0f : size * 0.43f);
+    private Vector2 ActorCenter(int cell, float size, bool defender = false)
+    {
+        // 일반 전장에서는 수비 유닛의 발이 흙 타일 중앙에 오도록 큰 초상의 기준점을 올린다.
+        float lift = defender ? .76f : .43f;
+        return CellCenter(cell, size) + Vector2.up * (_placing ? 0f : size * lift);
+    }
 
     /// <summary><paramref name="monster"/>의 직전 칸과 현재 칸 사이에서 보이는 몸통 위치를 구한다.</summary>
     private Vector2 RaiderPosition(LobbyDefenseBoard.Monster monster)
@@ -123,7 +132,7 @@ internal sealed partial class LobbyDefenseView
     /// <summary><paramref name="size"/> 크기의 셀에 생존·처치된 적과 현재 교전의 투사체만 연결한다.</summary>
     private void RefreshCombatActors(float size)
     {
-        foreach (RaiderActor actor in _raiderActors)
+        foreach (LobbyRaiderView actor in _raiderActors)
         {
             actor.Seen = false;
         }
@@ -138,7 +147,7 @@ internal sealed partial class LobbyDefenseView
         {
             BindRaider(defeated, size);
         }
-        foreach (RaiderActor actor in _raiderActors)
+        foreach (LobbyRaiderView actor in _raiderActors)
         {
             if (!actor.Seen)
             {
@@ -180,8 +189,8 @@ internal sealed partial class LobbyDefenseView
     /// <summary><paramref name="monster"/>의 기존 배우를 찾아 연결하고 <paramref name="size"/>와 배치 모드에 맞춰 그린다.</summary>
     private void BindRaider(LobbyDefenseBoard.Monster monster, float size)
     {
-        RaiderActor actor = null;
-        foreach (RaiderActor slot in _raiderActors)
+        LobbyRaiderView actor = null;
+        foreach (LobbyRaiderView slot in _raiderActors)
         {
             if (slot.Monster == monster)
             {
@@ -195,14 +204,8 @@ internal sealed partial class LobbyDefenseView
         }
         if (actor == null)
         {
-            actor = new RaiderActor();
-            actor.Root = Element("Raider", _actorsRoot, 0, 0, size, size);
-            actor.Body = MakeIcon(actor.Root, size);
-            actor.Body.texture = _raiders;
-            actor.Bar = Panel("Health", actor.Root, 0, 0, 30, 4, DeepTeal).rectTransform;
-            actor.Fill = Panel("Remaining", actor.Bar, 0, 0, 1, 4, new Color32(255, 125, 105, 255)).rectTransform;
-            actor.Fill.anchorMin = actor.Fill.anchorMax = new Vector2(0f, 0.5f);
-            actor.Fill.pivot = new Vector2(0f, 0.5f);
+            actor = Instantiate(_raiderPrefab, _actorsRoot);
+            actor.Initialize(_raiders);
             _raiderActors.Add(actor);
         }
         if (actor.Monster != monster)
@@ -220,7 +223,10 @@ internal sealed partial class LobbyDefenseView
         float span = size * (_placing ? 0.96f : 1.64f);
         actor.Body.rectTransform.sizeDelta = Vector2.one * span;
         actor.Body.uvRect = AtlasRegion((int)monster.Kind, true);
-        actor.Bar.anchoredPosition = Vector2.down * span * 0.50f;
+        actor.Stun.enabled = monster.Stun > 0;
+        actor.Stun.rectTransform.sizeDelta = new Vector2(span, span * 1.09f);
+        actor.Stun.rectTransform.anchoredPosition = Vector2.up * span * .08f;
+        actor.Bar.anchoredPosition = Vector2.up * span * (actor.Stun.enabled ? .67f : .53f);
     }
 
     /// <summary><paramref name="index"/>번째 적 또는 효과의 행 <paramref name="upper"/>를 아틀라스 UV로 반환한다.</summary>
@@ -229,7 +235,7 @@ internal sealed partial class LobbyDefenseView
     /// <summary>각 적의 걸음과 실제 피격 시점, 사수의 발사와 착탄을 같은 논리 초 안에서 보간한다.</summary>
     private void AnimateCombat()
     {
-        foreach (RaiderActor actor in _raiderActors)
+        foreach (LobbyRaiderView actor in _raiderActors)
         {
             if (actor.Monster != null)
             {
@@ -243,7 +249,7 @@ internal sealed partial class LobbyDefenseView
     }
 
     /// <summary><paramref name="actor"/>가 이동·공격·마비·처치 상태에 맞게 걸음, 반동, 체력을 표시한다.</summary>
-    private void AnimateRaider(RaiderActor actor)
+    private void AnimateRaider(LobbyRaiderView actor)
     {
         LobbyDefenseBoard.Monster monster = actor.Monster;
         bool dead = monster.Health <= 0;
@@ -272,14 +278,14 @@ internal sealed partial class LobbyDefenseView
         color.a = fade;
         actor.Body.color = color;
         int health = hit && _elapsed < ImpactTime ? monster.HealthBeforeHit : monster.Health;
-        actor.Bar.gameObject.SetActive(health > 0 && health < monster.MaxHealth);
-        actor.Fill.sizeDelta = new Vector2(30f * Mathf.Clamp01((float)health / monster.MaxHealth), 4f);
+        actor.Bar.gameObject.SetActive(health > 0 && (!_placing || health < monster.MaxHealth));
+        actor.Fill.sizeDelta = new Vector2(36f * Mathf.Clamp01((float)health / monster.MaxHealth), 5f);
     }
 
     /// <summary><paramref name="shot"/>의 화살 또는 마법탄을 사수에서 움직이는 실제 표적으로 보내고 착탄을 표시한다.</summary>
     private void AnimateShot(Shot shot)
     {
-        Vector2 from = ActorCenter(shot.From, CellWidth);
+        Vector2 from = ActorCenter(shot.From, CellWidth, defender: true);
         Vector2 to = RaiderPosition(shot.Target);
         RenderProjectile(shot.Image, from, to, shot.Arrow, _elapsed, _placing ? 24f : 38f);
     }
@@ -313,20 +319,76 @@ internal sealed partial class LobbyDefenseView
         rect.sizeDelta = Vector2.one * size * (0.65f + 0.95f * f);
     }
 
-    /// <summary><paramref name="mesh"/>에 배치한 캐릭터 발밑의 흙과 입·출구의 통행 표식을 그린다.</summary>
-    private void DrawBattleGround(VertexHelper mesh)
+    /// <summary>실제 점유 칸에만 흙이 남고, 트랩은 재충전 중에 흐려진다. 배치 격자는 기존 흙 타일을 쓴다.</summary>
+    private void RefreshGround()
     {
+        int soil = 0;
+        int seals = 0;
+        int timers = 0;
+        Vector2 tile = Vector2.one * CellWidth;
         for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
         {
-            if (_session.HasUnit(cell))
+            if (!_session.HasUnit(cell))
             {
-                GroundDisc(mesh, cell, 0.62f, 0.29f, Color.white, GroundUV(cell, true));
+                continue;
+            }
+            Vector2 center = CellCenter(cell, CellWidth);
+            if (!_placing)
+            {
+                GroundImage(_soil, soil++, _groundPrefab, center, tile);
+            }
+            if (_session.PieceAt(cell) == LobbyDefenseBoard.Piece.Trap)
+            {
+                Image seal = GroundImage(_seals, seals++, _sealPrefab, center, tile);
+                bool ready = _session.IsCharged(cell);
+                seal.color = ready ? Color.white : new Color32(150, 136, 172, 142);
+                if (!ready)
+                {
+                    ShowRecharge(timers++, center, _session.CardAt(cell).ReadyAt - _session.Seconds);
+                }
             }
         }
-        Rect white = new Rect(0.01f, 0.02f, 0f, 0f);
-        DrawSpawnCells(mesh, default);
-        GroundDisc(mesh, LobbyDefenseBoard.Exit, 0.47f, 0.17f, new Color32(205, 177, 241, 215), white);
-        DrawTraps(mesh);
+        for (int i = soil; i < _soil.Count; i++)
+        {
+            _soil[i].enabled = false;
+        }
+        for (int i = seals; i < _seals.Count; i++)
+        {
+            _seals[i].enabled = false;
+        }
+        for (int i = timers; i < _badges.Count; i++)
+        {
+            _badges[i].gameObject.SetActive(false);
+        }
+    }
+
+    /// <summary><paramref name="index"/>번 배지에 <paramref name="center"/> 위치 트랩의 남은 <paramref name="seconds"/>초를 표시한다.</summary>
+    private void ShowRecharge(int index, Vector2 center, int seconds)
+    {
+        if (index == _badges.Count)
+        {
+            RechargeView badge = Instantiate(_rechargePrefab, _effects);
+            LagoonUI.Surface(badge.Background, badge.Background.color);
+            _badges.Add(badge);
+        }
+        RectTransform plate = _badges[index].Background.rectTransform;
+        plate.gameObject.SetActive(true);
+        plate.anchoredPosition = center + Vector2.down * (_placing ? 9f : 14f);
+        _badges[index].Label.text = LocalizationManager.Text("defense.recharge", seconds);
+    }
+
+    /// <summary><paramref name="pool"/>의 <paramref name="index"/>번 <paramref name="art"/> 타일을 <paramref name="center"/>에 <paramref name="size"/> 크기로 맞춘다.</summary>
+    private Image GroundImage(List<Image> pool, int index, Image art, Vector2 center, Vector2 size)
+    {
+        if (index == pool.Count)
+        {
+            pool.Add(Instantiate(art, _floor));
+        }
+        Image image = pool[index];
+        image.enabled = true;
+        image.rectTransform.anchoredPosition = center;
+        image.rectTransform.sizeDelta = size;
+        return image;
     }
 
     /// <summary><paramref name="mesh"/>에 몬스터가 출현하는 칸을 표시하고 후보 카드의 <paramref name="area"/>가 닿으면 금색으로 강조한다.</summary>
@@ -354,22 +416,6 @@ internal sealed partial class LobbyDefenseView
                 }
             }
             GroundDisc(mesh, last, 0.13f, 0.11f, DeepTeal, white, 3);
-        }
-    }
-
-    /// <summary><paramref name="mesh"/>에 실제로 설치된 트랩을 충전 상태에 따라 보라색 보석으로 표시한다.</summary>
-    private void DrawTraps(VertexHelper mesh)
-    {
-        Rect white = new Rect(0.01f, 0.02f, 0f, 0f);
-        for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
-        {
-            if (_session.PieceAt(cell) != LobbyDefenseBoard.Piece.Trap)
-            {
-                continue;
-            }
-            Color gem = _session.IsCharged(cell) ? new Color32(189, 112, 247, 255) : new Color32(115, 94, 144, 255);
-            GroundDisc(mesh, cell, 0.44f, 0.36f, gem, white, 4);
-            GroundDisc(mesh, cell, 0.20f, 0.19f, Honey, white, 4);
         }
     }
 

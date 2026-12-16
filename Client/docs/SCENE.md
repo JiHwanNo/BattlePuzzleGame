@@ -2,6 +2,8 @@
 
 ## 콘텐츠와 C# 매핑
 
+`SharedScene`의 `Main`에 재시도 프리팹을 연결한다. 실패한 화면에서 복제해 버튼 입력을 기다린다. 카메라 컨트롤러는 각 씬에 연결한 `Camera`를 사용한다.
+
 [전체 작업 지도](MAP.md) · [문서 목록](README.md) · [게임 사양서](SPEC.md) · [구현 현황](IMPLEMENTATION.md)
 
 파일 링크는 이 문서 기준 상대 경로이며, 마지막 열의 이름을 파일 안에서 검색하면 구현 위치를 찾을 수 있습니다.
@@ -9,6 +11,7 @@
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
 | SharedScene 로드·빌드 환경·계정 확인·씬 전환·앱 비활성 시간 기록·종료 정리 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `SceneEnum`, `AutoCreate`, `ReadBuildEnvironment`, `MoveScene`, `CoMoveScene`, `RequireAccount`, `EnsureLobbyData`, `EnsureLobbyArt`, `IsMovingScene`, `UpdateAwayClock`, `OnApplicationPause`, `OnApplicationFocus`, `OnApplicationQuit` |
+| 로딩·로비 재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) · [StartupRetry.cs](../Assets/02_Scripts/UI/StartupRetry.cs) · [내장 버튼](../Assets/Resources/Prefab/UI/StartupRetry.prefab) | `WaitForLobbyRetry`, `Show`, `OnClickRetry`, `Requested` |
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
 | 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |

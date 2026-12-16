@@ -136,6 +136,7 @@ public class StageMapCellView : MonoBehaviour
     /// 셀 클릭 시 호출됩니다. 하위 CellImage의 UIButton(OnClickEvent → SendMessage)이 이 메서드를 호출하며,
     /// 보관된 좌표(x, y)를 클릭 콜백으로 전달합니다.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnCellClicked()
     {
         _onClicked?.Invoke(_x, _y);

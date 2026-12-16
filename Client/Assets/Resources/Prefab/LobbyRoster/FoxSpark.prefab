@@ -82,6 +82,8 @@ GameObject:
   m_Component:
   - component: {fileID: 5999967812972021719}
   - component: {fileID: 6908859454732666099}
+  - component: {fileID: 872905286319292819}
+  - component: {fileID: 411999415855966161}
   m_Layer: 5
   m_Name: FoxSpark
   m_TagString: Untagged
@@ -131,3 +133,30 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!225 &872905286319292819
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3964400329630273598}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &411999415855966161
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3964400329630273598}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31f161982c9b54f9698a90881c8bca4e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LobbyUnitRig
+  Animator: {fileID: 6908859454732666099}
+  Group: {fileID: 872905286319292819}
+  Portrait: {fileID: 3534584707175662779}

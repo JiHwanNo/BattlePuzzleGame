@@ -14,7 +14,7 @@
 |---|---|---|
 | 화면 문구의 로컬 키·언어 전환·언어 폰트 내려받기 | [문구 표](../Assets/04_Resources/Localization.xml) · [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | [LOCALIZATION.md](LOCALIZATION.md#콘텐츠와-c-매핑) |
 | 로비 방치형 디펜스·카드 배치 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
-| 로비 하단 메뉴·페이지 슬라이드·인벤토리 태그 검색·카드 상세·분해·강화·합성 | [탭](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [인벤토리](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
+| 로비 하단 메뉴·페이지 슬라이드·인벤토리 태그 검색·카드 상세·분해·강화·합성 | [탭](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [인벤토리](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs) · [성장](../Assets/02_Scripts/Lobby/LobbyNavigation.Growth.cs) · [프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | 카드 뽑기·합성·강화와 퍼즐 입장 비용 | [SpendingCosts.cs](../Assets/02_Scripts/Manager/SpendingCosts.cs) · [비용 XML](../Assets/04_Resources/GameData/SpendingCosts.xml) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 대전 종료 점수·생존 정찰병 감점 수치 | [점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 로비 적·스테이지 편성 수치 | [스테이지 규칙 XML](../Assets/04_Resources/GameData/LobbyStageRules.xml) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
@@ -24,7 +24,7 @@
 | 로비 튜토리얼·대전 진입·확정한 방어선 복사 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | [UI.md](UI.md#준비-팝업의-플레이-진입) |
 | 퍼즐 매칭으로 정찰병 소환·이동·출구 순환, 사격·트랩·처치 | [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs) | [방어 전투](INGAME-BATTLE.md#방어선-연동안) · [코드 매핑](INGAME.md#콘텐츠와-c-매핑) |
 | 배틀 화면 배치·퍼즐 입력·시간 게이지·종료 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | [인게임 코드 매핑](INGAME.md#콘텐츠와-c-매핑) |
-| 로비 플레이 버튼과 배치 방패 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
+| 로비 참여하기와 배치 방패 | [LobbyMainControls.cs](../Assets/02_Scripts/Lobby/LobbyMainControls.cs) · [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | 3매치·스왑·자동 셔플 | [ThreeMatchPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/ThreeMatchPuzzleBoard.cs) | [INGAME.md](INGAME.md#콘텐츠와-c-매핑) |
 | 링크 연결 | [LinkPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/LinkPuzzleBoard.cs) | [INGAME.md](INGAME.md#콘텐츠와-c-매핑) |
 | 탭 매치·연결 블럭 탐색 | [TapMatchPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/TapMatchPuzzleBoard.cs) | [INGAME.md](INGAME.md#콘텐츠와-c-매핑) |
@@ -43,6 +43,7 @@
 | 새 스테이지·Rule JSON 로드 | [StageInjection.cs](../Assets/02_Scripts/StageMapTool/StageInjection.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | JSON 필드·enum·입력 타입 추가 | [PuzzleDefine.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzleDefine.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 팝업·탭·뒤로 가기 | [DomainManager.cs](../Assets/02_Scripts/Manager/DomainManager.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
+| 안전 영역과 동적 배치 | [UILayout.cs](../Assets/02_Scripts/UI/UILayout.cs) · [CanvasEdgeAnchor.cs](../Assets/02_Scripts/UI/CanvasEdgeAnchor.cs) | [개발 규칙](DEVELOPMENT.md#ui-배치와-연결) |
 | UI 버튼 콜백 | [UIButton.cs](../Assets/02_Scripts/UI/UIButton.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | Android·iOS C# 컴파일 검사(CI)와 앱 빌드(CD) | [MobileBuild.cs](../Tools/Build/MobileBuild.cs) · [실행 도구](../Tools/Build/mobile.py) | [모바일 빌드](MOBILE-BUILD.md#콘텐츠와-c-매핑) |
 | Addressables 그룹 단독 빌드·설치 팩 카탈로그 조회 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | [독립 콘텐츠 팩](MOBILE-BUILD.md#독립-콘텐츠-팩) |

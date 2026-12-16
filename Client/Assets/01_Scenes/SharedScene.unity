@@ -484,6 +484,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   _isMainCamera: 1
+  _camera: {fileID: 950789422}
 --- !u!1 &1007250466
 GameObject:
   m_ObjectHideFlags: 0
@@ -741,6 +742,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a2766f35ad43ff8458e51179b4f17d86, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Main
+  _retryPrefab: {fileID: 1460350631364200044, guid: c2f63cfb903fe49f0b3af26bf5f87423, type: 3}
 --- !u!4 &1198466495
 Transform:
   m_ObjectHideFlags: 0

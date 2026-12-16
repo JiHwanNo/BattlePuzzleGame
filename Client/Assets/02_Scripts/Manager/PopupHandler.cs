@@ -1,7 +1,4 @@
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.UI;
 
 /// <summary>
 /// 개별 팝업의 컨텐츠 로직을 담당하는 핸들러 베이스 클래스.
@@ -12,16 +9,7 @@ using UnityEngine.UI;
 public abstract class PopupHandler : MonoBehaviour
 {
     /// <summary> 연결된 PopupBase 인스턴스 </summary>
-    protected PopupBase _popup;
-
-    /// <summary>
-    /// PopupBase를 가져오고 이벤트를 구독합니다.
-    /// 하위 클래스에서 override 시 반드시 base.Awake()를 호출해야 합니다.
-    /// </summary>
-    protected virtual void Awake()
-    {
-        _popup = GetComponent<PopupBase>();
-    }
+    [SerializeField] protected PopupBase _popup;
 
     #region 공용 팝업 조작
 

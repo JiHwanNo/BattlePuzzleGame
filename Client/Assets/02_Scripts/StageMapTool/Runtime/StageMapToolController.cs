@@ -2,7 +2,6 @@
 using Puzzle.Core;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 /// <summary>
 /// 스테이지 맵 툴 UI 입력을 상태 모듈에 연결하는 컨트롤러입니다.
@@ -88,6 +87,7 @@ public class StageMapToolController : MonoBehaviour
     /// UIButton 콜백 값은 0, 1, 2 인덱스를 사용합니다.
     /// </summary>
     /// <param name="val">선택한 퍼즐 타입 버튼 인덱스 문자열입니다.</param>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickPuzzleType(string val)
     {
         if (!int.TryParse(val, out int index) || !IsValidPuzzleIndex(index))
@@ -210,6 +210,7 @@ public class StageMapToolController : MonoBehaviour
     /// UIButton 콜백 값은 0, 1, 2 인덱스를 사용합니다.
     /// </summary>
     /// <param name="val">선택한 편집 모드 버튼 인덱스 문자열입니다.</param>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickEditMode(string val)
     {
         if (!int.TryParse(val, out int index) || !IsValidEditModeIndex(index))
@@ -290,6 +291,7 @@ public class StageMapToolController : MonoBehaviour
     /// UIButton 콜백 값은 BrushCellTypes 배열 인덱스(0~3)를 사용합니다.
     /// </summary>
     /// <param name="val">선택한 셀 타입 버튼 인덱스 문자열입니다.</param>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickCellType(string val)
     {
         if (!int.TryParse(val, out int index) || !IsValidBrushIndex(index))
@@ -401,7 +403,7 @@ public class StageMapToolController : MonoBehaviour
             }
 
             UIButton button = Instantiate(_blockButtonPrefab, root);
-            button.SetCallback(this, "OnClickBlock", block.blockId);
+            button.SetCallback(this, nameof(OnClickBlock), block.blockId);
 
             // 블럭 스프라이트를 버튼 아이콘으로 표시(셀뷰와 동일하게 "Block_{id}" 주소).
             Sprite sprite = AssetManager.Instance.LoadAsset<Sprite>("Block_" + block.blockId);
@@ -423,30 +425,7 @@ public class StageMapToolController : MonoBehaviour
                 buttonWidth = rowHeight * (sprite.rect.width / sprite.rect.height);
             }
 
-            RectTransform buttonRect = button.transform as RectTransform;
-            if (buttonRect != null)
-            {
-                buttonRect.anchorMin = new Vector2(0.5f, 0.5f);
-                buttonRect.anchorMax = new Vector2(0.5f, 0.5f);
-                buttonRect.pivot = new Vector2(0.5f, 0.5f);
-                buttonRect.sizeDelta = new Vector2(buttonWidth, rowHeight);
-            }
-
-            LayoutElement layout = button.GetComponent<LayoutElement>();
-            if (layout == null)
-            {
-                layout = button.gameObject.AddComponent<LayoutElement>();
-            }
-            layout.preferredWidth = buttonWidth;
-            layout.preferredHeight = rowHeight;
-            layout.flexibleWidth = 0f;
-            layout.flexibleHeight = 0f;
-
-            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
-            if (label != null)
-            {
-                label.text = string.Empty;
-            }
+            ((RectTransform)button.transform).sizeDelta = new Vector2(buttonWidth, rowHeight);
         }
     }
 
@@ -455,6 +434,7 @@ public class StageMapToolController : MonoBehaviour
     /// 콜백 값으로 블럭 아이디 문자열을 직접 받습니다.
     /// </summary>
     /// <param name="blockId">배치할 블럭 아이디입니다.</param>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickBlock(string blockId)
     {
         if (!_hasSelection)
@@ -545,6 +525,7 @@ public class StageMapToolController : MonoBehaviour
     /// <summary>
     /// 삭제 버튼: 선택된 셀을 제거해 빈 칸("+")으로 되돌리고 선택을 해제합니다.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickDeleteCell()
     {
         if (!_hasSelection)
@@ -586,6 +567,7 @@ public class StageMapToolController : MonoBehaviour
     /// <summary>
     /// 저장 버튼: 현재 편집 데이터를 내용 기준으로 정규화하고 검증한 뒤 Resources에 저장합니다.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickSave()
     {
         if (!TryNormalizeAndValidate(out StageData normalized))
@@ -608,6 +590,7 @@ public class StageMapToolController : MonoBehaviour
     /// 불러오기 버튼: 현재 퍼즐 타입/스테이지 번호의 저장된 스테이지를 읽어 편집 보드에 올립니다.
     /// 정규화된 파일의 Close 셀은 편집 모델에서 빈 칸("+")으로 표시되어 이어서 편집할 수 있습니다.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickLoad()
     {
         if (_boardView == null)
@@ -630,6 +613,7 @@ public class StageMapToolController : MonoBehaviour
     /// 맵 시작해보기 버튼: 현재 편집 중인 맵을 저장 없이 즉시 게임으로 실행합니다.
     /// 저장과 동일하게 정규화·검증을 거친 뒤, 통과하면 메모리 주입으로 GameSpec을 만들고 GameScene으로 이동합니다.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickTestPlay()
     {
         if (!TryNormalizeAndValidate(out StageData normalized))
@@ -701,6 +685,7 @@ public class StageMapToolController : MonoBehaviour
     /// <summary>
     /// 스테이지 번호 감소 버튼입니다.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickStageIdPrev()
     {
         SetStageId(_state.StageId - 1);
@@ -709,6 +694,7 @@ public class StageMapToolController : MonoBehaviour
     /// <summary>
     /// 스테이지 번호 증가 버튼입니다.
     /// </summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickStageIdNext()
     {
         SetStageId(_state.StageId + 1);

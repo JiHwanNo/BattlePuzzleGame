@@ -556,6 +556,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraController
   _isMainCamera: 0
+  _camera: {fileID: 863319422}
 --- !u!1 &1255877337
 GameObject:
   m_ObjectHideFlags: 0
@@ -708,6 +709,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PuzzleGameController
   boardView: {fileID: 564545914}
   replayController: {fileID: 1584703466}
+  _platePrefab: {fileID: 6091664464016925957, guid: 85229c2c047844ccbabe862765edab2d, type: 3}
+  _hudPrefab: {fileID: 1188099435096222864, guid: 565c9a6e0e55241559585a1eafaaedf0, type: 3}
+  _fieldPrefab: {fileID: 3896526363684431650, guid: 8af939dac24074e8b8de6092daa4addb, type: 3}
   _timerText: {fileID: 1516149942}
   _scoreText: {fileID: 114230376}
   _resultText: {fileID: 2100000202}
@@ -975,6 +979,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ReplayController
   replayBoardView: {fileID: 1576946547}
+  _previewPrefab: {fileID: 1627106747993452027, guid: f6b345ed13e994d94a3dccb5f57a7a16, type: 3}
   _statusText: {fileID: 2100000102}
   viewScale: 0.5
   margin: 0.3

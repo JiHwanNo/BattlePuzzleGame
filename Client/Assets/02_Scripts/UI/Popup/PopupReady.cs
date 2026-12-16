@@ -7,6 +7,7 @@ using UnityEngine.UI;
 /// <summary>준비 팝업에서 미리 고른 퍼즐을 슬롯으로 공개하고 스테이지 또는 대전을 시작합니다.</summary>
 public class PopupReady : PopupHandler
 {
+    [SerializeField] private Image _platePrefab;
     [SerializeField] private TMP_Text _titleText;
     [SerializeField] private TMP_Text _statusText;
     [SerializeField] private TMP_Text _lifeText;
@@ -25,14 +26,13 @@ public class PopupReady : PopupHandler
     private long _lastSecond = -1;
 
     /// <summary>첫 프레임 전에 결과를 정하고 라이프 상태를 표시합니다.</summary>
-    protected override void Awake()
+    private void Awake()
     {
-        base.Awake();
         _titleText.text = LocalizationManager.Text("ready.title_stage");
         _statusText.text = LocalizationManager.Text("ready.modes");
         _previewSize = _reel.rectTransform.sizeDelta;
-        LagoonUI.Backplate(_reel.rectTransform, "ReelPlate", new Color32(41, 159, 170, 255), new Vector2(12f, 55f));
-        LagoonUI.Backplate(_lifeText.rectTransform, "LifePlate", new Color32(180, 246, 229, 255), Vector2.zero);
+        LagoonUI.Backplate(_platePrefab, _reel.rectTransform, "ReelPlate", new Color32(41, 159, 170, 255), new Vector2(12f, 55f));
+        LagoonUI.Backplate(_platePrefab, _lifeText.rectTransform, "LifePlate", new Color32(180, 246, 229, 255), Vector2.zero);
         _selectedMode = UnityEngine.Random.Range(0, RulePaths.Length);
         RefreshLives(ServerProgress.Now);
     }
@@ -76,7 +76,8 @@ public class PopupReady : PopupHandler
     }
 
     /// <summary>중복 클릭을 막고 미리 선택된 모드의 슬롯 연출을 시작합니다.</summary>
-    private void OnClickStart()
+    [UnityEngine.Scripting.Preserve]
+    public void OnClickStart()
     {
         if (_spinning || _popup.IsAnimating || !_startButton.interactable)
         {
@@ -165,7 +166,8 @@ public class PopupReady : PopupHandler
     }
 
     /// <summary>추첨 전에는 라이프를 소모하지 않고 팝업을 닫습니다.</summary>
-    private void OnClickClose()
+    [UnityEngine.Scripting.Preserve]
+    public void OnClickClose()
     {
         if (!_spinning)
         {

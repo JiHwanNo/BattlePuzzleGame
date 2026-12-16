@@ -86,7 +86,9 @@ public abstract class PopupController : MonoBehaviour
             PopupBase popup = instance.GetComponent<PopupBase>();
             if (popup == null)
             {
-                popup = instance.AddComponent<PopupBase>();
+                Debug.LogError($"[{ControllerName}PopupController] {address} 루트에 PopupBase가 없습니다.");
+                Destroy(instance);
+                return;
             }
 
             popup.SetPopupName(popupName);

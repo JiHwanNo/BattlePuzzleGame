@@ -1416,6 +1416,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _isMainCamera: 0
+  _camera: {fileID: 559539254}
 --- !u!21 &589035306
 Material:
   serializedVersion: 8
@@ -1955,7 +1956,7 @@ MonoBehaviour:
   _blockEditPanel: {fileID: 1403796155}
   _tileEditPanel: {fileID: 1918444400}
   _cellTypeButtonGroup: {fileID: 1495889722}
-  _blockButtonPrefab: {fileID: 2067200797208832703, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
+  _blockButtonPrefab: {fileID: 8466167991704820881, guid: af354b26b7525411da5729c23b5ff6b9, type: 3}
   _blockPaletteContent: {fileID: 186197370}
   _boardView: {fileID: 516722495}
   _stageIdLabel: {fileID: 703448381}

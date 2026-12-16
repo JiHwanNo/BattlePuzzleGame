@@ -27,6 +27,23 @@ internal static class LocalizationRegression
             throw new InvalidOperationException("문구 조회 또는 누락 키 처리 결과가 다름");
         }
 
+        if (table.Get("ko", "lobby.join") != "참여하기" ||
+            table.Get("ko", "lobby.league_pending") != "리그 일정 준비 중" ||
+            string.Format(table.Get("ko", "lobby.league_days"), 2, 8, 4, 9) != "리그 종료까지 2일 08:04:09" ||
+            string.Format(table.Get("en", "lobby.league_hours"), 0, 1, 2) != "League ends in 00:01:02")
+        {
+            throw new InvalidOperationException("리그 참여 버튼의 일정 안내 또는 남은 시간 형식이 다름");
+        }
+
+        if (table.Get("ko", "lobby.unranked") != "미배치" ||
+            string.Format(table.Get("ko", "defense.wave"), 1, 2) != "웨이브 1/2" ||
+            string.Format(table.Get("ko", "defense.timer"), 2, 3, "다음 소환 2초") != "02:03  ·  다음 소환 2초" ||
+            string.Format(table.Get("ko", "defense.recharge"), 3) != "3초" ||
+            string.Format(table.Get("en", "defense.recharge"), 3) != "3s")
+        {
+            throw new InvalidOperationException("로비 등급·웨이브·트랩 남은 시간 표기가 다름");
+        }
+
         // 재화 이름을 바꿔도 각 언어의 강화 문구가 전달받은 이름을 그대로 표시해야 한다.
         foreach (string language in new[] { "en", "ko" })
         {

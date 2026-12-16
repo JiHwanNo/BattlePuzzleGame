@@ -9,8 +9,34 @@ using UnityEngine.UI;
 /// <summary>고정된 로비 전장 위에 선택한 페이지를 슬라이드하고 하단 탭과 전장 입력을 관리한다.</summary>
 internal sealed partial class LobbyNavigation : MonoBehaviour
 {
+    [SerializeField] private TMP_Text _drawCost;
+    [SerializeField] private TMP_Text _upgradeCost;
+
+    [Header("원화와 번역")]
+    [SerializeField] private Image _backIcon;
+    [SerializeField] private Image _goldenSandIcon;
+    [SerializeField] private Image _inventorySandIcon;
+    [SerializeField] private Image _detailSandIcon;
+    [SerializeField] private Image _salvageIcon;
+    [SerializeField] private Image _pointIcon;
+    [SerializeField] private Image _sharedIcon;
+    [SerializeField] private RawImage _forest;
+    [SerializeField] private RawImage _lens;
+    [SerializeField] private RawImage[] _navigationArt;
+    [SerializeField] private RawImage[] _resourceArt;
+    [SerializeField] private RawImage[] _detailArt;
+    [SerializeField] private Image[] _surfaces;
+    [SerializeField] private Caption[] _captions;
+
+    /// <summary>프리팹의 고정 문구와 번역 키를 연결한다.</summary>
+    [System.Serializable]
+    private sealed class Caption
+    {
+        public TMP_Text Label;
+        public string Key;
+    }
+
     private const int MainPage = 2;
-    private static readonly string[] Names = { "nav.shop", "nav.inventory", "nav.main", "nav.pending", "nav.options" };
     private const int CardsPerPage = 6;
     private static readonly Color Ink = new Color32(13, 67, 79, 255);
     private static readonly Color Lagoon = new Color32(6, 105, 117, 255);
@@ -18,40 +44,42 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private static readonly Color PageBackground = new Color32(218, 246, 238, 255);
     private static readonly Color Pearl = new Color32(253, 255, 240, 255);
     private static readonly Color Lemon = new Color32(255, 226, 91, 255);
-    private readonly RectTransform[] _pages = new RectTransform[5];
-    private readonly RectTransform[] _pageTops = new RectTransform[5];
-    private readonly Image[] _marks = new Image[5];
-    private readonly TMP_Text[] _tabLabels = new TMP_Text[5];
-    private readonly CatalogPage _shop = new CatalogPage();
+
+    [Header("페이지와 재화")]
+    [SerializeField] private CanvasGroup[] _pages = new CanvasGroup[5];
+    [SerializeField] private RawImage[] _tabIcons = new RawImage[5];
+    [SerializeField] private Image[] _marks = new Image[5];
+    [SerializeField] private TMP_Text[] _tabLabels = new TMP_Text[5];
+    [SerializeField] private CatalogPage _shop = new CatalogPage();
     private int _barGold = -1;
     private int _barLives = -1;
     private UserDataManager _user;
     private double _nextLifeCheck;
-    private TMP_Text _lifeAmount;
-    private TMP_Text _goldAmount;
-    private RectTransform _returnReward;
+    [SerializeField] private TMP_Text _lifeAmount;
+    [SerializeField] private TMP_Text _goldAmount;
+    [SerializeField] private RectTransform _returnReward;
     private Sprite _cardPointSprite;
     private Sprite _allCardPointSprite;
-    private readonly TMP_Text[] _rewardLabels = new TMP_Text[2];
-    private readonly Image[] _rewardIcons = new Image[2];
+    [SerializeField] private TMP_Text[] _rewardLabels = new TMP_Text[2];
+    [SerializeField] private Image[] _rewardIcons = new Image[2];
     private double _hideReturnRewardAt;
     private readonly Queue<(AssetType Type, string Text)> _rewardMessages = new Queue<(AssetType, string)>();
-    private TMP_Text _gemAmount;
-    private TMP_Text _profileName;
-    private TMP_Text _profileInitial;
-    private RectTransform _resourceBar;
-    private Rect _resourceSafeArea;
-    private Vector2Int _resourceScreenSize;
-    private Vector2 _resourceCanvasSize;
+    [SerializeField] private TMP_Text _gemAmount;
+    [SerializeField] private TMP_Text _profileName;
+    [SerializeField] private TMP_Text _profileRank;
+    [SerializeField] private TMP_Text _inventorySand;
+    [SerializeField] private RectTransform _tabs;
+    private int _shownSand = -1;
+    [SerializeField] private RectTransform _resourceBar;
+    private UILayout.Viewport _layout;
     private int _shownRosterVersion = -1;
-    private TMP_Text _motionLabel;
-    private Image _motionIndicator;
-    private Button _draw;
-    private TMP_FontAsset _font;
-    private Texture2D _icons;
+    [SerializeField] private TMP_Text _motionLabel;
+    [SerializeField] private Image _motionIndicator;
+    [SerializeField] private RectTransform _motionKnob;
+    [SerializeField] private Button _draw;
     private LobbyDefenseView _field;
-    private RectTransform _root;
-    private GameObject _shield;
+    [SerializeField] private RectTransform _root;
+    [SerializeField] private GameObject _shield;
     private int _current = MainPage;
     private int _target = MainPage;
     private int _requested = MainPage;
@@ -59,6 +87,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private bool _motion;
 
     /// <summary>상점 도감 한 칸에 종류별 초상과 이름, 보유 수량, 기본 능력치와 역할을 표시한다.</summary>
+    [System.Serializable]
     private sealed class UnitCard
     {
         public Image Surface;
@@ -71,35 +100,110 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     }
 
     /// <summary>상점 도감의 현재 페이지와 여섯 개의 표시 슬롯을 보관한다.</summary>
+    [System.Serializable]
     private sealed class CatalogPage
     {
-        public readonly UnitCard[] Cards = new UnitCard[CardsPerPage];
+        public UnitCard[] Cards = new UnitCard[CardsPerPage];
         public readonly int[] OwnedCounts = new int[CardsPerPage];
+        public readonly HashSet<int> OwnedKinds = new HashSet<int>();
+        public TMP_Text OwnedTotal;
         public int Index;
         public TMP_Text PageNumber;
         public Button Previous;
         public Button Next;
     }
 
-    /// <summary><paramref name="status"/>의 캔버스에 탭을 배치하고 <paramref name="field"/>를 메인으로 연결한다.</summary>
-    internal static void Create(TMP_Text status, LobbyDefenseView field)
+    /// <summary>로비의 화면 준비가 끝나면 <paramref name="field"/>의 카드와 재화 변경을 프리팹에 연결한다.</summary>
+    internal void Bind(LobbyDefenseView field)
     {
-        RectTransform root = Box("LobbyNavigation", status.canvas.rootCanvas.transform, 0, 0, 1, 1);
-        root.SetSiblingIndex(status.transform.parent.GetSiblingIndex() + 1);
-        LobbyNavigation nav = root.gameObject.AddComponent<LobbyNavigation>();
-        nav._root = root;
-        nav._font = status.font;
-        nav._field = field;
-        nav._icons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyNavigation");
-        nav._cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
-        nav.CreatePointSprites(AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardPoints"));
-        nav._motion = ServerProgress.Motion;
-        nav.Build();
-        field.ReturnRewardsReceived += nav.ShowReturnReward;
+        _field = field;
+        _motion = ServerProgress.Motion;
+        BindArtwork();
+        _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
+        _inventoryScroll.onValueChanged.AddListener(position => RefreshInventoryList(false));
+        _tagInput.onValueChanged.AddListener(OnTagQueryChanged);
+        _user = UserDataManager.Instance;
+        if (_user != null)
+        {
+            _user.ProfileChanged += RefreshProfile;
+        }
+        RefreshProfile(_user == null ? null : _user.Profile);
+        UpdateMotionIndicator();
+        ShowSelectedTab(MainPage);
+        RefreshResources();
+        LayoutResourceBar();
+        field.ReturnRewardsReceived += ShowReturnReward;
+        field.PlacementChanged += RefreshBottomBar;
         field.ShowReturnRewards();
-        field.PlacementChanged += nav.RefreshBottomBar;
-        nav.RefreshBottomBar();
+        RefreshBottomBar();
+        gameObject.SetActive(true);
     }
+
+    /// <summary>로딩에서 준비한 원화와 언어별 문구를 비활성 페이지까지 한 번 연결한다.</summary>
+    private void BindArtwork()
+    {
+        foreach (Image panel in _surfaces)
+        {
+            LagoonUI.Surface(panel, panel.color);
+        }
+        foreach (Caption caption in _captions)
+        {
+            caption.Label.text = LocalizationManager.Text(caption.Key);
+        }
+        _drawCost.text = LocalizationManager.Text("catalog.draw", SpendingCosts.Current.CardDrawGold);
+        _upgradeCost.text = LocalizationManager.Text("growth.cost", SpendingCosts.Current.CardUpgradePoint);
+        BindAtlas(_navigationArt, "LobbyNavigation");
+        BindAtlas(_resourceArt, "LobbyResourceBar");
+        BindAtlas(_detailArt, "LobbyCardDetailIcons");
+        _cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
+        _forest.texture = _cardFrame;
+        _backIcon.sprite = AssetManager.Instance.LoadAsset<Sprite>("LobbyCardBack");
+        _lens.texture = _field.CardIcons;
+        foreach (RawImage star in _detailStars)
+        {
+            star.texture = _field.CardIcons;
+        }
+        CreatePointSprites(AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardPoints"));
+        BindPointIcon(_inventorySandIcon, AssetType.AllCardPoint);
+        BindPointIcon(_goldenSandIcon, AssetType.AllCardPoint);
+        BindPointIcon(_detailSandIcon, AssetType.CardPoint);
+        BindPointIcon(_salvageIcon, AssetType.CardPoint);
+        BindPointIcon(_pointIcon, AssetType.CardPoint);
+        BindPointIcon(_sharedIcon, AssetType.AllCardPoint);
+    }
+
+    /// <summary>프리팹에 저장한 <paramref name="images"/>의 각 영역에 <paramref name="address"/> 원화를 공통으로 사용한다.</summary>
+    private static void BindAtlas(RawImage[] images, string address)
+    {
+        Texture2D atlas = AssetManager.Instance.LoadAsset<Texture2D>(address);
+        foreach (RawImage image in images)
+        {
+            image.texture = atlas;
+            image.enabled = atlas != null;
+        }
+    }
+
+    /// <summary>프리팹의 탭 번호 <paramref name="value"/>에 해당하는 페이지를 연다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void OnClickTab(string value)
+    {
+        if (int.TryParse(value, out int index) && index >= 0 && index < _pages.Length)
+        {
+            Select(index);
+        }
+    }
+
+    /// <summary>배치 모드를 끝내고 메인 화면으로 돌아간다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void CancelPlacement() => _field.CancelPlacement();
+
+    /// <summary>이동 경로를 막는 배치를 취소한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void CancelSiege() => _field.ResolveSiegePlacement(false);
+
+    /// <summary>이동 경로를 막는 배치를 확정한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ConfirmSiege() => _field.ResolveSiegePlacement(true);
 
     /// <summary>로비 UI가 닫히면 계정·배치·정산 알림 구독을 해제한다.</summary>
     private void OnDestroy()
@@ -124,7 +228,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary>지급한 <paramref name="puzzleGold"/>와 <paramref name="rewards"/>를 골드 잔액 아래에 표시한다.</summary>
+    /// <summary>지급한 <paramref name="puzzleGold"/>와 <paramref name="rewards"/>를 전장 아래에 잠시 표시한다.</summary>
     private void ShowReturnReward(int puzzleGold, ServerProgress.Grant[] rewards)
     {
         if (puzzleGold > 0)
@@ -184,11 +288,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             float bottom = rows == 1 ? .07f : .50f - i * .46f;
             float top = rows == 1 ? .93f : bottom + .46f;
             RectTransform slot = icon.rectTransform;
-            slot.anchorMin = new Vector2(.022f, bottom);
-            slot.anchorMax = new Vector2(rows == 1 ? .15f : .10f, top);
+            slot.SetAnchors(.022f, bottom, rows == 1 ? .15f : .10f, top);
             bool shown = BindPointIcon(icon, type);
-            label.rectTransform.anchorMin = new Vector2(shown ? slot.anchorMax.x + .01f : .025f, bottom);
-            label.rectTransform.anchorMax = new Vector2(.975f, top);
+            label.rectTransform.SetAnchors(shown ? slot.anchorMax.x + .01f : .025f, bottom, .975f, top);
             label.text = text;
         }
         _hideReturnRewardAt = Time.unscaledTimeAsDouble + (_rewardMessages.Count == 0 ? 8d : 4d);
@@ -227,188 +329,53 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         return icon.sprite != null;
     }
 
-    /// <summary>페이지와 탭 바를 한 번 생성하고 첫 선택을 메인으로 표시한다.</summary>
-    private void Build()
-    {
-        _shield = Panel("InputShield", _root, 0, 0, 1, 1, Color.clear).gameObject;
-        _shield.SetActive(false);
-        RectTransform bar = JellyPanel("TabBar", _root, 0, 0, 1, .10f, Lagoon);
-        _tabInput = bar.gameObject.AddComponent<CanvasGroup>();
-        for (int i = 0; i < Names.Length; i++)
-        {
-            if (i != MainPage)
-            {
-                _pages[i] = BuildPage(i);
-                _pages[i].gameObject.SetActive(false);
-            }
-            int index = i;
-            RectTransform tab = Panel("Tab" + i, bar, i / 5f, 0, (i + 1) / 5f, 1, Color.clear);
-            _marks[i] = JellyPanel("Selected", tab, .035f, .035f, .965f, .985f, Mint).GetComponent<Image>();
-            _marks[i].raycastTarget = false;
-            Button button = tab.gameObject.AddComponent<Button>();
-            button.targetGraphic = Icon(tab, i, .645f, .59f);
-            button.onClick.AddListener(() => Select(index));
-            _tabLabels[i] = Label(tab, LocalizationManager.Text(Names[i]), .035f, .055f, .965f, .32f, 26);
-            _tabLabels[i].fontStyle = FontStyles.Bold;
-        }
-        ShowSelectedTab(MainPage);
-        bar.SetAsLastSibling();
-        BuildPlacementInventory();
-        BuildResourceBar();
-        BuildCardDetail();
-        LayoutResourceBar();
-    }
-
-    /// <summary>모든 탭 위에 독립된 재화 캡슐 세 개를 표시하고 입력은 아래 화면에 전달한다.</summary>
-    private void BuildResourceBar()
-    {
-        _resourceBar = Box("ResourceBar", _root, 0, 1, 1, 1);
-        _resourceBar.pivot = new Vector2(.5f, 1);
-        CanvasGroup group = _resourceBar.gameObject.AddComponent<CanvasGroup>();
-        group.blocksRaycasts = false;
-        group.interactable = false;
-        Texture2D atlas = AssetManager.Instance.LoadAsset<Texture2D>("LobbyResourceBar");
-        _lifeAmount = ResourceAmount(atlas, "Life", LocalizationManager.Text("currency.life"), 0);
-        _goldAmount = ResourceAmount(atlas, "Gold", LocalizationManager.Text("common.gold"), 1);
-        _gemAmount = ResourceAmount(atlas, "Gem", LocalizationManager.Text("currency.gem"), 2);
-        BuildProfile();
-        _user = UserDataManager.Instance;
-        if (_user != null)
-        {
-            _user.ProfileChanged += RefreshProfile;
-            RefreshProfile(_user.Profile);
-        }
-        _returnReward = JellyPanel("ReturnReward", _resourceBar, .38f, -.95f, .994f, -.09f, Ink);
-        for (int i = 0; i < _rewardLabels.Length; i++)
-        {
-            _rewardIcons[i] = Box("RewardIcon", _returnReward, 0, 0, 1, 1).gameObject.AddComponent<Image>();
-            TMP_Text label = Label(_returnReward, string.Empty, .025f, .04f, .975f, .96f, 24);
-            label.color = Lemon;
-            label.fontStyle = FontStyles.Bold;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            _rewardLabels[i] = label;
-        }
-        _returnReward.gameObject.SetActive(false);
-        BuildIdleReward();
-        RefreshResources();
-    }
-
-    /// <summary><paramref name="atlas"/>의 <paramref name="column"/>번째 메달과 <paramref name="name"/> 잔량을 만들며, 원화가 없으면 <paramref name="caption"/>을 표시한다.</summary>
-    private TMP_Text ResourceAmount(Texture2D atlas, string name, string caption, int column)
-    {
-        // D안의 666폭 기준 원본 치수로 메달과 캡슐이 겹치는 위치를 유지한다.
-        float left = (column * 222f + 4f) / 666f;
-        RectTransform capsule = Box(name + "Capsule", _resourceBar, left + 17f / 666f, .087f, left + 214f / 666f, .913f);
-        RectTransform medal = Box(name + "Medal", _resourceBar, left, .027f, left + 63f / 666f, .973f);
-        if (atlas != null)
-        {
-            float row = (2 - column) / 3f;
-            ResourceArt(capsule, atlas, new Rect(0, row, .75f, 1f / 3f));
-            ResourceArt(medal, atlas, new Rect(.75f, row, .25f, 1f / 3f));
-        }
-        else
-        {
-            Image backing = capsule.gameObject.AddComponent<Image>();
-            LagoonUI.Surface(backing, Lagoon);
-            backing.raycastTarget = false;
-            TMP_Text title = Label(medal, caption, .19f, 0, 1, 1, 22);
-            title.color = Mint;
-        }
-
-        TMP_Text amount = Label(_resourceBar, "—", left + 65f / 666f, .197f, left + 201f / 666f, .833f, 35);
-        amount.name = name + "Amount";
-        TMP_FontAsset numberFont = TMP_Settings.defaultFontAsset;
-        if (numberFont != null)
-        {
-            amount.font = numberFont;
-        }
-        amount.color = new Color32(255, 246, 217, 255);
-        amount.fontStyle = FontStyles.Bold;
-        amount.fontSizeMin = 4;
-        amount.textWrappingMode = TextWrappingModes.NoWrap;
-        return amount;
-    }
-
-    /// <summary>재화 줄 아래 왼쪽에 닉네임 첫 글자와 계정 이름을 배치한다.</summary>
-    private void BuildProfile()
-    {
-        RectTransform profile = JellyPanel("UserProfile", _resourceBar, .006f, -.95f, .36f, -.09f, Ink);
-        RectTransform portrait = JellyPanel("Monogram", profile, .025f, .12f, .215f, .88f, Mint);
-        _profileInitial = Label(portrait, LocalizationManager.Text("lobby.profile_blank"), .08f, .06f, .92f, .94f, 33);
-        _profileInitial.richText = false;
-        _profileInitial.fontStyle = FontStyles.Bold;
-        _profileName = Label(profile, LocalizationManager.Text("lobby.player_default"), .25f, .10f, .96f, .90f, 28);
-        _profileName.richText = false;
-        _profileName.alignment = TextAlignmentOptions.Left;
-        _profileName.textWrappingMode = TextWrappingModes.NoWrap;
-        _profileName.overflowMode = TextOverflowModes.Ellipsis;
-        _profileName.fontStyle = FontStyles.Bold;
-        _profileName.color = Pearl;
-    }
-
-    /// <summary>서버가 확정한 <paramref name="profile"/>의 닉네임과 잼을 함께 표시한다.</summary>
+    /// <summary>등급을 받기 전에는 미배치로 안내한다.</summary>
     private void RefreshProfile(UserProfile profile)
     {
-        string nickname = profile == null ? null : profile.Nickname;
-        bool named = !string.IsNullOrWhiteSpace(nickname);
-        _profileName.text = named ? nickname : LocalizationManager.Text("lobby.player_default");
-        _profileInitial.text = named ? StringInfo.GetNextTextElement(nickname) : LocalizationManager.Text("lobby.profile_blank");
+        _profileName.text = profile == null || string.IsNullOrWhiteSpace(profile.Nickname)
+            ? LocalizationManager.Text("lobby.player_default") : profile.Nickname;
+        _profileRank.text = profile == null || string.IsNullOrWhiteSpace(profile.LeagueRank)
+            ? LocalizationManager.Text("lobby.unranked") : profile.LeagueRank;
         _gemAmount.text = profile == null ? "—" : profile.TotalDia.ToString("N0", CultureInfo.InvariantCulture);
-    }
-
-    /// <summary><paramref name="target"/>에 <paramref name="atlas"/>의 <paramref name="region"/>을 입력을 받지 않는 원화로 표시한다.</summary>
-    private static void ResourceArt(RectTransform target, Texture2D atlas, Rect region)
-    {
-        RawImage art = target.gameObject.AddComponent<RawImage>();
-        art.texture = atlas;
-        art.uvRect = region;
-        art.raycastTarget = false;
     }
 
     /// <summary>화면 안전 영역의 너비에 맞춰 메달을 정사각형으로 유지하고, 그 아래에 탭 페이지 공간을 확보한다.</summary>
     private void LayoutResourceBar()
     {
-        Rect safe = Screen.safeArea;
-        Vector2Int screen = new Vector2Int(Screen.width, Screen.height);
         Vector2 canvas = _root.rect.size;
-        if (screen.x <= 0 || screen.y <= 0 || canvas.x <= 0f || canvas.y <= 0f)
+        if (!UILayout.TryUpdate(ref _layout, canvas))
         {
             return;
         }
-        if (safe.width <= 0f || safe.height <= 0f)
-        {
-            safe = new Rect(0, 0, screen.x, screen.y);
-        }
-        if (_resourceScreenSize == screen && _resourceSafeArea == safe && _resourceCanvasSize == canvas)
-        {
-            return;
-        }
-        _resourceScreenSize = screen;
-        _resourceSafeArea = safe;
-        _resourceCanvasSize = canvas;
-        _detailSafeArea.anchorMin = new Vector2(safe.xMin / screen.x, safe.yMin / screen.y);
-        _detailSafeArea.anchorMax = new Vector2(safe.xMax / screen.x, safe.yMax / screen.y);
+        Rect safe = _layout.SafeArea;
+        Rect anchors = _layout.Anchors;
+        _detailSafeArea.SetAnchors(anchors.xMin, 0f, anchors.xMax, 1f);
+        float width = Mathf.Min(safe.width, safe.height * .72f);
+        float height = width * .2f;
+        _resourceBar.anchorMin = _resourceBar.anchorMax = new Vector2(anchors.center.x, anchors.yMax);
+        _resourceBar.SetFrame(Vector2.zero, new Vector2(width, height));
+        float fieldScale = LobbyMainControls.FieldScale(canvas);
+        _returnReward.SetFrame(Vector2.down * (231f * fieldScale), new Vector2(Mathf.Min(safe.width, 580f * fieldScale), 90f * fieldScale));
 
-        float safeWidth = canvas.x * safe.width / screen.x;
-        float safeHeight = canvas.y * safe.height / screen.y;
-        float width = Mathf.Min(safeWidth * .924f, safeHeight * .72f);
-        float height = width * .10f;
-        float topMargin = height * .40f;
-        Vector2 top = new Vector2(safe.center.x / screen.x, safe.yMax / screen.y);
-        _resourceBar.anchorMin = top;
-        _resourceBar.anchorMax = top;
-        _resourceBar.sizeDelta = new Vector2(width, height);
-        _resourceBar.anchoredPosition = new Vector2(0, -topMargin);
-
-        float pageTop = top.y - (topMargin + height * 2.16f) / canvas.y;
-        Rect safeCanvas = new Rect(safe.x * canvas.x / screen.x, safe.y * canvas.y / screen.y, safeWidth, safeHeight);
-        LayoutPlacementArea(safeCanvas, canvas, pageTop * canvas.y);
+        float pageTop = anchors.yMax - height / canvas.y;
+        float tabTop = anchors.yMin + anchors.height * .1125f;
+        RectTransform bar = (RectTransform)_tabInput.transform;
+        bar.anchorMax = new Vector2(1f, tabTop);
+        _layout.FitBottom(_tabs);
+        RectTransform detail = (RectTransform)_detailPanel.transform;
+        detail.SetAnchors(0, tabTop, 1, pageTop);
+        LayoutPlacementArea(pageTop * canvas.y);
+        // 선물함은 스테이지 아래에 두고 긴 화면에서는 전장 첫 줄을 따라간다.
+        RectTransform gift = (RectTransform)_idleButton.transform;
+        gift.sizeDelta = width * new Vector2(120f / 720f, 132f / 720f);
+        gift.anchoredPosition = new Vector2(safe.xMin, Mathf.Min(pageTop * canvas.y - width * .205f,
+            canvas.y * .5f + 351f * Mathf.Min(1f, canvas.y / 1400f)));
         for (int i = 0; i < _pages.Length; i++)
         {
             if (_pages[i] != null)
             {
-                _pages[i].anchorMax = new Vector2(1f, pageTop);
-                _pageTops[i].sizeDelta = new Vector2(0, canvas.y * (1f - pageTop));
+                RectTransform page = (RectTransform)_pages[i].transform;
+                page.SetAnchors(0f, tabTop - .0075f, 1f, pageTop);
             }
         }
     }
@@ -416,6 +383,13 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>로컬 보상·소비를 반영하고, 저장된 라이프 충전 시각은 초당 한 번만 확인한다.</summary>
     private void RefreshResources()
     {
+        int sand = _field.Board.Save.AllCardPoint;
+        if (_shownSand != sand)
+        {
+            _shownSand = sand;
+            _inventorySand.text = sand.ToString("N0", CultureInfo.InvariantCulture);
+            _detailGoldenSand.text = _inventorySand.text;
+        }
         int gold = _field.Board.Gold;
         if (gold != _barGold)
         {
@@ -441,103 +415,22 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary><paramref name="index"/> 페이지에 표제와 실제 배치·보유 정보 또는 옵션을 구성한다.</summary>
-    private RectTransform BuildPage(int index)
-    {
-        RectTransform page = Panel("Page" + index, _root, 0, .10f, 1, 1, PageBackground);
-        page.gameObject.AddComponent<CanvasGroup>();
-        RectTransform top = Panel("TopBackground", page, 0, 1, 1, 1, PageBackground);
-        top.pivot = new Vector2(.5f, 0);
-        top.GetComponent<Image>().raycastTarget = false;
-        _pageTops[index] = top;
-        RectTransform banner = JellyPanel("Header", page, .035f, .795f, .965f, .977f, Lagoon);
-        RectTransform emblem = Box("Emblem", banner, .055f, .09f, .34f, .91f);
-        Icon(emblem, index, .5f, .88f);
-        TMP_Text title = Label(banner, LocalizationManager.Text(Names[index]), .38f, .18f, .94f, .82f, 54);
-        title.color = Pearl;
-        title.fontStyle = FontStyles.Bold;
-        title.alignment = TextAlignmentOptions.Left;
-        if (index == 0)
-        {
-            BuildShop(page);
-        }
-        else if (index == 1)
-        {
-            BuildInventoryList(page);
-        }
-        else if (index == 3)
-        {
-            RectTransform notice = JellyPanel("Pending", page, .12f, .61f, .88f, .735f, Pearl);
-            Label(notice, LocalizationManager.Text("lobby.coming_soon"), .08f, .12f, .92f, .88f, 36);
-        }
-        else
-        {
-            RectTransform row = JellyPanel("Motion", page, .055f, .615f, .945f, .745f, Pearl);
-            TMP_Text setting = Label(row, LocalizationManager.Text("options.motion"), .055f, .15f, .675f, .85f, 30);
-            setting.alignment = TextAlignmentOptions.Left;
-            RectTransform indicator = JellyPanel("State", row, .695f, .23f, .955f, .77f, Mint);
-            _motionIndicator = indicator.GetComponent<Image>();
-            _motionLabel = Label(indicator, "", .07f, .06f, .93f, .94f, 28);
-            _motionLabel.fontStyle = FontStyles.Bold;
-            UpdateMotionIndicator();
-            Button button = row.gameObject.AddComponent<Button>();
-            button.targetGraphic = row.GetComponent<Image>();
-            button.onClick.AddListener(ToggleMotion);
-        }
-        return page;
-    }
-
-    /// <summary><paramref name="parent"/>에 상점 도감과 카드 뽑기, 페이지 이동 버튼을 구성한다.</summary>
-    private void BuildShop(RectTransform parent)
-    {
-        CatalogPage page = _shop;
-        _draw = CardButton(parent, "Draw", LocalizationManager.Text("catalog.draw", SpendingCosts.Current.CardDrawGold),
-            Rect.MinMaxRect(.235f, .71f, .765f, .779f), 26, Lemon);
-        _draw.onClick.AddListener(DrawCard);
-        for (int i = 0; i < CardsPerPage; i++)
-        {
-            float left = .045f + .31f * (i % 3);
-            float bottom = .464f - .272f * (i / 3);
-            RectTransform rect = JellyPanel("Unit" + i, parent, left, bottom, left + .289f, bottom + .234f, Pearl);
-            UnitCard card = new UnitCard();
-            card.Surface = rect.GetComponent<Image>();
-            page.Cards[i] = card;
-            card.Portrait = Square(rect, .70f, .32f);
-            card.Ownership = Label(rect, "", .035f, .857f, .965f, .98f, 19);
-            card.Ownership.fontStyle = FontStyles.Bold;
-            card.Name = Label(rect, "", .025f, .38f, .975f, .54f, 26);
-            card.Name.fontStyle = FontStyles.Bold;
-            card.BaseStats = Label(rect, "", .025f, .225f, .975f, .375f, 18);
-            card.BaseStats.fontSizeMin = 8;
-            RectTransform role = JellyPanel("Role", rect, .13f, .045f, .87f, .205f, Mint);
-            card.RoleSurface = role.GetComponent<Image>();
-            card.Value = Label(role, "", .035f, .08f, .965f, .92f, 22);
-            card.Name.fontSizeMin = 8;
-            card.Value.fontSizeMin = 8;
-        }
-        page.Previous = CatalogButton(parent, LocalizationManager.Text("common.previous"), .08f, () => TurnPage(-1));
-        page.Next = CatalogButton(parent, LocalizationManager.Text("common.next"), .69f, () => TurnPage(1));
-        page.PageNumber = Label(parent, "", .34f, .065f, .66f, .15f, 27);
-    }
-
-    /// <summary><paramref name="parent"/>의 <paramref name="left"/> 위치에 <paramref name="caption"/>을 표시하고 <paramref name="click"/>을 연결한다.</summary>
-    private Button CatalogButton(RectTransform parent, string caption, float left, UnityEngine.Events.UnityAction click)
-    {
-        Button button = CardButton(parent, caption, caption, new Rect(left, .065f, .23f, .085f), 26, Mint);
-        button.onClick.AddListener(click);
-        return button;
-    }
-
     /// <summary>상점 도감에서 <paramref name="offset"/>만큼 페이지를 이동한다.</summary>
-    private void TurnPage(int offset)
+    [UnityEngine.Scripting.Preserve]
+    public void TurnPage(string offset)
     {
+        if (!int.TryParse(offset, out int step))
+        {
+            return;
+        }
         int lastPage = (LobbyUnit.Catalog.Count - 1) / CardsPerPage;
-        _shop.Index = Mathf.Clamp(_shop.Index + offset, 0, lastPage);
+        _shop.Index = Mathf.Clamp(_shop.Index + step, 0, lastPage);
         RefreshCatalog(0);
     }
 
     /// <summary>뽑기에 성공하면 인벤토리를 열고 새로 획득한 카드까지 스크롤한다.</summary>
-    private void DrawCard()
+    [UnityEngine.Scripting.Preserve]
+    public void DrawCard()
     {
         LobbyCard drawn = _field.DrawCard();
         if (drawn == null)
@@ -567,11 +460,17 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void UpdateMotionIndicator()
     {
         _motionLabel.text = _motion ? LocalizationManager.Text("options.on") : LocalizationManager.Text("options.off");
-        LagoonUI.Surface(_motionIndicator, _motion ? Mint : PageBackground);
+        LagoonUI.Surface(_motionIndicator, _motion ? new Color32(9, 177, 138, 255) : new Color32(137, 173, 175, 255));
+        _motionLabel.color = _motion ? Color.white : Ink;
+        float knobLeft = _motion ? .57f : .05f;
+        float textLeft = _motion ? .04f : .46f;
+        _motionKnob.SetAnchors(knobLeft, .1f, knobLeft + .38f, .9f);
+        _motionLabel.rectTransform.SetAnchors(textLeft, .06f, textLeft + .5f, .94f);
     }
 
     /// <summary>전환 효과 사용 여부를 바꾸고 다음 로비 진입에도 적용한다.</summary>
-    private void ToggleMotion()
+    [UnityEngine.Scripting.Preserve]
+    public void ToggleMotion()
     {
         if (!ServerProgress.CanAct)
         {
@@ -605,6 +504,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             bool selected = i == index;
             _marks[i].enabled = selected;
             _tabLabels[i].color = selected ? Ink : Pearl;
+            RectTransform bounds = (RectTransform)_tabIcons[i].transform.parent;
+            bounds.SetAnchors(.03f, .34f, .97f, selected ? 1.025f : .90f);
         }
     }
 
@@ -626,11 +527,11 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             {
                 RefreshCatalog(_target);
             }
-            _pages[_target].GetComponent<CanvasGroup>().blocksRaycasts = false;
+            _pages[_target].blocksRaycasts = false;
         }
         if (_current != MainPage)
         {
-            _pages[_current].GetComponent<CanvasGroup>().blocksRaycasts = false;
+            _pages[_current].blocksRaycasts = false;
         }
         Slide(0f);
     }
@@ -652,15 +553,19 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         page.PageNumber.text = $"{page.Index + 1} / {lastPage + 1}";
         int firstIndex = page.Index * CardsPerPage;
         Array.Clear(page.OwnedCounts, 0, page.OwnedCounts.Length);
+        page.OwnedKinds.Clear();
         IReadOnlyList<LobbyCard> inventory = _field.Board.Cards;
         for (int i = 0; i < inventory.Count; i++)
         {
-            int slot = inventory[i].Unit.CatalogIndex - firstIndex;
+            int catalogIndex = inventory[i].Unit.CatalogIndex;
+            page.OwnedKinds.Add(catalogIndex);
+            int slot = catalogIndex - firstIndex;
             if (slot >= 0 && slot < CardsPerPage)
             {
                 page.OwnedCounts[slot]++;
             }
         }
+        page.OwnedTotal.text = LocalizationManager.Text("catalog.kinds", page.OwnedKinds.Count);
         for (int slot = 0; slot < CardsPerPage; slot++)
         {
             int index = firstIndex + slot;
@@ -730,7 +635,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _current = _target;
         if (_current != MainPage)
         {
-            _pages[_current].GetComponent<CanvasGroup>().blocksRaycasts = true;
+            _pages[_current].blocksRaycasts = true;
         }
         _field.ShowField(_current == MainPage);
         _shield.SetActive(_current != MainPage);
@@ -747,75 +652,11 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         float distance = _root.rect.width * Mathf.Sign(_target - _current);
         if (_current != MainPage)
         {
-            _pages[_current].anchoredPosition = Vector2.left * distance * progress;
+            ((RectTransform)_pages[_current].transform).anchoredPosition = Vector2.left * distance * progress;
         }
         if (_target != MainPage)
         {
-            _pages[_target].anchoredPosition = Vector2.right * distance * (1f - progress);
+            ((RectTransform)_pages[_target].transform).anchoredPosition = Vector2.right * distance * (1f - progress);
         }
-    }
-
-    /// <summary><paramref name="parent"/> 안의 지정한 앵커 범위에 <paramref name="name"/> 영역을 만든다.</summary>
-    private static RectTransform Box(string name, Transform parent, float left, float bottom, float right, float top)
-    {
-        RectTransform rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.anchorMin = new Vector2(left, bottom);
-        rect.anchorMax = new Vector2(right, top);
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-        return rect;
-    }
-
-    /// <summary><paramref name="parent"/>의 지정 범위에 <paramref name="color"/> 배경을 추가한다.</summary>
-    private static RectTransform Panel(string name, Transform parent, float left, float bottom, float right, float top, Color color)
-    {
-        RectTransform rect = Box(name, parent, left, bottom, right, top);
-        rect.gameObject.AddComponent<Image>().color = color;
-        return rect;
-    }
-
-    /// <summary><paramref name="parent"/>의 지정 앵커 안에 <paramref name="name"/> 젤리 패널을 만들고 <paramref name="color"/>로 물들인다.</summary>
-    private static RectTransform JellyPanel(string name, Transform parent, float left, float bottom, float right, float top, Color color)
-    {
-        RectTransform rect = Box(name, parent, left, bottom, right, top);
-        LagoonUI.Surface(rect.gameObject.AddComponent<Image>(), color);
-        return rect;
-    }
-
-    /// <summary><paramref name="parent"/>의 지정 범위에 <paramref name="value"/>를 <paramref name="size"/> 이하로 표시한다.</summary>
-    private TMP_Text Label(Transform parent, string value, float left, float bottom, float right, float top, int size)
-    {
-        TMP_Text label = Box("Label", parent, left, bottom, right, top).gameObject.AddComponent<TextMeshProUGUI>();
-        label.font = _font;
-        label.color = Ink;
-        label.text = value;
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 12;
-        label.fontSizeMax = size;
-        label.alignment = TextAlignmentOptions.Center;
-        label.raycastTarget = false;
-        return label;
-    }
-
-    /// <summary><paramref name="parent"/> 중앙에 <paramref name="height"/> 비율 정사각형을 <paramref name="center"/> 높이로 배치한다.</summary>
-    private static RawImage Square(Transform parent, float center, float height)
-    {
-        RectTransform bounds = Box("Art", parent, .03f, center - height / 2f, .97f, center + height / 2f);
-        RectTransform rect = Box("Icon", bounds, 0, 0, 1, 1);
-        AspectRatioFitter fit = rect.gameObject.AddComponent<AspectRatioFitter>();
-        fit.aspectRatio = 1f;
-        fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-        RawImage icon = rect.gameObject.AddComponent<RawImage>();
-        icon.raycastTarget = false;
-        return icon;
-    }
-
-    /// <summary><paramref name="parent"/>의 <paramref name="center"/> 위치에 <paramref name="index"/> 탭 원화를 <paramref name="height"/> 높이로 배치한다.</summary>
-    private RawImage Icon(RectTransform parent, int index, float center, float height)
-    {
-        RawImage icon = Square(parent, center, height);
-        icon.texture = _icons;
-        icon.uvRect = new Rect(index / 5f, 0, .2f, 1);
-        return icon;
     }
 }

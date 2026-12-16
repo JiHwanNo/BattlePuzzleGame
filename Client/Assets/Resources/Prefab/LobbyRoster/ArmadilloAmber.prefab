@@ -82,6 +82,8 @@ GameObject:
   m_Component:
   - component: {fileID: 3338492664908614534}
   - component: {fileID: 2726922073314356897}
+  - component: {fileID: 1082789323891659872}
+  - component: {fileID: 398788381667469311}
   m_Layer: 5
   m_Name: ArmadilloAmber
   m_TagString: Untagged
@@ -131,3 +133,30 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!225 &1082789323891659872
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6223501546060803395}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &398788381667469311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6223501546060803395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31f161982c9b54f9698a90881c8bca4e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LobbyUnitRig
+  Animator: {fileID: 2726922073314356897}
+  Group: {fileID: 1082789323891659872}
+  Portrait: {fileID: 25052171808575485}

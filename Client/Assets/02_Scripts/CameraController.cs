@@ -8,6 +8,7 @@ public class CameraController : MonoBehaviour
 {
     /// <summary> 이 카메라를 메인 카메라로 지정할지 여부 </summary>
     [SerializeField] private bool _isMainCamera;
+    [SerializeField] private Camera _camera;
 
     /// <summary> 메인 카메라로 등록된 인스턴스 </summary>
     private static CameraController _mainInstance;
@@ -18,17 +19,7 @@ public class CameraController : MonoBehaviour
     /// <summary>
     /// 메인 카메라를 반환합니다. 메인 카메라가 없으면 null을 반환합니다.
     /// </summary>
-    public static Camera MainCamera
-    {
-        get
-        {
-            if (_mainInstance != null)
-            {
-                return _mainInstance.GetComponent<Camera>();
-            }
-            return null;
-        }
-    }
+    public static Camera MainCamera => _mainInstance != null ? _mainInstance._camera : null;
 
     /// <summary>
     /// 카메라 등록 및 메인 카메라 외 중복 카메라 제거

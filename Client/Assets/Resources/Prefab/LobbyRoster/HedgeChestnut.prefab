@@ -82,6 +82,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1811168180598749326}
   - component: {fileID: 1461176936030460138}
+  - component: {fileID: 139511349279356874}
+  - component: {fileID: 194458750915754008}
   m_Layer: 5
   m_Name: HedgeChestnut
   m_TagString: Untagged
@@ -131,3 +133,30 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!225 &139511349279356874
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7031968469130711541}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &194458750915754008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7031968469130711541}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31f161982c9b54f9698a90881c8bca4e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LobbyUnitRig
+  Animator: {fileID: 1461176936030460138}
+  Group: {fileID: 139511349279356874}
+  Portrait: {fileID: 1329041990321603485}

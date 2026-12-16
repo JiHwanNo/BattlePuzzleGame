@@ -6,9 +6,9 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| 로비 상단 재화·프로필, 상점 카드 뽑기·도감 보유 수량·미보유 표시, 개별 인벤토리 태그 생성·20×10 전장 배치 모드 | [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BuildResourceBar`, `RefreshProfile`, `LobbyUnit.TryInitialize`, `FillTags`, `DrawCard`, `RefreshCatalog`, `LobbyCard.Grade`, `SelectCard` |
-| 인벤토리 태그 검색·배치 목록, 상세의 전신 초상·능력치 펼침과 돋보기 공격·범위 시연 | [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyCardPortrait.cs](../Assets/02_Scripts/Lobby/LobbyCardPortrait.cs) | `BuildInventoryList`, `FilterOwnedCards`, `SelectTag`, `BindCombatDetails`, `LayoutPlacementArea`, `RefreshBottomBar`, `ShowSiegeConfirmation`, `RefreshPlacementCards`, `InspectCard`, `BuildDetailHero`, `ToggleDetailStat`, `OpenAttackPreview`, `BindDetailState`, `PlayAttack` |
-| 카드 상세 배치·회수, 분해·강화·합성 확인과 저장 | [확인 화면](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [합성 미리보기](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [비용과 거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `ChangeCardPlacement`, `TryRecall`, `RecallCard`, `BuildPointBalance`, `RefreshGrowthPreview`, `ConfirmGrowth`, `SalvageRestriction`, `QuoteUpgrade`, `TrySalvage`, `TryUpgrade`, `SalvageCard`, `UpgradeCard`, `RefreshFusionPreview`, `PreviewFusion`, `TryFuse`, `FuseCards` |
+| 로비 상단 재화·프로필, 상점 카드 뽑기·도감 보유 수량·미보유 표시, 개별 인벤토리 태그 생성·20×10 전장 배치 모드 | [로비 프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BindArtwork`, `RefreshProfile`, `LobbyUnit.TryInitialize`, `FillTags`, `DrawCard`, `RefreshCatalog`, `LobbyCard.Grade`, `SelectCard` |
+| 인벤토리 태그 검색·배치 목록, 상세의 전신 초상·능력치 펼침과 돋보기 공격·범위 시연 | [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyCardPortrait.cs](../Assets/02_Scripts/Lobby/LobbyCardPortrait.cs) · [카드](../Assets/02_Scripts/Lobby/InventoryCardView.cs) · [칩](../Assets/02_Scripts/Lobby/InventoryTagView.cs) · [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs) | `OnClickInspect`, `OnClickPlace`, `OnClickTag`, `CreateSlot`, `CreateChip`, `FilterOwnedCards`, `SelectTag`, `BindCombatDetails`, `LayoutPlacementArea`, `RefreshBottomBar`, `ShowSiegeConfirmation`, `RefreshPlacementCards`, `InspectCard`, `ApplyDetailZoom`, `ToggleDetailStat`, `OpenAttackPreview`, `BindDetailState`, `PlayAttack` |
+| 카드 상세 배치·회수, 분해·강화·합성 확인과 저장 | [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs) · [성장·합성](../Assets/02_Scripts/Lobby/LobbyNavigation.Growth.cs) · [합성 미리보기](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [비용과 거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `ChangeCardPlacement`, `TryRecall`, `RecallCard`, `OpenUpgrade`, `OpenSalvage`, `OpenGrowth`, `RefreshGrowthPreview`, `ConfirmGrowth`, `SalvageRestriction`, `QuoteUpgrade`, `TrySalvage`, `TryUpgrade`, `SalvageCard`, `UpgradeCard`, `RefreshFusionPreview`, `PreviewFusion`, `TryFuse`, `FuseCards` |
 | 팝업/탭 스택·뒤로 가기·전체 닫기 | [DomainManager.cs](../Assets/02_Scripts/Manager/DomainManager.cs) | `OpenPopup`, `OpenTab`, `Back`, `CloseAll` |
 | 팝업/탭 공통 계약 | [IDomainNode.cs](../Assets/02_Scripts/Manager/IDomainNode.cs) | `IDomainNode` |
 | 팝업 생성·파괴·씬별 등록 | [PopupController.cs](../Assets/02_Scripts/Manager/PopupController.cs) | `CreatePopup`, `CancelPendingPopups`, `DestroyPopup` |
@@ -17,15 +17,16 @@
 | 탭 검색·활성화·비활성화 | [TabController.cs](../Assets/02_Scripts/Manager/TabController.cs) | `ActivateTab`, `DeactivateTab` |
 | 탭 생명주기·애니메이션 확장 | [TabBase.cs](../Assets/02_Scripts/Manager/TabBase.cs) | `Activate`, `Deactivate`, `ActivateAnimation`, `DeactivateAnimation` |
 | 버튼 그룹 선택과 해제 | [UIButtonGroup.cs](../Assets/02_Scripts/UI/UIButtonGroup.cs) | `Select`, `ClearSelection`, `RefreshButtons` |
-| 캔버스 가장자리 정렬과 크기 변화 반영 | [CanvasEdgeAnchor.cs](../Assets/02_Scripts/UI/CanvasEdgeAnchor.cs) | `SetEdge`, `HasLayoutChanged`, `Apply` |
-| 공용 버튼 입력·젤리 패널·상태 배지 | [UIButton.cs](../Assets/02_Scripts/UI/UIButton.cs) | `UIButton.OnClickEvent`, `LagoonUI.Surface`, `LagoonUI.Backplate` |
-| 로비 하단 탭·페이지 배색·공통 상단 자산 바 | [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `BuildPage`, `ShowSelectedTab`, `UpdateMotionIndicator`, `BuildResourceBar`, `LayoutResourceBar`, `RefreshResources` |
-| 보드 위 시계·피벗·점수, 최상단 내 전장·로비 상대 전장 | [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `CreateClock`, `SetTime`, `PlayScorePulse`, `RefreshEffects`, `BuildHudSurfaces`, `CreateDefender`, `RefreshCombat`, `ShowRoundResult` |
+| 화면별 안전 영역·가장자리와 동적 배치 | [UILayout.cs](../Assets/02_Scripts/UI/UILayout.cs) · [CanvasEdgeAnchor.cs](../Assets/02_Scripts/UI/CanvasEdgeAnchor.cs) | `Viewport`, `TryUpdate`, `SetAnchors`, `SetFrame`, `FitBottom`, `SetEdge`, `Apply` |
+| 공용 버튼 입력·젤리 패널·상태 배지 | [공용 패널](../Assets/Resources/Prefab/UI/Backplate.prefab) · [UIButton.cs](../Assets/02_Scripts/UI/UIButton.cs) | `UIButton.OnClickEvent`, `LagoonUI.Surface`, `LagoonUI.Backplate` |
+| 씬·프리팹 필수 참조 검사 | [UIPrefabValidation.cs](../Assets/02_Scripts/UI/UIPrefabValidation.cs) | `Run`, `CheckButtons` · Tools → UI → 씬과 프리팹 참조 검사 |
+| 로비 하단 탭·페이지 배색·공통 상단 자산 바 | [로비 프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `OnClickTab`, `ShowSelectedTab`, `UpdateMotionIndicator`, `BindArtwork`, `LayoutResourceBar`, `RefreshResources` |
+| 보드 위 시계·피벗·점수, 내 전장·상대 퍼즐 | [경기 정보 줄](../Assets/Resources/Prefab/UI/BattleHud.prefab) · [그래픽 연결](../Assets/02_Scripts/Battle/BattleHudView.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `BattleHudView.Bind`, `SetTime`, `PlayScorePulse`, `RefreshEffects`, `BuildHudSurfaces`, `CreateDefender`, `RefreshCombat`, `ShowRoundResult` |
 | 스테이지·90초 대전 준비·슬롯 연출·게임 진입 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | `ConfigureBattle`, `OnClickStart`, `SpinAndStart`, `OnClickClose` |
-| 로비 플레이·배치 방패·튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BuildPlacementButton`, `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `TryRestoreBattleSpec` |
-| 20×10 전장 가로 스크롤·왼쪽 3열 스폰 구역·첫 공격 유닛의 공격 셀 안내·배치·이동 시 봉쇄 확인·셀 배치·저장 이전·스테이지 방어 | [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [전장 캐릭터 연출](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) · [흙길·울타리 배경](../Assets/02_Scripts/Lobby/LobbyMeadowImage.cs) | `FitBattlefield`, `LobbyMeadowImage.SetPlacementMode`, `LobbyMeadowImage.OnPopulateMesh`, `PointerCell`, `IsSpawnCell`, `GetSpawnCell`, `GetSpawnCoverage`, `DrawSpawnCells`, `PreviewCutsRoute`, `ResolveSiegePlacement`, `PreviewCard`, `GetPlacementHint`, `AnimateCombat`, `TryRestoreLayout`, `BeginPlacement`, `PlaceCard`, `MoveUnit`, `StartNextAttempt`, `ShowGhosts`, `CaptureDefense`, `CaptureBattleDefense` |
-| 퍼즐·방치형 보상과 상단 내역 | [ReturnReward.cs](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [방치형 보상 아이콘과 수령 팝업](../Assets/02_Scripts/Lobby/LobbyNavigation.IdleReward.cs) | `RecordPuzzleRound`, `ShowReturnRewards`, `ShowReturnReward`, `ShowRewardPage`, `CreatePointSprites`, `BindPointIcon`, `Credit`, `CreditCardPoint`, `BuildIdleReward`, `RefreshIdleReward`, `ClaimIdleReward` |
-| 스테이지 웨이브·제한 시간·돌파 실패·최초 보상과 재도전 표시 | [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [LobbyStageRules.cs](../Assets/02_Scripts/Manager/LobbyStageRules.cs) | `GetStage`, `StageResult`, `ResolveWave`, `FinishAttempt`, `RestoreLegacyAttempt`, `RefreshStageControls` |
+| 로비 참여하기·배치 방패·튜토리얼·대전 진입 | [메인 조작부](../Assets/02_Scripts/Lobby/LobbyMainControls.cs) · [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `LobbyMainControls.Bind`, `FieldScale`, `StartStage`, `RefreshLeagueTime`, `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `TryRestoreBattleSpec` |
+| 20×10 전장 가로 스크롤·왼쪽 3열 스폰 구역·첫 공격 유닛의 공격 셀 안내·배치·이동 시 봉쇄 확인·셀 배치·저장 이전·스테이지 방어 | [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [전장](../Assets/Resources/Prefab/UI/Lobby/DefenseWorld.prefab) · [전장 캐릭터 연출](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) · [유닛](../Assets/02_Scripts/Lobby/LobbyUnitRig.cs) · [적](../Assets/02_Scripts/Lobby/LobbyRaiderView.cs) · [재충전](../Assets/02_Scripts/Lobby/RechargeView.cs) · [흙길·울타리 배경](../Assets/02_Scripts/Lobby/LobbyMeadowImage.cs) | `LobbyDefenseView.Initialize`, `LobbyUnitRig.Load`, `LobbyRaiderView`, `RechargeView`, `FitBattlefield`, `LobbyMeadowImage.SetPlacementMode`, `LobbyMeadowImage.OnPopulateMesh`, `PointerCell`, `IsSpawnCell`, `GetSpawnCell`, `GetSpawnCoverage`, `DrawSpawnCells`, `PreviewCutsRoute`, `ResolveSiegePlacement`, `PreviewCard`, `GetPlacementHint`, `AnimateCombat`, `TryRestoreLayout`, `BeginPlacement`, `PlaceCard`, `MoveUnit`, `StartNextAttempt`, `ShowGhosts`, `CaptureDefense`, `CaptureBattleDefense` |
+| 퍼즐·방치형 보상과 전장 아래 내역 | [ReturnReward.cs](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [방치형 보상 아이콘과 수령 팝업](../Assets/02_Scripts/Lobby/LobbyNavigation.IdleReward.cs) | `RecordPuzzleRound`, `ShowReturnRewards`, `ShowReturnReward`, `ShowRewardPage`, `CreatePointSprites`, `BindPointIcon`, `Credit`, `CreditCardPoint`, `OpenIdleReward`, `RefreshIdleReward`, `ClaimIdleReward` |
+| 스테이지 웨이브·제한 시간·돌파 실패·최초 보상과 재도전 표시 | [메인 조작부](../Assets/02_Scripts/Lobby/LobbyMainControls.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [LobbyStageRules.cs](../Assets/02_Scripts/Manager/LobbyStageRules.cs) | `GetStage`, `StageResult`, `ResolveWave`, `FinishAttempt`, `RestoreLegacyAttempt`, `RefreshStageControls` |
 | 준비 팝업 라이프·서버 충전 시각 | [PlayerLives.cs](../Assets/02_Scripts/Lobby/PlayerLives.cs) | `GetRemaining`, `Remaining` |
 | Shared 공용 팝업 등록 | [SharedPopupController.cs](../Assets/02_Scripts/Manager/SharedPopupController.cs) | `ControllerName` |
 | 로비 팝업 등록·로비 직접 실행 시 매니저 대기 | [LobbyPopupController.cs](../Assets/02_Scripts/Lobby/LobbyPopupController.cs) | `ControllerName`, `RegisterWhenReady` |
@@ -82,7 +83,7 @@ DomainManager (SharedScene 싱글톤)
 DomainManager.OpenPopup("ItemDetail")
   → _activePopupController.CreatePopup("ItemDetail")
     → AssetManager.LoadGameObjectFromResourcesAsync → Prefab/UI/Popup/ItemDetail
-      → 인스턴스 생성 → PopupBase 컴포넌트 확보
+      → 인스턴스 생성 → 루트의 PopupBase 확인 (누락 시 생성 실패)
         → _domainStack에 추가
           → PopupBase.Open()
             → dim 페이드인 + content 스케일 (0→1, OutBack, 0.3초)
@@ -117,8 +118,8 @@ PopupHandler.ClosePopup() 또는 DomainManager.Close(name)
 // 예: PopupReady.cs
 public class PopupReady : PopupHandler
 {
-    private void OnClickStart() { /* 게임 데이터 준비 → GameScene 이동 */ }
-    private void OnClickClose() { ClosePopup(); }
+    [UnityEngine.Scripting.Preserve] public void OnClickStart() { /* 게임 데이터 준비 → GameScene 이동 */ }
+    [UnityEngine.Scripting.Preserve] public void OnClickClose() { ClosePopup(); }
 }
 ```
 
@@ -159,7 +160,7 @@ OnDeactivateComplete()  // 비활성화 완료 후
 
 ## UIButton (입력 연결)
 
-Inspector에서 설정하는 범용 버튼 컴포넌트.
+모든 버튼은 Inspector에서 `UIButton.OnClickEvent`를 한 번 연결한다. `[Preserve] public void` 수신자는 인자가 없거나 문자열 하나를 받는다. 재사용 슬롯은 `OnClickInspect`, `OnClickPlace`, `OnClickTag`에서 현재 데이터를 읽는다. 생성 후 대상이 정해지는 맵 도구 팔레트는 `SetCallback`을 쓴다.
 
 | 필드 | 용도 |
 |------|------|
@@ -181,7 +182,7 @@ Inspector에서 설정하는 범용 버튼 컴포넌트.
 
 ## 팝업 추가 방법 (체크리스트)
 
-1. `Assets/Resources/Prefab/UI/Popup/`에 프리팹을 만들고 같은 객체에 PopupBase와 PopupHandler 서브클래스를 붙인다. PopupBase의 `_dimBackground`, `_contentPanel`을 연결한다.
+1. `Assets/Resources/Prefab/UI/Popup/`에 프리팹을 만들고 같은 객체에 PopupBase와 PopupHandler 서브클래스를 붙인다. 핸들러의 `_popup`과 PopupBase의 `_dimBackground`, `_contentPanel`을 연결한다.
 2. UIButton의 `_root`와 `_callbackName`에 핸들러와 메서드명을 지정한다. `DomainManager.Instance.OpenPopup("팝업이름")`으로 연다.
 
 ## 탭 추가 방법 (체크리스트)
@@ -193,7 +194,7 @@ Inspector에서 설정하는 범용 버튼 컴포넌트.
 
 릴의 세 칸 구성과 생성 프롬프트는 [슬롯 스타일](ART-STYLE.md#준비-팝업-슬롯)에, 배경 이미지와 글자색은 [준비 팝업 패널](ART-STYLE.md#준비-팝업-패널)에 정리했다.
 
-- 로비 탭은 [로비 탭 사양서](LOBBY-TABS.md)를, 프로필·재화·배치 조작은 [로비 사양서](LOBBY-DEFENSE.md)를, 인벤토리·배치 목록·상세 화면의 카드 정보는 [카드 사양서](LOBBY-CARDS.md#화면에-표시할-정보)를 따른다.
-- 상단 바의 `RefreshResources`는 서버가 확인한 라이프와 골드를 갱신한다. `RefreshProfile`은 [계정 확인](GAME-FLOW.md#서버-계정-확인) 뒤 최초 표시와 `ProfileChanged` 알림에서 닉네임 및 무료·유료 잼 합계를 표시한다. 로비를 닫을 때 구독을 해제한다. `PlayerLives`는 서버 시각과 완충 시각으로 잔여 시간을 표시한다.
-- 로비는 [플레이 버튼의 크기](ART-STYLE.md#버튼닫기-아이콘슬라이더)를 기준으로 오른쪽에 정사각형 배치 방패를 정렬한다. 플레이 버튼은 `UIButton`을 통해 `LobbyMain.OnClickPlay`를 호출한다. 현재 플레이 버튼은 대전에 바로 진입한다. 별도로 `PopupReady`를 열면 `RefreshLives`가 START 활성 여부를 갱신하고 `SpinAndStart`가 모드를 추첨한다. [첫 판과 대전 진입](INGAME-BATTLE.md#한-판의-진행)
-- 대전 점수와 결과 버튼은 `GameScene`에 연결된다. `로비로` 버튼은 `LobbyScene`을 연다. [대전 HUD와 결과 표시](INGAME-VIEW-AND-BATTLE.md#스테이지와-90초-대전)
+- 로비 탭은 [로비 탭 사양서](LOBBY-TABS.md)를, 프로필·재화·배치 조작은 [로비 사양서](LOBBY-DEFENSE.md)를, 인벤토리·배치 목록·상세 화면의 카드 정보는 [카드 사양서](LOBBY-CARDS.md#화면에-표시할-정보)를 따른다. [로비 씬](../Assets/01_Scenes/LobbyScene.unity)의 MainTab과 [LobbyNavigation](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab)에서 편집한다. [LobbyMain](../Assets/02_Scripts/Lobby/LobbyMain.cs)이 준비 후 원화와 문구를 적용한다. 클릭은 프리팹에 저장하고 검색과 스크롤은 `Bind`에서 연결한다. [배치 카드](../Assets/Resources/Prefab/UI/Lobby/PlacementCard.prefab)는 [인벤토리 카드](../Assets/Resources/Prefab/UI/Lobby/InventoryCard.prefab)의 Variant이며 목록마다 보이는 슬롯을 재사용한다.
+- 상단 바의 `RefreshResources`는 서버가 확인한 라이프와 골드를 갱신한다. `RefreshProfile`은 [계정 확인](GAME-FLOW.md#서버-계정-확인) 뒤 최초 표시와 `ProfileChanged` 알림에서 닉네임·리그 등급과 무료·유료 잼 합계를 표시한다. 로비를 닫을 때 구독을 해제한다. `PlayerLives`는 서버 시각과 완충 시각으로 잔여 시간을 표시한다.
+- 참여하기는 기존 `UIButton`으로 `LobbyMain.OnClickPlay`를 호출한다. [배치 방패](../Assets/Resources/Prefab/UI/Lobby/PlacementButton.prefab)는 화면 오른쪽에 맞추고 [스테이지 정보](../Assets/Resources/Prefab/UI/Lobby/StageHeader.prefab)는 전장 캔버스에 연결한다. 별도로 `PopupReady`를 열면 `RefreshLives`가 START 활성 여부를 갱신하고 `SpinAndStart`가 모드를 추첨한다. [첫 판과 대전 진입](INGAME-BATTLE.md#한-판의-진행)
+- `GameScene`은 [전장](../Assets/Resources/Prefab/UI/BattleField.prefab), [상대 퍼즐](../Assets/Resources/Prefab/UI/BattleReplay.prefab), 점수와 결과 버튼을 참조한다. `로비로` 버튼은 `LobbyScene`을 연다. [대전 HUD와 결과 표시](INGAME-VIEW-AND-BATTLE.md#스테이지와-90초-대전)

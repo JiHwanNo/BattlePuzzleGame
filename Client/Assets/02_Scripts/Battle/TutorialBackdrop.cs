@@ -5,34 +5,24 @@ internal sealed class TutorialBackdrop : MonoBehaviour
 {
     internal const string Address = "TutorialWillowPath";
     private const int ShadeRows = 128;
-    private SpriteRenderer _landscape;
+    [SerializeField] private SpriteRenderer _landscape;
+    [SerializeField] private SpriteRenderer _shade;
     private RenderTexture _softLandscape;
     private Texture2D _shadeTexture;
     private Sprite _shadeSprite;
 
-    /// <summary><paramref name="board"/>와 같은 씬에 배경을 만들어 로비 복귀 시 함께 정리한다.</summary>
-    internal static TutorialBackdrop Create(PuzzleBoardView board)
+    /// <summary><paramref name="board"/>가 있는 씬에 배경을 유지하고 준비된 원화와 음영을 연결한다.</summary>
+    internal void Initialize(PuzzleBoardView board)
     {
-        GameObject root = new GameObject("튜토리얼 배경");
-        // 공용 카메라는 게임 씬이 닫힌 뒤에도 살아 있으므로 그 아래에 배경을 남기지 않는다.
-        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, board.gameObject.scene);
-        TutorialBackdrop backdrop = root.AddComponent<TutorialBackdrop>();
-        backdrop.Initialize();
-        return backdrop;
-    }
-
-    /// <summary>미리 불러온 스프라이트와 가로로 늘려 쓰는 작은 음영 텍스처를 연결한다.</summary>
-    private void Initialize()
-    {
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gameObject, board.gameObject.scene);
         Sprite path = AssetManager.Instance.LoadAsset<Sprite>(Address);
-        _landscape = AddLayer("버들 울타리 길", path, -32000);
+        _landscape.sprite = path;
         SoftenLandscape(path.texture);
         _shadeTexture = new Texture2D(2, ShadeRows, TextureFormat.RGBA32, false);
         _shadeTexture.wrapMode = TextureWrapMode.Clamp;
         _shadeSprite = Sprite.Create(_shadeTexture, new Rect(0, 0, 2, ShadeRows),
             new Vector2(0.5f, 0.5f), 1f, 0, SpriteMeshType.FullRect);
-        SpriteRenderer shade = AddLayer("시간과 안내 음영", _shadeSprite, -31999);
-        shade.transform.localScale = new Vector3(0.5f, 1f / ShadeRows, 1f);
+        _shade.sprite = _shadeSprite;
     }
 
     /// <summary><paramref name="source"/>의 작은 잎과 울타리 경계만 부드럽게 만든다.</summary>
@@ -79,18 +69,6 @@ internal sealed class TutorialBackdrop : MonoBehaviour
         {
             SoftenLandscape(_landscape.sprite.texture);
         }
-    }
-
-    /// <summary><paramref name="label"/> 레이어에 <paramref name="sprite"/>를 퍼즐보다 뒤인 <paramref name="order"/> 순서로 표시한다.</summary>
-    private SpriteRenderer AddLayer(string label, Sprite sprite, int order)
-    {
-        GameObject layer = new GameObject(label);
-        layer.transform.SetParent(transform, false);
-        SpriteRenderer renderer = layer.AddComponent<SpriteRenderer>();
-        renderer.sprite = sprite;
-        renderer.sortingLayerName = "Ingame";
-        renderer.sortingOrder = order;
-        return renderer;
     }
 
     /// <summary><paramref name="camera"/> 화면을 채우고 <paramref name="hintTop"/> 안내 문구 윗변에

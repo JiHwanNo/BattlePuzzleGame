@@ -52,11 +52,6 @@ public class PuzzleCellView : MonoBehaviour
             return;
         }
 
-        if (_spriteRenderer == null)
-        {
-            _spriteRenderer = GetComponent<SpriteRenderer>();
-        }
-
         if (_spriteRenderer != null)
         {
             switch (_cellData.CellType)

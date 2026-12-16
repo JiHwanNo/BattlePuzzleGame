@@ -5,27 +5,34 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>대전 전장에 고정 배치와 실시간 방어 전투를 그린다.</summary>
-internal sealed class BattleSummonFieldView
+internal sealed class BattleSummonFieldView : MonoBehaviour
 {
     private const float CellSize = 36f;
-    private const float HeaderHeight = 36f;
-    private readonly BattleSummonField _field;
-    private readonly string _title;
-    private readonly RectTransform _root;
-    private readonly RectTransform _map;
-    private readonly RectTransform[] _actorRows;
-    internal RectTransform PreviewHost { get; }
-    private readonly RectTransform _entranceMark;
-    private readonly RectTransform _combatLayer;
-    private readonly TextMeshProUGUI _label;
-    private readonly Texture2D _raiderSheet;
-    private readonly int[] _displayedPerCell;
-    private readonly Dictionary<int, RaiderActor> _actorsById = new Dictionary<int, RaiderActor>();
-    private readonly List<RaiderActor> _raiders = new List<RaiderActor>();
-    private readonly Stack<RaiderActor> _spareRaiders = new Stack<RaiderActor>();
+    [SerializeField] private RawImage _ground;
+    [SerializeField] private Image _shade;
+    [SerializeField] private TextMeshProUGUI _label;
+    [SerializeField] private RectTransform _map;
+    [SerializeField] private BattleRouteGraphic _route;
+    [SerializeField] private Image _entrance;
+    [SerializeField] private Image _exit;
+    [SerializeField] private TMP_Text _entranceLabel;
+    [SerializeField] private TMP_Text _exitLabel;
+    [SerializeField] private RectTransform _combatLayer;
+    [SerializeField] private BattleRaiderView _raiderPrefab;
+    [SerializeField] private BattleHitGraphic _hitPrefab;
+    [SerializeField] private RawImage _defenderPrefab;
+    [SerializeField] internal RectTransform PreviewHost;
+    private BattleSummonField _field;
+    private string _title;
+    private RectTransform[] _actorRows;
+    private Texture2D _raiderSheet;
+    private int[] _displayedPerCell;
+    private readonly Dictionary<int, BattleRaiderView> _actorsById = new Dictionary<int, BattleRaiderView>();
+    private readonly List<BattleRaiderView> _raiders = new List<BattleRaiderView>();
+    private readonly Stack<BattleRaiderView> _spareRaiders = new Stack<BattleRaiderView>();
     private readonly List<RaiderImpact> _pendingImpacts = new List<RaiderImpact>();
-    private readonly Defender[] _defenders;
-    private readonly ulong[] _shownHitTicks;
+    private Defender[] _defenders;
+    private ulong[] _shownHitTicks;
     private readonly Stack<BattleHitGraphic> _spareHits = new Stack<BattleHitGraphic>();
     private readonly List<Defender> _rabbits = new List<Defender>();
     private readonly List<int> _traps = new List<int>();
@@ -37,33 +44,10 @@ internal sealed class BattleSummonFieldView
     private float _spawnPulseUntil;
     private Vector2 _lastSize;
 
-    /// <summary>정찰병 한 개체의 걸음·피격·체력 바와 무리 숫자를 표시하는 재사용 배우다.</summary>
-    private sealed class RaiderActor
-    {
-        public RectTransform Root;
-        public RawImage Body;
-        public RectTransform Bar;
-        public RectTransform Fill;
-        public RectTransform Badge;
-        public TextMeshProUGUI Number;
-        public BattleSummonField.Monster Monster;
-        public int RemainingHealth;
-        public int PendingDamage;
-        public int VisibleHealth => RemainingHealth + PendingDamage;
-        public int Pending;
-        public int GroupCount;
-        public bool Seen;
-        public bool Companion;
-        public bool FacesLeft;
-        public bool Falling;
-        public float RecoilAt;
-        public Vector2 HitPosition;
-    }
-
     /// <summary>탄착 시점에 반영할 정찰병의 체력과 피격 자세를 보관한다.</summary>
     private struct RaiderImpact
     {
-        public RaiderActor Actor;
+        public BattleRaiderView Actor;
         public float At;
         public int Damage;
         public bool IsTrap;
@@ -91,44 +75,25 @@ internal sealed class BattleSummonFieldView
         }
     }
 
-    /// <summary><paramref name="host"/> 안에서 <paramref name="template"/>의 폰트와 <paramref name="field"/>의 배치를 사용해
-    /// <paramref name="isPlayer"/>에 해당하는 전장을 표시한다.</summary>
-    internal BattleSummonFieldView(RectTransform host, TMP_Text template, BattleSummonField field, bool isPlayer)
+    /// <summary>프리팹에 <paramref name="template"/>의 글꼴과 <paramref name="field"/>에 확정된 배치를 연결한다.</summary>
+    internal void Initialize(TMP_Text template, BattleSummonField field)
     {
         _field = field;
-        _title = isPlayer ? LocalizationManager.Text("battle.my_field") : LocalizationManager.Text("battle.opponent_field");
-        _root = Rect(_title, host, Vector2.zero, Vector2.zero);
-        _root.anchorMin = Vector2.zero;
-        _root.anchorMax = Vector2.one;
-        _root.offsetMin = _root.offsetMax = Vector2.zero;
-        if (isPlayer)
-        {
-            Canvas canvas = _root.gameObject.AddComponent<Canvas>();
-            canvas.overrideSorting = true;
-            canvas.sortingLayerName = "Ingame";
-        }
-
-        RawImage ground = _root.gameObject.AddComponent<RawImage>();
-        ground.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyBattleMeadow");
-        ground.raycastTarget = false;
-        _root.gameObject.AddComponent<RectMask2D>();
-        Image shade = Rect("전장 이름 배경", _root, new Vector2(12f, -12f), new Vector2(187f, HeaderHeight)).gameObject.AddComponent<Image>();
-        LagoonUI.Surface(shade, new Color32(23, 78, 67, 230));
-        shade.raycastTarget = false;
-        RectTransform header = Rect("소환 수", _root, new Vector2(25f, -12f), new Vector2(162f, HeaderHeight));
-        _label = Text(header, template, 22f);
-        _label.alignment = TextAlignmentOptions.MidlineLeft;
-
+        _title = LocalizationManager.Text("battle.my_field");
+        _ground.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyBattleMeadow");
+        LagoonUI.Surface(_shade, _shade.color);
+        _label.font = template.font;
+        _label.fontSharedMaterial = template.fontSharedMaterial;
         BattleDefenseSnapshot defense = field.Defense;
-        _map = Rect("배치", _root, Vector2.zero, new Vector2(defense.Width, defense.Height) * CellSize);
+        _map.sizeDelta = new Vector2(defense.Width, defense.Height) * CellSize;
         // 원점은 왼쪽 위이고 모든 자식은 같은 배율로 그려져 화면 비율이 변해도 셀은 정사각형이다.
         int cellCount = defense.Width * defense.Height;
         _displayedPerCell = new int[cellCount];
         _shownHitTicks = new ulong[cellCount];
         _defenders = new Defender[cellCount];
         DrawRoute();
-        _entranceMark = Gate(defense.Entrance, LocalizationManager.Text("battle.entrance"), new Color32(24, 106, 84, 255));
-        Gate(defense.Exit, LocalizationManager.Text("battle.exit"), new Color32(93, 69, 102, 255));
+        BindGate(_entrance, _entranceLabel, defense.Entrance, "battle.entrance");
+        BindGate(_exit, _exitLabel, defense.Exit, "battle.exit");
         _actorRows = new RectTransform[defense.Height];
         for (int row = 0; row < _actorRows.Length; row++)
         {
@@ -143,13 +108,7 @@ internal sealed class BattleSummonFieldView
                 _traps.Add(card.Cell);
             }
         }
-        _combatLayer = Rect("전투 효과", _map, Vector2.zero, _map.rect.size);
-        if (isPlayer)
-        {
-            // 캐릭터와 투사체는 배치의 자식이므로 마지막 형제인 상대 보드가 항상 그 앞에 그려진다.
-            PreviewHost = Rect("상대 퍼즐 영역", _root, Vector2.zero, Vector2.zero);
-            PreviewHost.anchorMin = PreviewHost.anchorMax = PreviewHost.pivot = Vector2.one;
-        }
+        _combatLayer.SetAsLastSibling();
         Refresh();
     }
 
@@ -180,9 +139,7 @@ internal sealed class BattleSummonFieldView
             }
             cell = next;
         }
-        BattleRouteGraphic route = Rect("정찰병 경로", _map, Vector2.zero, _map.rect.size).gameObject.AddComponent<BattleRouteGraphic>();
-        route.raycastTarget = false;
-        route.SetPath(points, _field.Defense);
+        _route.SetPath(points, _field.Defense);
     }
 
     /// <summary><paramref name="card"/>에 저장된 카드 ID로 로비와 같은 방향 시트, 트랩 보석 또는 애니메이션 프리팹을 배치한다.</summary>
@@ -194,31 +151,31 @@ internal sealed class BattleSummonFieldView
         {
             position.y += CellSize * 0.43f;
         }
-        RectTransform root = Centered("방어 카드 " + card.Cell, ActorRow(card.Cell), position, Vector2.one * CellSize);
         Defender defender = new Defender { Cell = card.Cell, Center = position, Aim = (CellCenter(_field.Defense.Entrance) - CellCenter(card.Cell)).normalized };
         if (LobbyUnit.TryGetById(card.UnitKey, out LobbyUnit unit))
         {
             defender.Rabbit = unit.Visual == LobbyUnit.VisualStyle.RabbitAtlas;
             if (unit.PrefabPath != null)
             {
-                GameObject prefab = AssetManager.Instance.LoadResource<GameObject>(unit.PrefabPath);
+                LobbyUnitRig prefab = LobbyUnitRig.Load(unit.PrefabPath);
                 if (prefab != null)
                 {
-                    RectTransform rig = (RectTransform)Object.Instantiate(prefab, root, false).transform;
+                    RectTransform host = Centered("방어 카드 " + card.Cell, ActorRow(card.Cell), position, Vector2.one * CellSize);
+                    LobbyUnitRig actor = Instantiate(prefab, host, false);
+                    RectTransform rig = (RectTransform)actor.transform;
                     rig.anchorMin = rig.anchorMax = rig.pivot = new Vector2(0.5f, 0.5f);
                     rig.anchoredPosition = Vector2.zero;
                     rig.localScale = Vector3.one * (CellSize * 1.92f / rig.rect.width);
-                    CanvasGroup group = rig.gameObject.AddComponent<CanvasGroup>();
-                    group.blocksRaycasts = false;
-                    defender.Rig = rig.GetComponent<Animator>();
+                    defender.Rig = actor.Animator;
                     defender.PlayRig("Idle_");
                     return defender;
                 }
             }
         }
 
-        RawImage art = root.gameObject.AddComponent<RawImage>();
-        art.raycastTarget = false;
+        RawImage art = Instantiate(_defenderPrefab, ActorRow(card.Cell), false);
+        RectTransform root = art.rectTransform;
+        root.anchoredPosition = position;
         defender.Art = art;
         if (defender.Rabbit)
         {
@@ -244,7 +201,7 @@ internal sealed class BattleSummonFieldView
     /// <summary>정사각형 셀을 유지하며 가용 공간에 전장을 맞추고 실제 점유·타격·생존 수를 갱신한다.</summary>
     internal void Refresh()
     {
-        Vector2 size = _root.rect.size;
+        Vector2 size = _ground.rectTransform.rect.size;
         if (size != _lastSize && size.x > 0f && size.y > 0f)
         {
             _lastSize = size;
@@ -269,7 +226,7 @@ internal sealed class BattleSummonFieldView
         if (_spawnPulseUntil > 0f)
         {
             float remaining = Mathf.Clamp01((_spawnPulseUntil - Time.unscaledTime) / 0.35f);
-            _entranceMark.localScale = Vector3.one * (1f + 0.18f * remaining);
+            _entrance.transform.localScale = Vector3.one * (1f + 0.18f * remaining);
             if (remaining == 0f)
             {
                 _spawnPulseUntil = 0f;
@@ -290,7 +247,7 @@ internal sealed class BattleSummonFieldView
     /// <summary><paramref name="size"/>의 상단 HUD 아래에 배우의 머리·발과 공격 동작까지 들어가는 정사각 격자를 놓는다.</summary>
     private void FitField(Vector2 size)
     {
-        float header = Mathf.Min(HeaderHeight + 18f, size.y * 0.25f);
+        float header = Mathf.Min(_shade.rectTransform.rect.height + 18f, size.y * 0.25f);
         if (PreviewHost != null)
         {
             // 낮은 화면에서는 상대 점수가 읽히는 크기를 우선하고 전장과 겹치는 부분은 HUD가 앞에 그려진다.
@@ -310,15 +267,14 @@ internal sealed class BattleSummonFieldView
         _map.localScale = Vector3.one * scale;
         _map.anchoredPosition = new Vector2((size.x - _map.rect.width * scale) * 0.5f, -actorsTop - headroom * scale);
 
-        RawImage meadow = _root.GetComponent<RawImage>();
-        if (meadow.texture != null)
+        if (_ground.texture != null)
         {
             // 초지 원화의 위 20%는 숲과 성, 아래 16%는 수풀이다. 배우가 서는 구간을 그 사이의 잔디와 맞춘다.
-            float fullWidthHeight = size.y / size.x * meadow.texture.width / meadow.texture.height;
+            float fullWidthHeight = size.y / size.x * _ground.texture.width / _ground.texture.height;
             float sampleHeight = Mathf.Min(fullWidthHeight, Mathf.Min(0.8f, 0.64f * size.y / actorsHeight));
             float sampleWidth = sampleHeight / fullWidthHeight;
             float top = Mathf.Min(1f, 0.8f + sampleHeight * actorsTop / size.y);
-            meadow.uvRect = new Rect((1f - sampleWidth) * 0.5f, Mathf.Max(0f, top - sampleHeight), sampleWidth, sampleHeight);
+            _ground.uvRect = new Rect((1f - sampleWidth) * 0.5f, Mathf.Max(0f, top - sampleHeight), sampleWidth, sampleHeight);
         }
     }
 
@@ -375,13 +331,8 @@ internal sealed class BattleSummonFieldView
         }
         else
         {
-            RectTransform rect = Rect("전투 효과", _combatLayer, Vector2.zero, _map.rect.size);
-            flash = rect.gameObject.AddComponent<BattleHitGraphic>();
-            flash.raycastTarget = false;
-            RawImage projectile = Centered("투사체", rect, Vector2.zero, Vector2.zero).gameObject.AddComponent<RawImage>();
-            projectile.texture = _raiderSheet;
-            projectile.raycastTarget = false;
-            flash.Projectile = projectile;
+            flash = Instantiate(_hitPrefab, _combatLayer, false);
+            flash.Projectile.texture = _raiderSheet;
         }
         if (flash.CardCell != defender.Cell)
         {
@@ -394,7 +345,7 @@ internal sealed class BattleSummonFieldView
     /// <summary>각 칸의 앞선 정찰병을 고유 소환 순번으로 연결하고, 여유가 있는 칸에는 두 번째 몸체를 함께 표시한다.</summary>
     private void BindRaiders()
     {
-        foreach (RaiderActor actor in _raiders)
+        foreach (BattleRaiderView actor in _raiders)
         {
             actor.Seen = false;
         }
@@ -408,7 +359,7 @@ internal sealed class BattleSummonFieldView
             bool companion = rank == 1 && HasRoomForCompanion(cell);
             if (rank > 0 && !companion)
             {
-                if (_actorsById.TryGetValue(monster.Id, out RaiderActor hidden))
+                if (_actorsById.TryGetValue(monster.Id, out BattleRaiderView hidden))
                 {
                     hidden.Monster = monster;
                     hidden.RemainingHealth = monster.Health;
@@ -423,7 +374,7 @@ internal sealed class BattleSummonFieldView
                 }
                 continue;
             }
-            RaiderActor actor = GetRaider(monster);
+            BattleRaiderView actor = GetRaider(monster);
             actor.Monster = monster;
             actor.RemainingHealth = monster.Health;
             RectTransform row = ActorRow(cell);
@@ -455,9 +406,9 @@ internal sealed class BattleSummonFieldView
     }
 
     /// <summary><paramref name="monster"/>의 이동·피격을 계속 표시할 배우를 찾거나 빈 배우에 연결한다.</summary>
-    private RaiderActor GetRaider(BattleSummonField.Monster monster)
+    private BattleRaiderView GetRaider(BattleSummonField.Monster monster)
     {
-        if (_actorsById.TryGetValue(monster.Id, out RaiderActor actor))
+        if (_actorsById.TryGetValue(monster.Id, out BattleRaiderView actor))
         {
             return actor;
         }
@@ -484,7 +435,7 @@ internal sealed class BattleSummonFieldView
     /// <summary><paramref name="hit"/>의 사격은 탄착에 맞춰 체력을 갱신하고, 트랩 피격은 <paramref name="now"/>에 바로 처리한다.</summary>
     private void RegisterRaiderHit(BattleSummonField.CombatHit hit, float now)
     {
-        RaiderActor actor = GetRaider(hit.Target);
+        BattleRaiderView actor = GetRaider(hit.Target);
         if (!actor.Seen && hit.Defeated)
         {
             actor.Monster = hit.Target;
@@ -504,7 +455,7 @@ internal sealed class BattleSummonFieldView
     /// <summary><paramref name="hit"/>의 정찰병이 이동하거나 쓰러지는 중에도 같은 배우의 몸통을 투사체가 따라간다.</summary>
     private Vector2 RaiderHitPosition(BattleSummonField.CombatHit hit)
     {
-        if (_actorsById.TryGetValue(hit.Target.Id, out RaiderActor actor))
+        if (_actorsById.TryGetValue(hit.Target.Id, out BattleRaiderView actor))
         {
             return actor.Root.anchoredPosition;
         }
@@ -524,7 +475,7 @@ internal sealed class BattleSummonFieldView
             {
                 continue;
             }
-            RaiderActor actor = impact.Actor;
+            BattleRaiderView actor = impact.Actor;
             actor.Pending--;
             actor.PendingDamage -= impact.Damage;
             actor.RecoilAt = Mathf.Max(actor.RecoilAt, impact.At);
@@ -539,7 +490,7 @@ internal sealed class BattleSummonFieldView
         float reactionDuration = LobbyDefenseView.ImpactEnd - LobbyDefenseView.ImpactTime;
         for (int index = _raiders.Count - 1; index >= 0; index--)
         {
-            RaiderActor actor = _raiders[index];
+            BattleRaiderView actor = _raiders[index];
             float reaction = Mathf.Clamp01((now - actor.RecoilAt) / reactionDuration);
             if (!actor.Seen && actor.Pending == 0 && reaction >= 1f)
             {
@@ -576,7 +527,7 @@ internal sealed class BattleSummonFieldView
     }
 
     /// <summary><paramref name="actor"/>가 실제로 지난 두 칸의 보간 위치와 걸음의 흔들림 <paramref name="walk"/>를 구한다.</summary>
-    private Vector2 WalkingPosition(RaiderActor actor, out float walk)
+    private Vector2 WalkingPosition(BattleRaiderView actor, out float walk)
     {
         BattleSummonField.Monster monster = actor.Monster;
         Vector2 end = ScoutCenter(monster.Cell);
@@ -606,73 +557,26 @@ internal sealed class BattleSummonFieldView
         return end - delta * (1f - t);
     }
 
-    /// <summary>로비에 쓰는 정찰병 원화와 같은 크기의 몸체, 피격 체력 바와 무리 숫자를 한 번 만들어 재사용한다.</summary>
-    private RaiderActor CreateRaider()
+    /// <summary>재사용할 정찰병에 전장의 공통 원화와 글꼴을 한 번 연결한다.</summary>
+    private BattleRaiderView CreateRaider()
     {
-        RectTransform root = Centered("정찰병", _map, Vector2.zero, Vector2.zero);
-        RectTransform rect = Centered("몸체", root, Vector2.zero, Vector2.one * CellSize * 1.64f);
-        RawImage body = rect.gameObject.AddComponent<RawImage>();
-        body.texture = _raiderSheet;
-        body.uvRect = new Rect(0f, 0.5f, 1f / 3f, 0.5f);
-        body.raycastTarget = false;
-        RectTransform bar = Centered("체력", root, new Vector2(0f, -CellSize * 0.73f), new Vector2(30f, 4f));
-        Image track = bar.gameObject.AddComponent<Image>();
-        track.color = new Color32(18, 65, 67, 255);
-        track.raycastTarget = false;
-        RectTransform fill = Rect("남은 체력", bar, Vector2.zero, Vector2.zero);
-        fill.anchorMin = Vector2.zero;
-        fill.anchorMax = Vector2.one;
-        fill.offsetMin = fill.offsetMax = Vector2.zero;
-        Image health = fill.gameObject.AddComponent<Image>();
-        health.color = new Color32(124, 242, 155, 255);
-        health.raycastTarget = false;
-        RectTransform badge = Centered("무리", root, new Vector2(CellSize * 0.25f, -CellSize * 0.50f), new Vector2(23f, 15f));
-        Image background = badge.gameObject.AddComponent<Image>();
-        background.color = new Color32(72, 42, 35, 244);
-        background.raycastTarget = false;
-        TextMeshProUGUI number = Text(Rect("마릿수", badge, Vector2.zero, badge.sizeDelta), _label, 15f);
-        number.fontSizeMin = 8f;
-        number.alignment = TextAlignmentOptions.Center;
-        return new RaiderActor { Root = root, Body = body, Number = number, Badge = badge, Bar = bar, Fill = fill };
+        BattleRaiderView actor = Instantiate(_raiderPrefab, _map, false);
+        actor.Body.texture = _raiderSheet;
+        actor.Number.font = _label.font;
+        actor.Number.fontSharedMaterial = _label.fontSharedMaterial;
+        return actor;
     }
 
-    /// <summary><paramref name="cell"/> 통로에서 캐릭터와 겹치지 않는 옆줄에 <paramref name="title"/>과 <paramref name="color"/>의 표지를 붙인다.</summary>
-    private RectTransform Gate(int cell, string title, Color color)
+    /// <summary><paramref name="cell"/> 옆에 <paramref name="plate"/>를 맞추고 <paramref name="label"/>에 <paramref name="key"/> 번역을 적용한다.</summary>
+    private void BindGate(Image plate, TMP_Text label, int cell, string key)
     {
         Vector2 position = CellCenter(cell);
         position.y += cell < _field.Defense.Width ? -CellSize * 0.71f : CellSize * 0.71f;
-        RectTransform rect = Centered(title, _map, position, new Vector2(39f, 19f));
-        Image background = rect.gameObject.AddComponent<Image>();
-        LagoonUI.Surface(background, color);
-        background.raycastTarget = false;
-        TextMeshProUGUI label = Text(Rect("이름", rect, Vector2.zero, rect.sizeDelta), _label, 13f);
-        label.text = title;
-        label.alignment = TextAlignmentOptions.Center;
-        return rect;
-    }
-
-    /// <summary><paramref name="rect"/>에 <paramref name="template"/>의 폰트로 <paramref name="size"/> 크기의 전장 글자를 추가한다.</summary>
-    private static TextMeshProUGUI Text(RectTransform rect, TMP_Text template, float size)
-    {
-        TextMeshProUGUI text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-        text.font = template.font;
-        text.fontSharedMaterial = template.fontSharedMaterial;
-        text.raycastTarget = false;
-        text.enableAutoSizing = true;
-        text.fontSizeMin = size * 0.75f;
-        text.fontSizeMax = size;
-        text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.color = Color.white;
-        return text;
-    }
-
-    /// <summary>전장의 UI와 그 아래 생성한 배치 배우를 정리한다.</summary>
-    internal void Dispose()
-    {
-        if (_root != null)
-        {
-            Object.Destroy(_root.gameObject);
-        }
+        plate.rectTransform.anchoredPosition = position;
+        LagoonUI.Surface(plate, plate.color);
+        label.font = _label.font;
+        label.fontSharedMaterial = _label.fontSharedMaterial;
+        label.text = LocalizationManager.Text(key);
     }
 
     /// <summary><paramref name="cell"/>의 중심 위치를 고정 셀 크기의 전장 좌표로 변환한다.</summary>
@@ -700,208 +604,5 @@ internal sealed class BattleSummonFieldView
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
         return rect;
-    }
-}
-
-
-/// <summary>로비 흙 아틀라스로 정찰병의 길과 배치 카드 발밑을 초지에 부드럽게 섞어 그린다.</summary>
-[RequireComponent(typeof(CanvasRenderer))]
-internal sealed class BattleRouteGraphic : MaskableGraphic
-{
-    private readonly List<Vector2> _centers = new List<Vector2>();
-    private BattleDefenseSnapshot _defense;
-    private Texture2D _terrain;
-    public override Texture mainTexture => _terrain != null ? _terrain : base.mainTexture;
-
-    /// <summary><paramref name="points"/>의 꺾인 모서리를 둥글게 잇고 <paramref name="defense"/>의 카드 위치와 흙 무늬를 준비한다.</summary>
-    internal void SetPath(List<Vector2> points, BattleDefenseSnapshot defense)
-    {
-        _defense = defense;
-        _terrain = AssetManager.Instance.LoadAsset<Texture2D>("LobbyTerrain");
-        _centers.Clear();
-        for (int i = 0; i < points.Count; i++)
-        {
-            Vector2 center = points[i];
-            if (i == 0 || i == points.Count - 1)
-            {
-                _centers.Add(center);
-                continue;
-            }
-            Vector2 incoming = (center - points[i - 1]).normalized;
-            Vector2 outgoing = (points[i + 1] - center).normalized;
-            if (incoming == outgoing)
-            {
-                _centers.Add(center);
-                continue;
-            }
-            Vector2 start = center - incoming * 12f;
-            Vector2 end = center + outgoing * 12f;
-            for (int step = 0; step <= 4; step++)
-            {
-                float t = step * 0.25f;
-                _centers.Add(Vector2.Lerp(Vector2.Lerp(start, center, t), Vector2.Lerp(center, end, t), t));
-            }
-        }
-        SetVerticesDirty();
-    }
-
-    /// <summary><paramref name="mesh"/>에 가장자리가 잔디로 번지는 흙길과 캐릭터 발밑 흙을 같은 텍스처로 그린다.</summary>
-    protected override void OnPopulateMesh(VertexHelper mesh)
-    {
-        mesh.Clear();
-        if (_defense == null)
-        {
-            return;
-        }
-        for (int i = 0; i < _centers.Count; i++)
-        {
-            Vector2 from = _centers[Mathf.Max(0, i - 1)];
-            Vector2 to = _centers[Mathf.Min(i + 1, _centers.Count - 1)];
-            Vector2 normal = Vector2.Perpendicular((to - from).normalized);
-            Vector2 center = _centers[i];
-            float width = 13f + Mathf.Sin(center.x * 0.037f + center.y * 0.053f);
-            int row = mesh.currentVertCount;
-            AddGroundVertex(mesh, center - normal * (width + 4f), 0);
-            AddGroundVertex(mesh, center - normal * (width - 3f), 118);
-            AddGroundVertex(mesh, center, 165);
-            AddGroundVertex(mesh, center + normal * (width - 3f), 118);
-            AddGroundVertex(mesh, center + normal * (width + 4f), 0);
-            if (i > 0)
-            {
-                for (int across = 0; across < 4; across++)
-                {
-                    int index = row + across;
-                    mesh.AddTriangle(index - 5, index, index - 4);
-                    mesh.AddTriangle(index - 4, index, index + 1);
-                }
-            }
-        }
-        float cell = rectTransform.rect.width / _defense.Width;
-        foreach (BattleDefenseSnapshot.PlacedCard card in _defense.Cards)
-        {
-            Vector2 center = new Vector2((card.Cell % _defense.Width + 0.5f) * cell, -(card.Cell / _defense.Width + 0.5f) * cell);
-            AddFooting(mesh, center, cell);
-        }
-    }
-
-    /// <summary><paramref name="mesh"/>의 <paramref name="point"/>에 연속적인 흙 UV와 가장자리 <paramref name="opacity"/>를 기록한다.</summary>
-    private static void AddGroundVertex(VertexHelper mesh, Vector2 point, byte opacity)
-    {
-        // 흙은 아틀라스 오른쪽 절반이다. 지면 좌표로 타일을 왕복 샘플링하면 구간이 바뀌는 곳에도 이음매가 생기지 않는다.
-        float u = 0.53f + 0.44f * Mathf.PingPong(point.x / 115f, 1f);
-        float v = 0.05f + 0.90f * Mathf.PingPong(-point.y / 115f, 1f);
-        mesh.AddVert(point, new Color32(255, 249, 225, opacity), new Vector2(u, v));
-    }
-
-    /// <summary><paramref name="mesh"/>에 <paramref name="center"/> 발밑의 흙을 <paramref name="cell"/>에 비례하는 타원으로 그린다.</summary>
-    private static void AddFooting(VertexHelper mesh, Vector2 center, float cell)
-    {
-        const int sides = 18;
-        int first = mesh.currentVertCount;
-        AddGroundVertex(mesh, center, 200);
-        for (int i = 0; i < sides; i++)
-        {
-            float angle = 2f * Mathf.PI * i / sides;
-            Vector2 edge = new Vector2(Mathf.Cos(angle) * cell * 0.62f, Mathf.Sin(angle) * cell * 0.25f);
-            AddGroundVertex(mesh, center + edge * 0.73f, 150);
-            AddGroundVertex(mesh, center + edge, 0);
-        }
-        for (int i = 0; i < sides; i++)
-        {
-            int spoke = first + 1 + i * 2;
-            int next = first + 1 + ((i + 1) % sides) * 2;
-            mesh.AddTriangle(first, next, spoke);
-            mesh.AddTriangle(spoke, next, spoke + 1);
-            mesh.AddTriangle(spoke + 1, next, next + 1);
-        }
-    }
-}
-
-
-/// <summary>로비 아틀라스의 화살·마법탄과 착탄 섬광, 트랩 보석에서 번지는 전격을 재생한다.</summary>
-[RequireComponent(typeof(CanvasRenderer))]
-internal sealed class BattleHitGraphic : MaskableGraphic
-{
-    private Vector2 _source;
-    private bool _arrow;
-    private float _start;
-    private float _trapProgress;
-    internal BattleSummonField.CombatHit Hit { get; private set; }
-    internal RawImage Projectile { get; set; }
-    internal int CardCell { get; private set; } = -1;
-
-    /// <summary><paramref name="cardCell"/>의 <paramref name="source"/> 지점에서 <paramref name="hit"/>에 해당하는 연출을 <paramref name="now"/>부터 시작한다.
-    /// <paramref name="arrow"/>는 원거리 카드가 화살을 쓰는지 결정한다.</summary>
-    internal void Show(int cardCell, Vector2 source, bool arrow, BattleSummonField.CombatHit hit, float now)
-    {
-        CardCell = cardCell;
-        _source = source;
-        _arrow = arrow;
-        Hit = hit;
-        _start = now;
-        _trapProgress = 0f;
-        Projectile.enabled = false;
-        SetVerticesDirty();
-    }
-
-    /// <summary><paramref name="now"/>에 맞춰 실제 <paramref name="target"/>을 향해 탄을 날리거나 트랩을 발동하고 재생이 남았는지 반환한다.</summary>
-    internal bool Refresh(Vector2 target, float now)
-    {
-        float elapsed = now - _start;
-        if (Hit.IsTrap)
-        {
-            _trapProgress = Mathf.Clamp01(elapsed / 0.48f);
-            SetVerticesDirty();
-            return _trapProgress < 1f;
-        }
-        LobbyDefenseView.RenderProjectile(Projectile, _source, target, _arrow, elapsed, 38f);
-        return elapsed < LobbyDefenseView.ImpactEnd;
-    }
-
-    /// <summary><paramref name="mesh"/>에 트랩 보석을 둘러싼 파동과 짧게 솟는 섬광을 그린다.</summary>
-    protected override void OnPopulateMesh(VertexHelper mesh)
-    {
-        mesh.Clear();
-        if (!Hit.HasHit || !Hit.IsTrap)
-        {
-            return;
-        }
-        float fade = 1f - _trapProgress;
-        float radius = Mathf.Lerp(9f, 28f, 1f - fade * fade);
-        Color32 violet = new Color(0.53f, 0.24f, 0.88f, fade);
-        Color32 mint = new Color(0.64f, 1f, 0.93f, fade);
-        Vector2 previous = _source + Vector2.right * radius;
-        for (int side = 1; side <= 16; side++)
-        {
-            float angle = side * Mathf.PI / 8f;
-            Vector2 next = _source + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * 0.52f) * radius;
-            Stroke(mesh, previous, next, 3.2f * fade, violet);
-            Stroke(mesh, previous, next, 1.4f * fade, mint);
-            previous = next;
-        }
-        for (int side = -1; side <= 1; side += 2)
-        {
-            Vector2 basePoint = _source + Vector2.right * (side * radius * 0.44f);
-            Vector2 bend = basePoint + new Vector2(side * 4f, 9f * fade);
-            Vector2 notch = bend + Vector2.left * (side * 6f);
-            Vector2 tip = notch + new Vector2(side * 5f, 12f * fade);
-            Stroke(mesh, basePoint, bend, 2.4f, mint);
-            Stroke(mesh, bend, notch, 2.4f, mint);
-            Stroke(mesh, notch, tip, 2.4f, mint);
-        }
-    }
-
-    /// <summary><paramref name="mesh"/>의 <paramref name="start"/>에서 <paramref name="end"/>까지 <paramref name="width"/> 두께로 <paramref name="tint"/> 색 선을 그린다.</summary>
-    private static void Stroke(VertexHelper mesh, Vector2 start, Vector2 end, float width, Color32 tint)
-    {
-        Vector2 direction = (end - start).normalized;
-        Vector2 offset = new Vector2(-direction.y, direction.x) * (width * 0.5f);
-        int index = mesh.currentVertCount;
-        mesh.AddVert(start + offset, tint, Vector2.zero);
-        mesh.AddVert(end + offset, tint, Vector2.zero);
-        mesh.AddVert(end - offset, tint, Vector2.zero);
-        mesh.AddVert(start - offset, tint, Vector2.zero);
-        mesh.AddTriangle(index, index + 1, index + 2);
-        mesh.AddTriangle(index, index + 2, index + 3);
     }
 }

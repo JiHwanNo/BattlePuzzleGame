@@ -14,8 +14,7 @@ public sealed class LoadingScreen : MonoBehaviour
     private static readonly System.Random _artRandom = new System.Random();
     private static int _lastArt;
     private Texture2D _texture;
-    private Vector2Int _viewport;
-    private Rect _insets;
+    private UILayout.Viewport _layout;
 
     internal TMP_Text Caption => _caption;
 
@@ -69,16 +68,12 @@ public sealed class LoadingScreen : MonoBehaviour
     /// <summary>게이지와 안내는 안전 영역에 배치하고 같은 장면의 구도를 현재 화면에 맞춰 자른다.</summary>
     private void UpdateLayout()
     {
-        Vector2Int viewport = new Vector2Int(Screen.width, Screen.height);
-        Rect safe = Screen.safeArea;
-        if (viewport.x <= 0 || viewport.y <= 0 || (viewport == _viewport && safe == _insets))
+        if (!UILayout.TryUpdate(ref _layout, 1f))
         {
             return;
         }
-        _viewport = viewport;
-        _insets = safe;
-        _safeArea.anchorMin = new Vector2(safe.xMin / viewport.x, safe.yMin / viewport.y);
-        _safeArea.anchorMax = new Vector2(safe.xMax / viewport.x, safe.yMax / viewport.y);
+        _safeArea.anchorMin = _layout.Anchors.min;
+        _safeArea.anchorMax = _layout.Anchors.max;
 
         Texture texture = _artwork.texture;
         if (texture == null)
@@ -86,7 +81,7 @@ public sealed class LoadingScreen : MonoBehaviour
             return;
         }
         // 세로에서는 좌우를 같은 폭으로 자르고, 가로에서는 토끼 귀와 소품 위쪽에 여백을 남긴다.
-        float aspect = (float)viewport.x / viewport.y;
+        float aspect = _layout.ScreenSize.x / _layout.ScreenSize.y;
         float textureAspect = (float)texture.width / texture.height;
         float width = Mathf.Min(1f, aspect / textureAspect);
         float height = Mathf.Min(1f, textureAspect / aspect);

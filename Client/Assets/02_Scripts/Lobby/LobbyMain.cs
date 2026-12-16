@@ -6,6 +6,9 @@ using UnityEngine;
 public class LobbyMain : MonoBehaviour
 {
     [SerializeField] private TMP_Text _statusText;
+    [SerializeField] private LobbyMainControls _controls;
+    [SerializeField] private LobbyNavigation _navigation;
+    [SerializeField] private LobbyDefenseView _field;
     private bool _ready;
     /// <summary>로비 조작 화면 또는 시작 오류 안내가 표시될 준비를 마쳤는지 반환한다.</summary>
     internal bool CanDismissLoadingScreen { get; private set; }
@@ -25,8 +28,8 @@ public class LobbyMain : MonoBehaviour
     private System.Collections.IEnumerator Start()
     {
         // 로비를 직접 실행하면 공유 씬이 임시 카메라를 교체한 뒤 전장을 연결한다.
-        Transform playButton = _statusText.transform.parent.Find("PlayButton");
-        playButton.gameObject.SetActive(false);
+        _navigation.gameObject.SetActive(false);
+        _controls.Hide();
         while (Main.Instance == null || CameraController.MainCamera == null)
         {
             yield return null;
@@ -43,10 +46,9 @@ public class LobbyMain : MonoBehaviour
         _statusText.rectTransform.anchoredPosition = lobbyPosition;
         try
         {
-            LobbyDefenseView field = LobbyDefenseView.Create(_statusText, CameraController.MainCamera);
-            if (field != null)
+            if (_field.Initialize(_statusText, CameraController.MainCamera, _controls))
             {
-                LobbyNavigation.Create(_statusText, field);
+                _navigation.Bind(_field);
                 _ready = true;
             }
         }
@@ -57,12 +59,14 @@ public class LobbyMain : MonoBehaviour
         }
         if (!_ready)
         {
+            _controls.Hide();
             _statusText.rectTransform.anchoredPosition = Vector2.zero;
         }
         CanDismissLoadingScreen = true;
     }
 
     /// <summary>호환 기록을 찾아 튜토리얼 또는 상대 대전을 준비하고 게임 씬으로 이동한다.</summary>
+    [UnityEngine.Scripting.Preserve]
     public void OnClickPlay()
     {
         if (!_ready || Main.Instance == null || Main.Instance.IsMovingScene || Main.Instance.IsAppInactive)

@@ -82,6 +82,8 @@ GameObject:
   m_Component:
   - component: {fileID: 211798327886520693}
   - component: {fileID: 3796433653629245614}
+  - component: {fileID: 1018256838941161836}
+  - component: {fileID: 552054259197627054}
   m_Layer: 5
   m_Name: PenguinBubble
   m_TagString: Untagged
@@ -131,3 +133,30 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!225 &1018256838941161836
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4395800371391930448}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &552054259197627054
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4395800371391930448}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31f161982c9b54f9698a90881c8bca4e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LobbyUnitRig
+  Animator: {fileID: 3796433653629245614}
+  Group: {fileID: 1018256838941161836}
+  Portrait: {fileID: 5356982985658867301}

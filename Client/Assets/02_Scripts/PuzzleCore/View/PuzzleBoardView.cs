@@ -269,6 +269,12 @@ public class PuzzleBoardView : MonoBehaviour
             Debug.LogError($"[PuzzleBoardView] {PreparationError}");
             return;
         }
+        if (!_cellPrefabObj.TryGetComponent(out PuzzleCellView cellPrefab) || cellPrefab.SpriteRenderer == null)
+        {
+            PreparationError = "퍼즐 셀의 표시 구성 요소가 없습니다.";
+            Debug.LogError($"[PuzzleBoardView] {PreparationError}");
+            return;
+        }
         PuzzleBlockView blockPrefab = _blockPrefabObj.GetComponent<PuzzleBlockView>();
         if (blockPrefab == null || blockPrefab.SpriteRenderer == null ||
             _blockPrefabObj.GetComponentInChildren<PuzzleBlockCollider>(true) == null ||
@@ -625,11 +631,6 @@ public class PuzzleBoardView : MonoBehaviour
         cellObj.name = $"Cell_{gridPos.X}_{gridPos.Y}";
 
         PuzzleCellView cellView = cellObj.GetComponent<PuzzleCellView>();
-        if (cellView == null)
-        {
-            cellView = cellObj.AddComponent<PuzzleCellView>();
-        }
-
         cellView.Initialize(cellData, gridPos, this);
         _cellViews[gridPos] = cellView;
     }

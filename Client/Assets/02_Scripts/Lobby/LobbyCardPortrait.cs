@@ -27,15 +27,6 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     private float _specialLeft;
     private float _attackLeft;
 
-    /// <summary>초상 프레임에 남아 있는 정지 이미지가 배우 뒤에 그려지지 않도록 숨긴다.</summary>
-    private void Awake()
-    {
-        if (TryGetComponent(out RawImage background))
-        {
-            background.enabled = false;
-        }
-    }
-
     /// <summary><paramref name="unit"/>의 전장 배우를 표시하고 시트 초상은 <paramref name="field"/>에서 가져온다.</summary>
     internal void Bind(LobbyUnit unit, LobbyDefenseView field)
     {
@@ -65,11 +56,12 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
 
         if (unit.PrefabPath != null)
         {
-            GameObject prefab = AssetManager.Instance.LoadResource<GameObject>(unit.PrefabPath);
+            LobbyUnitRig prefab = LobbyUnitRig.Load(unit.PrefabPath);
             if (prefab != null)
             {
-                _actor = (RectTransform)Instantiate(prefab, transform, false).transform;
-                _animator = _actor.GetComponent<Animator>();
+                LobbyUnitRig rig = Instantiate(prefab, transform, false);
+                _actor = (RectTransform)rig.transform;
+                _animator = rig.Animator;
                 _animator.updateMode = AnimatorUpdateMode.UnscaledTime;
                 _animator.keepAnimatorStateOnDisable = true;
                 _pendingState = _idleState;
@@ -79,8 +71,6 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         {
             CreateSprite(field);
         }
-        CanvasGroup group = _actor.gameObject.AddComponent<CanvasGroup>();
-        group.blocksRaycasts = false;
         _actor.gameObject.SetActive(enabled);
         FitActor();
         ApplyPendingState();
@@ -90,9 +80,8 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     private void CreateSprite(LobbyDefenseView field)
     {
         _actor = CreateSquare("Portrait", transform, SpriteSize);
-        _sprite = CreateSquare("Art", _actor, SpriteSize);
-        RawImage icon = _sprite.gameObject.AddComponent<RawImage>();
-        icon.raycastTarget = false;
+        RawImage icon = field.MakeIcon(_actor, SpriteSize);
+        _sprite = icon.rectTransform;
         field.SetPortrait(icon, _unit);
         if (_unit.Visual == LobbyUnit.VisualStyle.RabbitAtlas)
         {

@@ -1,6 +1,6 @@
 # 프리팹 구조 규칙 (Prefab Structure Convention)
 
-UI/위젯 프리팹의 **계층·컴포넌트 배치·입력 배선** 표준. 신규/리팩터링 프리팹은 이 규칙을 따른다.
+UI/위젯 프리팹의 **계층·컴포넌트 배치·입력 배선** 표준. [씬·프리팹과 코드의 역할](../../../docs/DEVELOPMENT.md#ui-배치와-연결)을 기준으로 한다.
 
 > 입력 처리(`UIButton`) 상세는 [`UI.md`](../04_UI/UI.md) "UIButton (입력 연결)" 절 참고.
 
@@ -8,7 +8,7 @@ UI/위젯 프리팹의 **계층·컴포넌트 배치·입력 배선** 표준. �
 
 ## 1. 계층
 
-- **Root = 제어 스크립트(View/Controller)만.** Root에는 상호작용 그래픽(Image/Button)을 직접 붙이지 않는다. 컴포넌트는 `RectTransform` + 제어 스크립트뿐.
+- **독립 위젯의 Root**에는 `RectTransform`과 제어 스크립트를 둔다. 상위 뷰가 직접 제어하는 배경·버튼 묶음은 별도 스크립트 없이 중첩 프리팹으로 분리할 수 있다.
 - **시각/입력 요소는 Root 직속 형제로 평탄하게 둔다.** 메인 이미지의 child로 중첩하지 않는다(종속되면 다루기 번거롭다). 겹침은 자식 순번으로 제어한다.
 
 ```
@@ -26,19 +26,21 @@ UI/위젯 프리팹의 **계층·컴포넌트 배치·입력 배선** 표준. �
 
 ## 2. 입력 배선 (UIButton)
 
-`UIButton`은 클릭이 일어나는 노드(메인 이미지)에 **Button과 함께** 붙인다.
+클릭을 받는 노드에 `Button`과 `UIButton`을 함께 둔다. [공용 버튼](../../Resources/Prefab/UI/Module/Button.prefab)의 `UIButton`은 루트에 있고 자식 `UnityButton`을 참조한다. 이 프리팹의 Variant는 기존 연결을 상속한다.
 
 | UIButton 필드 | 설정 |
 |---------------|------|
-| `_unityButton` / `_buttonImage` | 같은 노드의 `Button` / `Image` |
+| `_unityButton` / `_buttonImage` | 입력을 받는 `Button` / 버튼의 `Image` |
 | `_root` | Root의 제어 스크립트 |
 | `_callbackName` | Root에서 호출할 public 메서드명 |
 | `_callbackValue` | 선택 인자(문자열), 없으면 비움 |
 
-- `Button.onClick`에 **영구 호출 1개**: Target = 같은 노드 `UIButton`, Method = `OnClickEvent`.
+- `Button.onClick`에 해당 `UIButton.OnClickEvent`를 Runtime Only로 한 번만 연결한다.
 - 동작: `Button.onClick` → `UIButton.OnClickEvent()` → `_root.SendMessage(_callbackName, _callbackValue?)`.
 - 좌표 등 다중 인자는 문자열 파싱 대신 **Root가 상태를 보관**하고 인자 없는 콜백에서 처리.
-- 런타임 생성 시: `UIButton.SetCallback(root, callbackName, callbackValue)`.
+- 수신자는 인자 없이 또는 문자열 하나를 받는 `public void` 메서드에 `[UnityEngine.Scripting.Preserve]`를 붙인다. 중첩 프리팹의 수신자는 상위 프리팹이나 씬에서 연결한다.
+- 고정 버튼과 복제 버튼 모두 `Button.onClick.AddListener`를 사용하지 않는다. 카드·태그는 자기 뷰의 현재 데이터를 읽는다. 맵 도구 팔레트처럼 대상이 생성 후 정해질 때만 `SetCallback(root, nameof(...), value)`를 사용한다.
+- `Tools → UI → 씬과 프리팹 참조 검사`로 클릭 중복·누락, 수신 메서드 서명, 직렬화 참조를 확인한다. 새로 독립 로드하는 프리팹은 [검사 대상](../../02_Scripts/UI/UIPrefabValidation.cs)에 추가한다.
 
 ---
 

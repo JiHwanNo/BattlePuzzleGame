@@ -40,6 +40,7 @@ internal static class ServerProgress
     private sealed class Receipt
     {
         public UserIdentity user;
+        public long leagueEndsAtUtc;
         public string lastRequest;
         public int seed;
         public int allCardPoint;
@@ -103,6 +104,8 @@ internal static class ServerProgress
         Main.Instance != null && !Main.Instance.IsMovingScene && !Main.Instance.IsAppInactive;
     internal static int Seed { get; private set; }
     internal static long FullAt { get; private set; }
+    /// <summary>현재 리그의 종료 시각(UTC 초). 일정이 없는 응답에서는 0이다.</summary>
+    internal static long LeagueEndsAtUtc { get; private set; }
     internal static long Now => _serverUtc + (long)(Time.realtimeSinceStartupAsDouble - _receivedAt);
 
     /// <summary>계정이 바뀌면 이전 계정의 메모리 사본과 미확인 요청을 비운다.</summary>
@@ -113,6 +116,7 @@ internal static class ServerProgress
         _uid = null;
         _version = 0;
         FullAt = 0;
+        LeagueEndsAtUtc = 0;
         _serverUtc = 0;
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
         _verifiedAwards = 0;
@@ -218,6 +222,7 @@ internal static class ServerProgress
         _pending = null;
         _version = result.user.revision;
         _serverUtc = result.user.serverUtc;
+        LeagueEndsAtUtc = result.leagueEndsAtUtc;
         FullAt = result.user.fullAtUtc;
         _receivedAt = Time.realtimeSinceStartupAsDouble;
         Seed = result.seed;

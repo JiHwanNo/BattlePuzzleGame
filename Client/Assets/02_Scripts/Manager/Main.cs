@@ -4,7 +4,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 /// <summary>
 /// 게임의 전체적인 흐름과 씬 전환을 관리하는 메인 시스템 클래스입니다.
@@ -13,6 +12,7 @@ public class Main : MonoBehaviour
 {
     #region Singleton
     private static Main _instance;
+    [SerializeField] private StartupRetry _retryPrefab;
 
     /// <summary> 전역 접근을 위한 싱글톤 인스턴스 </summary>
     public static Main Instance => _instance;
@@ -748,41 +748,11 @@ public class Main : MonoBehaviour
     private IEnumerator WaitForLobbyRetry(TMP_Text status, string message)
     {
         status.text = message;
-        Canvas canvas = status.canvas;
-        if (canvas.GetComponent<GraphicRaycaster>() == null)
-        {
-            canvas.gameObject.AddComponent<GraphicRaycaster>();
-        }
-        GameObject control = new GameObject("StartupRetry", typeof(RectTransform), typeof(Image), typeof(Button));
-        control.layer = status.gameObject.layer;
-        RectTransform rect = (RectTransform)control.transform;
-        rect.SetParent(status.transform.parent, false);
-        Vector2 center = (status.rectTransform.anchorMin + status.rectTransform.anchorMax) * 0.5f;
-        rect.anchorMin = center;
-        rect.anchorMax = center;
-        float retryOffset = status.GetComponentInParent<LoadingScreen>() != null ? 104f : -84f;
-        rect.anchoredPosition = status.rectTransform.anchoredPosition + new Vector2(0f, retryOffset);
-        rect.sizeDelta = new Vector2(280f, 76f);
-        Image surface = control.GetComponent<Image>();
-        LagoonUI.Surface(surface, new Color32(22, 126, 133, 255));
-
-        TMP_Text label = Instantiate(status, rect, false);
-        label.name = "Label";
-        label.text = LocalizationManager.Instance.HasTable ? LocalizationManager.Text(TextLanguage.English, "startup.retry") : "Retry";
-        label.alignment = TextAlignmentOptions.Center;
-        label.rectTransform.anchorMin = Vector2.zero;
-        label.rectTransform.anchorMax = Vector2.one;
-        label.rectTransform.offsetMin = Vector2.zero;
-        label.rectTransform.offsetMax = Vector2.zero;
-        label.raycastTarget = false;
-        Button retry = control.GetComponent<Button>();
-        retry.targetGraphic = surface;
-        bool requested = false;
-        retry.onClick.AddListener(() => requested = true);
-        retry.Select();
-        yield return new WaitUntil(() => requested);
-        control.SetActive(false);
-        Destroy(control);
+        StartupRetry retry = Instantiate(_retryPrefab, status.transform.parent);
+        retry.Show(status);
+        yield return new WaitUntil(() => retry.Requested);
+        retry.gameObject.SetActive(false);
+        Destroy(retry.gameObject);
     }
 
 }

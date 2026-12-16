@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 179437830152881518}
   - component: {fileID: 5851999121270259119}
+  - component: {fileID: 235589153517296715}
+  - component: {fileID: 750521225862700129}
   m_Layer: 5
   m_Name: SheepCloud
   m_TagString: Untagged
@@ -131,3 +133,30 @@ MonoBehaviour:
     y: 0.75
     width: 0.125
     height: 0.25
+--- !u!225 &235589153517296715
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 231342750713883942}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &750521225862700129
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 231342750713883942}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31f161982c9b54f9698a90881c8bca4e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LobbyUnitRig
+  Animator: {fileID: 5851999121270259119}
+  Group: {fileID: 235589153517296715}
+  Portrait: {fileID: 3412749407484289487}

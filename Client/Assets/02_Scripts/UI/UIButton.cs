@@ -176,13 +176,13 @@ internal static class LagoonUI
         image.color = Color.white;
     }
 
-    /// <summary><paramref name="anchor"/> 바로 뒤에 <paramref name="name"/> 배경을 만들고 <paramref name="tint"/> 색과 양쪽 <paramref name="padding"/> 여백을 적용한다.</summary>
-    internal static Image Backplate(RectTransform anchor, string name, Color tint, Vector2 padding)
+    /// <summary><paramref name="prefab"/>을 복제해 <paramref name="anchor"/> 바로 뒤에 <paramref name="name"/> 배경을 만들고 <paramref name="tint"/> 색과 양쪽 <paramref name="padding"/> 여백을 적용한다.</summary>
+    internal static Image Backplate(Image prefab, RectTransform anchor, string name, Color tint, Vector2 padding)
     {
-        GameObject plate = new GameObject(name, typeof(RectTransform), typeof(Image));
-        plate.layer = anchor.gameObject.layer;
-        RectTransform rect = (RectTransform)plate.transform;
-        rect.SetParent(anchor.parent, false);
+        Image background = Object.Instantiate(prefab, anchor.parent, false);
+        background.name = name;
+        background.gameObject.layer = anchor.gameObject.layer;
+        RectTransform rect = background.rectTransform;
         rect.SetSiblingIndex(anchor.GetSiblingIndex());
         rect.anchorMin = anchor.anchorMin;
         rect.anchorMax = anchor.anchorMax;
@@ -191,8 +191,6 @@ internal static class LagoonUI
         rect.offsetMax = anchor.offsetMax + padding;
         rect.localRotation = anchor.localRotation;
         rect.localScale = anchor.localScale;
-        Image background = plate.GetComponent<Image>();
-        background.raycastTarget = false;
         Surface(background, tint);
         return background;
     }

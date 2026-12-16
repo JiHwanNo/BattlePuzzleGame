@@ -57,7 +57,7 @@
 |---|---|---|
 | `font_En` (Fredoka, ASCII 95자) | `Assets/Resources/Font/` | 앱에 포함. TMP 기본 폰트다. |
 | `font_Ko` (Noto Sans CJK KR, 한글 11,172자를 미리 구운 Static 폰트) | `Assets/04_Resources/Font/` | 어드레서블 그룹 `Font_Ko`. `dev` 앱에만 포함하고, 그 밖의 빌드는 콘텐츠 팩으로 배포한다. |
-| `font_Jp`, `font_Ch`, `font_Tw`, 원본 Noto 폰트 | `Assets/04_Resources/Font/` | 어느 그룹에도 없어 빌드에 들어가지 않는다. 언어를 추가할 때 그룹을 만든다. |
+| `font_Jp`, `font_Ch`, `font_Tw`, Noto Sans CJK 원본 TTC | `Assets/04_Resources/Font/` | 어느 그룹에도 없어 빌드에 들어가지 않는다. 언어를 추가할 때 그룹을 만든다. |
 
 - 씬·프리팹의 글자는 모두 `font_En`을 가리킨다. 앱에 넣지 않을 폰트를 씬이나 TMP 설정의 대체 폰트 목록에서 직접 참조하면 앱에 딸려 들어가므로 참조하지 않는다.
 - 내려받은 폰트는 `TMP_Settings.fallbackFontAssets`의 맨 앞에 넣는다. 기본 폰트에 없는 글자만 이 폰트에서 찾으므로 한글 문장 안의 영문과 숫자는 `font_En`으로 그린다.

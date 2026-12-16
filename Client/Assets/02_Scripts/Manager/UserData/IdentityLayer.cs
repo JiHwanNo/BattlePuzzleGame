@@ -7,6 +7,7 @@ public sealed class UserIdentity
 {
     public string uid;
     public string nickname;
+    public string leagueRank;
     public int freeGold;
     public int paidGold;
     public int freeDia;
@@ -23,6 +24,7 @@ public sealed class UserProfile
 {
     public string Uid { get; }
     public string Nickname { get; }
+    public string LeagueRank { get; }
     public int FreeGold { get; }
     public int PaidGold { get; }
     public int FreeDia { get; }
@@ -40,6 +42,7 @@ public sealed class UserProfile
     {
         Uid = data.uid;
         Nickname = data.nickname;
+        LeagueRank = data.leagueRank;
         FreeGold = data.freeGold;
         PaidGold = data.paidGold;
         FreeDia = data.freeDia;

@@ -45,70 +45,13 @@ public class CanvasEdgeAnchor : MonoBehaviour
     /// <summary> 재배치 중 재진입을 막는 플래그입니다. </summary>
     private bool _applying;
 
-    /// <summary> 마지막으로 적용한 화면 크기입니다(변경 감지용). </summary>
-    private Vector2 _lastScreenSize;
+    private UILayout.Viewport _layout;
 
-    /// <summary> 마지막으로 적용한 세이프 영역입니다(변경 감지용). </summary>
-    private Rect _lastSafeArea;
+    /// <summary>다시 켜진 요소는 화면 크기가 그대로여도 재배치한다.</summary>
+    private void OnEnable() => Apply();
 
-    /// <summary> 마지막으로 적용한 캔버스 rect 크기입니다(변경 감지용). </summary>
-    private Vector2 _lastCanvasSize;
-
-    /// <summary> 변경 감지 캐시 초기화 여부입니다. </summary>
-    private bool _hasLayoutCache;
-
-    /// <summary>
-    /// 활성화 시 참조를 확보하고 즉시 재배치합니다.
-    /// </summary>
-    private void OnEnable()
-    {
-        Resolve();
-        _hasLayoutCache = false;
-        Apply();
-    }
-
-    /// <summary>
-    /// 매 프레임 화면/세이프영역/캔버스 크기 변화를 감지해, 바뀐 경우에만 재배치합니다.
-    /// Device Simulator 기기 전환·해상도 변경·회전에 에디트 모드와 런타임 모두 대응하기 위함입니다.
-    /// </summary>
-    private void Update()
-    {
-        if (HasLayoutChanged())
-        {
-            Apply();
-        }
-    }
-
-    /// <summary>
-    /// 화면 크기·세이프 영역·캔버스 rect 크기 중 하나라도 직전 적용 값과 달라졌는지 확인하고 캐시를 갱신합니다.
-    /// </summary>
-    /// <returns>레이아웃 기준 값이 바뀌었으면 true입니다.</returns>
-    private bool HasLayoutChanged()
-    {
-        Resolve();
-        if (_canvasRt == null)
-        {
-            return false;
-        }
-
-        Vector2 screenSize = new Vector2(Screen.width, Screen.height);
-        Rect safeArea = Screen.safeArea;
-        Vector2 canvasSize = _canvasRt.rect.size;
-
-        if (_hasLayoutCache
-            && screenSize == _lastScreenSize
-            && safeArea == _lastSafeArea
-            && canvasSize == _lastCanvasSize)
-        {
-            return false;
-        }
-
-        _lastScreenSize = screenSize;
-        _lastSafeArea = safeArea;
-        _lastCanvasSize = canvasSize;
-        _hasLayoutCache = true;
-        return true;
-    }
+    /// <summary>화면 또는 안전 영역이 바뀔 때만 정렬한다.</summary>
+    private void Update() => Apply(false);
 
     /// <summary>
     /// 캔버스/요소 크기(해상도·세이프영역 변화 포함)가 바뀌면 다시 배치합니다.
@@ -130,7 +73,6 @@ public class CanvasEdgeAnchor : MonoBehaviour
         _canvasRt = null;
         if (isActiveAndEnabled)
         {
-            Resolve();
             Apply();
         }
     }
@@ -154,7 +96,6 @@ public class CanvasEdgeAnchor : MonoBehaviour
                 return;
             }
 
-            Resolve();
             Apply();
         };
     }
@@ -177,7 +118,7 @@ public class CanvasEdgeAnchor : MonoBehaviour
     {
         if (_rt == null)
         {
-            _rt = GetComponent<RectTransform>();
+            _rt = transform as RectTransform;
         }
 
         if (_rootCanvas == null)
@@ -186,7 +127,7 @@ public class CanvasEdgeAnchor : MonoBehaviour
             if (canvas != null)
             {
                 _rootCanvas = canvas.rootCanvas;
-                _canvasRt = _rootCanvas.GetComponent<RectTransform>();
+                _canvasRt = _rootCanvas.transform as RectTransform;
             }
         }
     }
@@ -194,7 +135,10 @@ public class CanvasEdgeAnchor : MonoBehaviour
     /// <summary>
     /// 선택한 가장자리에 맞춰 요소의 세로 위치를 다시 계산해 적용합니다.
     /// </summary>
-    public void Apply()
+    public void Apply() => Apply(true);
+
+    /// <summary>요소 자체가 변하면 <paramref name="force"/>로 위치를 다시 맞춘다.</summary>
+    private void Apply(bool force)
     {
         if (_applying)
         {
@@ -208,57 +152,19 @@ public class CanvasEdgeAnchor : MonoBehaviour
         }
 
         Rect canvasRect = _canvasRt.rect;
-
-        // 캔버스 로컬 좌표 기준 가장자리 Y.
-        float canvasTopY = canvasRect.yMax;
-        float canvasBottomY = canvasRect.yMin;
-
-        // 세이프 영역 인셋을 "화면 대비 비율"로 구해 캔버스 rect 높이에 적용한다.
-        // 픽셀/scaleFactor(= rect.height == Screen.height/scaleFactor 항등) 방식과 달리 게임뷰/스케일 상태에 의존하지 않아 안정적이다.
-        Rect safeArea = Screen.safeArea;
-        float screenHeight = Screen.height;
-        float topFraction = screenHeight > 0f ? (screenHeight - (safeArea.y + safeArea.height)) / screenHeight : 0f;
-        float bottomFraction = screenHeight > 0f ? safeArea.y / screenHeight : 0f;
-        float topInset = topFraction * canvasRect.height;
-        float bottomInset = bottomFraction * canvasRect.height;
-
-        float edgeY;
-        bool fromTop;
-        switch (_edge)
+        if (!UILayout.TryUpdate(ref _layout, canvasRect.size, force))
         {
-            case AnchorEdge.Top:
-                edgeY = canvasTopY;
-                fromTop = true;
-                break;
-            case AnchorEdge.SafeTop:
-                edgeY = canvasTopY - topInset;
-                fromTop = true;
-                break;
-            case AnchorEdge.Bottom:
-                edgeY = canvasBottomY;
-                fromTop = false;
-                break;
-            default:
-                // SafeBottom
-                edgeY = canvasBottomY + bottomInset;
-                fromTop = false;
-                break;
+            return;
         }
-
-        // 요소의 가까운 변(상단 기준이면 윗변, 하단 기준이면 아랫변)을 edgeY에서 _offset만큼 안쪽에 둔다.
-        float height = _rt.rect.height;
-        float centerY;
-        if (fromTop)
+        bool fromTop = _edge == AnchorEdge.Top || _edge == AnchorEdge.SafeTop;
+        float edgeY = _edge switch
         {
-            centerY = edgeY - _offset - height * 0.5f;
-        }
-        else
-        {
-            centerY = edgeY + _offset + height * 0.5f;
-        }
-
-        // 피벗이 중앙이 아닐 수 있으므로 피벗 지점의 캔버스 로컬 Y로 보정한 뒤 월드 Y로 변환한다.
-        float pivotLocalY = centerY + (_rt.pivot.y - 0.5f) * height;
+            AnchorEdge.Top => canvasRect.yMax,
+            AnchorEdge.Bottom => canvasRect.yMin,
+            AnchorEdge.SafeTop => canvasRect.yMin + _layout.SafeArea.yMax,
+            _ => canvasRect.yMin + _layout.SafeArea.yMin
+        };
+        float pivotLocalY = edgeY + (fromTop ? -_offset : _offset) + (_rt.pivot.y - (fromTop ? 1f : 0f)) * _rt.rect.height;
         Vector3 worldPivot = _canvasRt.TransformPoint(new Vector3(0f, pivotLocalY, 0f));
 
         Vector3 position = _rt.position;
@@ -269,7 +175,13 @@ public class CanvasEdgeAnchor : MonoBehaviour
 
         _applying = true;
         position.y = worldPivot.y;
-        _rt.position = position;
-        _applying = false;
+        try
+        {
+            _rt.position = position;
+        }
+        finally
+        {
+            _applying = false;
+        }
     }
 }

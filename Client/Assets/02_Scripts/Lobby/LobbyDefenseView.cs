@@ -12,7 +12,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private const int FieldHeight = FieldWidth * LobbyDefenseBoard.Height / LobbyDefenseBoard.Width;
     private const int WestDirection = 6;
     private static LobbyDefenseBoard _session;
-    private TMP_FontAsset _font;
+    private LobbyMainControls _controls;
     private Texture2D _archerSheet;
     private readonly Dictionary<LobbyUnit, UnitArt> _artByUnit = new Dictionary<LobbyUnit, UnitArt>();
     private readonly List<UnitArt> _loadedArt = new List<UnitArt>();
@@ -21,9 +21,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private readonly List<RawImage> _unitIcons = new List<RawImage>();
     private readonly List<int> _visibleCells = new List<int>();
     private static readonly Color DeepTeal = new Color32(10, 89, 100, 255);
-    private static readonly Color Mint = new Color32(150, 246, 230, 255);
     private static readonly Color Honey = new Color32(255, 220, 85, 255);
-    private static readonly Color Cocoa = new Color32(95, 55, 19, 255);
     private static readonly Color Cream = new Color32(255, 251, 222, 255);
     /// <summary>현재 로비에 열린 방어 보드에서 대전 진입 시점의 배치를 복사한다.</summary>
     internal static Puzzle.Core.BattleDefenseSnapshot CaptureBattleDefense()
@@ -35,26 +33,20 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return _session.CaptureDefense();
     }
 
-    private Button _stageButton;
-    private TMP_Text _stageAction;
-    private GameObject _play;
+    [SerializeField] private CanvasGroup _fieldVisibility;
     private GameObject _playHint;
-    private GameObject _placeIcon;
     private bool _placing;
     internal bool IsPlacing => _placing;
     private Rect _placementBounds;
-    private LobbyCardPortrait _previewActor;
-    private LobbyMeadowImage _background;
+    [SerializeField] private LobbyCardPortrait _previewActor;
+    [SerializeField] private LobbyMeadowImage _background;
     private Texture2D _terrain;
     public override Texture mainTexture => _terrain != null ? _terrain : base.mainTexture;
     private LobbyCard _selectedCard;
     internal LobbyCard SelectedCard => _selectedCard;
     internal event System.Action PlacementChanged;
     internal event System.Action<int, ServerProgress.Grant[]> ReturnRewardsReceived;
-    private RectTransform _backdrop;
-    private RectTransform _actorsRoot;
-    private TMP_Text _waveTime;
-    private TMP_Text _summary;
+    [SerializeField] private RectTransform _actorsRoot;
     private int _selected = -1;
     private int _moving = -1;
     private int _previewLength = -1;
@@ -67,7 +59,13 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private float _elapsed;
     private RectTransform _canvasRect;
     private Vector2 _canvasSize;
-    private Canvas _world;
+    [SerializeField] private Canvas _world;
+    [SerializeField] private GraphicRaycaster _raycaster;
+    [SerializeField] private RawImage _iconPrefab;
+    [SerializeField] private LobbyRaiderView _raiderPrefab;
+    [SerializeField] private RechargeView _rechargePrefab;
+    [SerializeField] private Image _groundPrefab;
+    [SerializeField] private Image _sealPrefab;
     private Transform _mainTab;
     internal LobbyDefenseBoard Board => _session;
     internal Texture2D CardIcons { get; private set; }
@@ -75,8 +73,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>같은 프리팹으로 만든 전장 배우와 카드에 표시할 원본 초상을 보관한다.</summary>
     private sealed class UnitArt
     {
-        public GameObject Prefab;
-        public RawImage Portrait;
+        public LobbyUnitRig Prefab;
         public readonly List<FieldActor> Actors = new List<FieldActor>();
         public int Used;
     }
@@ -102,8 +99,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _session = null;
     }
 
-    /// <summary>게임 데이터의 스테이지 규칙으로 전장을 <paramref name="camera"/> 앞에 만들고 <paramref name="status"/>의 글꼴과 화면 크기를 사용한다.</summary>
-    internal static LobbyDefenseView Create(TMP_Text status, Camera camera)
+    /// <summary>게임 데이터의 스테이지 규칙으로 전장을 <paramref name="camera"/> 앞에 배치하고 <paramref name="status"/>의 화면 크기와 <paramref name="controls"/>의 조작부를 연결한다.</summary>
+    internal bool Initialize(TMP_Text status, Camera camera, LobbyMainControls controls)
     {
         if (_session == null)
         {
@@ -112,74 +109,39 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             {
                 Debug.LogError("[로비] 스테이지 규칙 데이터가 없어 방어전을 시작할 수 없습니다.");
                 status.text = LocalizationManager.Text("defense.stage_data_failed");
-                return null;
+                return false;
             }
             LobbyDefenseBoard.Progress saved = ServerProgress.Board;
             if (saved == null || !saved.TryRestoreLayout())
             {
                 status.text = LocalizationManager.Text("defense.server_cards_failed");
-                return null;
+                return false;
             }
             _session = new LobbyDefenseBoard(rules, ServerProgress.Seed, saved);
         }
-        GameObject field = new GameObject("DefenseWorld", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
-        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(field, status.gameObject.scene);
-        Canvas world = field.GetComponent<Canvas>();
-        world.renderMode = RenderMode.WorldSpace;
-        world.worldCamera = camera;
-        world.sortingLayerName = "Ingame";
-        field.transform.SetPositionAndRotation(camera.transform.position + camera.transform.forward * 10f, camera.transform.rotation);
-        RectTransform viewport = Element("FieldViewport", field.transform, 0, 90, FieldWidth, FieldHeight);
-        RectTransform board = Element("DefenseBoard", viewport, FieldWidth * .5f, 0, FieldWidth, FieldHeight);
-        board.anchorMin = board.anchorMax = new Vector2(0f, .5f);
-        LobbyDefenseView view = board.gameObject.AddComponent<LobbyDefenseView>();
-        view._fieldMask = viewport.gameObject.AddComponent<RectMask2D>();
-        view._fieldScroll = viewport.gameObject.AddComponent<ScrollRect>();
-        view._fieldScroll.viewport = viewport;
-        view._fieldScroll.content = board;
-        view._fieldScroll.horizontal = true;
-        view._fieldScroll.vertical = false;
-        view._fieldScroll.inertia = false;
-        view._fieldScroll.movementType = ScrollRect.MovementType.Clamped;
-        view._fieldScroll.scrollSensitivity = CellWidth;
-        view._fieldScroll.onValueChanged.AddListener(view.OnFieldScrolled);
-        view._world = world;
-        view._mainTab = status.transform.parent;
-        view._font = status.font;
-        view._playHint = status.gameObject;
+        _world.worldCamera = camera;
+        _world.transform.SetPositionAndRotation(camera.transform.position + camera.transform.forward * 10f, camera.transform.rotation);
+        _fieldScroll.onValueChanged.AddListener(OnFieldScrolled);
+        _mainTab = status.transform.parent;
+        _controls = controls;
+        _playHint = status.gameObject;
         status.color = Cream;
         status.outlineColor = DeepTeal;
         status.outlineWidth = 0.24f;
-        view._play = view._mainTab.Find("PlayButton").gameObject;
-        view._terrain = AssetManager.Instance.LoadAsset<Texture2D>("LobbyTerrain");
-        view._archerSheet = AssetManager.Instance.LoadAsset<Texture2D>("LobbyArcher8Way");
-        view.CardIcons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardIcons");
-        view._canvasRect = (RectTransform)status.canvas.rootCanvas.transform;
-        view._backdrop = Element("LobbyBackground", field.transform, 0, 0, 1, 1);
-        view._backdrop.SetAsFirstSibling();
-        view._background = view._backdrop.gameObject.AddComponent<LobbyMeadowImage>();
-        view._background.Bind(AssetManager.Instance.LoadAsset<Texture2D>("LobbyWillowMeadow"), viewport);
-        view._background.raycastTarget = false;
-        view._raiders = AssetManager.Instance.LoadAsset<Texture2D>("LobbyRaiders");
-        Image rim = Panel("FieldFrame", field.transform, 0, 160, FieldWidth + 10, FieldHeight + 10, DeepTeal);
-        view._rim = rim;
-        rim.transform.SetSiblingIndex(viewport.GetSiblingIndex());
-        view.FitTab();
-        view._actorsRoot = Element("FieldActors", board, 0, 0, FieldWidth, FieldHeight);
-        for (int row = 0; row < view._rows.Length; row++)
-        {
-            view._rows[row] = Element("ActorRow" + row, view._actorsRoot, 0, 0, 0, 0);
-        }
-        view._effects = Element("CombatEffects", view._actorsRoot, 0, 0, 0, 0);
-        float cellSize = FieldWidth / (float)LobbyDefenseBoard.Width;
-        RectTransform preview = Element("PlacementPreview", view._actorsRoot, 0, 0, cellSize, cellSize);
-        CanvasGroup ghost = preview.gameObject.AddComponent<CanvasGroup>();
-        ghost.blocksRaycasts = false;
-        ghost.alpha = 0.70f;
-        view._previewActor = preview.gameObject.AddComponent<LobbyCardPortrait>();
-        view.BuildControls();
-        view.Refresh();
-        return view;
+
+        _terrain = AssetManager.Instance.LoadAsset<Texture2D>("LobbyTerrain");
+        _archerSheet = AssetManager.Instance.LoadAsset<Texture2D>("LobbyArcher8Way");
+        CardIcons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardIcons");
+        _canvasRect = (RectTransform)status.canvas.rootCanvas.transform;
+        _background.Bind(AssetManager.Instance.LoadAsset<Texture2D>("LobbyWillowMeadow"), _fieldScroll.viewport);
+        _raiders = AssetManager.Instance.LoadAsset<Texture2D>("LobbyRaiders");
+        LagoonUI.Surface(_rim, _rim.color);
+        FitTab();
+        _stageHeader = controls.Header;
+        controls.Bind(_world.transform, this);
+        Refresh();
+        _world.gameObject.SetActive(true);
+        return true;
     }
 
     /// <summary>서버에서 정산을 마친 퍼즐과 방치형 보상을 로비에 한 번 표시한다.</summary>
@@ -290,11 +252,14 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="visible"/>에 맞게 전장의 그리기와 입력을 바꾸고 전투 시간은 계속 진행한다.</summary>
     internal void ShowField(bool visible)
     {
-        if (_world.enabled != visible)
+        if (_stageHeader.gameObject.activeSelf != visible)
         {
-            _world.enabled = visible;
+            // 카드 탭 위에도 숲 배경은 남기고 전장과 조작만 숨긴다.
+            _fieldVisibility.alpha = visible ? 1f : 0f;
+            _stageHeader.gameObject.SetActive(visible);
+            _rim.gameObject.SetActive(visible);
             _actorsRoot.gameObject.SetActive(visible);
-            _world.GetComponent<GraphicRaycaster>().enabled = visible;
+            _raycaster.enabled = visible;
             if (visible)
             {
                 Refresh();
@@ -311,8 +276,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             return;
         }
         _canvasSize = size;
-        float scale = Mathf.Min(1f, Mathf.Min(size.x / 780f, size.y / 1400f));
-        _backdrop.sizeDelta = size / scale;
+        float scale = LobbyMainControls.FieldScale(size);
+        _background.rectTransform.sizeDelta = size / scale;
         Texture meadow = _background.texture;
         if (meadow != null)
         {
@@ -324,66 +289,22 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _mainTab.localScale = new Vector3(scale, scale, 1f);
         float worldScale = 2f * _world.worldCamera.orthographicSize / size.y * scale;
         _world.transform.localScale = Vector3.one * worldScale;
+        AlignPlacementButton();
     }
 
-    /// <summary>이름 <paramref name="name"/>의 UI를 <paramref name="parent"/> 아래 중심 좌표와 크기에 배치한다.</summary>
-    private static RectTransform Element(string name, Transform parent, float x, float y, float width, float height)
+    /// <summary>배치 방패를 현재 화면의 오른쪽 가장자리에 붙인다.</summary>
+    private void AlignPlacementButton()
     {
-        RectTransform rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.anchoredPosition = new Vector2(x, y);
-        rect.sizeDelta = new Vector2(width, height);
-        return rect;
-    }
-
-    /// <summary><paramref name="name"/> 패널을 <paramref name="parent"/>의 (<paramref name="x"/>, <paramref name="y"/>)에 <paramref name="width"/> × <paramref name="height"/> 크기와 <paramref name="color"/> 색으로 만든다.</summary>
-    private static Image Panel(string name, Transform parent, float x, float y, float width, float height, Color color)
-    {
-        Image image = Element(name, parent, x, y, width, height).gameObject.AddComponent<Image>();
-        LagoonUI.Surface(image, color);
-        image.raycastTarget = false;
-        return image;
-    }
-
-    /// <summary>전장 위에 스테이지 진행 상태를 표시하고 배치 도구를 연결한다.</summary>
-    private void BuildControls()
-    {
-        RectTransform header = Element("StageHeader", _world.transform, 0, 410, FieldWidth + 8, 110);
-        _stageHeader = header;
-        RectTransform stage = Panel("StagePlate", header, -112, 0, 510, 100, DeepTeal).rectTransform;
-        _summary = Label(Element("Stage", stage, 0, 17, 460, 44), 30);
-        _summary.alignment = TextAlignmentOptions.MidlineLeft;
-        _summary.fontStyle = FontStyles.Bold;
-        _stageButton = MakeButton(header, LocalizationManager.Text("defense.next_stage"), 260, 206, 66, Honey, Cocoa, StartStage);
-        _stageAction = _stageButton.GetComponentInChildren<TMP_Text>();
-        _waveTime = Label(Element("WaveTimer", stage, 0, -23, 460, 33), 22);
-        _waveTime.alignment = TextAlignmentOptions.MidlineLeft;
-        _waveTime.color = Mint;
-        BuildPlacementButton();
-    }
-
-    /// <summary>플레이 오른쪽에 같은 높이의 정사각형 방패 버튼을 만들어 배치 목록을 연다.</summary>
-    private void BuildPlacementButton()
-    {
-        const float gap = 24f;
-        RectTransform play = (RectTransform)_play.transform;
-        float size = play.rect.height;
-        float offset = (play.rect.width + size) * .5f + gap;
-        Vector2 position = play.anchoredPosition + Vector2.right * offset;
-        RectTransform icon = Element("PlacementIcon", _mainTab, position.x, position.y, size, size);
-        RawImage card = icon.gameObject.AddComponent<RawImage>();
-        card.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyPlaceIcon");
-        Button toggle = icon.gameObject.AddComponent<Button>();
-        toggle.targetGraphic = card;
-        toggle.onClick.AddListener(BeginPlacement);
-        _placeIcon = icon.gameObject;
+        RectTransform dock = (RectTransform)_controls.Placement.transform;
+        float right = _canvasSize.x / (2f * _mainTab.localScale.x);
+        dock.anchoredPosition = new Vector2(right - dock.rect.width * .5f, dock.anchoredPosition.y);
     }
 
     /// <summary>미배치 카드를 직접 고를 수 있도록 하단 목록을 연다.</summary>
-    private void BeginPlacement() => SelectCard(null);
+    internal void BeginPlacement() => SelectCard(null);
 
     /// <summary>방어 결과에 따라 다음 스테이지 또는 같은 스테이지의 새 전투를 시작한다.</summary>
-    private void StartStage()
+    internal void StartStage()
     {
         if (ServerProgress.CanAct && _session.StartNextAttempt())
         {
@@ -419,7 +340,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         else if (unit.PrefabPath != null)
         {
-            RawImage portrait = GetArt(unit).Portrait;
+            RawImage portrait = GetArt(unit).Prefab?.Portrait;
             if (portrait != null)
             {
                 icon.texture = portrait.texture;
@@ -436,23 +357,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             return art;
         }
-        art = new UnitArt();
-        art.Prefab = AssetManager.Instance.LoadResource<GameObject>(unit.PrefabPath);
-        if (art.Prefab != null)
-        {
-            if (unit.Visual == LobbyUnit.VisualStyle.TurtleRig)
-            {
-                Transform portrait = art.Prefab.transform.Find("SE/Weight/Chest/SEArt");
-                if (portrait != null)
-                {
-                    art.Portrait = portrait.GetComponent<RawImage>();
-                }
-            }
-            else
-            {
-                art.Portrait = art.Prefab.GetComponentInChildren<RawImage>(true);
-            }
-        }
+        art = new UnitArt { Prefab = LobbyUnitRig.Load(unit.PrefabPath) };
         _artByUnit.Add(unit, art);
         _loadedArt.Add(art);
         return art;
@@ -479,10 +384,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     internal static Rect PoseRegion(int direction, bool action) => new Rect(direction * 0.125f, action ? 0.25f : 0.75f, 0.125f, 0.25f);
 
     /// <summary><paramref name="parent"/> 아래에 한 변이 <paramref name="size"/>인 비입력 캐릭터 이미지를 만든다.</summary>
-    private RawImage MakeIcon(Transform parent, float size)
+    internal RawImage MakeIcon(Transform parent, float size)
     {
-        RawImage icon = Element("UnitPortrait", parent, 0f, 0f, size, size).gameObject.AddComponent<RawImage>();
-        icon.raycastTarget = false;
+        RawImage icon = Instantiate(_iconPrefab, parent);
+        icon.rectTransform.sizeDelta = Vector2.one * size;
         return icon;
     }
 
@@ -598,18 +503,15 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     {
         if (art.Used == art.Actors.Count)
         {
-            RectTransform rect = (RectTransform)Instantiate(art.Prefab, _actorsRoot, false).transform;
-            CanvasGroup group = rect.gameObject.AddComponent<CanvasGroup>();
-            group.blocksRaycasts = false;
-            Animator animator = rect.GetComponent<Animator>();
-            animator.keepAnimatorStateOnDisable = true;
-            art.Actors.Add(new FieldActor { Rect = rect, Animator = animator, Group = group });
+            LobbyUnitRig rig = Instantiate(art.Prefab, _actorsRoot, false);
+            rig.Animator.keepAnimatorStateOnDisable = true;
+            art.Actors.Add(new FieldActor { Rect = (RectTransform)rig.transform, Animator = rig.Animator, Group = rig.Group });
         }
         FieldActor actor = art.Actors[art.Used++];
         actor.Rect.gameObject.SetActive(true);
         actor.Rect.SetParent(_rows[cell / LobbyDefenseBoard.Width], false);
         actor.Rect.localScale = Vector3.one * (size * (_placing ? 1.12f : 1.92f) / actor.Rect.rect.width);
-        actor.Rect.anchoredPosition = ActorCenter(cell, size);
+        actor.Rect.anchoredPosition = ActorCenter(cell, size, defender: monster == null && _session.HasUnit(cell));
         actor.Group.alpha = cell == _selected && monster == null ? 0.35f : 1f;
         int state = PoseState(pose, direction);
         bool changed = actor.Monster != monster || (monster == null && actor.Cell != cell);
@@ -671,7 +573,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             float shotAge = contact.Second > 0 && contact.Second == _session.Seconds ? _elapsed : 1f;
             float breath = 0.04f * Mathf.Sin((_session.Seconds % 2 + _elapsed) * Mathf.PI + cell);
             float size = rectTransform.rect.width / LobbyDefenseBoard.Width;
-            AnimateRabbit(icon, ActorCenter(cell, size), aim, size, shotAge, breath, false);
+            AnimateRabbit(icon, ActorCenter(cell, size, defender: true), aim, size, shotAge, breath, false);
         }
         AnimateCombat();
     }
@@ -713,36 +615,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         Refresh();
     }
 
-    /// <summary><paramref name="rect"/>에 <paramref name="size"/> 크기의 상태 문구를 만든다.</summary>
-    private TMP_Text Label(RectTransform rect, int size)
-    {
-        TextMeshProUGUI label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-        label.font = _font;
-        label.fontSize = size;
-        label.color = Cream;
-        label.textWrappingMode = TextWrappingModes.NoWrap;
-        label.alignment = TextAlignmentOptions.Center;
-        label.raycastTarget = false;
-        return label;
-    }
-
-    /// <summary><paramref name="parent"/>의 <paramref name="x"/> 위치에 <paramref name="width"/> × <paramref name="height"/> 버튼을 만들고 <paramref name="action"/>을 연결한다.
-    /// <paramref name="tint"/> 젤리 면 위에 <paramref name="ink"/> 색으로 <paramref name="caption"/>을 표시한다.</summary>
-    private Button MakeButton(Transform parent, string caption, int x, int width, int height, Color tint, Color ink, UnityEngine.Events.UnityAction action)
-    {
-        RectTransform rect = Element(caption, parent, x, 0, width, height);
-        Image background = rect.gameObject.AddComponent<Image>();
-        LagoonUI.Surface(background, tint);
-        Button button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = background;
-        button.onClick.AddListener(action);
-        TMP_Text label = Label(Element("Label", rect, 0, 1, width - 12, height), 25);
-        label.color = ink;
-        label.fontStyle = FontStyles.Bold;
-        label.text = caption;
-        return button;
-    }
-
     /// <summary>로비가 활성화된 시간만 정수 초 단위로 모델에 전달한다.</summary>
     private void Update()
     {
@@ -752,6 +624,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             return;
         }
         ShowReturnRewards();
+        _controls.RefreshLeagueTime();
         if (!_session.Started || !ServerProgress.CanAct)
         {
             return;
@@ -759,7 +632,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _elapsed += Time.deltaTime;
         if (_elapsed < 1f)
         {
-            if (_world.enabled)
+            if (_stageHeader.gameObject.activeSelf)
             {
                 AnimateUnits();
             }
@@ -773,7 +646,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             seconds++;
         }
         ServerProgress.Send("tick", seconds);
-        if (_world.enabled)
+        if (_stageHeader.gameObject.activeSelf)
         {
             Refresh();
         }
@@ -966,42 +839,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             _awaitingRangeConfirmation = false;
         }
         FitBattlefield();
-        RefreshStageControls();
+        _controls.RefreshStageControls(_session);
         RefreshPlacementControls();
+        RefreshGround();
         RefreshUnitIcons();
         SetVerticesDirty();
-    }
-
-    /// <summary>웨이브와 남은 시간 또는 종료 사유·최초 보상을 표시하고 결과에 맞는 진행 버튼을 연다.</summary>
-    private void RefreshStageControls()
-    {
-        string timer = LocalizationManager.Text("defense.waiting");
-        if (_session.Cleared)
-        {
-            timer = LocalizationManager.Text("defense.cleared");
-            if (_session.Save.AwardedGold > 0)
-            {
-                timer += "  " + LocalizationManager.Text("defense.first_reward", _session.Save.AwardedGold);
-            }
-        }
-        else if (_session.Finished)
-        {
-            timer = _session.Save.Result == LobbyDefenseBoard.StageResult.Breached ? LocalizationManager.Text("defense.breached") : LocalizationManager.Text("defense.timeout");
-        }
-        else if (_session.Started)
-        {
-            string spawn = _session.SpawnsFinished ? LocalizationManager.Text("defense.hold") : LocalizationManager.Text("defense.next_spawn", _session.NextSpawn);
-            int seconds = _session.RemainingTime;
-            timer = LocalizationManager.Text("defense.timer", seconds / 60, seconds % 60, spawn);
-        }
-        _stageButton.gameObject.SetActive(_session.Finished);
-        _stageAction.text = _session.Cleared ? LocalizationManager.Text("defense.next_stage") : LocalizationManager.Text("defense.retry");
-        _summary.text = LocalizationManager.Text("defense.stage", _session.Stage);
-        if (_session.Started)
-        {
-            _summary.text += "  " + LocalizationManager.Text("defense.wave", _session.Wave, _session.WaveCount);
-        }
-        _waveTime.text = timer;
     }
 
     /// <summary>배치 모드의 조작 도구와 선택한 셀의 유닛 미리보기 및 경로를 갱신한다.</summary>
@@ -1009,9 +851,9 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     {
         bool preview = _placing && _selected >= 0 && _previewLength != LobbyDefenseBoard.InvalidPlacement;
         _previewActor.gameObject.SetActive(preview);
-        _play.SetActive(!_placing);
+        _controls.Join.SetActive(!_placing);
         _playHint.SetActive(!_placing);
-        _placeIcon.SetActive(!_placing);
+        _controls.Placement.gameObject.SetActive(!_placing);
         if (preview)
         {
             LobbyCard card = _selectedCard;
@@ -1081,7 +923,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         if (!_placing)
         {
-            DrawBattleGround(mesh);
             return;
         }
         LobbyCard previewCard = _moving >= 0 ? _session.CardAt(_moving) : _selectedCard;
@@ -1105,7 +946,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             DrawRoute(mesh, true, Honey);
         }
-        DrawTraps(mesh);
         Tile(mesh, LobbyDefenseBoard.Exit, 0.12f, new Color32(202, 159, 239, 255));
         if (_selected >= 0)
         {

@@ -10,6 +10,8 @@ GameObject:
   m_Component:
   - component: {fileID: 6227674686849542682}
   - component: {fileID: 2634117499506119818}
+  - component: {fileID: 14298499000012865}
+  - component: {fileID: 423933629416830350}
   m_Layer: 5
   m_Name: BearHoney
   m_TagString: Untagged
@@ -131,3 +133,30 @@ MonoBehaviour:
     y: 0.75
     width: 0.125
     height: 0.25
+--- !u!225 &14298499000012865
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6865384921857686583}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &423933629416830350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6865384921857686583}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31f161982c9b54f9698a90881c8bca4e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LobbyUnitRig
+  Animator: {fileID: 2634117499506119818}
+  Group: {fileID: 14298499000012865}
+  Portrait: {fileID: 2906625656024833148}
