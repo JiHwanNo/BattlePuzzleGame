@@ -122,6 +122,8 @@ internal sealed class ProgressActions
         account.Revision++;
         account.LastRequest = cmd.RequestId;
         account.LastKind = cmd.Kind;
+        account.LastFirst = cmd.First;
+        account.LastSecond = cmd.Second;
         account.LastSeen = now;
     }
 
@@ -140,6 +142,12 @@ internal sealed class ProgressActions
             return true;
         }
         LobbyDefenseBoard.Progress state = account.Board;
+        // 팩은 잔액과 수집 목록만 바꾼다. 한 장을 열 때마다 방어선과 이동 거리표를 재구성하지 않는다.
+        if (CardPack.IsCommand(cmd.Kind))
+        {
+            int balance = state.Gold;
+            return CardPack.Apply(account, cmd) && RecordAction(account, cmd, now, balance, true);
+        }
         // 기기 이관을 거치지 않는 기존 계정도 클라이언트와 같은 좌표로 복원한 뒤 전장을 만든다.
         if ((cmd.Kind == "open" || cmd.Kind == "lobby") && !state.TryRestoreLayout())
         {
@@ -240,6 +248,15 @@ internal sealed class ProgressActions
                 }
                 break;
         }
+        bool changed = state.Gold != oldGold || state.Stage != oldStage || state.Result != oldResult || board.Wave != oldWave;
+        return RecordAction(account, cmd, now, oldGold, changed || cmd.Kind != "tick", unit, id, score, opponentScore);
+    }
+
+    /// <summary>행동 전 골드로 유료 잔액을 정산하고 진행 번호와 이력을 함께 확정한다.</summary>
+    private static bool RecordAction(Account account, Command cmd, long now, int oldGold, bool record,
+        string? unit = null, string? id = null, int? score = null, int? opponentScore = null)
+    {
+        LobbyDefenseBoard.Progress state = account.Board;
         // 뽑기·합성 비용은 보드에서 이미 뺐으므로 유료 잔액만 갱신한다.
         if (state.Gold < oldGold)
         {
@@ -251,16 +268,16 @@ internal sealed class ProgressActions
             account.PaidGold = paidLeft;
         }
         Confirm(account, cmd, now);
-        bool changed = state.Gold != oldGold || state.Stage != oldStage || state.Result != oldResult || board.Wave != oldWave;
-        if (changed || cmd.Kind != "tick")
+        if (record)
         {
-            if (cmd.Kind is "draw" or "fuse")
+            if (cmd.Kind is "draw" or "fuse" or "packPick")
             {
                 unit = state.Cards[^1].UnitKey;
             }
             account.Events.Add(new History(account.Revision, now, cmd.Kind, state.Gold, state.Stage,
                 state.Gold - oldGold, account.PaidGold, account.FreeDia, account.PaidDia, unit, cmd.First, cmd.Second,
-                PlayerLives.Remaining(account.FullAt, now, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore));
+                PlayerLives.Remaining(account.FullAt, now, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore,
+                cmd.Kind == "packSkip" ? account.Pack!.Won.Skip(cmd.Second).Select(card => card.UnitKey).ToArray() : null));
         }
         return true;
     }

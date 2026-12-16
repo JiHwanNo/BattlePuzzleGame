@@ -64,6 +64,9 @@
 | kind | 인자와 처리 |
 |---|---|
 | `open` | 첫 생성 시 `option`은 탭 효과 설정. 기존 계정은 기록 호환성을 확인하고 미정산분을 반영 |
+| `packBuy` | `first`는 1·5·10 중 구매할 팩 수, `second`는 0. 단가 × 수량을 한 번 차감 |
+| `packPick` | `first`는 0~4 중 한 자리, `second`는 선택 전 획득 수 |
+| `packSkip`, `packDone` | `first`는 0, `second`는 현재 획득 수. 5·10팩의 남은 수량 자동 개봉 또는 전체 지급 후 결과 확인 |
 | `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 합성은 `first`, `second`가 재료 카드 인덱스 |
 | `salvage`, `recall` | `first` 카드 분해 또는 회수 |
 | `upgrade` | `first` 카드, `second`는 공격 0·방어 1·체력 2, `option`은 공용 모래 보충 허용 |
@@ -72,6 +75,8 @@
 | `enter`, `retry` | `enter`는 라이프 차감과 상대 지정. `opponent`가 비면 단독 경기. `retry`는 직전 상대 유지 |
 | `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
 | `pause`, `resume`, `heartbeat`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 수령 |
+
+팩 지원 서버는 `supportsPacks`를 반환한다. `open`, `lobby`, 구매·선택·자동 개봉 응답의 `pack`은 진행 중인 묶음의 수량 `Total`, 지급 목록 `Won`, 직전 수동 선택의 후보 `Revealed`와 위치 `Choice`를 담는다. 자동 선택은 빈 후보와 -1을 반환한다. 동일한 팩 요청을 재전송할 때 `first` 또는 `second`를 바꾸면 409를 반환한다.
 
 배치 승인 응답 예시다. [Unity](../Client/Assets/02_Scripts/Manager/UserData/ServerProgress.cs)는 `lastRequest`, `user.uid`, `user.revision`을 요청과 대조한다.
 

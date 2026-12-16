@@ -94,7 +94,7 @@
   <Text key="grade.star1" en="1-Star" ko="1성" />
   <Text key="grade.star2" en="2-Star" ko="2성" />
   <Text key="grade.star3" en="3-Star" ko="3성" />
-  <Text key="grade.gold3" en="Gold 3-Star" ko="금별 3성" />
+  <Text key="grade.gold3" en="Gold 4-Star" ko="금별 4성" />
   <Text key="distance.long" en="Long range" ko="장거리" />
   <Text key="distance.ranged" en="Ranged" ko="원거리" />
   <Text key="distance.melee" en="Melee" ko="근접" />
@@ -150,7 +150,27 @@
   <Text key="options.off" en="Off" ko="꺼짐" />
   <Text key="catalog.title" en="Card collection" ko="카드 도감" />
   <Text key="catalog.kinds" en="Collected: {0}" ko="보유 {0}종" />
-  <Text key="catalog.draw" en="Draw card - {0} gold" ko="카드 뽑기 · {0} 골드" />
+  <Text key="pack.open" en="Open card packs" ko="숲속 친구들 · 카드 뽑기" />
+  <Text key="pack.unavailable" en="Update server for packs" ko="카드 팩 서버 업데이트 필요" />
+  <Text key="pack.title" en="Forest friends" ko="숲속 친구들" />
+  <Text key="pack.guide" en="Meet one friend in each pack" ko="한 팩에 한 친구를 만날 수 있어요" />
+  <Text key="pack.buy" en="Open {0} pack(s)" ko="{0}팩 열기" />
+  <Text key="pack.choose" en="Pick a card" ko="한 장을 골라요" />
+  <Text key="pack.met" en="New friend!" ko="친구를 만났어요!" />
+  <Text key="pack.count" en="Pack {0} / {1}" ko="{0} / {1} 팩" />
+  <Text key="pack.next" en="Next pack" ko="다음 팩" />
+  <Text key="pack.skip" en="Open all" ko="한 번에 열기" />
+  <Text key="pack.auto" en="Auto-pick one per remaining pack ({0})" ko="남은 {0}팩은 자동으로 한 장씩 골라요" />
+  <Text key="pack.opening" en="Opening packs" ko="남은 팩 여는 중" />
+  <Text key="pack.rare" en="Special friend" ko="특별한 친구" />
+  <Text key="pack.four" en="4-star card!" ko="4성 카드 획득!" />
+  <Text key="pack.result" en="Your friends" ko="오늘 만난 친구들" />
+  <Text key="pack.total" en="{0} cards earned!" ko="카드 {0}장 획득!" />
+  <Text key="pack.summary" en="View results" ko="결과 보기" />
+  <Text key="pack.confirm" en="Collect" ko="확인" />
+  <Text key="pack.reveal" en="Reveal all" ko="모두 공개" />
+  <Text key="pack.another" en="Next card" ko="다음 카드" />
+  <Text key="pack.poor" en="Not enough gold" ko="골드가 부족해요" />
   <Text key="catalog.base_stats" en="Base  ATK {0} / DEF {1} / HP {2}" ko="기본  공 {0} · 방 {1} · 체 {2}" />
   <Text key="catalog.role_wall" en="Blocker" ko="길막" />
   <Text key="catalog.role_trap" en="Trap - {0}s recharge" ko="트랩 · 재충전 {0}초" />

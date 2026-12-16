@@ -81,10 +81,15 @@ internal sealed class LobbyUnit
         {
             MinBonus = Number(row, "minBonus", 0, MaxSupportedBonus * 3);
             Name = Text(row, "name");
-            Stars = Number(row, "stars", 1, 3);
+            Stars = Number(row, "stars", 1, 4);
             if (!bool.TryParse(Text(row, "gold"), out Gold))
             {
                 throw new FormatException("Grade의 gold는 true 또는 false여야 합니다.");
+            }
+            // 기존 카탈로그의 마지막 금별 등급은 개봉과 보유 카드에 모두 4성으로 표시한다.
+            if (Gold && Stars == 3 && Name == "grade.gold3")
+            {
+                Stars = 4;
             }
         }
 
@@ -372,6 +377,45 @@ internal sealed class LobbyCard
     public int Cell = -1;
     public int RemainingHealth;
     public int ReadyAt;
+
+    /// <summary>팩에서 뽑힌 카드 목록의 고정 ID와 보너스를 검사하고 현재 카탈로그 순서에 맞춘다.</summary>
+    internal static bool RestoreDrawn(IReadOnlyList<LobbyCard> cards)
+    {
+        for (int i = 0; i < cards.Count; i++)
+        {
+            LobbyCard card = cards[i];
+            if (card == null || string.IsNullOrEmpty(card.UnitKey) || !card.ResolveUnit() ||
+                (uint)card.Attack > LobbyUnit.MaxSupportedBonus || (uint)card.Defense > LobbyUnit.MaxSupportedBonus ||
+                (uint)card.Health > LobbyUnit.MaxSupportedBonus || card.Cell != -1 ||
+                card.AttackGrowth != 0 || card.DefenseGrowth != 0 || card.HealthGrowth != 0)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>첫 결제, 직접 선택, 자동 개봉 중 하나에 맞는 공개 상태인지 서버와 클라이언트에서 함께 검사한다.</summary>
+    internal static bool RestorePack(int total, IReadOnlyList<LobbyCard> won, LobbyCard[] revealed, int choice)
+    {
+        if ((total != 1 && total != 5 && total != 10) || won == null || revealed == null ||
+            won.Count > total || !RestoreDrawn(won))
+        {
+            return false;
+        }
+        if (choice == -1)
+        {
+            return revealed.Length == 0 && (won.Count == 0 || (total > 1 && won.Count == total));
+        }
+        if ((uint)choice >= 5 || won.Count == 0 || revealed.Length != 5 || !RestoreDrawn(revealed))
+        {
+            return false;
+        }
+        LobbyCard last = won[won.Count - 1];
+        LobbyCard picked = revealed[choice];
+        return last.UnitKey == picked.UnitKey && last.Attack == picked.Attack &&
+            last.Defense == picked.Defense && last.Health == picked.Health;
+    }
 
     /// <summary>저장된 식별자로 카탈로그 번호를 복원하고 예전 번호형 저장본에 식별자를 채운다.</summary>
     internal bool ResolveUnit()

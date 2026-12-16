@@ -81,6 +81,10 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 [별 모래더미](../Assets/04_Resources/Images/LobbyCardPoints.png)는 1983×793 PNG의 네 번째 열을 사용한다. 좌하단 기준으로 카드별 파란 별은 (1181, 404), 공용 금빛 왕관 별은 (1181, 22)에서 각각 380×380 영역이다. [강화와 분해](LOBBY-CARDS.md#별의-모래와-능력치-강화) 및 로비 보상 알림은 같은 원화를 사용한다. [인벤토리](LOBBY-TABS.md#인벤토리)의 [크림 골드 말풍선](../Assets/Resources/Texture/UI/Lobby/GoldenSandTip.png)은 금색 이중 테두리 안에 왕관 별을 왼쪽에 두고, 오른쪽에 이름과 설명을 왼쪽 정렬한다. 문구는 이미지와 분리해 `currency.all_card_point`와 `inv.golden_sand_tip`에서 읽는다.
 
+### 숲속 친구들 카드 팩
+
+‘햇살 한 잎’은 [크림색 배경](../Assets/04_Resources/Images/ForestPackGrove.png)의 중앙을 비우고 위쪽에 팩 수와 제목만 표시한다. [공통 뒷면](../Assets/04_Resources/Images/ForestPackBack.png) 다섯 장은 3·2로 펼친다. 선택한 카드는 중앙에서 1.85배, 나머지 네 장은 아래 한 줄에 0.69배로 표시한다. [개봉 프리팹](../Assets/Resources/Prefab/UI/Lobby/ForestPack.prefab)의 주 버튼은 진초록색, 자동 개봉은 옅은 초록색이다.
+
 ### 인벤토리 보유 카드
 
 [공용 카드 프레임](../Assets/04_Resources/Images/LobbyInventoryCard.png)은 세로 3:4 비율이다. 민트색 젤리 테두리 안쪽 숲 배경에 캐릭터를 올리고, 청록색 명판에 이름과 합산 공격·방어·체력, 레몬색 보너스 합계를 표시한다. 왼쪽 위에는 별 아이콘과 숫자 등급을 나란히 둔다. 상세는 상단 절반의 숲 배경에 전신을 놓고 이름·등급·배치 상태는 발밑 명판에 둔다. 800×1422 기준으로 초상은 한 변 약 380px에 맞춘다. 돋보기에서도 크기를 유지하고, 공격할 때 발을 내딛을 공간만큼 위로 옮긴다. 아래에는 검·방패·심장 아이콘과 합계를 세로로 배열한다. 행을 누르면 그 자리에서 산출 내역이 펼쳐진다. 배치된 카드에만 행 아래에 레몬색 회수 버튼을 표시한다. 미배치 카드의 능력치 행은 하단까지 늘린다. [능력치·성장 아이콘 원화](../Assets/04_Resources/Images/LobbyCardDetailIcons.png). 표시 항목과 등급 산정은 [카드 사양서](LOBBY-CARDS.md)를 따른다.

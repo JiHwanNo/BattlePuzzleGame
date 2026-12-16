@@ -165,20 +165,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
     }
 
-    /// <summary>상점에서 카드 한 장을 뽑아 골드와 획득 결과를 함께 저장한다.</summary>
-    internal LobbyCard DrawCard()
+    /// <summary>서버에서 직접 선택 또는 생략을 확정한 뒤 새로 받은 카드만 현재 세션에 더한다.</summary>
+    internal static void ReceivePackCards(LobbyCard[] cards, int first)
     {
-        if (!ServerProgress.CanAct)
-        {
-            return null;
-        }
-        _session.SetDrawSeed(ServerProgress.Seed);
-        LobbyCard drawn = _session.Draw();
-        if (drawn != null)
-        {
-            ServerProgress.Send("draw");
-        }
-        return drawn;
+        _session.ReceivePackCards(cards, first);
     }
 
     /// <summary>정비 중 <paramref name="card"/>를 회수하면 빈 전장 칸과 보유 상태를 저장하고 표시한다.</summary>

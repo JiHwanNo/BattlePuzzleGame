@@ -53,6 +53,8 @@
 |---|---|---|
 | `Uid` | string | 테스트 계정 식별자 |
 | `Revision` | long | 승인한 행동마다 증가하는 변경 번호. 파일 생성 전 응답은 0 |
+| `Pack` | [CardPack](CardPack.cs) 또는 null | 총 팩 수, 지급 목록, 미공개 후보 `Hidden`, 직전 공개 후보와 선택 위치. `Hidden`은 저장에만 포함하며 결과 확인 후 묶음을 비운다. 재접속과 팩 요청에서 TryRestore가 수량·선택 위치·후보 ID를 검사하며 복원에 실패하면 저장본을 변경하지 않는다. |
+| `LastFirst`, `LastSecond` | int | 마지막 팩 요청의 인자가 달라진 재전송을 거부하기 위해 최근 요청 인자를 저장한다. 자동 개봉 이력의 `DrawnUnitKeys`에는 해당 요청으로 획득한 카드 ID를 순서대로 남긴다. |
 | `LastRequest`, `LastKind` | string | 가장 최근에 승인한 요청 ID와 행동 이름 |
 | `LastSeen`, `AwaySince`, `TickAt` | long | 마지막 행동, 비활성 시작(0이면 미설정), 방어 진행 시간 검사 기준 |
 | `FullAt` | long | 라이프 완충 시각. 현재 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |

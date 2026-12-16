@@ -184,8 +184,17 @@ internal sealed class AccountStore
         {
             return Results.BadRequest();
         }
+        if (account?.Pack != null && (cmd.Kind is "open" or "lobby" || CardPack.IsCommand(cmd.Kind)) && !account.Pack.TryRestore())
+        {
+            return Results.UnprocessableEntity();
+        }
         if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
         {
+            if (CardPack.IsCommand(cmd.Kind) &&
+                (account.LastFirst != cmd.First || account.LastSecond != cmd.Second))
+            {
+                return Results.Conflict();
+            }
             return Receipt(account, profile, now);
         }
         // 클라이언트가 다른 게임 데이터로 예측한 행동은 판정하지 않고 데이터부터 맞추게 한다. 이미 확정한 요청의 재전송은 위에서 그대로 답한다.
@@ -246,6 +255,9 @@ internal sealed class AccountStore
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
+        supportsPacks = true,
+        pack = account.LastKind is "open" or "lobby" or "packBuy" or "packPick" or "packSkip"
+            ? account.Pack?.PublicState() : null,
         account.LastRequest, allCardPoint = account.Board.AllCardPoint, idleWaves = account.Board.IdleWaves
     });
 }

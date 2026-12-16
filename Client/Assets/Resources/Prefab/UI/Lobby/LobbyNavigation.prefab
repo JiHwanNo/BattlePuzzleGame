@@ -383,6 +383,7 @@ MonoBehaviour:
   - {fileID: 204346118155631138}
   - {fileID: 4531567888894835309}
   - {fileID: 6367961092818538927}
+  - {fileID: 8921067203349404197}
   _detailStatus: {fileID: 5093139989871727979}
   _detailStats: {fileID: 4838132404958134398}
   _detailRecall: {fileID: 5874670953637462072}
@@ -5612,3 +5613,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2da0c512f12947e489f739169773d7ca, type: 3}
   m_Name:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TMP_InputField
+--- !u!114 &8921067203349404197 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8039607001035559005, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
+  m_PrefabInstance: {fileID: 1299345281175057120}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage

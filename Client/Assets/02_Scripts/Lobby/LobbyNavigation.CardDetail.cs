@@ -27,7 +27,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _detailName;
     [SerializeField] private TMP_Text _detailSand;
     [SerializeField] private TMP_Text _detailGoldenSand;
-    [SerializeField] private RawImage[] _detailStars = new RawImage[3];
+    [SerializeField] private RawImage[] _detailStars = new RawImage[4];
     [SerializeField] private TMP_Text _detailStatus;
     private int _expandedStat = -1;
     private float _nextPreviewAttack;

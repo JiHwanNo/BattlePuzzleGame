@@ -131,6 +131,99 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(status, expected, kind)
         return json.loads(body) if status == 200 else None
 
+    def test_packs_reconnect_and_skip(self):
+        self.player.update(freeGold=100, paidGold=125)
+        self.write(self.player)
+        self.action("open")
+        original = self.get("cards")["inventory"]["Cards"]
+        path = self.root / "App_Data/progress.json"
+        for count, free, paid in ((5, 25, 125), (10, 0, 0)):
+            request = dict(first=count, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+            receipt = self.action("packBuy", **request)
+            self.assertEqual((receipt["user"]["freeGold"], receipt["user"]["paidGold"]), (free, paid))
+            self.assertEqual(receipt["pack"], dict(Total=count, Choice=-1, Revealed=[], Won=[]))
+            self.assertEqual(self.action("packBuy", **request)["pack"], receipt["pack"])
+            self.action("packBuy", 409, **dict(request, first=1))
+            self.action("packBuy", 422, first=1)
+            self.action("packDone", 422)
+            self.assertEqual(self.get("cards")["inventory"]["Cards"], original)
+            hidden = json.loads(path.read_bytes())["Pack"]["Hidden"]
+            self.stop_server()
+            self.start_server()
+            self.assertEqual(self.action("open")["pack"], receipt["pack"])
+            self.action("packPick", 422, first=5)
+            pick = self.action("packPick", first=3)["pack"]
+            self.assertEqual(pick["Revealed"], hidden)
+            self.assertEqual(pick["Won"], [hidden[3]])
+            self.action("packPick", 422, first=1, second=0)
+            self.assertEqual(self.action("lobby")["pack"], pick)
+            next_hand = json.loads(path.read_bytes())["Pack"]["Hidden"]
+            retry = dict(second=1, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+            result = self.action("packSkip", **retry)["pack"]
+            self.assertEqual(result["Revealed"], [])
+            cards = result["Won"]
+            self.assertEqual(len(cards), count)
+            self.assertEqual(cards[0], hidden[3])
+            self.assertIn(cards[1], next_hand)
+            self.stop_server()
+            self.start_server()
+            self.assertEqual(self.action("packSkip", **retry)["pack"], result)
+            self.assertEqual(self.action("open")["pack"], result)
+            self.action("packPick", 422, second=count)
+            self.assertIsNone(self.action("packDone", second=count)["pack"])
+            original += cards
+            self.assertEqual(self.get("snapshot")["inventory"]["Cards"], original)
+            event = [e for e in self.get("history")["events"] if e["kind"] == "packSkip"][-1]
+            self.assertEqual(event["drawnUnitKeys"], [card["UnitKey"] for card in cards[1:]])
+
+    def test_pack_restore_validates_candidates_without_changing_save(self):
+        self.action("open")
+        self.action("packBuy", first=5)
+        self.action("packPick", first=2)
+        path = self.root / "App_Data/progress.json"
+        original = path.read_bytes()
+        for field, value in (("Total", 0), ("Hidden", []), ("Revealed", []),
+                             ("Won", None), ("Choice", 5), ("Hidden", None)):
+            damaged = json.loads(original)
+            damaged["Pack"][field] = value
+            path.write_text(json.dumps(damaged), encoding="utf-8")
+            before = path.read_bytes()
+            self.action("open", 422)
+            self.assertEqual(before, path.read_bytes())
+        for field in ("Hidden", "Revealed", "Won"):
+            damaged = json.loads(original)
+            damaged["Pack"][field][0]["UnitKey"] = "retired"
+            path.write_text(json.dumps(damaged), encoding="utf-8")
+            before = path.read_bytes()
+            self.action("open", 422)
+            self.action("lobby", 422)
+            self.action("packPick", 422, first=0, second=1)
+            self.action("packSkip", 422, second=1)
+            self.assertEqual(before, path.read_bytes())
+        changed = json.loads(original)
+        previous = changed["Pack"]["Hidden"][0].copy()
+        changed["Pack"]["Hidden"][0]["Kind"] = -1
+        path.write_text(json.dumps(changed), encoding="utf-8")
+        self.assertEqual(self.action("packPick", first=0, second=1)["pack"]["Won"][-1], previous)
+
+    def test_pack_invalid_and_single(self):
+        self.player.update(freeGold=74, paidGold=0)
+        self.write(self.player)
+        self.action("open")
+        before = self.get("snapshot")
+        for count in (0, -1, 2, 5, 10, 11, 2147483647):
+            self.action("packBuy", 422, first=count)
+        self.assertEqual(self.get("snapshot"), before)
+        self.action("packBuy", first=1)
+        self.action("packSkip", 422)
+        request = dict(first=4, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+        pack = self.action("packPick", **request)["pack"]
+        self.assertEqual(self.action("packPick", **request)["pack"], pack)
+        self.action("packPick", 409, **dict(request, first=0))
+        self.assertEqual(pack["Won"], [pack["Revealed"][4]])
+        self.action("packDone", second=1)
+        self.assertEqual(self.get("identity")["freeGold"], 59)
+
     def test_split_and_restart(self):
         self.action("open", option=True)
         before = self.get("cards")["inventory"]

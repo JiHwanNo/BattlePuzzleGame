@@ -141,6 +141,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         field.ShowReturnRewards();
         RefreshBottomBar();
         gameObject.SetActive(true);
+        if (ServerProgress.Pack != null)
+        {
+            DrawCard();
+        }
     }
 
     /// <summary>로딩에서 준비한 원화와 언어별 문구를 비활성 페이지까지 한 번 연결한다.</summary>
@@ -436,14 +440,13 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void RefreshCardAvailability()
     {
         bool ready = ServerProgress.CanAct;
-        _draw.interactable = ready && _field.Board.Gold >= SpendingCosts.Current.CardDrawGold;
-        if (_canSubmitCard == ready)
+        if (_canSubmitCard == ready && _draw.interactable == ServerProgress.SupportsPacks)
         {
             return;
         }
         _canSubmitCard = ready;
-        _drawCost.text = ready ? LocalizationManager.Text("catalog.draw", SpendingCosts.Current.CardDrawGold)
-            : LocalizationManager.Text("card.syncing");
+        _draw.interactable = ServerProgress.SupportsPacks;
+        _drawCost.text = LocalizationManager.Text(ServerProgress.SupportsPacks ? "pack.open" : "pack.unavailable");
         _confirmSiege.interactable = ready;
         _confirmSiegeText.text = LocalizationManager.Text(ready ? "common.place" : "card.syncing");
         _fusionConfirmText.text = LocalizationManager.Text(ready ? "fusion.confirm" : "card.syncing");
@@ -479,15 +482,23 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         RefreshCatalog(0);
     }
 
-    /// <summary>뽑기에 성공하면 인벤토리를 열고 새로 획득한 카드까지 스크롤한다.</summary>
+    private ForestPackView _packView;
+
+    /// <summary>상점 또는 재접속에서 같은 팩 화면을 열고 진행 중인 구매를 이어간다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void DrawCard()
     {
-        LobbyCard drawn = _field.DrawCard();
-        if (drawn == null)
+        if (_packView == null)
         {
-            return;
+            GameObject popup = AssetManager.Instance.LoadGameObjectFromResources("Prefab/UI/Lobby/ForestPack", transform);
+            _packView = popup.GetComponent<ForestPackView>();
         }
+        _packView.Open(_field, this);
+    }
+
+    /// <summary>획득 확인 뒤 인벤토리의 마지막 카드까지 이동한다.</summary>
+    internal void ShowPackCards()
+    {
         _selectedTags.Clear();
         _tagInput.SetTextWithoutNotify("");
         _tagScroll.StopMovement();
@@ -653,7 +664,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         RefreshIdleReward();
         if (_current == _target)
         {
-            if (_current < MainPage && !_detailPanel.activeSelf && _shownRosterVersion != _field.Board.RosterVersion)
+            if (_current < MainPage && !_detailPanel.activeSelf && _shownRosterVersion != _field.Board.RosterVersion &&
+                (_packView == null || !_packView.gameObject.activeSelf))
             {
                 RefreshCatalog(_current);
             }

@@ -19,6 +19,23 @@ internal sealed class SpendingCosts
     internal int CardUpgradePoint { get; }
     internal int PuzzleEntryLives { get; }
 
+    /// <summary>한 번에 구매할 수 있는 <paramref name="count"/>팩의 전체 골드 비용을 계산한다.</summary>
+    internal bool TryGetDrawCost(int count, out int cost)
+    {
+        cost = 0;
+        if (count != 1 && count != 5 && count != 10)
+        {
+            return false;
+        }
+        long sum = (long)CardDrawGold * count;
+        if (sum > int.MaxValue)
+        {
+            return false;
+        }
+        cost = (int)sum;
+        return true;
+    }
+
     /// <summary><paramref name="root"/>의 구매·합성·강화·입장 항목에서 차감할 수량을 읽는다.</summary>
     private SpendingCosts(XElement root)
     {

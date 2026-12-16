@@ -383,6 +383,16 @@ internal sealed class LobbyDefenseBoard
     public bool PreviewCutsRoute { get; private set; }
     public int Seconds => Save.Seconds;
     internal int RosterVersion { get; private set; }
+
+    /// <summary>서버에서 이번 요청으로 지급한 카드만 목록에 추가하고 로비 표시를 갱신한다.</summary>
+    internal void ReceivePackCards(LobbyCard[] cards, int first)
+    {
+        for (int i = first; i < cards.Length; i++)
+        {
+            Save.Cards.Add(cards[i]);
+        }
+        RosterVersion++;
+    }
     internal int GhostExitSecond { get; private set; } = -1;
     internal int GhostExitFrom { get; private set; }
 

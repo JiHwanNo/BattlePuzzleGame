@@ -92,7 +92,8 @@ internal static class UIPrefabValidation
         }
         Check(Load<RechargeView>("Lobby/Recharge"));
         Check(Load<LobbyRaiderView>("Lobby/Raider"));
-        foreach (Component view in new Component[] { Load<InventoryTagView>("Lobby/TagChip"),
+        foreach (Component view in new Component[] { Load<ForestPackView>("Lobby/ForestPack"),
+            Load<ForestPackCard>("Lobby/ForestPackCard"), Load<InventoryTagView>("Lobby/TagChip"),
             Load<InventoryCardView>("Lobby/InventoryCard"), Load<InventoryCardView>("Lobby/PlacementCard"),
             Load<StartupRetry>("StartupRetry"), Load<PopupReady>("Popup/PopupReady"), Load<PopupBattle>("Popup/PopupBattle") })
         {

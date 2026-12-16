@@ -47,7 +47,19 @@ internal static class ServerProgress
         public int idleWaves;
         public int puzzleGold;
         public bool supportsSnapshot;
+        public bool supportsPacks;
+        public PackState pack;
         public Grant[] rewards;
+    }
+
+    /// <summary>서버가 확정한 획득 목록과 마지막 직접 선택에서 공개된 다섯 장이다.</summary>
+    [Serializable]
+    internal sealed class PackState
+    {
+        public int Total;
+        public LobbyCard[] Won;
+        public LobbyCard[] Revealed;
+        public int Choice;
     }
 
     /// <summary>통합 조회 또는 해당 항목만 채워진 구형 서버의 개별 조회 응답이다.</summary>
@@ -83,6 +95,8 @@ internal static class ServerProgress
     private static int _verifiedAwards;
     internal static LobbyDefenseBoard.Progress Board { get; private set; }
     internal static bool Motion { get; private set; }
+    internal static bool SupportsPacks { get; private set; }
+    internal static PackState Pack { get; private set; }
     internal static bool RoundActive { get; private set; }
     internal static bool CanRetry { get; private set; }
     internal static bool Busy { get; private set; }
@@ -106,6 +120,8 @@ internal static class ServerProgress
         _uid = null;
         _version = 0;
         _supportsSnapshot = false;
+        SupportsPacks = false;
+        Pack = null;
         FullAt = 0;
         LeagueEndsAtUtc = 0;
         _serverUtc = 0;
@@ -217,6 +233,41 @@ internal static class ServerProgress
         FullAt = result.user.fullAtUtc;
         _receivedAt = Time.realtimeSinceStartupAsDouble;
         Seed = result.seed;
+        SupportsPacks = result.supportsPacks;
+        switch (sent.kind)
+        {
+            case "packBuy":
+            case "packPick":
+            case "packSkip":
+                PackState pack = result.pack;
+                if (pack == null || !LobbyCard.RestorePack(pack.Total, pack.Won, pack.Revealed, pack.Choice) ||
+                    pack.Total != (sent.kind == "packBuy" ? sent.first : Pack?.Total) ||
+                    pack.Won.Length != (sent.kind == "packBuy" ? 0 : sent.kind == "packPick" ? sent.second + 1 : pack.Total) ||
+                    (sent.kind == "packPick" && (pack.Revealed.Length != 5 || pack.Choice != sent.first)))
+                {
+                    Failed = NeedsReload = true;
+                    return;
+                }
+                if (sent.kind != "packBuy")
+                {
+                    LobbyDefenseView.ReceivePackCards(pack.Won, sent.second);
+                }
+                Pack = pack;
+                break;
+            case "packDone":
+                Pack = null;
+                break;
+            case "open":
+            case "lobby":
+                if (result.pack != null && result.pack.Total != 0 &&
+                    !LobbyCard.RestorePack(result.pack.Total, result.pack.Won, result.pack.Revealed, result.pack.Choice))
+                {
+                    Failed = NeedsReload = true;
+                    return;
+                }
+                Pack = result.pack != null && result.pack.Total > 0 ? result.pack : null;
+                break;
+        }
         if (Board != null)
         {
             Board.Gold = result.user.freeGold + result.user.paidGold;
