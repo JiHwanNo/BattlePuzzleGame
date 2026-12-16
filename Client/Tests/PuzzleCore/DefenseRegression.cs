@@ -22,7 +22,7 @@ internal static class DefenseRegression
         }
         Expect(BattleVerdict.Valid, record, opponent, "정상 기록");
         Expect(BattleVerdict.Valid, record, opponent, "같은 기록의 두 번째 재계산");
-        BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), _rules, out BattleDefenseResult player, out BattleDefenseResult rival);
+        BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), _rules, true, out BattleDefenseResult player, out BattleDefenseResult rival);
         if (!player.Matches(livePlayer) || !rival.Matches(liveOpponent))
         {
             throw new InvalidOperationException("실시간 진행과 기록 재계산의 방어 결과 불일치");
@@ -33,6 +33,8 @@ internal static class DefenseRegression
         CheckLegacyRandom(opponent);
         CheckSameReplay(opponent);
         CheckTampering(record, opponent);
+        CheckServerRules(record, opponent);
+        CheckDefenseReplay(record, opponent);
         CheckCardOrder(record, opponent);
     }
 
@@ -89,7 +91,8 @@ internal static class DefenseRegression
     private static void CheckLegacyRandom(ReplayData current)
     {
         ReplayData legacy = PlaySolo(11, 5, true);
-        Expect(BattleVerdict.Valid, legacy, null, "구형 난수열 기록");
+        Expect(BattleVerdict.UnsupportedRules, legacy, null, "구형 난수열로 새로 제출한 기록");
+        Expect(BattleVerdict.Valid, PlayMatch(29, 7, legacy, out _, out _), legacy, "구형 난수열 기록을 상대로 한 경기");
         if (legacy.randomVersion != 0 || legacy.ComputeInputHash() == current.ComputeInputHash())
         {
             throw new InvalidOperationException("구형 난수열 기록이 현재 기록과 구분되지 않음");
@@ -127,7 +130,7 @@ internal static class DefenseRegression
         // 게임 데이터의 체력을 바꾸면 같은 입력에서도 전투 결과가 달라져야 한다.
         BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3);
         record.ScoutHealth = tougher.ScoutHealth;
-        if (BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), tougher, out _, out _) != BattleVerdict.DefenseMismatch)
+        if (BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), tougher, true, out _, out _) != BattleVerdict.DefenseMismatch)
         {
             throw new InvalidOperationException("정찰병 체력 데이터가 전투 결과에 반영되지 않음");
         }
@@ -152,6 +155,97 @@ internal static class DefenseRegression
         Expect(BattleVerdict.Valid, record, opponent, "원래 값으로 복구한 기록");
     }
 
+    /// <summary>정상인 <paramref name="record"/>와 <paramref name="opponent"/>에서 서버 데이터와 어긋난 버전·피벗·퍼즐 종류·방어선 제거와 상대 재생 실패의 판정을 확인한다.</summary>
+    private static void CheckServerRules(ReplayData record, ReplayData opponent)
+    {
+        record.numericRuleVersion = 0;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "구형 득점 규칙으로 제출");
+        record.numericRuleVersion = ReplayData.CurrentNumericRuleVersion;
+
+        record.comboRuleVersion = 0;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "구형 콤보 규칙으로 제출");
+        record.comboRuleVersion = ReplayData.CurrentComboRuleVersion;
+
+        record.pivotSettings.Capacity = 1;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "피벗 설정 조작");
+        record.pivotSettings = CreatePivot();
+
+        record.puzzleType = PuzzleType.ThreeMatch;
+        Expect(BattleVerdict.InvalidRecord, record, opponent, "퍼즐 종류 조작");
+        record.puzzleType = PuzzleType.TapMatch;
+
+        // 방어선과 전투 결과를 함께 지워 감점을 피하려는 기록은 계정에 방어선이 있으면 거부한다.
+        BattleDefenseSnapshot defense = record.playerDefense;
+        record.playerDefense = null;
+        record.hasDefenseResult = false;
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "내 방어선 제거");
+        BattleSummonTimeline playerSummons = record.playerFieldSummons;
+        BattleSummonTimeline opponentSummons = record.opponentFieldSummons;
+        record.playerFieldSummons = null;
+        record.opponentFieldSummons = null;
+        if (BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), _rules, false, out _, out _) != BattleVerdict.Valid)
+        {
+            throw new InvalidOperationException("방어선이 없는 계정의 경기가 거부됨");
+        }
+        record.playerDefense = defense;
+        record.hasDefenseResult = true;
+        record.playerFieldSummons = playerSummons;
+        record.opponentFieldSummons = opponentSummons;
+
+        // 첫 기록의 방어선은 다음 도전자의 전장이 되므로 빠지거나 잘못된 배치, 전투 없는 기록의 소환 기록을 받지 않는다.
+        ReplayData solo = PlaySolo(11, 5);
+        solo.playerFieldSummons = new BattleSummonTimeline();
+        solo.playerFieldSummons.Add(10, 1);
+        Expect(BattleVerdict.DefenseMismatch, solo, null, "전투 없는 기록의 소환 기록");
+        solo.playerFieldSummons = null;
+        solo.playerDefense.Entrance = -1;
+        Expect(BattleVerdict.InvalidRecord, solo, null, "첫 기록의 잘못된 방어선");
+        solo.playerDefense = null;
+        Expect(BattleVerdict.DefenseMismatch, solo, null, "첫 기록의 방어선 제거");
+
+        // 서버 데이터가 바뀌어 상대 기록만 재현되지 않으면 제출자의 부정과 구분한다.
+        GameSpec changed = Spec(opponent);
+        changed.randomSeed++;
+        if (BattleSimulation.Verify(record, Spec(record), opponent, changed, _rules, true, out _, out _) != BattleVerdict.OpponentReplayFailed)
+        {
+            throw new InvalidOperationException("상대 기록의 재생 실패가 따로 판정되지 않음");
+        }
+        Expect(BattleVerdict.Valid, record, opponent, "서버 규칙 검사 뒤 복구한 기록");
+    }
+
+    /// <summary><paramref name="record"/>의 방어선과 소환 기록만으로 퍼즐 없이 재생한 전장이 실시간 결과와 같고, 소환 기록 조작이 걸러지는지 확인한다.</summary>
+    private static void CheckDefenseReplay(ReplayData record, ReplayData opponent)
+    {
+        BattleDefenseResult player = BattleDefenseReplay.Run(record.playerDefense, record.playerFieldSummons, _rules);
+        BattleDefenseResult rival = BattleDefenseReplay.Run(record.opponentDefense, record.opponentFieldSummons, _rules);
+        if (!player.Matches(record.playerFieldResult) || !rival.Matches(record.opponentFieldResult))
+        {
+            throw new InvalidOperationException("방어 리플레이가 실시간 경기의 전장 결과와 다름");
+        }
+        // 화면용으로 한 틱씩 진행해도 한 번에 끝까지 돌린 결과와 같아야 한다.
+        BattleDefenseReplay stepped = new BattleDefenseReplay(record.playerDefense, record.playerFieldSummons, _rules);
+        while (!stepped.IsComplete)
+        {
+            stepped.Advance();
+        }
+        if (!stepped.Field.Result.Matches(player) || stepped.Frame != GameSpec.BattleFrameCount)
+        {
+            throw new InvalidOperationException("방어 리플레이의 틱 단위 진행 결과가 다름");
+        }
+
+        SummonRecord first = record.playerFieldSummons.entries[0];
+        record.playerFieldSummons.entries[0] = new SummonRecord { frame = first.frame, count = first.count + 1 };
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "소환 기록 조작");
+        record.playerFieldSummons.entries[0] = first;
+
+        int lastIndex = record.opponentFieldSummons.entries.Count - 1;
+        SummonRecord last = record.opponentFieldSummons.entries[lastIndex];
+        record.opponentFieldSummons.entries.RemoveAt(lastIndex);
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "소환 기록 삭제");
+        record.opponentFieldSummons.entries.Add(last);
+        Expect(BattleVerdict.Valid, record, opponent, "소환 기록을 복구한 기록");
+    }
+
     /// <summary>카드 목록의 나열 순서만 뒤집은 <paramref name="record"/>가 같은 배치로 인정되고 같은 결과를 내는지 확인한다.</summary>
     private static void CheckCardOrder(ReplayData record, ReplayData opponent)
     {
@@ -164,7 +258,7 @@ internal static class DefenseRegression
     private static void Expect(BattleVerdict expected, ReplayData record, ReplayData opponent, string label)
     {
         GameSpec opponentSpec = opponent == null ? null : Spec(opponent);
-        BattleVerdict verdict = BattleSimulation.Verify(record, Spec(record), opponent, opponentSpec, _rules, out _, out _);
+        BattleVerdict verdict = BattleSimulation.Verify(record, Spec(record), opponent, opponentSpec, _rules, true, out _, out _);
         if (verdict != expected)
         {
             throw new InvalidOperationException($"{label}: 기대 {expected}, 실제 {verdict}");
@@ -213,6 +307,8 @@ internal static class DefenseRegression
         record.hasDefenseResult = true;
         record.playerFieldResult = playerField;
         record.opponentFieldResult = opponentField;
+        record.playerFieldSummons = simulation.PlayerFieldSummons;
+        record.opponentFieldSummons = simulation.OpponentFieldSummons;
         return record;
     }
 
@@ -255,7 +351,12 @@ internal static class DefenseRegression
     }
 
     /// <summary><paramref name="record"/>를 서버와 같은 방법으로 재생할 사양을 만든다.</summary>
-    private static GameSpec Spec(ReplayData record) => ReplayRunner.BuildSpec(record, CreateRule(), CreateBlocks(), CreateStage());
+    private static GameSpec Spec(ReplayData record)
+    {
+        GameSpec spec = ReplayRunner.BuildSpec(record, CreateRule(), CreateBlocks(), CreateStage());
+        spec.pivotSettings = CreatePivot();
+        return spec;
+    }
 
     /// <summary>검증용 탭 매치 규칙을 만든다.</summary>
     private static RuleData CreateRule() => new RuleData { puzzleType = PuzzleType.TapMatch, boardShape = BoardShape.Quadrangle };

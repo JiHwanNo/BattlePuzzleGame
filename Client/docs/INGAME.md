@@ -36,7 +36,7 @@
 | 대전 피벗 충전·활성·연속 매칭 회복과 소비 감속 | [PivotMode.cs](../Assets/02_Scripts/Battle/Pivot/PivotMode.cs) | `AdvanceTick`, `Stop`, `GaugeUnits`, `GaugePoints`, `GaugePercent`, `GaugeRatio`, `IsActive`, `ComboCount`, `CurrentDrainPercent` |
 | 피벗 발동 기준·소모 총점·콤보 회복 설정 | [PivotSettings.cs](../Assets/02_Scripts/Battle/Pivot/PivotSettings.cs) | `Capacity`, `DrainCapacity`, `ActiveCapacity`, `RefillPercentPerRapidCombo`, `IsValid`, `CopyValidated`, `HasSameRules` |
 | 보드 통계·모드별 효과와 독립 피벗 모듈 연결 | [BattlePivotSession.cs](../Assets/02_Scripts/Battle/Pivot/BattlePivotSession.cs) | `BattlePivotSession`, `AdvanceAfterBoardTick`, `Dispose` |
-| 매칭·콤보·낙하 연쇄 소환, 85초 차단, 정찰병 이동과 출구 순환 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs) · [ObjectiveManager.cs](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `BattleSimulation.Advance`, `Verify`, `BattleDefenseRules`, `BuildRoute`, `AdvanceAfterBoardTick`, `Result`, `CellCounts`, `TotalPlayerMatches`, `TotalComboMatches`, `TotalCascadeMatches` |
+| 매칭·콤보·낙하 연쇄 소환, 85초 차단, 정찰병 이동과 출구 순환 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs) · [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs) · [ObjectiveManager.cs](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `BattleSimulation.Advance`, `Verify`, `BattleSummonCounter.Take`, `BattleDefenseReplay.Advance`, `Run`, `BattleDefenseRules`, `BuildRoute`, `BattleSummonField.Advance`, `Result`, `CellCounts`, `TotalPlayerMatches`, `TotalComboMatches`, `TotalCascadeMatches` |
 | 정찰병 체력, 사수 표적 선택, 마비 트랩의 발동·재충전과 처치, 종료 시 생존 감점과 승패 | [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs) · [BattleScore.cs](../Assets/02_Scripts/PuzzleCore/Module/BattleScore.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `Monster`, `MoveMonsters`, `FindTarget`, `FireShots`, `ApplyHit`, `TotalSpawned`, `DefeatedCount`, `SurvivorCount`, `BattleScore.FinalScore`, `BattleScore.CompareTo`, `GetBattleResult` |
 | 로비 미리보기와 배틀이 공유하는 최단 경로·봉쇄 접근 | [DefenseGridPath](../Assets/02_Scripts/Battle/BattleSummonField.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) | `FillDistances`, `Next`, `StepTowardExit` |
 | 최상단 내 전장의 지형·배치·정찰병 이동·투사체·착탄 | [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) · [로비 전투 연출](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) | `FitField`, `DrawRoute`, `CreateDefender`, `AnimateRaiders`, `RefreshCombat`, `BattleRouteGraphic`, `RenderProjectile` |
@@ -52,7 +52,7 @@
 - `ConfirmRoundResult`는 [서버 계정 재확인](GAME-FLOW.md#서버-계정-확인)이 끝난 뒤에만 정산 시간·리플레이를 저장하고 결과를 표시한다.
 - `Update()`: 마우스/터치 입력 → `Physics2D.OverlapPoint` → `PuzzleBlockCollider` → `board.Input(gridPos)`
 - 카운트다운이나 초기 연출 중 누른 손은 뗄 때까지 무시하고 해제도 기록하지 않는다. 이후 새로 누른 손을 떼면 `board.InputEnd()`를 호출한다.
-- `FixedUpdate()`: `BattleSimulation.Advance()`만 호출한다. 엔진이 내 보드 → 상대 재생 → 내 전장 → 상대 전장 순서로 한 틱을 진행하고, 컨트롤러와 뷰는 그 결과를 읽어 그린다. [서버 검증](SERVER.md#대전-기록-검증)도 같은 엔진을 쓴다.
+- `FixedUpdate()`: `BattleSimulation.Advance()`만 호출한다. 엔진이 내 보드 → 상대 재생 → 내 전장 → 상대 전장 순서로 한 틱을 진행하고, 컨트롤러와 뷰는 그 결과를 읽어 그린다. 전장은 보드가 아니라 `BattleSummonCounter`가 센 틱별 소환 수만 받으므로, [서버 검증](SERVER.md#대전-기록-검증)과 방어 리플레이는 소환 기록만으로 전장을 따로 재생한다.
 - `boardView.IsAnimating` 동안에는 포인터 아래 블럭을 새로 선택하지 않는다. 포인터 해제는 별도로 감지해 `InputEnd()`를 전달한다.
 
 ### Board 상태 머신 (FixedUpdate 내부 UpdateState)

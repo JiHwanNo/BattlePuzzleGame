@@ -167,7 +167,7 @@ GameSpec
 | `defenseRuleVersion` | int | 소환 공식·틱 내 처리 순서·표적 규칙 등 판정 코드의 버전. 현재 1이며 전투 결과를 남기지 않던 구형 기록은 0이다. |
 | `recordId` | string | 저장할 때 발급하는 기록 식별값. 구형 기록에는 없다. |
 | `opponentRecordId`, `opponentInputHash` | string | 대전한 상대 기록의 식별값과 `ComputeInputHash` 값. 해시는 상대의 시드·입력·규칙·방어선으로 계산하므로 다른 기록으로 바꿔치기하면 달라진다. 첫 기록 도전은 비어 있다. |
-| `hasDefenseResult`, `playerFieldResult`, `opponentFieldResult` | bool, BattleDefenseResult | 양쪽 방어선으로 전투한 경기의 전장별 소환·처치·생존 수와, 모든 소환·이동·피격을 발생 순서대로 접은 `Checksum`. 서버가 재계산한 값과 모두 같아야 한다. |
+| `hasDefenseResult`, `playerFieldResult`, `opponentFieldResult` | bool, BattleDefenseResult | 양쪽 방어선으로 전투한 경기의 전장별 소환·처치·생존 수와, 모든 소환·이동·피격을 발생 순서대로 접은 `Checksum`. 서버가 재계산한 값과 모두 같아야 한다. `playerFieldSummons`, `opponentFieldSummons`(BattleSummonTimeline)는 전장별로 소환이 있던 틱과 수(`entries`의 `frame`, `count`)이며, 방어 리플레이는 퍼즐 없이 방어선과 이 기록만으로 재생한다. |
 | `finalScore` | int | 재생 결과와 비교할 최종 점수. 새 규칙은 int.MaxValue에서 포화 |
 | `ruleFingerprint` | string | 파싱한 Rule 내용의 해시. 값이 있는 기록은 현재 내용과 일치해야 대전 상대로 선택한다. |
 | `playerDefense`, `opponentDefense` | BattleDefenseSnapshot | 각자의 20×10 입·출구, 경로 길이(봉쇄 −1), 배치 카드·능력치·사거리와 트랩 마비·재충전 시간을 저장한다. 트랩 잔여 재충전은 구형 기록 복원용이며 새 배치는 0(충전 완료)으로 기록한다. 버전 2는 카드별 `AttackIntervalFrames`에 사격 주기(0이면 사격 없음)를 기록한다. 버전 1에서는 사거리 2 이상인 기존 원거리 카드의 50틱 주기를 복원한다. 첫 판과 구형 기록에는 상대 배치가 없을 수 있다. |

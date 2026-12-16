@@ -817,6 +817,8 @@ public class PuzzleGameController : MonoBehaviour
             replayData.hasDefenseResult = true;
             replayData.playerFieldResult = _playerField.Result;
             replayData.opponentFieldResult = _opponentField.Result;
+            replayData.playerFieldSummons = _simulation.PlayerFieldSummons;
+            replayData.opponentFieldSummons = _simulation.OpponentFieldSummons;
         }
         return ReplayStorage.Save(replayData) != null;
     }

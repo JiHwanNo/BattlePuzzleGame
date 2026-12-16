@@ -58,6 +58,10 @@ namespace Puzzle.Core
         public BattleDefenseResult playerFieldResult;
         /// <summary>상대 방어선에 내 정찰병이 들어간 전투의 종료 결과다.</summary>
         public BattleDefenseResult opponentFieldResult;
+        /// <summary>상대 매칭으로 내 전장에 들어온 소환 기록입니다. 방어 리플레이는 내 방어선과 이 기록만으로 재생합니다.</summary>
+        public BattleSummonTimeline playerFieldSummons;
+        /// <summary>내 매칭으로 상대 전장에 들어간 소환 기록입니다. 서버는 퍼즐 재생에서 다시 센 값과 대조합니다.</summary>
+        public BattleSummonTimeline opponentFieldSummons;
 
         /// <summary> 기록 당시 피벗 규칙입니다. 없는 기존 기록은 기본 설정으로 표시합니다. </summary>
         public PivotSettings pivotSettings;

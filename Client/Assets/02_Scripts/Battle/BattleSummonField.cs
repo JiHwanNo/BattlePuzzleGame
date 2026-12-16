@@ -118,7 +118,6 @@ namespace Puzzle.Core
             }
         }
 
-        private readonly ObjectiveManager _attacker;
         private readonly List<Monster> _monsters = new List<Monster>();
         private readonly ulong _stepFrames;
         private readonly int _scoutHealth;
@@ -159,13 +158,9 @@ namespace Puzzle.Core
             Checksum = _checksum
         };
 
-        /// <summary><paramref name="defense"/>의 배치를 검증한 뒤 <paramref name="attacker"/>의 매칭 집계로 소환할 전장을 <paramref name="rules"/>의 정찰병 수치로 준비한다.</summary>
-        internal BattleSummonField(BattleDefenseSnapshot defense, ObjectiveManager attacker, BattleDefenseRules rules)
+        /// <summary><paramref name="defense"/>의 배치를 검증한 뒤 <paramref name="rules"/>의 정찰병 수치로 전장을 준비한다. 소환 수는 틱마다 밖에서 받는다.</summary>
+        internal BattleSummonField(BattleDefenseSnapshot defense, BattleDefenseRules rules)
         {
-            if (attacker == null)
-            {
-                throw new ArgumentNullException(nameof(attacker));
-            }
             if (rules == null)
             {
                 throw new ArgumentNullException(nameof(rules));
@@ -176,7 +171,6 @@ namespace Puzzle.Core
                 throw new ArgumentException("방어선 배치가 없거나 재생할 수 없는 값입니다.", nameof(defense));
             }
             Defense = defense;
-            _attacker = attacker;
             _stepFrames = (ulong)rules.ScoutStepFrames;
             _scoutHealth = rules.ScoutHealth;
             _nextCells = BuildRoute(defense, out _distances);
@@ -233,8 +227,9 @@ namespace Puzzle.Core
             return nextCells;
         }
 
-        /// <summary>두 보드의 <paramref name="frame"/>에 이동·트랩, 신규 소환, 원거리 사격을 차례로 처리한다.</summary>
-        internal void AdvanceAfterBoardTick(ulong frame)
+        /// <summary><paramref name="frame"/>에 이동·트랩, <paramref name="summonCount"/>마리의 신규 소환, 원거리 사격을 차례로 처리한다.
+        /// 퍼즐을 모르고 소환 수만 받으므로 실시간 경기와 방어 리플레이가 같은 판정을 쓴다.</summary>
+        internal void Advance(ulong frame, int summonCount)
         {
             if (frame >= GameSpec.BattleFrameCount || frame < _processedFrameCount)
             {
@@ -244,7 +239,7 @@ namespace Puzzle.Core
             MoveMonsters(frame);
             if (frame < StopFrame)
             {
-                SpawnMatches(frame);
+                SpawnScouts(frame, summonCount);
             }
             FireShots(frame);
         }
@@ -288,12 +283,10 @@ namespace Puzzle.Core
             }
         }
 
-        /// <summary><paramref name="frame"/>까지의 누적 매칭을 전체 소환 수와 대조해 새로 획득한 수만 입구에 보낸다.</summary>
-        private void SpawnMatches(ulong frame)
+        /// <summary><paramref name="frame"/>에 <paramref name="summonCount"/>마리를 소환 순번대로 입구에 보낸다.</summary>
+        private void SpawnScouts(ulong frame, int summonCount)
         {
-            long total = (long)_attacker.TotalPlayerMatches + _attacker.TotalComboMatches + _attacker.TotalCascadeMatches;
-            int summonCount = (int)Math.Min(total, int.MaxValue);
-            while (TotalSpawned < summonCount)
+            for (int spawned = 0; spawned < summonCount; spawned++)
             {
                 _monsters.Add(new Monster(TotalSpawned + 1, frame, Defense.Entrance, frame + _stepFrames, _scoutHealth));
                 TotalSpawned++;

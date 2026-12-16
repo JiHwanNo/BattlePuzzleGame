@@ -10,6 +10,8 @@
 
 - **플레이 변화.** 정찰병의 체력 12와 이동 간격 50틱은 인스펙터와 상대 기록 대신 [대전 점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml)의 `Scout` 값을 `GameDataManager`에서 읽는다. 대전의 트랩은 로비의 재충전 진행과 관계없이 충전된 상태로 시작한다.
 - **난수와 복귀 보상.** 새 경기의 `PuzzleRandom`은 `System.Random` 대신 정수 연산만 쓰는 난수열(버전 1)을 사용하고 기록에 `randomVersion`을 남긴다. 버전이 없는 기록은 당시 난수열로 재생한다. 복귀 골드 계산식은 [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)로 옮겨 서버가 같은 식을 쓴다.
+- **퍼즐과 방어 재생 분리.** 전장은 보드 대신 틱별 소환 수만 받는다. 기록에 전장별 소환 기록(`playerFieldSummons`, `opponentFieldSummons`)을 남기고, [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs)가 방어선과 이 기록만으로 전장을 재생한다. `Verify`도 퍼즐 재생 뒤 방어 재생을 따로 돌린다.
+- **서버 대조 강화.** `Verify`는 새 제출의 득점·콤보·난수열 버전이 최신인지, 피벗 설정과 퍼즐 종류가 서버 Rule과 같은지, 방어선이 있어야 하는 계정의 기록에 방어선이 있는지 확인한다. 상대 기록만 재현되지 않으면 `OpponentReplayFailed`로 구분하고, 화면 없는 재계산은 연출 목록을 틱마다 비운다.
 - **검증.** [회귀 테스트](../Tests/PuzzleCore/DefenseRegression.cs)에서 실시간 방식 진행과 기록 재계산의 결과 일치, 생존 수·검증값·카드 능력치·상대 기록·입력 조작의 검출, 카드 나열 순서 무관, 다른 언어로 계산한 난수열 기준값과 복귀 정산의 분할 합계를 확인했다. Unity 에디터 플레이와 구형 기록과의 대전은 확인하지 않았다.
 
 ## 2026-12-16 — 배틀 최종 점수에 생존 정찰병 감점 반영

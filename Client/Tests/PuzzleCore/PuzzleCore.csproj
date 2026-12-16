@@ -9,5 +9,6 @@
     <Compile Include="$(Scripts)/Battle/Pivot/*.cs" Exclude="$(Scripts)/Battle/Pivot/PivotGaugeView.cs" />
     <Compile Include="$(Scripts)/Battle/BattleSummonField.cs" />
     <Compile Include="$(Scripts)/Battle/BattleSimulation.cs" />
+    <Compile Include="$(Scripts)/Battle/BattleDefenseReplay.cs" />
   </ItemGroup>
 </Project>

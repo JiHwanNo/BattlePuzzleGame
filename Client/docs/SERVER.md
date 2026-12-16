@@ -138,18 +138,19 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 아래는 판정 엔진을 서버에 연결할 때의 설계다. 현재 로컬 서버에는 대전 기록 제출과 검증 API가 없다.
 
-서버는 완주 기록을 처음부터 다시 계산해 치트와 부정 제출을 가려낸다. 판정 코드는 Unity에 의존하지 않으므로 [테스트 프로젝트](../Tests/PuzzleCore/PuzzleCore.csproj)처럼 `PuzzleCore/Module`, `Battle/Pivot`과 [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs), [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs)를 그대로 빌드해 쓴다. 클라이언트도 같은 엔진으로 경기를 진행하므로 판정을 한 곳에서만 고친다.
+서버는 완주 기록을 처음부터 다시 계산해 치트와 부정 제출을 가려낸다. 판정 코드는 Unity에 의존하지 않으므로 [테스트 프로젝트](../Tests/PuzzleCore/PuzzleCore.csproj)처럼 `PuzzleCore/Module`, `Battle/Pivot`과 [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs), [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs), [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs)를 그대로 빌드해 쓴다. 클라이언트도 같은 엔진으로 경기를 진행하므로 판정을 한 곳에서만 고친다.
 
-1. 제출된 기록과, 기록의 `opponentInputHash`로 찾은 상대 기록을 준비한다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만든다.
-2. `BattleSimulation.Verify`가 두 기록을 0번 틱부터 함께 재생하고 `BattleVerdict`를 돌려준다. `Valid`가 아니면 해당 경기를 승패·보상 집계에서 제외한다.
+1. 제출된 기록과, **서버가 매칭해 준** 상대 기록을 준비한다. 기록이 적어 낸 상대를 그대로 쓰면 상대를 지워 첫 기록 도전으로 위장할 수 있다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣는다.
+2. 제출자 계정에 방어선이 있으면 `requiresPlayerDefense`를 true로 넘긴다. `BattleSimulation.Verify`는 먼저 두 퍼즐 기록만 0번 틱부터 재생해 전장별 소환 기록을 세고, 이어 `BattleDefenseReplay`로 방어선과 소환 기록만 가지고 각 전장을 따로 재생한 뒤 `BattleVerdict`를 돌려준다. 방어는 퍼즐 결과를 받기만 하고 퍼즐에 영향을 주지 않는다. `hasDefenseResult`가 true이고 검증을 마친 기록의 소환 기록은 신뢰할 수 있으므로, 이후 방어만 다시 계산하거나 보여 줄 때는 `BattleDefenseReplay.Run`만 쓴다. `Valid`가 아니면 해당 경기를 승패·보상 집계에서 제외한다.
 
 | 판정 | 거부 사유 |
 |---|---|
-| `InvalidRecord` | 90초 완주 기록이 아니거나 방어선·사양을 재생할 수 없다. |
-| `UnsupportedRules` | `defenseRuleVersion`이 다르거나 기록의 정찰병 수치가 서버 게임 데이터(`Verify`에 넘긴 `BattleDefenseRules`)와 다르다. |
+| `InvalidRecord` | 90초 완주 기록이 아니거나 방어선·사양을 재생할 수 없거나, 기록의 퍼즐 종류가 서버 Rule과 다르다. |
+| `UnsupportedRules` | 제출 기록의 방어·득점·콤보·난수열 버전이 최신이 아니거나, 정찰병 수치(`Verify`에 넘긴 `BattleDefenseRules`)·피벗 설정·(사양에 넣었다면) 규칙 지문이 서버 게임 데이터와 다르다. 구형 버전은 이미 저장된 상대 기록에만 허용한다. |
 | `ReplayMismatch` | 입력을 재생한 종료 틱이나 퍼즐 점수가 기록과 다르다. |
 | `OpponentMismatch` | 상대 기록의 내용 해시나 상대 방어선이 실제 상대와 다르다. |
-| `DefenseMismatch` | 재계산한 전장별 소환·처치·생존 수 또는 진행 검증값이 기록과 다르다. |
+| `DefenseMismatch` | 방어선이 있어야 하는 기록(첫 기록 포함)에 방어선이 없거나, 전투가 없는 기록에 소환 기록이 있거나, 소환 기록 도입 전에 저장한 방어 대전 기록이거나, 퍼즐에서 다시 센 소환 기록 또는 재계산한 전장별 소환·처치·생존 수·진행 검증값이 기록과 다르다. |
+| `OpponentReplayFailed` | 제출 기록은 재현됐지만 상대 기록이 서버 사양에서 재현되지 않았다. 부정이 아닌 무효 경기로 처리한다. |
 
 `Verify`가 돌려주는 생존 수로 서버가 [최종 점수](INGAME-BATTLE.md#피벗과-점수)와 승패를 직접 계산하고, 이후 보상과 시즌 집계도 이 결과를 기준으로 한다. 엔진은 받은 방어선의 능력치를 그대로 쓰므로, 제출된 `playerDefense`가 유저의 보유 카드와 배치에서 나올 수 있는 값인지는 서버가 계정 데이터로 따로 확인한다. 정찰병 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml)에서 바꾸고 서버 데이터도 함께 배포한다. 판정 코드를 바꿀 때는 `BattleDefenseRules.CurrentVersion`을 올리고 지난 버전의 판정을 보존한다. 난수는 [PuzzleRandom](../Assets/02_Scripts/PuzzleCore/Module/PuzzleRandom.cs)의 정수 난수열이라 서버 런타임과 무관하게 같고, 테스트의 기준값으로 이식본을 확인할 수 있다.
 
