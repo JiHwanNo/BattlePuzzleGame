@@ -289,6 +289,14 @@
   <Text key="match.failed" en="Close and try joining again." ko="닫고 다시 참여해 주세요." />
   <Text key="ready.modes" en="Link - Match-3 - Tap Match" ko="링크 · 3매치 · 탭 매치" />
   <Text key="ready.title_battle" en="90-second battle" ko="90초 대전 준비" />
+  <Text key="ready.searching" en="Finding an opponent..." ko="대전 상대를 찾는 중…" />
+  <Text key="ready.matched" en="Opponent found!" ko="상대 매칭 완료!" />
+  <Text key="ready.replay" en="Opponent replay" ko="상대 기록" />
+  <Text key="ready.opponent_score" en="Opponent score - {0:N0}" ko="상대 기록 · {0:N0}점" />
+  <Text key="ready.first" en="First run" ko="첫 기록" />
+  <Text key="ready.first_challenge" en="Set your first score!" ko="첫 기록 도전!" />
+  <Text key="ready.first_hint" en="Play solo to set a score for your next battle." ko="혼자 완주하면 다음 대전의 상대가 생겨요." />
+  <Text key="ready.select_mode" en="Puzzle mode" ko="퍼즐 모드 선택" />
   <Text key="ready.cost_failed" en="Could not load the entry cost." ko="입장 비용을 불러오지 못했습니다." />
   <Text key="ready.lives" en="Lives {0}/{1} - entry {2}" ko="라이프 {0}/{1} · 입장 {2}개" />
   <Text key="ready.next_life" en="+1 in  {0:00}:{1:00}" ko="+1까지  {0:00}:{1:00}" />
