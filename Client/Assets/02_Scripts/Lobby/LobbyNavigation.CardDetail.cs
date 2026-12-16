@@ -33,8 +33,9 @@ internal sealed partial class LobbyNavigation
     private float _nextPreviewAttack;
     private LobbyCard _detailCard;
     private int _detailCell;
-    [SerializeField] private Button _detailPlace;
-    [SerializeField] private TMP_Text _detailPlaceText;
+    [SerializeField] private RectTransform _detailStats;
+    [SerializeField] private Button _detailRecall;
+    [SerializeField] private TMP_Text _detailRecallText;
 
     private readonly List<InventoryTagView> _detailChips = new List<InventoryTagView>();
     private string _detailFilter;
@@ -48,7 +49,6 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private DetailStatRow[] _detailRows = new DetailStatRow[3];
     private float _detailProgress;
     private bool _detailClosing;
-    private bool _placeOnClose;
 
     /// <summary>능력치 행의 합계와 펼침 상태에서 읽을 산출 내역을 보관한다.</summary>
     [System.Serializable]
@@ -109,7 +109,7 @@ internal sealed partial class LobbyNavigation
             CloseAttackPreview();
             return;
         }
-        CloseCardDetail(false);
+        CloseCardDetail();
     }
 
     /// <summary><paramref name="stat"/>의 산출 내역만 펼치고 같은 행을 다시 누르면 접는다.</summary>
@@ -262,7 +262,6 @@ internal sealed partial class LobbyNavigation
         BindDetailState();
         _detailProgress = 0f;
         _detailClosing = false;
-        _placeOnClose = false;
         _detailControls.interactable = false;
         ApplyDetailZoom(0f);
         if (!_motion)
@@ -271,16 +270,16 @@ internal sealed partial class LobbyNavigation
         }
     }
 
-    /// <summary>상세 카드와 보유 상태를 동기화하고 확대·축소가 끝난 시점에 입력 또는 배치 동작을 연결한다.</summary>
+    /// <summary>상세 카드와 보유 상태를 동기화하고 확대·축소가 끝나면 상세 또는 목록 입력을 복원한다.</summary>
     private void UpdateCardDetail()
     {
         if (_detailCard.Cell != _detailCell)
         {
             BindDetailState();
         }
-        else if (_detailCell >= 0 && _detailPlace.interactable != (_field.Board.Finished && ServerProgress.CanAct))
+        else if (_detailCell >= 0 && _detailRecall.interactable != (_field.Board.Finished && ServerProgress.CanAct))
         {
-            RefreshDetailPlacement();
+            RefreshDetailRecall();
         }
         if (_attackPreview.gameObject.activeSelf && !_detailClosing && Time.unscaledTime >= _nextPreviewAttack)
         {
@@ -310,13 +309,7 @@ internal sealed partial class LobbyNavigation
         }
         if (_detailClosing)
         {
-            LobbyCard selected = _detailCard;
-            bool place = _placeOnClose;
             HideCardDetail();
-            if (place)
-            {
-                Place(selected);
-            }
             return;
         }
         _detailControls.interactable = true;
@@ -361,48 +354,47 @@ internal sealed partial class LobbyNavigation
         BindDetailStat(LobbyCard.Stat.Attack, unit.BaseAttack, _detailCard.Attack);
         BindDetailStat(LobbyCard.Stat.Defense, unit.BaseDefense, _detailCard.Defense);
         BindDetailStat(LobbyCard.Stat.Health, unit.BaseHealth, _detailCard.Health);
-        RefreshDetailPlacement();
+        RefreshDetailRecall();
         if (_growthOverlay.gameObject.activeSelf)
         {
             RefreshGrowthPreview();
         }
     }
 
-    /// <summary>미배치 카드 선택은 허용하고 서버에 회수 요청을 보낼 수 있을 때만 회수를 활성화한다.</summary>
-    private void RefreshDetailPlacement()
+    /// <summary>배치된 카드에만 회수 버튼을 표시하고 남는 공간은 능력치 행에 사용한다.</summary>
+    private void RefreshDetailRecall()
     {
-        _detailPlace.interactable = _detailCell < 0 || (_field.Board.Finished && ServerProgress.CanAct);
-        string label = "common.place";
-        if (_detailCell >= 0)
+        bool placed = _detailCell >= 0;
+        _detailRecall.gameObject.SetActive(placed);
+        Vector2 min = _detailStats.anchorMin;
+        _detailStats.anchorMin = new Vector2(min.x, placed ? .111f : .022f);
+        if (!placed)
         {
-            label = _field.Board.Finished ? "inv.recall" : "inv.recall_after";
-            if (_field.Board.Finished && !ServerProgress.CanAct)
-            {
-                label = "card.syncing";
-            }
-        }
-        _detailPlaceText.text = LocalizationManager.Text(label);
-    }
-
-    /// <summary>상세에서 미배치 카드는 전장 배치로 연결하고 배치된 카드는 회수 후 같은 장의 상세를 갱신한다.</summary>
-    [UnityEngine.Scripting.Preserve]
-    public void ChangeCardPlacement()
-    {
-        if (_detailCell < 0)
-        {
-            CloseCardDetail(true);
             return;
         }
-        if (_field.RecallCard(_detailCard))
+        bool finished = _field.Board.Finished;
+        _detailRecall.interactable = finished && ServerProgress.CanAct;
+        string label = finished ? "inv.recall" : "inv.recall_after";
+        if (finished && !ServerProgress.CanAct)
+        {
+            label = "card.syncing";
+        }
+        _detailRecallText.text = LocalizationManager.Text(label);
+    }
+
+    /// <summary>정비 중 배치된 카드를 회수하고 같은 장의 상세를 갱신한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void RecallDetailCard()
+    {
+        if (_detailCard != null && _detailCard.Cell >= 0 && _field.RecallCard(_detailCard))
         {
             BindDetailState();
         }
     }
 
-    /// <summary>카드를 원래 자리로 축소한 뒤 <paramref name="place"/>가 참이면 전장 배치로 연결한다.</summary>
-    private void CloseCardDetail(bool place)
+    /// <summary>상세 카드를 인벤토리의 원래 자리로 축소한다.</summary>
+    private void CloseCardDetail()
     {
-        _placeOnClose = place;
         _detailClosing = true;
         _detailControls.interactable = false;
         if (!_motion)

@@ -310,7 +310,7 @@ internal sealed partial class LobbyNavigation
         if (detail)
         {
             _detailFilter = tag;
-            CloseCardDetail(false);
+            CloseCardDetail();
             return;
         }
         if (!_selectedTags.Remove(tag))

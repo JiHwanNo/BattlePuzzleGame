@@ -455,7 +455,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             return;
         }
-        RefreshDetailPlacement();
+        RefreshDetailRecall();
         if (_growthOverlay.gameObject.activeSelf)
         {
             RefreshGrowthPreview();
@@ -494,17 +494,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _tagScroll.horizontalNormalizedPosition = 0f;
         _revealNewestCard = true;
         Select(1);
-    }
-
-    /// <summary>선택한 <paramref name="card"/>가 아직 배치되지 않았으면 전장으로 연결한다.</summary>
-    private void Place(LobbyCard card)
-    {
-        if (card.Cell >= 0)
-        {
-            return;
-        }
-        _field.SelectCard(card);
-        Select(MainPage);
     }
 
     /// <summary>전환 효과의 사용 여부에 맞게 옵션 버튼의 글자와 바탕색을 갱신한다.</summary>
