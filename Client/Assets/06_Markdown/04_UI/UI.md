@@ -1,5 +1,4 @@
 # PuzleBattleGame UI/도메인 시스템 참고 문서
-
 ## 콘텐츠와 C# 매핑
 
 [전체 작업 지도](../MAP.md) · [문서 목록](../README.md) · [게임 사양서](../../../docs/SPEC.md) · [구현 현황](../../../docs/IMPLEMENTATION.md)
