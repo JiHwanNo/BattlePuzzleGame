@@ -12,7 +12,8 @@
 
 | 찾는 기능·수정할 내용 | 먼저 볼 C# 파일 | 관련 코드 전체 표 |
 |---|---|---|
-| 로비 방치형 디펜스·카드 배치·스테이지 편성 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
+| 화면 문구의 로컬 키·언어 전환·언어 폰트 내려받기 | [문구 표](../Assets/04_Resources/Localization.xml) · [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | [LOCALIZATION.md](LOCALIZATION.md#콘텐츠와-c-매핑) |
+| 로비 방치형 디펜스·카드 배치 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | 로비 하단 메뉴·페이지 슬라이드·인벤토리 태그 검색·카드 상세·분해·강화·합성 | [탭](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [인벤토리](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | 카드 뽑기·합성·강화와 퍼즐 입장 비용 | [SpendingCosts.cs](../Assets/02_Scripts/Manager/SpendingCosts.cs) · [비용 XML](../Assets/04_Resources/SpendingCosts.xml) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 대전 종료 점수·생존 정찰병 감점 수치 | [점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |

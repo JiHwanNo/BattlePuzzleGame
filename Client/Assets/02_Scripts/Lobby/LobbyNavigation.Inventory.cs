@@ -84,7 +84,7 @@ internal sealed partial class LobbyNavigation
     private int _fusionGold;
     private bool _fusionComplete;
     private readonly Button[] _statChoices = new Button[3];
-    private static readonly string[] StatNames = { "공격력", "방어력", "체력" };
+    private static readonly string[] StatNames = { "stat.attack", "stat.defense", "stat.health" };
     private LobbyCard.Stat _growthStat;
     private bool _salvaging;
     private bool _useGolden;
@@ -134,10 +134,10 @@ internal sealed partial class LobbyNavigation
         RectTransform strip = Box("PlacementGuide", _placementSafeArea, 0, .80f, 1, 1);
         _placementHint = Label(strip, "", .025f, .08f, .78f, .92f, 25);
         _placementHint.color = Pearl;
-        RectTransform doneArea = JellyPanel("완료", strip, .80f, .08f, .98f, .92f, Lemon);
+        RectTransform doneArea = JellyPanel(LocalizationManager.Text("common.done"), strip, .80f, .08f, .98f, .92f, Lemon);
         Button done = doneArea.gameObject.AddComponent<Button>();
         done.targetGraphic = doneArea.GetComponent<Image>();
-        TMP_Text doneLabel = Label(doneArea, "완료", .06f, .08f, .94f, .92f, 27);
+        TMP_Text doneLabel = Label(doneArea, LocalizationManager.Text("common.done"), .06f, .08f, .94f, .92f, 27);
         doneLabel.color = Ink;
         doneLabel.fontStyle = FontStyles.Bold;
         done.onClick.AddListener(_field.CancelPlacement);
@@ -153,7 +153,7 @@ internal sealed partial class LobbyNavigation
         _placementScroll.movementType = ScrollRect.MovementType.Clamped;
         _placementScroll.scrollSensitivity = 48f;
         _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
-        _emptyPlacement = Label(tray, "미배치 카드가 없습니다", .05f, .25f, .95f, .75f, 28);
+        _emptyPlacement = Label(tray, LocalizationManager.Text("inv.no_unplaced"), .05f, .25f, .95f, .75f, 28);
         _emptyPlacement.color = Pearl;
     }
 
@@ -195,10 +195,10 @@ internal sealed partial class LobbyNavigation
             }
             _siegePrompt = Panel("SiegePlacementConfirmation", _root, 0, 0, 1, 1, new Color(.015f, .10f, .12f, .76f));
             RectTransform sheet = JellyPanel("Sheet", _siegePrompt, .09f, .36f, .91f, .64f, Pearl);
-            Label(sheet, "통로를 막을까요?", .06f, .66f, .94f, .92f, 38).fontStyle = FontStyles.Bold;
-            Label(sheet, "이 칸에 놓으면 길이 막혀 적이 방어 유닛을 공격합니다.", .07f, .39f, .93f, .67f, 26);
-            _cancelSiege = CardButton(sheet, "Cancel", "취소", new Rect(.06f, .10f, .41f, .23f), 27, Mint);
-            Button confirm = CardButton(sheet, "Confirm", "배치하기", new Rect(.53f, .10f, .41f, .23f), 27, Lemon);
+            Label(sheet, LocalizationManager.Text("siege.title"), .06f, .66f, .94f, .92f, 38).fontStyle = FontStyles.Bold;
+            Label(sheet, LocalizationManager.Text("siege.body"), .07f, .39f, .93f, .67f, 26);
+            _cancelSiege = CardButton(sheet, "Cancel", LocalizationManager.Text("common.cancel"), new Rect(.06f, .10f, .41f, .23f), 27, Mint);
+            Button confirm = CardButton(sheet, "Confirm", LocalizationManager.Text("common.place"), new Rect(.53f, .10f, .41f, .23f), 27, Lemon);
             _cancelSiege.onClick.AddListener(() => _field.ResolveSiegePlacement(false));
             confirm.onClick.AddListener(() => _field.ResolveSiegePlacement(true));
             _cancelSiege.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = confirm };
@@ -368,7 +368,7 @@ internal sealed partial class LobbyNavigation
     /// <summary><paramref name="page"/> 안에 보유 카드 수와 손가락·휠로 움직이는 세로 목록을 만든다.</summary>
     private void BuildInventoryList(RectTransform page)
     {
-        _inventoryTitle = Label(page, "보유 카드", .05f, .715f, .42f, .775f, 27);
+        _inventoryTitle = Label(page, LocalizationManager.Text("inv.owned_title"), .05f, .715f, .42f, .775f, 27);
         _inventoryTitle.alignment = TextAlignmentOptions.Left;
         _inventoryTitle.fontStyle = FontStyles.Bold;
         BuildTagSearch(page);
@@ -393,7 +393,7 @@ internal sealed partial class LobbyNavigation
         _inventoryScroll.verticalScrollbar = scrollbar;
         _inventoryScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
         _inventoryScroll.onValueChanged.AddListener(position => RefreshInventoryList(false));
-        _emptyInventory = Label(_inventoryViewport, "조건에 맞는 카드가 없습니다", .04f, .64f, .96f, .84f, 26);
+        _emptyInventory = Label(_inventoryViewport, LocalizationManager.Text("inv.no_match"), .04f, .64f, .96f, .84f, 26);
         _emptyInventory.gameObject.SetActive(false);
     }
 
@@ -404,7 +404,7 @@ internal sealed partial class LobbyNavigation
         input.gameObject.SetActive(false);
         RectTransform area = Box("TextArea", input, .06f, .06f, .94f, .94f);
         area.gameObject.AddComponent<RectMask2D>();
-        TMP_Text hint = Label(area, "태그 검색", 0, 0, 1, 1, 24);
+        TMP_Text hint = Label(area, LocalizationManager.Text("inv.tag_search"), 0, 0, 1, 1, 24);
         hint.alignment = TextAlignmentOptions.MidlineLeft;
         hint.color = Lagoon;
         TMP_Text entry = Label(area, "", 0, 0, 1, 1, 24);
@@ -430,7 +430,7 @@ internal sealed partial class LobbyNavigation
         _tagScroll.viewport = strip;
         _tagScroll.content = Box("Chips", strip, 0, 0, 0, 1);
         _tagScroll.content.pivot = new Vector2(0, .5f);
-        _noTagMatches = Label(strip, "일치하는 태그가 없습니다", 0, 0, 1, 1, 21);
+        _noTagMatches = Label(strip, LocalizationManager.Text("inv.no_tag"), 0, 0, 1, 1, 21);
         _noTagMatches.alignment = TextAlignmentOptions.Left;
     }
 
@@ -449,7 +449,7 @@ internal sealed partial class LobbyNavigation
         _availableTags.Clear();
         foreach (LobbyCard card in _field.Board.Cards)
         {
-            card.GetTags(_cardTags);
+            FillTags(card, _cardTags);
             foreach (string tag in _cardTags)
             {
                 if (!_availableTags.Contains(tag))
@@ -482,15 +482,15 @@ internal sealed partial class LobbyNavigation
         float offset = 0f;
         foreach (string selected in _selectedTags)
         {
-            if (term.Length == 0 || selected.Contains(term))
+            if (term.Length == 0 || selected.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 ShowFilterChip(selected, true, count++, ref offset);
             }
         }
         foreach (string tag in _availableTags)
         {
-            bool recommended = tag == "미배치" || tag == "배치중" || tag == "유닛" || tag == "시설";
-            bool matches = term.Length == 0 ? recommended : tag.Contains(term);
+            bool recommended = tag == LocalizationManager.Text("tag.unplaced") || tag == LocalizationManager.Text("tag.placed") || tag == LocalizationManager.Text("tag.unit") || tag == LocalizationManager.Text("tag.facility");
+            bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
             if (matches && !_selectedTags.Contains(tag))
             {
                 ShowFilterChip(tag, false, count++, ref offset);
@@ -545,7 +545,7 @@ internal sealed partial class LobbyNavigation
         chip.Rect.gameObject.SetActive(true);
         LagoonUI.Surface(chip.Surface, selected ? Lagoon : Mint);
         chip.Text.color = selected ? Pearl : Ink;
-        chip.Text.text = selected ? $"#{tag} ×" : $"#{tag}";
+        chip.Text.text = selected ? LocalizationManager.Text("inv.tag_selected", tag) : $"#{tag}";
     }
 
     /// <summary><paramref name="tag"/> 칩을 목록에서는 전환하고 <paramref name="detail"/>에서 눌렀으면 상세가 닫힌 뒤 필터에 추가한다.</summary>
@@ -598,7 +598,7 @@ internal sealed partial class LobbyNavigation
         if (refresh || layoutChanged)
         {
             _inventorySize = size;
-            _inventoryTitle.text = _selectedTags.Count == 0 ? $"보유 카드 {count}장" : $"검색 결과 {count}장";
+            _inventoryTitle.text = _selectedTags.Count == 0 ? LocalizationManager.Text("inv.owned_count", count) : LocalizationManager.Text("inv.search_count", count);
             _emptyInventory.gameObject.SetActive(count == 0);
             float contentHeight = Mathf.Max(size.y, rows * step + InventoryGap);
             _inventoryContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);
@@ -745,13 +745,13 @@ internal sealed partial class LobbyNavigation
     private void BindOwnedArt(InventoryArt art, LobbyCard owned)
     {
         art.Portrait.Bind(owned.Unit, _field);
-        art.Name.text = owned.Unit.Name;
-        art.Stats.text = $"공{owned.TotalAttack}   방{owned.TotalDefense}   체{owned.TotalHealth}";
-        art.Bonus.text = $"보너스 +{owned.BonusTotal}";
-        art.Grade.text = owned.Grade;
+        art.Name.text = LocalizationManager.Text(owned.Unit.Name);
+        art.Stats.text = LocalizationManager.Text("inv.card_stats", owned.TotalAttack, owned.TotalDefense, owned.TotalHealth);
+        art.Bonus.text = LocalizationManager.Text("inv.bonus", owned.BonusTotal);
+        art.Grade.text = LocalizationManager.Text(owned.Grade);
         art.Grade.color = owned.HasGoldStars ? Lemon : Pearl;
         BindGradeStars(art.Stars, owned);
-        art.Action.text = owned.Cell < 0 ? "미배치" : "배치 중";
+        art.Action.text = owned.Cell < 0 ? LocalizationManager.Text("tag.unplaced") : LocalizationManager.Text("inv.placed");
     }
 
     /// <summary><paramref name="stars"/>에 <paramref name="owned"/>의 등급과 일치하는 수의 은별 또는 금별을 표시한다.</summary>
@@ -817,19 +817,19 @@ internal sealed partial class LobbyNavigation
 
         _overview = Box("Overview", controls, 0, 0, 1, 1);
         BuildDetailStats(_overview);
-        BuildGrowthButton("Salvage", "분해", 3, .035f).onClick.AddListener(() => OpenGrowth(true));
-        BuildGrowthButton("Upgrade", "강화", 4, .35f).onClick.AddListener(() => OpenGrowth(false));
-        BuildGrowthButton("Fuse", "합성", 5, .665f).onClick.AddListener(OpenFusion);
-        _detailPlace = CardButton(_overview, "Place", "배치하기", new Rect(.035f, .022f, .93f, .075f), 36, Lemon);
+        BuildGrowthButton("Salvage", LocalizationManager.Text("growth.salvage"), 3, .035f).onClick.AddListener(() => OpenGrowth(true));
+        BuildGrowthButton("Upgrade", LocalizationManager.Text("growth.upgrade"), 4, .35f).onClick.AddListener(() => OpenGrowth(false));
+        BuildGrowthButton("Fuse", LocalizationManager.Text("fusion.fuse"), 5, .665f).onClick.AddListener(OpenFusion);
+        _detailPlace = CardButton(_overview, "Place", LocalizationManager.Text("common.place"), new Rect(.035f, .022f, .93f, .075f), 36, Lemon);
         _detailPlaceText = _detailPlace.GetComponentInChildren<TMP_Text>();
         _detailPlace.onClick.AddListener(ChangeCardPlacement);
 
         _attackPreview = Box("AttackPreview", controls, 0, 0, 1, 1);
         BuildCombatDetails(_attackPreview);
         _detailTags = Box("DetailTags", _attackPreview, .05f, .135f, .95f, .181f);
-        Button previewBack = CardButton(_attackPreview, "PreviewBack", "카드 상세로", new Rect(.035f, .025f, .445f, .081f), 30, Pearl);
+        Button previewBack = CardButton(_attackPreview, "PreviewBack", LocalizationManager.Text("inv.back_to_detail"), new Rect(.035f, .025f, .445f, .081f), 30, Pearl);
         previewBack.onClick.AddListener(CloseAttackPreview);
-        Button replay = CardButton(_attackPreview, "ReplayAttack", "다시 재생", new Rect(.50f, .025f, .465f, .081f), 30, Lemon);
+        Button replay = CardButton(_attackPreview, "ReplayAttack", LocalizationManager.Text("inv.replay"), new Rect(.50f, .025f, .465f, .081f), 30, Lemon);
         replay.onClick.AddListener(PlayPreviewAttack);
         _attackPreview.gameObject.SetActive(false);
         BuildGrowthOverlay(_detailSafeArea);
@@ -944,19 +944,19 @@ internal sealed partial class LobbyNavigation
         _fusionTitle.fontStyle = FontStyles.Bold;
         _fusionSummary = Label(header, "", .03f, .06f, .97f, .46f, 23);
         _fusionSummary.color = Mint;
-        _fusionPrevious = CardButton(sheet, "Previous", "이전", new Rect(.055f, .735f, .17f, .073f), 23, Mint);
+        _fusionPrevious = CardButton(sheet, "Previous", LocalizationManager.Text("common.previous"), new Rect(.055f, .735f, .17f, .073f), 23, Mint);
         _fusionPrevious.onClick.AddListener(() => ChangeFusionPartner(-1));
-        _fusionNext = CardButton(sheet, "Next", "다음", new Rect(.775f, .735f, .17f, .073f), 23, Mint);
+        _fusionNext = CardButton(sheet, "Next", LocalizationManager.Text("common.next"), new Rect(.775f, .735f, .17f, .073f), 23, Mint);
         _fusionNext.onClick.AddListener(() => ChangeFusionPartner(1));
         _fusionSelection = Label(sheet, "", .23f, .735f, .77f, .808f, 26);
         RectTransform table = JellyPanel("Materials", sheet, .04f, .40f, .96f, .715f, PageBackground);
         for (int i = 0; i < _fusionFirstColumn.Length; i++)
         {
             float bottom = .747f - i * .229f;
-            string row = "능력치";
+            string row = LocalizationManager.Text("stat.header");
             if (i > 0)
             {
-                row = StatNames[i - 1];
+                row = LocalizationManager.Text(StatNames[i - 1]);
             }
             Label(table, row, .02f, bottom, .22f, bottom + .20f, 24);
             _fusionFirstColumn[i] = Label(table, "", .23f, bottom, .585f, bottom + .20f, 24);
@@ -968,10 +968,10 @@ internal sealed partial class LobbyNavigation
         _fusionNote = Label(sheet, "", .045f, .217f, .955f, .298f, 22);
         _fusionCost = Label(sheet, "", .045f, .145f, .955f, .216f, 27);
         _fusionCost.fontStyle = FontStyles.Bold;
-        _fusionCancel = CardButton(sheet, "Cancel", "취소", new Rect(.055f, .028f, .39f, .10f), 26, Mint);
+        _fusionCancel = CardButton(sheet, "Cancel", LocalizationManager.Text("common.cancel"), new Rect(.055f, .028f, .39f, .10f), 26, Mint);
         _fusionCancel.onClick.AddListener(CloseFusion);
         _fusionCancelText = _fusionCancel.GetComponentInChildren<TMP_Text>();
-        _fusionConfirm = CardButton(sheet, "Confirm", "합성 확정", new Rect(.47f, .028f, .475f, .10f), 27, Lemon);
+        _fusionConfirm = CardButton(sheet, "Confirm", LocalizationManager.Text("fusion.confirm"), new Rect(.47f, .028f, .475f, .10f), 27, Lemon);
         _fusionConfirm.onClick.AddListener(ConfirmFusion);
         _fusionOverlay.gameObject.SetActive(false);
     }
@@ -985,12 +985,12 @@ internal sealed partial class LobbyNavigation
         _detailControls.interactable = false;
         _detailControls.blocksRaycasts = false;
         _fusionOverlay.gameObject.SetActive(true);
-        _fusionTitle.text = "카드 합성";
-        _fusionSummary.text = $"{_detailCard.Unit.Name} · 확정하면 재료 두 장이 사라집니다.";
+        _fusionTitle.text = LocalizationManager.Text("fusion.title");
+        _fusionSummary.text = LocalizationManager.Text("fusion.summary", LocalizationManager.Text(_detailCard.Unit.Name));
         _fusionPrevious.gameObject.SetActive(true);
         _fusionNext.gameObject.SetActive(true);
         _fusionConfirm.gameObject.SetActive(true);
-        _fusionCancelText.text = "취소";
+        _fusionCancelText.text = LocalizationManager.Text("common.cancel");
         RefreshFusionPartners();
         _fusionCancel.Select();
     }
@@ -1035,38 +1035,38 @@ internal sealed partial class LobbyNavigation
         LobbyDefenseBoard board = _field.Board;
         _fusionGold = board.Gold;
         int cost = SpendingCosts.Current.CardFusionGold;
-        _fusionCost.text = $"비용 {cost:N0} 골드   ·   보유 {_fusionGold:N0}";
+        _fusionCost.text = LocalizationManager.Text("fusion.cost", cost, _fusionGold);
         if (_fusionGold >= cost)
         {
-            _fusionCost.text += $" → {_fusionGold - cost:N0}";
+            _fusionCost.text += " " + LocalizationManager.Text("fusion.cost_after", _fusionGold - cost);
         }
         BindFusionMaterial(_fusionFirstColumn, _detailCard, "A");
         _fusionPrevious.interactable = _fusionIndex > 0;
         _fusionNext.interactable = _fusionIndex + 1 < _fusionPartners.Count;
         if (_fusionPartners.Count == 0)
         {
-            _fusionSelection.text = "합성 상대 없음";
-            _fusionSecondColumn[0].text = "재료 B";
+            _fusionSelection.text = LocalizationManager.Text("fusion.no_partner");
+            _fusionSecondColumn[0].text = LocalizationManager.Text("fusion.material_b");
             for (int i = 1; i < _fusionSecondColumn.Length; i++)
             {
                 _fusionSecondColumn[i].text = "—";
             }
-            _fusionOdds.text = "같은 종류의 미배치 카드가 한 장 더 필요합니다.";
-            _fusionNote.text = _detailCard.Cell < 0 ? "" : "배치 중인 카드는 회수한 뒤 합성할 수 있습니다.";
+            _fusionOdds.text = LocalizationManager.Text("fusion.need_partner");
+            _fusionNote.text = _detailCard.Cell < 0 ? "" : LocalizationManager.Text("fusion.placed_note");
             _fusionConfirm.interactable = false;
             return;
         }
         LobbyCard partner = _fusionPartners[_fusionIndex];
-        _fusionSelection.text = $"상대 선택   {_fusionIndex + 1} / {_fusionPartners.Count}";
+        _fusionSelection.text = LocalizationManager.Text("fusion.select", _fusionIndex + 1, _fusionPartners.Count);
         BindFusionMaterial(_fusionSecondColumn, partner, "B");
         LobbyCard.FusionPreview preview = LobbyCard.PreviewFusion(_detailCard, partner);
-        _fusionOdds.text = $"가능 등급   {preview.LowestGrade} ~ {preview.HighestGrade}\n능력치마다 A 또는 B의 값과 강화를 50%씩 계승";
-        _fusionNote.text = $"등급 상한으로 잃을 수 있는 최대 강화량\n공격 {preview.MaxAttackLoss}   방어 {preview.MaxDefenseLoss}   체력 {preview.MaxHealthLoss}";
+        _fusionOdds.text = LocalizationManager.Text("fusion.odds", LocalizationManager.Text(preview.LowestGrade), LocalizationManager.Text(preview.HighestGrade));
+        _fusionNote.text = LocalizationManager.Text("fusion.loss", preview.MaxAttackLoss, preview.MaxDefenseLoss, preview.MaxHealthLoss);
         string restriction = board.FusionRestriction(_detailCard, partner);
         _fusionConfirm.interactable = restriction == null;
         if (restriction != null)
         {
-            _fusionCost.text += $"\n{restriction}";
+            _fusionCost.text += "\n" + LocalizationManager.Text(restriction);
         }
     }
 
@@ -1074,11 +1074,11 @@ internal sealed partial class LobbyNavigation
     private void BindFusionMaterial(TMP_Text[] column, LobbyCard card, string name)
     {
         int position = _field.Board.Save.Cards.IndexOf(card) + 1;
-        column[0].text = $"재료 {name} · {position}번째 장\n{card.Grade}";
+        column[0].text = LocalizationManager.Text("fusion.material", name, position, LocalizationManager.Text(card.Grade));
         for (int i = 1; i < column.Length; i++)
         {
             LobbyCard.Stat stat = (LobbyCard.Stat)(i - 1);
-            column[i].text = $"{card.TotalStat(stat)}  (강화 +{card.GrowthPoints(stat)})";
+            column[i].text = LocalizationManager.Text("fusion.stat_value", card.TotalStat(stat), card.GrowthPoints(stat));
         }
     }
 
@@ -1098,24 +1098,24 @@ internal sealed partial class LobbyNavigation
         _fusionComplete = true;
         _detailCard = result;
         BindDetailState();
-        _fusionTitle.text = "합성 결과";
-        _fusionSummary.text = $"{result.Unit.Name} · {result.Grade}";
+        _fusionTitle.text = LocalizationManager.Text("fusion.result_title");
+        _fusionSummary.text = LocalizationManager.Text("common.pair", LocalizationManager.Text(result.Unit.Name), LocalizationManager.Text(result.Grade));
         _fusionPrevious.gameObject.SetActive(false);
         _fusionNext.gameObject.SetActive(false);
-        _fusionSelection.text = "획득한 카드";
-        _fusionFirstColumn[0].text = "최종 능력치";
-        _fusionSecondColumn[0].text = "계승한 강화";
+        _fusionSelection.text = LocalizationManager.Text("fusion.obtained");
+        _fusionFirstColumn[0].text = LocalizationManager.Text("fusion.final_stats");
+        _fusionSecondColumn[0].text = LocalizationManager.Text("fusion.inherited");
         for (int i = 1; i < _fusionFirstColumn.Length; i++)
         {
             LobbyCard.Stat stat = (LobbyCard.Stat)(i - 1);
             _fusionFirstColumn[i].text = result.TotalStat(stat).ToString();
             _fusionSecondColumn[i].text = $"+{result.GrowthPoints(stat)}";
         }
-        _fusionOdds.text = $"뽑기 보너스 합계 +{result.BonusTotal}   ·   {result.Grade}";
+        _fusionOdds.text = LocalizationManager.Text("fusion.bonus_total", result.BonusTotal, LocalizationManager.Text(result.Grade));
         _fusionNote.text = "";
-        _fusionCost.text = $"남은 골드   {_field.Board.Gold:N0}";
+        _fusionCost.text = LocalizationManager.Text("fusion.gold_left", _field.Board.Gold);
         _fusionConfirm.gameObject.SetActive(false);
-        _fusionCancelText.text = "목록으로";
+        _fusionCancelText.text = LocalizationManager.Text("fusion.to_list");
         _fusionCancel.Select();
     }
 
@@ -1148,7 +1148,7 @@ internal sealed partial class LobbyNavigation
         for (int i = 0; i < _statChoices.Length; i++)
         {
             LobbyCard.Stat stat = (LobbyCard.Stat)i;
-            Button choice = CardButton(_growthPanel, stat.ToString(), StatNames[i], new Rect(.055f + i * .30f, .655f, .285f, .083f), 25, Mint);
+            Button choice = CardButton(_growthPanel, stat.ToString(), LocalizationManager.Text(StatNames[i]), new Rect(.055f + i * .30f, .655f, .285f, .083f), 25, Mint);
             choice.onClick.AddListener(() => ChooseGrowthStat(stat));
             _statChoices[i] = choice;
         }
@@ -1159,7 +1159,7 @@ internal sealed partial class LobbyNavigation
         _goldenText = _goldenOption.GetComponentInChildren<TMP_Text>();
         _goldenOption.onClick.AddListener(ToggleGoldenSand);
         _growthNote = Label(_growthPanel, "", .065f, .155f, .935f, .259f, 20);
-        Button cancel = CardButton(_growthPanel, "Cancel", "돌아가기", new Rect(.055f, .035f, .39f, .105f), 26, Mint);
+        Button cancel = CardButton(_growthPanel, "Cancel", LocalizationManager.Text("common.back"), new Rect(.055f, .035f, .39f, .105f), 26, Mint);
         cancel.onClick.AddListener(CloseGrowth);
         _growthConfirm = CardButton(_growthPanel, "Confirm", "", new Rect(.47f, .035f, .475f, .105f), 27, Lemon);
         _growthConfirmText = _growthConfirm.GetComponentInChildren<TMP_Text>();
@@ -1201,8 +1201,8 @@ internal sealed partial class LobbyNavigation
         LobbyCard card = _detailCard;
         LobbyDefenseBoard board = _field.Board;
         int normal = board.SandFor(card);
-        _growthTitle.text = card.Unit.Name + (_salvaging ? " 분해" : " 강화");
-        _growthCardInfo.text = $"{card.Grade}   ·   {card.Stats}";
+        _growthTitle.text = LocalizationManager.Text(_salvaging ? "growth.title_salvage" : "growth.title_upgrade", LocalizationManager.Text(card.Unit.Name));
+        _growthCardInfo.text = LocalizationManager.Text("common.pair_wide", LocalizationManager.Text(card.Grade), LocalizationManager.Text("unit.stats", card.TotalAttack, card.TotalDefense, card.TotalHealth));
         for (int i = 0; i < _statChoices.Length; i++)
         {
             _statChoices[i].gameObject.SetActive(!_salvaging);
@@ -1212,35 +1212,35 @@ internal sealed partial class LobbyNavigation
         if (_salvaging)
         {
             string restriction = board.SalvageRestriction(card);
-            _growthPreview.text = $"{card.Unit.Name}의 일반 모래 +{card.SalvageSand}";
-            _growthMaterials.text = $"일반 모래   {normal} → {(long)normal + card.SalvageSand}\n전체 보유 카드   {board.Cards.Count} → {board.Cards.Count - 1}장";
-            _growthNote.text = restriction == null ? "확정하면 이 카드 한 장이 사라집니다." : restriction;
+            _growthPreview.text = LocalizationManager.Text("growth.salvage_gain", LocalizationManager.Text(card.Unit.Name), card.SalvageSand);
+            _growthMaterials.text = LocalizationManager.Text("growth.salvage_change", normal, (long)normal + card.SalvageSand, board.Cards.Count, board.Cards.Count - 1);
+            _growthNote.text = LocalizationManager.Text(restriction == null ? "growth.salvage_note" : restriction);
             if (restriction != null)
             {
-                _growthPreview.text = "분해할 수 없는 카드";
-                _growthMaterials.text = $"일반 모래   {normal}개\n전체 보유 카드   {board.Cards.Count}장";
+                _growthPreview.text = LocalizationManager.Text("growth.cannot_salvage");
+                _growthMaterials.text = LocalizationManager.Text("growth.salvage_blocked", normal, board.Cards.Count);
             }
-            _growthConfirmText.text = "분해 확정";
+            _growthConfirmText.text = LocalizationManager.Text("growth.salvage_confirm");
             _growthConfirm.interactable = restriction == null;
             return;
         }
         int total = card.TotalStat(_growthStat);
         int points = card.GrowthPoints(_growthStat);
         int remaining = System.Math.Max(0, card.GrowthLimit - points);
-        string statName = StatNames[(int)_growthStat];
-        _growthPreview.text = remaining > 0 ? $"{statName}   {total} → {total + 1}" : $"{statName}   {total} · 상한 도달";
-        _growthPreview.text += $"\n<size=70%>강화 +{points} / +{card.GrowthLimit}   ·   남은 성장 {remaining}</size>";
+        string statName = LocalizationManager.Text(StatNames[(int)_growthStat]);
+        _growthPreview.text = remaining > 0 ? LocalizationManager.Text("growth.preview", statName, total, total + 1) : LocalizationManager.Text("growth.preview_max", statName, total);
+        _growthPreview.text += "\n" + LocalizationManager.Text("growth.progress", points, card.GrowthLimit, remaining);
         string blocked = board.QuoteUpgrade(card, _growthStat, _useGolden, out int regularCost, out int goldenCost);
         int golden = board.Save.GoldenSand;
-        _growthMaterials.text = $"일반 모래   {normal}     황금 모래   {golden}\n강화 비용   모래 {SpendingCosts.Current.CardUpgradeSand}개";
+        _growthMaterials.text = LocalizationManager.Text("growth.materials", normal, golden, SpendingCosts.Current.CardUpgradeSand);
         if (blocked == null)
         {
-            _growthMaterials.text = $"강화 비용   모래 {regularCost + goldenCost}개\n일반 모래   {normal} → {normal - regularCost}\n황금 모래   {golden} → {golden - goldenCost}";
+            _growthMaterials.text = LocalizationManager.Text("growth.materials_after", regularCost + goldenCost, normal, normal - regularCost, golden, golden - goldenCost);
         }
-        _goldenText.text = _useGolden ? "황금 모래 보충 해제" : "부족분을 황금 모래로 보충";
+        _goldenText.text = _useGolden ? LocalizationManager.Text("growth.golden_off") : LocalizationManager.Text("growth.golden_on");
         _goldenOption.interactable = remaining > 0 && golden > 0;
-        _growthNote.text = "합성하면 강화 값이 사라질 수 있습니다.\n등급이 내려가면 새 상한을 넘는 강화 값은 줄어듭니다.";
-        _growthConfirmText.text = blocked == null ? "강화 확정" : blocked.TrimEnd('.');
+        _growthNote.text = LocalizationManager.Text("growth.note");
+        _growthConfirmText.text = blocked == null ? LocalizationManager.Text("growth.upgrade_confirm") : LocalizationManager.Text(blocked).TrimEnd('.');
         _growthConfirm.interactable = blocked == null;
     }
 
@@ -1290,7 +1290,7 @@ internal sealed partial class LobbyNavigation
             row.Rect = JellyPanel(stat.ToString(), panel, 0, 0, 1, 1, Pearl);
             row.Summary = Box("Summary", row.Rect, 0, 0, 1, 1);
             DetailIcon(Box("Icon", row.Summary, .026f, .12f, .15f, .88f), i);
-            TMP_Text name = Label(row.Summary, StatNames[i], .175f, .09f, .54f, .91f, 33);
+            TMP_Text name = Label(row.Summary, LocalizationManager.Text(StatNames[i]), .175f, .09f, .54f, .91f, 33);
             name.fontStyle = FontStyles.Bold;
             name.alignment = TextAlignmentOptions.Left;
             row.Total = Label(row.Summary, "", .57f, .08f, .854f, .92f, 41);
@@ -1353,7 +1353,7 @@ internal sealed partial class LobbyNavigation
         _combatTitle.fontStyle = FontStyles.Bold;
         _combatDescription = Label(panel, "", .48f, .29f, .968f, .62f, 23);
         _combatDescription.alignment = TextAlignmentOptions.Left;
-        TMP_Text legend = Label(panel, "노랑 · 배치 칸", .48f, .085f, .965f, .24f, 21);
+        TMP_Text legend = Label(panel, LocalizationManager.Text("combat.legend"), .48f, .085f, .965f, .24f, 21);
         legend.alignment = TextAlignmentOptions.Left;
     }
 
@@ -1364,21 +1364,23 @@ internal sealed partial class LobbyNavigation
         int radius = 0;
         switch (unit.Role)
         {
-            case LobbyDefenseBoard.Piece.Archer:
-                radius = unit.AttackRange;
-                _combatTitle.text = $"사격 범위 · {radius}칸";
-                _combatDescription.text = $"{unit.AttackIntervalSeconds}초마다 범위 안에서 출구에 가까운 적 한 기에 피해 {card.TotalAttack}";
-                break;
-            case LobbyDefenseBoard.Piece.Trap:
-                _combatTitle.text = "발동 범위 · 설치 칸";
-                _combatDescription.text = $"적이 밟으면 피해 {card.TotalAttack} · 마비 {LobbyDefenseBoard.GetStunSeconds(card)}초\n재충전 {LobbyDefenseBoard.GetRechargeSeconds(card)}초";
-                break;
-            default:
-                _combatTitle.text = "접촉 범위 · 배치 칸";
-                _combatDescription.text = $"길이 막혀 일반 적이 이 유닛을 공격하면 적에게 피해 {card.TotalAttack}";
-                break;
+            _combatTitle.text = LocalizationManager.Text("combat.trap_title");
+            _combatDescription.text = LocalizationManager.Text("combat.trap_desc", card.TotalAttack, LobbyDefenseBoard.GetStunSeconds(card), LobbyDefenseBoard.GetRechargeSeconds(card));
         }
-        int diameter = Mathf.Max(3, radius * 2 + 1);
+        else if (unit.AttackIntervalFrames > 0)
+        {
+            _combatTitle.text = LocalizationManager.Text("combat.attack_title", AreaLabel(unit));
+            _combatDescription.text = LocalizationManager.Text("combat.attack_desc", unit.AttackIntervalSeconds, card.TotalAttack);
+        }
+        else
+        {
+            _combatTitle.text = LocalizationManager.Text("combat.contact_title");
+            int reflect = (int)((long)card.TotalAttack * GameDataManager.Instance.LobbyStageRules.ReflectPercent / 100);
+            _combatDescription.text = reflect > 0
+                ? LocalizationManager.Text("combat.reflect_desc", reflect)
+                : LocalizationManager.Text("combat.block_desc");
+        }
+        int diameter = Mathf.Max(3, area.MaxReach * 2 + 1);
         int center = diameter / 2;
         for (int i = 0; i < diameter * diameter; i++)
         {
@@ -1410,7 +1412,7 @@ internal sealed partial class LobbyNavigation
     /// <summary><paramref name="card"/>의 태그를 상세에 표시해 같은 태그를 가진 보유 카드를 바로 찾게 한다.</summary>
     private void BindDetailTags(LobbyCard card)
     {
-        card.GetTags(_cardTags);
+        FillTags(card, _cardTags);
         int count = _cardTags.Count;
         for (int i = 0; i < count; i++)
         {
@@ -1437,8 +1439,8 @@ internal sealed partial class LobbyNavigation
         int total = _detailCard.TotalStat(stat);
         int remaining = Mathf.Max(0, _detailCard.GrowthLimit - growth);
         row.Total.text = total.ToString();
-        row.Breakdown.text = $"기본 {baseValue}  +  뽑기 {bonus}  +  강화 {growth}  =  합계 {total}\n" +
-            $"{_detailCard.Grade} ({_detailCard.GradeBand})   ·   뽑기 합계 +{_detailCard.BonusTotal}   ·   남은 성장 {remaining}";
+        row.Breakdown.text = LocalizationManager.Text("detail.breakdown", baseValue, bonus, growth, total) + "\n" +
+            LocalizationManager.Text("detail.grade_line", LocalizationManager.Text(_detailCard.Grade), GradeBand(_detailCard), _detailCard.BonusTotal, remaining);
     }
 
     /// <summary>목록의 <paramref name="slot"/>을 누른 자리에서 같은 보유 카드의 상세 팝업을 확대한다.</summary>
@@ -1545,11 +1547,11 @@ internal sealed partial class LobbyNavigation
         _detailCell = _detailCard.Cell;
         LobbyUnit unit = _detailCard.Unit;
         _detailPortrait.Bind(unit, _field);
-        _detailName.text = unit.Name;
-        _detailGrade.text = _detailCard.Grade;
+        _detailName.text = LocalizationManager.Text(unit.Name);
+        _detailGrade.text = LocalizationManager.Text(_detailCard.Grade);
         _detailGrade.color = _detailCard.HasGoldStars ? Lemon : Pearl;
         BindGradeStars(_detailStars, _detailCard);
-        _detailStatus.text = _detailCell < 0 ? "미배치" : "배치 중";
+        _detailStatus.text = _detailCell < 0 ? LocalizationManager.Text("tag.unplaced") : LocalizationManager.Text("inv.placed");
         if (_attackPreview.gameObject.activeSelf)
         {
             BindCombatDetails(_detailCard);
@@ -1559,10 +1561,10 @@ internal sealed partial class LobbyNavigation
         BindDetailStat(LobbyCard.Stat.Defense, unit.BaseDefense, _detailCard.Defense);
         BindDetailStat(LobbyCard.Stat.Health, unit.BaseHealth, _detailCard.Health);
         _detailPlace.interactable = _detailCell < 0 || _field.Board.Finished;
-        _detailPlaceText.text = "배치하기";
+        _detailPlaceText.text = LocalizationManager.Text("common.place");
         if (_detailCell >= 0)
         {
-            _detailPlaceText.text = _field.Board.Finished ? "회수하기" : "전투 후 회수";
+            _detailPlaceText.text = _field.Board.Finished ? LocalizationManager.Text("inv.recall") : LocalizationManager.Text("inv.recall_after");
         }
         if (_growthOverlay.gameObject.activeSelf)
         {
@@ -1620,5 +1622,53 @@ internal sealed partial class LobbyNavigation
             _detailFilter = null;
             ApplyInventoryFilter();
         }
+    }
+
+    /// <summary>도감과 카드 상세에 표시할 <paramref name="unit"/>의 공격 범위 모양과 가로×세로 칸 수를 만든다.</summary>
+    private static string AreaLabel(LobbyUnit unit)
+    {
+        string shape = "unit.shape_diamond";
+        if (unit.Area.Shape == Puzzle.Core.AttackShape.Cross)
+        {
+            shape = "unit.shape_cross";
+        }
+        else if (unit.Area.Shape == Puzzle.Core.AttackShape.Rect)
+        {
+            shape = unit.Area.Columns == unit.Area.Rows ? "unit.shape_square" : "unit.shape_rect";
+        }
+        return LocalizationManager.Text("unit.area", LocalizationManager.Text(shape), unit.Area.Columns, unit.Area.Rows);
+    }
+
+    /// <summary><paramref name="card"/>의 등급이 차지하는 뽑기 보너스 범위를 만든다. 현재 뽑기 상한을 넘은 카드는 시작점만 표시한다.</summary>
+    private static string GradeBand(LobbyCard card)
+    {
+        LobbyUnit.GradeRule rule = card.GradeRule;
+        if (card.BonusTotal > rule.BandEnd)
+        {
+            return LocalizationManager.Text("unit.band_over", rule.MinBonus);
+        }
+        if (rule.MinBonus == rule.BandEnd)
+        {
+            return LocalizationManager.Text("unit.band_single", rule.MinBonus);
+        }
+        return LocalizationManager.Text("unit.band_range", rule.MinBonus, rule.BandEnd);
+    }
+
+    /// <summary><paramref name="tags"/>에 <paramref name="card"/>의 종류·분류·전투 거리·등급·배치 상태를 표시 순서로 채운다.</summary>
+    private static void FillTags(LobbyCard card, List<string> tags)
+    {
+        tags.Clear();
+        tags.Add(LocalizationManager.Text(card.Unit.Name).Replace(" ", string.Empty));
+        if (card.Unit.Role == LobbyDefenseBoard.Piece.Trap)
+        {
+            tags.Add(LocalizationManager.Text("tag.facility"));
+        }
+        else
+        {
+            tags.Add(LocalizationManager.Text("tag.unit"));
+            tags.Add(LocalizationManager.Text(card.Unit.DistanceTag).Replace(" ", string.Empty));
+        }
+        tags.Add(LocalizationManager.Text(card.Grade).Replace(" ", string.Empty));
+        tags.Add(LocalizationManager.Text(card.Cell < 0 ? "tag.unplaced" : "tag.placed"));
     }
 }

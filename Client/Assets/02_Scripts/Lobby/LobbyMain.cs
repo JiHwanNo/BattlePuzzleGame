@@ -65,7 +65,7 @@ public class LobbyMain : MonoBehaviour
         catch (System.Exception exception)
         {
             Debug.LogException(exception);
-            _statusText.text = "로비 전장을 준비하지 못했습니다. 게임을 다시 실행해 주세요.";
+            _statusText.text = LocalizationManager.Text("lobby.field_failed");
         }
         if (!_ready)
         {
@@ -85,12 +85,12 @@ public class LobbyMain : MonoBehaviour
         int entryLives = SpendingCosts.Current.PuzzleEntryLives;
         if (PlayerLives.GetRemaining(now, out int seconds) < entryLives)
         {
-            _statusText.text = $"입장 라이프 {entryLives}개 필요 · 다음 충전 {seconds / 60:00}:{seconds % 60:00}";
+            _statusText.text = LocalizationManager.Text("lobby.need_lives", entryLives, seconds / 60, seconds % 60);
             return;
         }
         if (!PrepareBattle(null))
         {
-            _statusText.text = "게임을 준비하지 못했습니다. 다시 시도해 주세요.";
+            _statusText.text = LocalizationManager.Text("common.prepare_failed");
             return;
         }
         if (StageInjection.Instance.TryRequestPaidEntry())

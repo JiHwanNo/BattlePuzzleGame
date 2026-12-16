@@ -96,7 +96,7 @@ internal sealed class BattleSummonFieldView
     internal BattleSummonFieldView(RectTransform host, TMP_Text template, BattleSummonField field, bool isPlayer)
     {
         _field = field;
-        _title = isPlayer ? "내 전장" : "상대 전장";
+        _title = isPlayer ? LocalizationManager.Text("battle.my_field") : LocalizationManager.Text("battle.opponent_field");
         _root = Rect(_title, host, Vector2.zero, Vector2.zero);
         _root.anchorMin = Vector2.zero;
         _root.anchorMax = Vector2.one;
@@ -127,8 +127,8 @@ internal sealed class BattleSummonFieldView
         _shownHitTicks = new ulong[cellCount];
         _defenders = new Defender[cellCount];
         DrawRoute();
-        _entranceMark = Gate(defense.Entrance, "입구", new Color32(24, 106, 84, 255));
-        Gate(defense.Exit, "출구", new Color32(93, 69, 102, 255));
+        _entranceMark = Gate(defense.Entrance, LocalizationManager.Text("battle.entrance"), new Color32(24, 106, 84, 255));
+        Gate(defense.Exit, LocalizationManager.Text("battle.exit"), new Color32(93, 69, 102, 255));
         _actorRows = new RectTransform[defense.Height];
         for (int row = 0; row < _actorRows.Length; row++)
         {
@@ -262,7 +262,7 @@ internal sealed class BattleSummonFieldView
             if (_lastCount != total)
             {
                 _lastCount = total;
-                _label.text = $"{_title} · {total}마리";
+                _label.text = LocalizationManager.Text("battle.field_count", _title, total);
             }
             BindRaiders();
         }

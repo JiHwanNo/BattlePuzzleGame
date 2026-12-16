@@ -1,0 +1,300 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- 지원 언어와 로컬 키별 문구. 화면 문구는 코드에 쓰지 않고 여기 key로 등록해 LocalizationManager로 읽는다. -->
+<!-- default: 폰트 팩 없이 항상 표시할 수 있는 기본 언어. fontBaseUrl: 폰트 팩을 내려받을 CDN 기준 주소(비우면 내려받지 않고 설치된 팩만 사용) -->
+<!-- dataBaseUrl: 게임 데이터(GameData) 팩을 내려받을 CDN 기준 주소(비우면 내려받지 않고 설치된 팩이나 앱에 포함한 데이터 사용) -->
+<Localization default="en" fontBaseUrl="" dataBaseUrl="">
+  <!-- code: 언어 코드. fontPack·fontAddress: 이 언어의 글자를 담은 콘텐츠 팩 그룹과 폰트 주소(없으면 앱에 포함한 기본 폰트로 표시) -->
+  <Language code="en" />
+  <Language code="ko" fontPack="Font_Ko" fontAddress="Font_Ko" />
+
+  <!-- 폰트 팩이 없는 언어(en)의 문구는 ASCII 문자만 쓴다. {0}은 코드가 채우는 값이다. -->
+  <!-- startup·loading·scene·account: 언어 폰트를 받기 전에 뜨는 로딩 화면 문구이며 코드에서 영어로 지정해 읽는다. -->
+  <Text key="startup.check_update" en="Checking for updates..." ko="게임 데이터 업데이트 확인 중…" />
+  <Text key="startup.update_failed" en="Could not check for updates." ko="업데이트를 확인하지 못했습니다." />
+  <Text key="startup.data_download" en="Downloading game data... {0}%" ko="게임 데이터를 받는 중… {0}%" />
+  <Text key="startup.data_mismatch" en="Game data differs from the server. Please restart the app to update." ko="게임 데이터가 서버와 다릅니다. 앱을 다시 시작해 업데이트하세요." />
+  <Text key="startup.font_download" en="Downloading language data... {0}%" ko="언어 데이터를 받는 중… {0}%" />
+  <Text key="startup.font_failed" en="Could not download language data." ko="언어 데이터를 받지 못했습니다." />
+  <Text key="startup.loading_costs" en="Loading cost table..." ko="소비 비용표를 불러오는 중…" />
+  <Text key="startup.costs_failed" en="Could not read the cost table." ko="소비 비용표를 읽을 수 없습니다." />
+  <Text key="startup.battle_rules_failed" en="Could not read the battle score rules." ko="대전 점수 규칙을 읽을 수 없습니다." />
+  <Text key="startup.stage_rules_failed" en="Could not read the lobby stage rules." ko="로비 스테이지 규칙을 읽을 수 없습니다." />
+  <Text key="startup.loading_cards" en="Loading card data..." ko="카드 정보를 불러오는 중…" />
+  <Text key="startup.cards_failed" en="Could not read the card data." ko="카드 정보를 읽을 수 없습니다." />
+  <Text key="startup.data_ready" en="Game data ready" ko="게임 데이터 준비 완료" />
+  <Text key="startup.preparing_lobby" en="Preparing the lobby..." ko="로비 화면을 준비하는 중…" />
+  <Text key="startup.art_failed" en="Could not load the lobby artwork." ko="로비 원화를 불러오지 못했습니다." />
+  <Text key="startup.retry" en="Retry" ko="다시 시도" />
+
+  <Text key="loading.scene_load" en="Loading {0}..." ko="{0} 화면을 불러오는 중…" />
+  <Text key="loading.scene_open" en="Opening {0}..." ko="{0} 화면을 여는 중…" />
+  <Text key="loading.puzzle_blocks" en="Preparing puzzle blocks..." ko="퍼즐 블록을 준비하는 중…" />
+  <Text key="loading.lobby_field" en="Preparing battle records and the lobby field..." ko="대전 기록과 로비 전장을 준비하는 중…" />
+  <Text key="scene.lobby" en="Lobby" ko="로비" />
+  <Text key="scene.puzzle" en="Puzzle" ko="퍼즐" />
+  <Text key="scene.title" en="Title" ko="타이틀" />
+  <Text key="scene.stage_editor" en="Stage Editor" ko="스테이지 편집" />
+  <Text key="scene.next" en="Next" ko="다음" />
+  <Text key="account.checking" en="Checking your account with the server..." ko="서버에서 유저 정보를 확인하는 중…" />
+  <Text key="account.check_failed" en="Could not check your account with the server." ko="서버에서 유저 정보를 확인하지 못했습니다." />
+  <!-- 아래는 언어 설정을 따르는 화면 문구다. card·grade·distance 키는 LobbyUnitCatalog.xml의 name·distance 값이 가리킨다. -->
+  <Text key="common.cancel" en="Cancel" ko="취소" />
+  <Text key="common.done" en="Done" ko="완료" />
+  <Text key="common.previous" en="Prev" ko="이전" />
+  <Text key="common.next" en="Next" ko="다음" />
+  <Text key="common.back" en="Back" ko="돌아가기" />
+  <Text key="common.place" en="Place" ko="배치하기" />
+  <Text key="common.gold" en="Gold" ko="골드" />
+  <Text key="common.pair" en="{0} - {1}" ko="{0} · {1}" />
+  <Text key="common.pair_wide" en="{0}   -   {1}" ko="{0}   ·   {1}" />
+  <Text key="common.prepare_failed" en="Could not prepare the game. Please try again." ko="게임을 준비하지 못했습니다. 다시 시도해 주세요." />
+  <Text key="currency.life" en="Lives" ko="라이프" />
+  <Text key="currency.gem" en="Gems" ko="잼" />
+  <Text key="currency.dia" en="Diamonds" ko="다이아" />
+  <Text key="currency.free_gold" en="Free gold" ko="무료 골드" />
+  <Text key="currency.paid_gold" en="Paid gold" ko="유료 골드" />
+  <Text key="currency.free_dia" en="Free diamonds" ko="무료 다이아" />
+  <Text key="currency.paid_dia" en="Paid diamonds" ko="유료 다이아" />
+  <Text key="currency.sand" en="Stardust" ko="별의 모래" />
+  <Text key="currency.golden_sand" en="Golden sand" ko="황금 모래" />
+  <Text key="stat.header" en="Stat" ko="능력치" />
+  <Text key="stat.attack" en="Attack" ko="공격력" />
+  <Text key="stat.defense" en="Defense" ko="방어력" />
+  <Text key="stat.health" en="Health" ko="체력" />
+  <Text key="tag.unplaced" en="Unplaced" ko="미배치" />
+  <Text key="tag.placed" en="Placed" ko="배치중" />
+  <Text key="tag.unit" en="Unit" ko="유닛" />
+  <Text key="tag.facility" en="Facility" ko="시설" />
+  <Text key="mode.link" en="Link" ko="링크" />
+  <Text key="mode.three_match" en="Match-3" ko="3매치" />
+  <Text key="mode.tap_match" en="Tap Match" ko="탭 매치" />
+  <Text key="card.rabbit" en="Rabbit Archer" ko="토끼 사수" />
+  <Text key="card.turtle" en="Sprout Turtle" ko="새싹거북" />
+  <Text key="card.trap" en="Stun Trap" ko="마비 트랩" />
+  <Text key="card.fox_spark" en="Spark Fox" ko="불꽃여우" />
+  <Text key="card.cat_frost" en="Frost Cat" ko="서리고양이" />
+  <Text key="card.squirrel_acorn" en="Acorn Squirrel" ko="도토리다람쥐" />
+  <Text key="card.penguin_bubble" en="Bubble Penguin" ko="방울펭귄" />
+  <Text key="card.bee_bolt" en="Bolt Bee" ko="번개꿀벌" />
+  <Text key="card.hedge_chestnut" en="Chestnut Hedgehog" ko="밤송이고슴도치" />
+  <Text key="card.bear_honey" en="Honey Bear" ko="꿀단지곰" />
+  <Text key="card.panda_bamboo" en="Bamboo Panda" ko="대나무판다" />
+  <Text key="card.frog_lily" en="Lily Frog" ko="수련개구리" />
+  <Text key="card.crab_coral" en="Coral Crab" ko="산호게" />
+  <Text key="card.snail_berry" en="Berry Snail" ko="딸기달팽이" />
+  <Text key="card.sheep_cloud" en="Cloud Sheep" ko="구름양" />
+  <Text key="card.beaver_log" en="Log Beaver" ko="통나무비버" />
+  <Text key="card.armadillo_amber" en="Amber Armadillo" ko="호박아르마딜로" />
+  <Text key="card.owl_moon" en="Moon Owl" ko="초승달부엉이" />
+  <Text key="card.walrus_ice" en="Ice Walrus" ko="얼음바다코끼리" />
+  <Text key="card.chick_egg" en="Eggshell Chick" ko="알껍질병아리" />
+  <Text key="card.rhino_melon" en="Melon Rhino" ko="수박코뿔소" />
+  <Text key="card.ghost_lantern" en="Lantern Ghost" ko="등불유령" />
+  <Text key="grade.star1" en="1-Star" ko="1성" />
+  <Text key="grade.star2" en="2-Star" ko="2성" />
+  <Text key="grade.star3" en="3-Star" ko="3성" />
+  <Text key="grade.gold3" en="Gold 3-Star" ko="금별 3성" />
+  <Text key="distance.long" en="Long range" ko="장거리" />
+  <Text key="distance.ranged" en="Ranged" ko="원거리" />
+  <Text key="distance.melee" en="Melee" ko="근접" />
+  <Text key="unit.band_single" en="{0} pts" ko="{0}점" />
+  <Text key="unit.band_range" en="{0}~{1} pts" ko="{0}~{1}점" />
+  <Text key="unit.band_over" en="{0}+ pts" ko="{0}점 이상" />
+  <Text key="unit.shape_diamond" en="Diamond" ko="마름모" />
+  <Text key="unit.shape_cross" en="Cross" ko="십자" />
+  <Text key="unit.shape_square" en="Square" ko="정사각형" />
+  <Text key="unit.shape_rect" en="Rectangle" ko="직사각형" />
+  <Text key="unit.area" en="{0} {1}x{2}" ko="{0} {1}×{2}" />
+  <Text key="unit.stats" en="ATK {0} / DEF {1} / HP {2}" ko="공 {0} · 방 {1} · 체 {2}" />
+  <Text key="board.not_owned" en="You do not own this card." ko="보유 카드가 아닙니다." />
+  <Text key="board.last_card" en="You must keep at least one card." ko="마지막 보유 카드 한 장은 남겨야 합니다." />
+  <Text key="board.recall_before_salvage" en="Recall it from the field before salvaging." ko="전장에서 회수한 뒤 분해할 수 있습니다." />
+  <Text key="board.sand_cap" en="Sand is at its limit." ko="일반 모래 보유 한도에 도달했습니다." />
+  <Text key="board.pick_two" en="Select two cards to fuse." ko="합성할 카드 두 장을 선택하세요." />
+  <Text key="board.fuse_owned_only" en="You can only fuse cards you own." ko="보유한 카드만 합성할 수 있습니다." />
+  <Text key="board.fuse_same_kind" en="You need two different cards of the same kind." ko="같은 종류의 서로 다른 두 장이 필요합니다." />
+  <Text key="board.recall_before_fuse" en="Recall it from the field before fusing." ko="전장에서 회수한 뒤 합성할 수 있습니다." />
+  <Text key="board.fuse_gold" en="Not enough gold to fuse." ko="합성에 필요한 골드가 부족합니다." />
+  <Text key="board.upgrade_cap" en="This stat is at its upgrade cap." ko="이 능력치의 강화 상한에 도달했습니다." />
+  <Text key="board.need_sand" en="Not enough sand." ko="일반 모래가 부족합니다." />
+  <Text key="board.need_golden" en="Not enough golden sand." ko="황금 모래가 부족합니다." />
+  <Text key="nav.shop" en="Shop" ko="상점" />
+  <Text key="nav.inventory" en="Inventory" ko="인벤토리" />
+  <Text key="nav.main" en="Main" ko="메인" />
+  <Text key="nav.pending" en="TBD" ko="미확정" />
+  <Text key="nav.options" en="Options" ko="옵션" />
+  <Text key="lobby.reward_puzzle" en="Puzzle kills +{0:N0} gold" ko="퍼즐 처치 +{0:N0} 골드" />
+  <Text key="lobby.reward_idle" en="Idle rewards" ko="방치형 보상" />
+  <Text key="lobby.player_default" en="Player" ko="플레이어" />
+  <Text key="lobby.profile_blank" en="-" ko="·" />
+  <Text key="lobby.coming_soon" en="Coming soon" ko="준비 중" />
+  <Text key="options.motion" en="Screen transitions" ko="화면 전환 애니메이션" />
+  <Text key="options.on" en="On" ko="켜짐" />
+  <Text key="options.off" en="Off" ko="꺼짐" />
+  <Text key="catalog.draw" en="Draw card - {0} gold" ko="카드 뽑기 · {0} 골드" />
+  <Text key="catalog.base_stats" en="Base  ATK {0} / DEF {1} / HP {2}" ko="기본  공 {0} · 방 {1} · 체 {2}" />
+  <Text key="catalog.role_wall" en="Blocker" ko="길막" />
+  <Text key="catalog.role_trap" en="Trap" ko="트랩" />
+  <Text key="catalog.owned" en="Owned x{0}" ko="보유 {0}장" />
+  <Text key="catalog.not_owned" en="Not owned" ko="미보유" />
+  <Text key="inv.no_unplaced" en="No unplaced cards" ko="미배치 카드가 없습니다" />
+  <Text key="siege.title" en="Block the path?" ko="통로를 막을까요?" />
+  <Text key="siege.body" en="Placing here blocks the path, so enemies will attack your defenders." ko="이 칸에 놓으면 길이 막혀 적이 방어 유닛을 공격합니다." />
+  <Text key="inv.owned_title" en="Owned cards" ko="보유 카드" />
+  <Text key="inv.no_match" en="No cards match" ko="조건에 맞는 카드가 없습니다" />
+  <Text key="inv.tag_search" en="Search tags" ko="태그 검색" />
+  <Text key="inv.no_tag" en="No matching tags" ko="일치하는 태그가 없습니다" />
+  <Text key="inv.placed" en="Placed" ko="배치 중" />
+  <Text key="growth.salvage" en="Salvage" ko="분해" />
+  <Text key="growth.upgrade" en="Upgrade" ko="강화" />
+  <Text key="fusion.fuse" en="Fuse" ko="합성" />
+  <Text key="inv.back_to_detail" en="Card details" ko="카드 상세로" />
+  <Text key="inv.replay" en="Replay" ko="다시 재생" />
+  <Text key="fusion.confirm" en="Confirm fusion" ko="합성 확정" />
+  <Text key="fusion.title" en="Card fusion" ko="카드 합성" />
+  <Text key="fusion.no_partner" en="No fusion partner" ko="합성 상대 없음" />
+  <Text key="fusion.material_b" en="Material B" ko="재료 B" />
+  <Text key="fusion.need_partner" en="You need one more unplaced card of the same kind." ko="같은 종류의 미배치 카드가 한 장 더 필요합니다." />
+  <Text key="fusion.placed_note" en="Recall placed cards before fusing them." ko="배치 중인 카드는 회수한 뒤 합성할 수 있습니다." />
+  <Text key="fusion.result_title" en="Fusion result" ko="합성 결과" />
+  <Text key="fusion.obtained" en="Card obtained" ko="획득한 카드" />
+  <Text key="fusion.final_stats" en="Final stats" ko="최종 능력치" />
+  <Text key="fusion.inherited" en="Inherited upgrades" ko="계승한 강화" />
+  <Text key="fusion.to_list" en="Back to list" ko="목록으로" />
+  <Text key="growth.cannot_salvage" en="Cannot salvage this card" ko="분해할 수 없는 카드" />
+  <Text key="growth.salvage_confirm" en="Confirm salvage" ko="분해 확정" />
+  <Text key="growth.golden_off" en="Stop using golden sand" ko="황금 모래 보충 해제" />
+  <Text key="growth.golden_on" en="Cover the shortage with golden sand" ko="부족분을 황금 모래로 보충" />
+  <Text key="growth.note" en="Fusion can remove upgrades.&#10;If the grade drops, upgrades above the new cap are reduced." ko="합성하면 강화 값이 사라질 수 있습니다.&#10;등급이 내려가면 새 상한을 넘는 강화 값은 줄어듭니다." />
+  <Text key="growth.upgrade_confirm" en="Confirm upgrade" ko="강화 확정" />
+  <Text key="combat.legend" en="Yellow - placed cell" ko="노랑 · 배치 칸" />
+  <Text key="combat.trap_title" en="Trigger range - own cell" ko="발동 범위 · 설치 칸" />
+  <Text key="combat.contact_title" en="Contact range - own cell" ko="접촉 범위 · 배치 칸" />
+  <Text key="combat.block_desc" en="Does not attack; blocks the path to hold enemies" ko="공격하지 않고 길을 막아 적의 발을 묶음" />
+  <Text key="inv.recall" en="Recall" ko="회수하기" />
+  <Text key="inv.recall_after" en="Recall after battle" ko="전투 후 회수" />
+  <Text key="inv.tag_selected" en="#{0} x" ko="#{0} ×" />
+  <Text key="inv.owned_count" en="Owned cards: {0}" ko="보유 카드 {0}장" />
+  <Text key="inv.search_count" en="Results: {0}" ko="검색 결과 {0}장" />
+  <Text key="inv.card_stats" en="ATK{0}  DEF{1}  HP{2}" ko="공{0}   방{1}   체{2}" />
+  <Text key="inv.bonus" en="Bonus +{0}" ko="보너스 +{0}" />
+  <Text key="fusion.summary" en="{0} - Both materials are consumed on confirm." ko="{0} · 확정하면 재료 두 장이 사라집니다." />
+  <Text key="fusion.cost" en="Cost {0:N0} gold   -   Owned {1:N0}" ko="비용 {0:N0} 골드   ·   보유 {1:N0}" />
+  <Text key="fusion.cost_after" en="-&gt; {0:N0}" ko="→ {0:N0}" />
+  <Text key="fusion.select" en="Partner   {0} / {1}" ko="상대 선택   {0} / {1}" />
+  <Text key="fusion.odds" en="Possible grade   {0} ~ {1}&#10;Each stat inherits its value and upgrades from A or B at 50% each" ko="가능 등급   {0} ~ {1}&#10;능력치마다 A 또는 B의 값과 강화를 50%씩 계승" />
+  <Text key="fusion.loss" en="Most upgrades the grade cap can remove&#10;ATK {0}   DEF {1}   HP {2}" ko="등급 상한으로 잃을 수 있는 최대 강화량&#10;공격 {0}   방어 {1}   체력 {2}" />
+  <Text key="fusion.material" en="Material {0} - card #{1}&#10;{2}" ko="재료 {0} · {1}번째 장&#10;{2}" />
+  <Text key="fusion.stat_value" en="{0}  (upgrade +{1})" ko="{0}  (강화 +{1})" />
+  <Text key="fusion.bonus_total" en="Draw bonus total +{0}   -   {1}" ko="뽑기 보너스 합계 +{0}   ·   {1}" />
+  <Text key="fusion.gold_left" en="Gold left   {0:N0}" ko="남은 골드   {0:N0}" />
+  <Text key="growth.title_salvage" en="Salvage {0}" ko="{0} 분해" />
+  <Text key="growth.title_upgrade" en="Upgrade {0}" ko="{0} 강화" />
+  <Text key="growth.salvage_gain" en="{0} sand +{1}" ko="{0}의 일반 모래 +{1}" />
+  <Text key="growth.salvage_change" en="Sand   {0} -&gt; {1}&#10;Owned cards   {2} -&gt; {3}" ko="일반 모래   {0} → {1}&#10;전체 보유 카드   {2} → {3}장" />
+  <Text key="growth.salvage_note" en="This card is consumed on confirm." ko="확정하면 이 카드 한 장이 사라집니다." />
+  <Text key="growth.salvage_blocked" en="Sand   {0}&#10;Owned cards   {1}" ko="일반 모래   {0}개&#10;전체 보유 카드   {1}장" />
+  <Text key="growth.preview" en="{0}   {1} -&gt; {2}" ko="{0}   {1} → {2}" />
+  <Text key="growth.preview_max" en="{0}   {1} - Max reached" ko="{0}   {1} · 상한 도달" />
+  <Text key="growth.progress" en="&lt;size=70%&gt;Upgrade +{0} / +{1}   -   Growth left {2}&lt;/size&gt;" ko="&lt;size=70%&gt;강화 +{0} / +{1}   ·   남은 성장 {2}&lt;/size&gt;" />
+  <Text key="growth.materials" en="Sand   {0}     Golden sand   {1}&#10;Upgrade cost   {2} sand" ko="일반 모래   {0}     황금 모래   {1}&#10;강화 비용   모래 {2}개" />
+  <Text key="growth.materials_after" en="Upgrade cost   {0} sand&#10;Sand   {1} -&gt; {2}&#10;Golden sand   {3} -&gt; {4}" ko="강화 비용   모래 {0}개&#10;일반 모래   {1} → {2}&#10;황금 모래   {3} → {4}" />
+  <Text key="combat.trap_desc" en="On step: {0} damage - {1}s stun&#10;Recharge {2}s" ko="적이 밟으면 피해 {0} · 마비 {1}초&#10;재충전 {2}초" />
+  <Text key="combat.attack_title" en="Attack range - {0}" ko="공격 범위 · {0}" />
+  <Text key="combat.attack_desc" en="Every {0:0.#}s, deals {1} damage to the enemy in range closest to the exit" ko="{0:0.#}초마다 범위 안에서 출구에 가까운 적 한 기에 피해 {1}" />
+  <Text key="combat.reflect_desc" en="When the path is blocked and enemies attack this unit, deals {0} damage back" ko="길이 막혀 일반 적이 이 유닛을 공격하면 적에게 피해 {0}" />
+  <Text key="detail.breakdown" en="Base {0}  +  Draw {1}  +  Upgrade {2}  =  Total {3}" ko="기본 {0}  +  뽑기 {1}  +  강화 {2}  =  합계 {3}" />
+  <Text key="detail.grade_line" en="{0} ({1})   -   Draw total +{2}   -   Growth left {3}" ko="{0} ({1})   ·   뽑기 합계 +{2}   ·   남은 성장 {3}" />
+  <Text key="lobby.field_failed" en="Could not prepare the lobby field. Please restart the game." ko="로비 전장을 준비하지 못했습니다. 게임을 다시 실행해 주세요." />
+  <Text key="lobby.need_lives" en="Needs {0} lives - next refill {1:00}:{2:00}" ko="입장 라이프 {0}개 필요 · 다음 충전 {1:00}:{2:00}" />
+  <Text key="defense.stage_data_failed" en="Could not read stage data. Please restart." ko="스테이지 데이터를 읽지 못했습니다. 다시 실행해 주세요." />
+  <Text key="defense.server_cards_failed" en="Could not verify the cards and placement from the server." ko="서버에서 받은 카드와 배치를 확인하지 못했습니다." />
+  <Text key="defense.next_stage" en="Next stage" ko="다음 스테이지" />
+  <Text key="defense.retry" en="Try again" ko="다시 도전" />
+  <Text key="defense.waiting" en="Waiting for the first card" ko="첫 카드 배치 대기" />
+  <Text key="defense.cleared" en="Defense complete" ko="방어 완료" />
+  <Text key="defense.breached" en="Defense failed  -  breached" ko="방어 실패  ·  적 돌파" />
+  <Text key="defense.timeout" en="Defense failed  -  time up" ko="방어 실패  ·  시간 초과" />
+  <Text key="defense.hold" en="Hold off the rest" ko="남은 적 방어" />
+  <Text key="defense.hint_spawn_zone" en="Monster spawn zone - place from column 4" ko="몬스터 스폰 구역 · 4열부터 배치할 수 있습니다" />
+  <Text key="defense.hint_blocked_cell" en="You cannot place here" ko="이 칸에는 배치할 수 없습니다" />
+  <Text key="defense.hint_siege" en="Path blocked - enemies attack your defenders" ko="통로 봉쇄 · 적이 방어 유닛을 공격합니다" />
+  <Text key="defense.hint_no_reach" en="No cells in range - tap again to place" ko="공격 가능 0칸 · 같은 칸을 다시 누르면 배치" />
+  <Text key="defense.hint_siege_wall" en="Path blocked - wall attacked" ko="통로 봉쇄 · 방벽 공격" />
+  <Text key="defense.hint_move" en="Select an empty cell to move the unit to" ko="유닛을 옮길 빈 칸을 선택하세요" />
+  <Text key="defense.hint_select_any" en="Select a card or a unit to move" ko="카드 또는 옮길 유닛을 선택하세요" />
+  <Text key="defense.hint_select_card" en="Select a card to place" ko="배치할 카드를 선택하세요" />
+  <Text key="defense.hint_swipe" en="Swipe to scroll - place from column 4" ko="좌우로 밀어 이동 · 4열부터 배치" />
+  <Text key="defense.hint_pick_cell" en="Select an empty cell from column 4" ko="4열부터 배치할 빈 칸을 선택하세요" />
+  <Text key="defense.first_reward" en="-  First reward +{0} gold" ko="·  최초 보상 +{0} 골드" />
+  <Text key="defense.next_spawn" en="Next spawn in {0}s" ko="다음 소환 {0}초" />
+  <Text key="defense.timer" en="Time left {0}:{1:00}  -  {2}" ko="남은 시간 {0}:{1:00}  ·  {2}" />
+  <Text key="defense.stage" en="Stage {0}" ko="스테이지 {0}" />
+  <Text key="defense.wave" en="-  Wave {0}/{1}" ko="·  웨이브 {0}/{1}" />
+  <Text key="defense.hint_route" en="First route {0} - in range {1} - spawn {2}/{3}" ko="첫 경로 {0}칸 · 공격 가능 {1}칸 · 스폰 {2}/{3}칸" />
+  <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
+  <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
+  <Text key="ready.modes" en="Link - Match-3 - Tap Match" ko="링크 · 3매치 · 탭 매치" />
+  <Text key="ready.title_battle" en="90-second battle" ko="90초 대전 준비" />
+  <Text key="ready.cost_failed" en="Could not load the entry cost." ko="입장 비용을 불러오지 못했습니다." />
+  <Text key="ready.lives" en="Lives {0}/{1} - entry {2}" ko="라이프 {0}/{1} · 입장 {2}개" />
+  <Text key="ready.next_life" en="+1 in  {0:00}:{1:00}" ko="+1까지  {0:00}:{1:00}" />
+  <Text key="ready.drawing" en="Drawing a mode" ko="모드 추첨 중" />
+  <Text key="ready.mode_won" en="&lt;b&gt;&lt;color=#00646A&gt;{0}&lt;/color&gt;&lt;/b&gt; mode selected!" ko="&lt;b&gt;&lt;color=#00646A&gt;{0}&lt;/color&gt;&lt;/b&gt; 모드 당첨!" />
+  <Text key="ready.need_lives" en="You can start once your lives refill." ko="라이프가 충전되면 시작할 수 있어요." />
+  <Text key="game.err_art" en="Could not load the battle art." ko="대전 원화를 불러올 수 없습니다." />
+  <Text key="game.err_prepare" en="Could not prepare the game. Try again or return to the lobby." ko="게임 준비에 실패했습니다. 다시 시도하거나 로비로 돌아가 주세요." />
+  <Text key="game.err_stage" en="Could not load the stage." ko="스테이지를 불러올 수 없습니다." />
+  <Text key="game.err_view" en="Could not prepare the puzzle screen." ko="퍼즐 화면을 준비할 수 없습니다." />
+  <Text key="game.err_opponent_view" en="Could not prepare the opponent's puzzle screen." ko="상대 퍼즐 화면을 준비할 수 없습니다." />
+  <Text key="game.err_pivot" en="Battle pivot settings are missing." ko="대전 피벗 설정이 없습니다." />
+  <Text key="game.err_score_rules" en="Battle score rules are missing." ko="대전 점수 규칙 데이터가 없습니다." />
+  <Text key="game.hint_link" en="Link 3 or more blocks&#10;of the same color" ko="같은 색 블록을&#10;3개 이상 이어 보세요" />
+  <Text key="game.hint_tap" en="Tap a group of 2 or more&#10;blocks of the same color" ko="같은 색 블록이 2개 이상&#10;붙은 곳을 누르세요" />
+  <Text key="game.hint_match3" en="Swap neighboring blocks to line up&#10;3 of the same color" ko="이웃한 블록을 바꿔&#10;같은 색 3개를 한 줄로 맞추세요" />
+  <Text key="game.err_opponent_record" en="Could not prepare the opponent's record." ko="상대 퍼즐 기록을 준비할 수 없습니다." />
+  <Text key="game.err_lives" en="Not enough lives to start." ko="라이프가 부족해 게임을 시작할 수 없습니다." />
+  <Text key="game.err_loop" en="The stage cannot continue because matches keep repeating." ko="자동 매칭이 반복되어 스테이지를 진행할 수 없습니다." />
+  <Text key="game.checking_account" en="Checking your account..." ko="서버에서 유저 정보를 확인하는 중…" />
+  <Text key="game.win" en="Victory" ko="승리" />
+  <Text key="game.lose" en="Defeat" ko="패배" />
+  <Text key="game.draw" en="Draw" ko="무승부" />
+  <Text key="game.block_red" en="Red blocks" ko="빨간 블록" />
+  <Text key="game.timer" en="&lt;size=17&gt;Time left&lt;/size&gt;&#10;{0}:{1:00}" ko="&lt;size=17&gt;남은 시간&lt;/size&gt;&#10;{0}:{1:00}" />
+  <Text key="game.summon_end" en="&lt;color=#FFDB85&gt;Summon ends   {0}s&lt;/color&gt;" ko="&lt;color=#FFDB85&gt;소환 종료   {0}초&lt;/color&gt;" />
+  <Text key="game.score_label" en="&lt;size=17&gt;Score&lt;/size&gt;&#10;{0}" ko="&lt;size=17&gt;점수&lt;/size&gt;&#10;{0}" />
+  <Text key="game.stage_clear" en="Stage clear" ko="스테이지 클리어" />
+  <Text key="game.time_up" en="Time up" ko="시간 종료" />
+  <Text key="game.me" en="Me" ko="나" />
+  <Text key="game.opponent" en="Opponent" ko="상대" />
+  <Text key="game.err_pivot_invalid" en="Battle pivot settings error: {0}" ko="대전 피벗 설정 오류: {0}" />
+  <Text key="game.result_stage" en="{0}&#10;Final score {1}" ko="{0}&#10;최종 점수 {1}점" />
+  <Text key="game.replay_save_failed" en="Could not save the replay" ko="리플레이를 저장하지 못했습니다" />
+  <Text key="game.result_tutorial" en="Tutorial complete - {0} pts" ko="튜토리얼 종료 · {0}점" />
+  <Text key="game.result_unverified" en="Battle over - my score {0}&#10;Opponent record unverified - no win or loss" ko="대전 종료 · 내 점수 {0}&#10;상대 기록 확인 실패 · 승패 비교 제외" />
+  <Text key="game.result_scores" en="{0}&#10;My score {1} : Opponent {2}" ko="{0}&#10;내 점수 {1} : 상대 점수 {2}" />
+  <Text key="game.result_final" en="{0}&#10;My final {1} : Opponent final {2}&#10;{3}&#10;{4}" ko="{0}&#10;내 최종 {1} : 상대 최종 {2}&#10;{3}&#10;{4}" />
+  <Text key="game.score_detail" en="{0} - puzzle {1} - scouts left {2} - penalty {3}" ko="{0} · 퍼즐 {1} · 남은 정찰병 {2}마리 · 감점 {3}" />
+  <Text key="game.goal_score" en="Score {0} / {1}" ko="점수 {0} / {1}" />
+  <Text key="game.block_id" en="Block {0}" ko="블록 {0}" />
+  <Text key="replay.failed" en="Could not load the replay" ko="리플레이를 불러오지 못했습니다" />
+  <Text key="replay.legacy_done" en="Old record - playback done" ko="이전 기록 · 재생 완료" />
+  <Text key="replay.done" en="Playback done" ko="재생 완료" />
+  <Text key="replay.mismatch" en="Record mismatch - score not compared" ko="기록 불일치 · 점수 비교 제외" />
+  <Text key="replay.no_input" en="No inputs left" ko="남은 입력 없음" />
+  <Text key="replay.playing" en="Playing" ko="재생 중" />
+  <Text key="replay.pivot_mode" en="Pivot mode" ko="피벗 모드" />
+  <Text key="replay.pivot_charge" en="Pivot charge" ko="피벗 충전" />
+  <Text key="replay.play_failed" en="Opponent replay failed" ko="상대 재생 실패" />
+  <Text key="replay.opponent_mismatch" en="Opponent record mismatch" ko="상대 기록 불일치" />
+  <Text key="replay.status_time" en="{0} - {1}:{2:00}" ko="{0} · {1}:{2:00}" />
+  <Text key="replay.summary" en="&lt;b&gt;Opponent replay&lt;/b&gt;&#10;{0}&#10;Score {1}" ko="&lt;b&gt;상대 리플레이&lt;/b&gt;&#10;{0}&#10;점수 {1}" />
+  <Text key="replay.pivot" en="{0} - {1}%" ko="{0} · {1}%" />
+  <Text key="replay.opponent_score" en="Opponent {0}" ko="상대 {0}점" />
+  <Text key="battle.my_field" en="My field" ko="내 전장" />
+  <Text key="battle.opponent_field" en="Opponent field" ko="상대 전장" />
+  <Text key="battle.entrance" en="IN" ko="입구" />
+  <Text key="battle.exit" en="OUT" ko="출구" />
+  <Text key="battle.field_count" en="{0} - {1}" ko="{0} · {1}마리" />
+  <Text key="startup.progress_reload" en="Progress differs, so the lobby reopens from the server record." ko="진행 상태가 달라 서버 기록으로 로비를 다시 엽니다." />
+</Localization>

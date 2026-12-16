@@ -37,7 +37,7 @@
 
 [대전 점수 규칙](../Assets/04_Resources/BattleScoreRules.xml)은 `Score`의 `survivorPenalty`(0 이상의 정수)에 생존 정찰병 한 마리당 감점을, `Scout`의 `health`와 `stepFrames`(각 1 이상의 정수)에 정찰병 체력과 한 칸 이동 틱을 담는다. 첫 로비 로딩에서 비용표와 함께 검증해 `GameDataManager`에 적용하고, 대전은 시작할 때 이 값을 읽는다. 기획 수치는 코드 상수 대신 이런 데이터 파일에 두고 `GameDataManager`로 읽는다. [점수 규칙](INGAME-BATTLE.md#피벗과-점수)
 
-[카드 XML](../Assets/04_Resources/LobbyUnitCatalog.xml)의 `Cards`에 각 종류의 고정 ID, 표시명, 역할, 초상·프리팹, 기본 공격력·방어력·체력, 사거리와 역할별 시간을 지정한다. 사수의 공격 주기, 트랩의 마비·재충전은 초 단위다. `Starters`는 신규 유저에게 지급할 카드 ID 목록이다. `Draw`는 능력치별 뽑기 보너스의 최댓값, `Grades`는 보너스 합계의 등급 경계, `Growth`는 등급당 분해 보상과 강화 상한이다.
+[카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 `Cards`에 각 종류의 고정 ID, 표시명의 [로컬 키](LOCALIZATION.md#문구-표), 역할, 초상·프리팹, 기본 공격력·방어력·체력, 공격 셀(`attackShape`와 네 방향 `reach*` 칸 수)과 역할별 시간을 지정한다. 공격 주기 `attackIntervalTicks`는 50틱이 1초이고 0이면 공격하지 않으며, 트랩의 마비·재충전은 초 단위다. `Starters`는 신규 유저에게 지급할 카드 ID 목록이다. `Draw`는 능력치별 뽑기 보너스의 최댓값, `Grades`는 보너스 합계의 등급 경계, `Growth`는 등급당 분해 보상과 강화 상한이다.
 
 보유 카드와 전용 모래는 고정 ID를 저장한다. 프리팹을 교체하거나 표시 순서를 바꿔도 ID는 유지한다. ID가 없는 옛 저장은 XML의 `legacyKind`로 복원한다. 새 세션에서 보유 장의 뽑기 보너스·강화량에 최신 기본값을 더하고, 이미 기록한 배틀은 당시 방어선 값을 사용한다. 보유한 종류가 XML에서 빠졌으면 로비 복원을 멈추고 기존 저장을 보존한다. [카드 보너스와 등급](LOBBY-CARDS.md#뽑기-보너스와-별-등급)
 

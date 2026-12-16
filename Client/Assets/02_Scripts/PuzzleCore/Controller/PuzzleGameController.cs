@@ -123,7 +123,7 @@ public class PuzzleGameController : MonoBehaviour
             yield return art;
             if (art.Failed)
             {
-                ShowStartError("대전 원화를 불러올 수 없습니다.");
+                ShowStartError(LocalizationManager.Text("game.err_art"));
                 yield break;
             }
         }
@@ -134,7 +134,7 @@ public class PuzzleGameController : MonoBehaviour
         catch (Exception exception)
         {
             Debug.LogException(exception);
-            ShowStartError("게임 준비에 실패했습니다. 다시 시도하거나 로비로 돌아가 주세요.");
+            ShowStartError(LocalizationManager.Text("game.err_prepare"));
         }
     }
 
@@ -148,7 +148,7 @@ public class PuzzleGameController : MonoBehaviour
             // 게임 씬을 직접 실행한 경우에도 로비와 같은 데이터 로드 경로를 사용합니다.
             if (!StageInjection.Instance.MakeGameSpec("ThreeMatchRule", "Stage"))
             {
-                ShowStartError("스테이지를 불러올 수 없습니다.");
+                ShowStartError(LocalizationManager.Text("game.err_stage"));
                 return;
             }
             gameSpec = StageInjection.Instance.GetGameSpec();
@@ -157,7 +157,7 @@ public class PuzzleGameController : MonoBehaviour
         _opponent = StageInjection.Instance.GetReplayData();
         if (boardView == null || _timerText == null || _scoreText == null || _resultText == null || Camera.main == null)
         {
-            ShowStartError("퍼즐 화면을 준비할 수 없습니다.");
+            ShowStartError(LocalizationManager.Text("game.err_view"));
             return;
         }
         boardView.InputEnabled = false;
@@ -166,7 +166,7 @@ public class PuzzleGameController : MonoBehaviour
         {
             if (replayController == null || replayController.replayBoardView == null)
             {
-                ShowStartError("상대 퍼즐 화면을 준비할 수 없습니다.");
+                ShowStartError(LocalizationManager.Text("game.err_opponent_view"));
                 return;
             }
             replayController.replayBoardView.gameObject.SetActive(false);
@@ -198,12 +198,12 @@ public class PuzzleGameController : MonoBehaviour
         {
             if (gameSpec.pivotSettings == null)
             {
-                ShowStartError("대전 피벗 설정이 없습니다.");
+                ShowStartError(LocalizationManager.Text("game.err_pivot"));
                 return;
             }
             if (GameDataManager.Instance == null || GameDataManager.Instance.BattleScoreRules == null)
             {
-                ShowStartError("대전 점수 규칙 데이터가 없습니다.");
+                ShowStartError(LocalizationManager.Text("game.err_score_rules"));
                 return;
             }
             _scoutSurvivorPenalty = GameDataManager.Instance.BattleScoreRules.SurvivorPenalty;
@@ -214,7 +214,7 @@ public class PuzzleGameController : MonoBehaviour
             }
             catch (ArgumentOutOfRangeException exception)
             {
-                ShowStartError($"대전 피벗 설정 오류: {exception.Message}");
+                ShowStartError(LocalizationManager.Text("game.err_pivot_invalid", exception.Message));
                 return;
             }
             _pivotSession = new BattlePivotSession(_board, _mode, _pivotSettings);
@@ -226,9 +226,9 @@ public class PuzzleGameController : MonoBehaviour
         _objectives = gameSpec.rule.objectives;
         _playHint = gameSpec.rule.puzzleType switch
         {
-            PuzzleType.Link => "같은 색 블록을\n3개 이상 이어 보세요",
-            PuzzleType.TapMatch => "같은 색 블록이 2개 이상\n붙은 곳을 누르세요",
-            _ => "이웃한 블록을 바꿔\n같은 색 3개를 한 줄로 맞추세요"
+            PuzzleType.Link => LocalizationManager.Text("game.hint_link"),
+            PuzzleType.TapMatch => LocalizationManager.Text("game.hint_tap"),
+            _ => LocalizationManager.Text("game.hint_match3")
         };
         if (_opponent != null)
         {
@@ -236,7 +236,7 @@ public class PuzzleGameController : MonoBehaviour
             replayController.Initialize(_opponent, prepared, _mode == GameMode.Battle);
             if (!replayController.IsInitialized)
             {
-                ShowStartError("상대 퍼즐 기록을 준비할 수 없습니다.");
+                ShowStartError(LocalizationManager.Text("game.err_opponent_record"));
                 return;
             }
             StageInjection.Instance.SetReplayData(null); // 사용 후 초기화
@@ -283,7 +283,7 @@ public class PuzzleGameController : MonoBehaviour
         }
         if (!StageInjection.Instance.TryConfirmBattleEntry())
         {
-            ShowStartError("라이프가 부족해 게임을 시작할 수 없습니다.");
+            ShowStartError(LocalizationManager.Text("game.err_lives"));
             yield break;
         }
         TMP_Text countdown = Instantiate(_resultText, _resultText.transform.parent, false);
@@ -474,7 +474,7 @@ public class PuzzleGameController : MonoBehaviour
             _isInitialized = false;
             if (_board is ThreeMatchPuzzleBoard threeMatch && threeMatch.HasUnresolvableCascade)
             {
-                ShowStartError("자동 매칭이 반복되어 스테이지를 진행할 수 없습니다.");
+                ShowStartError(LocalizationManager.Text("game.err_loop"));
                 return;
             }
             StartCoroutine(ConfirmRoundResult());
@@ -486,7 +486,7 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary>완주 시 계정을 다시 확인한 뒤에만 정산 시간과 기록을 저장하고 결과를 표시한다.</summary>
     private IEnumerator ConfirmRoundResult()
     {
-        _resultText.text = "서버에서 유저 정보를 확인하는 중…";
+        _resultText.text = LocalizationManager.Text("game.checking_account");
         _resultText.gameObject.SetActive(true);
         yield return UserDataManager.Instance.VerifyIdentity();
         // 조회 실패와 앱 복귀 처리는 공용 로딩의 재시도 경로가 담당한다.
@@ -496,10 +496,14 @@ public class PuzzleGameController : MonoBehaviour
         }
         LobbyDefenseView.RecordPuzzleRound(_elapsedFrames);
         string summary = _mode == GameMode.Battle ? GetBattleResult() :
-            $"{(_board.Objective.IsAllObjectivesCleared() ? "스테이지 클리어" : "시간 종료")}\n최종 점수 {_board.Objective.CurrentScore}점";
-        if (_mode == GameMode.Battle && !SaveReplay())
+            LocalizationManager.Text("game.result_stage", LocalizationManager.Text(_board.Objective.IsAllObjectivesCleared() ? "game.stage_clear" : "game.time_up"), _board.Objective.CurrentScore);
+        if (_mode == GameMode.Battle && ServerProgress.RoundActive && !SaveReplay())
         {
-            summary += "\n리플레이를 저장하지 못했습니다";
+            summary += "\n" + LocalizationManager.Text("game.replay_save_failed");
+        }
+        while (Main.Instance.IsAppInactive)
+        {
+            yield return null;
         }
         ShowRoundResult(summary);
     }
@@ -530,34 +534,34 @@ public class PuzzleGameController : MonoBehaviour
         string result;
         if (_opponent == null)
         {
-            result = $"튜토리얼 종료 · {score}점";
+            result = LocalizationManager.Text("game.result_tutorial", score);
         }
         else if (replayController == null || !replayController.HasValidResult ||
             !replayController.HasCompatibleBattleRules(_pivotSettings))
         {
-            result = $"대전 종료 · 내 점수 {score}\n상대 기록 확인 실패 · 승패 비교 제외";
+            result = LocalizationManager.Text("game.result_unverified", score);
         }
         else if (_playerField == null)
         {
             // 방어선 기록이 없는 대전은 감점 없이 퍼즐 점수만 비교한다.
             int opponentScore = replayController.CurrentScore;
-            string verdict = score > opponentScore ? "승리" : (score < opponentScore ? "패배" : "무승부");
-            result = $"{verdict}\n내 점수 {score} : 상대 점수 {opponentScore}";
+            string verdict = score > opponentScore ? LocalizationManager.Text("game.win") : (score < opponentScore ? LocalizationManager.Text("game.lose") : LocalizationManager.Text("game.draw"));
+            result = LocalizationManager.Text("game.result_scores", verdict, score, opponentScore);
         }
         else
         {
             BattleScore mine = new BattleScore(score, _playerField.SurvivorCount, _scoutSurvivorPenalty);
             BattleScore theirs = new BattleScore(replayController.CurrentScore, _opponentField.SurvivorCount, _scoutSurvivorPenalty);
             int outcome = mine.CompareTo(theirs);
-            string verdict = outcome > 0 ? "승리" : (outcome < 0 ? "패배" : "무승부");
-            result = $"{verdict}\n내 최종 {mine.FinalScore} : 상대 최종 {theirs.FinalScore}\n{DescribeBattleScore("나", mine)}\n{DescribeBattleScore("상대", theirs)}";
+            string verdict = outcome > 0 ? LocalizationManager.Text("game.win") : (outcome < 0 ? LocalizationManager.Text("game.lose") : LocalizationManager.Text("game.draw"));
+            result = LocalizationManager.Text("game.result_final", verdict, mine.FinalScore, theirs.FinalScore, DescribeBattleScore(LocalizationManager.Text("game.me"), mine), DescribeBattleScore(LocalizationManager.Text("game.opponent"), theirs));
         }
         return result;
     }
 
     /// <summary><paramref name="owner"/>의 <paramref name="score"/>를 퍼즐 점수, 남은 정찰병 수와 감점으로 풀어 한 줄로 적는다.</summary>
     private static string DescribeBattleScore(string owner, BattleScore score) =>
-        $"{owner} · 퍼즐 {score.PuzzleScore} · 남은 정찰병 {score.Survivors}마리 · 감점 {score.Penalty}";
+        LocalizationManager.Text("game.score_detail", owner, score.PuzzleScore, score.Survivors, score.Penalty);
 
     /// <summary>같은 맵과 상대 기록으로 게임 씬에 다시 진입해 새 판을 시작한다.</summary>
     private void OnClickRetry()
@@ -637,11 +641,11 @@ public class PuzzleGameController : MonoBehaviour
             {
                 if (target.type == ObjectiveType.Score)
                 {
-                    hint.Append($"\n점수 {Math.Min(objective.CurrentScore, target.count)} / {target.count}");
+                    hint.Append("\n" + LocalizationManager.Text("game.goal_score", Math.Min(objective.CurrentScore, target.count), target.count));
                 }
                 else if (target.type == ObjectiveType.CollectBlock)
                 {
-                    string name = target.targetId == "100-1" ? "빨간 블록" : $"블록 {target.targetId}";
+                    string name = target.targetId == "100-1" ? LocalizationManager.Text("game.block_red") : LocalizationManager.Text("game.block_id", target.targetId);
                     hint.Append($"\n{name} {Math.Min(objective.GetCollectedCount(target.targetId), target.count)} / {target.count}");
                 }
             }
@@ -675,11 +679,11 @@ public class PuzzleGameController : MonoBehaviour
             int sec = seconds % 60;
             if (_battleHud == null)
             {
-                _timerText.SetText("<size=17>남은 시간</size>\n{0}:{1:00}", min, sec);
+                _timerText.SetText(LocalizationManager.Text("game.timer"), min, sec);
             }
             else if (ending)
             {
-                _timerText.SetText("<color=#FFDB85>소환 종료   {0}초</color>", seconds);
+                _timerText.SetText(LocalizationManager.Text("game.summon_end"), seconds);
             }
             else
             {
@@ -706,7 +710,7 @@ public class PuzzleGameController : MonoBehaviour
                 _battleHud.PlayScorePulse();
             }
             _lastDisplayedScore = score;
-            string format = _battleHud == null ? "<size=17>점수</size>\n{0}" : "{0}";
+            string format = _battleHud == null ? LocalizationManager.Text("game.score_label") : "{0}";
             _scoreText.SetText(format, score);
         }
     }

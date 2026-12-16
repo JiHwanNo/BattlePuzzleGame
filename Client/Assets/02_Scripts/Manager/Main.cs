@@ -392,7 +392,7 @@ public class Main : MonoBehaviour
 
         // 목적 씬의 로드 진행량을 표시하고, 활성화 후에도 화면 준비를 기다린다.
         string destination = GetSceneLabel(next);
-        loading.Caption.text = destination + " 화면을 불러오는 중…";
+        loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.scene_load", destination);
         AsyncOperation nextOp = SceneManager.LoadSceneAsync(nextName, LoadSceneMode.Additive);
         nextOp.allowSceneActivation = false;
 
@@ -403,12 +403,12 @@ public class Main : MonoBehaviour
         }
 
         loading.SetProgress((totalSteps - 1 + 0.9f) / totalSteps);
-        loading.Caption.text = destination + " 화면을 여는 중…";
+        loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.scene_open", destination);
         nextOp.allowSceneActivation = true;
         yield return nextOp;
         if (next == SceneEnum.GameScene)
         {
-            loading.Caption.text = "퍼즐 블록을 준비하는 중…";
+            loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.puzzle_blocks");
             PuzzleGameController game = FindAnyObjectByType<PuzzleGameController>();
             while (game != null && game.isActiveAndEnabled && !game.CanDismissLoadingScreen)
             {
@@ -417,7 +417,7 @@ public class Main : MonoBehaviour
         }
         else if (next == SceneEnum.LobbyScene)
         {
-            loading.Caption.text = "대전 기록과 로비 전장을 준비하는 중…";
+            loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.lobby_field");
             LobbyMain lobby = FindAnyObjectByType<LobbyMain>();
             while (lobby != null && lobby.isActiveAndEnabled && !lobby.CanDismissLoadingScreen)
             {
@@ -425,7 +425,7 @@ public class Main : MonoBehaviour
             }
         }
         loading.SetProgress(1f);
-        loading.Caption.text = destination + " 화면을 여는 중…";
+        loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.scene_open", destination);
         // 로딩 캔버스가 마지막 게이지와 안내를 한 프레임 그린 뒤 닫는다.
         yield return null;
 
@@ -442,7 +442,12 @@ public class Main : MonoBehaviour
         while (true)
         {
             _resumeCheck = false;
-            status.text = "서버에서 유저 정보를 확인하는 중…";
+            yield return LoadTexts();
+            status.text = LocalizationManager.Text(TextLanguage.English, "account.checking");
+            while (ServerProgress.Busy || IsBackground)
+            {
+                yield return null;
+            }
             UserDataManager user = UserDataManager.Instance;
             if (user != null)
             {
@@ -495,7 +500,14 @@ public class Main : MonoBehaviour
         LoadingScreen loading = FindAnyObjectByType<LoadingScreen>();
         if (failed)
         {
-            yield return WaitForLobbyRetry(loading.Caption, "서버에서 유저 정보를 확인하지 못했습니다.");
+            if (ServerProgress.DataMismatch)
+            {
+                // 이번 세션에 읽은 데이터는 바꿀 수 없으므로 새 팩은 받아만 두고 다시 시작하도록 안내한다.
+                yield return SyncGameData(loading.Caption);
+            }
+            string message = ServerProgress.NeedsReload && !ServerProgress.DataMismatch ?
+                LocalizationManager.Text(TextLanguage.English, "startup.progress_reload") : GetAccountFailureText();
+            yield return WaitForLobbyRetry(loading.Caption, message);
         }
         yield return RequireAccount(loading.Caption);
         loading.Close();
@@ -503,16 +515,37 @@ public class Main : MonoBehaviour
         _checkingAccount = false;
     }
 
+    /// <summary>계정 확인 실패가 게임 데이터 불일치 때문인지에 따라 재시도 화면의 안내 문구를 고른다.</summary>
+    private static string GetAccountFailureText()
+    {
+        string key = ServerProgress.DataMismatch ? "startup.data_mismatch" : "account.check_failed";
+        return LocalizationManager.Text(TextLanguage.English, key);
+    }
+
+    /// <summary>게임 데이터 팩의 CDN 주소가 있으면 최신 팩을 받아 <paramref name="status"/>에 진행을 표시한다.
+    /// 아직 읽지 않은 팩은 바로 교체하고, 이미 읽은 팩은 다음 시작 때 교체한다. 받지 못하면 설치된 팩이나 앱에 포함한 데이터를 쓴다.</summary>
+    private IEnumerator SyncGameData(TMP_Text status)
+    {
+        string baseUrl = LocalizationManager.Instance.DataBaseUrl;
+        if (ContentPackDownloader.Platform == null || baseUrl.Length == 0)
+        {
+            yield break;
+        }
+        bool applyNow = !AssetManager.Instance.HasPack(GameDataPack);
+        yield return ContentPackDownloader.Install(baseUrl, GameDataPack, applyNow,
+            progress => status.text = LocalizationManager.Text(TextLanguage.English, "startup.data_download", Mathf.FloorToInt(progress * 100f)), null);
+    }
+
     /// <summary>목적 씬 <paramref name="scene"/>에 맞는 안내 이름을 반환한다.</summary>
     private static string GetSceneLabel(SceneEnum scene)
     {
         switch (scene)
         {
-            case SceneEnum.LobbyScene: return "로비";
-            case SceneEnum.GameScene: return "퍼즐";
-            case SceneEnum.TitleScene: return "타이틀";
-            case SceneEnum.ToolScene: return "스테이지 편집";
-            default: return "다음";
+            case SceneEnum.LobbyScene: return LocalizationManager.Text(TextLanguage.English, "scene.lobby");
+            case SceneEnum.GameScene: return LocalizationManager.Text(TextLanguage.English, "scene.puzzle");
+            case SceneEnum.TitleScene: return LocalizationManager.Text(TextLanguage.English, "scene.title");
+            case SceneEnum.ToolScene: return LocalizationManager.Text(TextLanguage.English, "scene.stage_editor");
+            default: return LocalizationManager.Text(TextLanguage.English, "scene.next");
         }
     }
 
@@ -523,24 +556,36 @@ public class Main : MonoBehaviour
         {
             status.text = "게임 데이터 업데이트 확인 중…";
             AssetManager assets = AssetManager.Instance;
+            LocalizationManager localization = LocalizationManager.Instance;
+            yield return LoadTexts();
+            if (!localization.HasTable)
+            {
+                // 문구 표가 없으면 어떤 언어도 고를 수 없어 기본 폰트로 그릴 수 있는 영문으로만 안내한다.
+                yield return WaitForLobbyRetry(status, "Could not read the text data.");
+                continue;
+            }
+            status.text = LocalizationManager.Text(TextLanguage.English, "startup.check_update");
+            // 카탈로그를 열기 전에 받아야 이번 세션부터 서버와 같은 게임 데이터를 읽는다.
+            yield return SyncGameData(status);
             bool catalogReady = false;
             yield return assets.RefreshCatalogs(success => catalogReady = success);
             if (!catalogReady)
             {
-                yield return WaitForLobbyRetry(status, "업데이트를 확인하지 못했습니다.");
+                yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.update_failed"));
                 continue;
             }
+            yield return EnsureLanguageFont(status);
             if (onProgress != null)
             {
                 onProgress(1);
             }
-            status.text = "소비 비용표를 불러오는 중…";
+            status.text = LocalizationManager.Text(TextLanguage.English, "startup.loading_costs");
             string costXml = null;
             yield return assets.ReadStartupText(SpendingCosts.Address, text => costXml = text);
             if (!SpendingCosts.TryParse(costXml, out SpendingCosts costs, out string costError))
             {
                 Debug.LogError($"[시작 데이터] {SpendingCosts.Address}: {costError}");
-                yield return WaitForLobbyRetry(status, "소비 비용표를 읽을 수 없습니다.");
+                yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.costs_failed"));
                 continue;
             }
             string battleScoreXml = null;
@@ -548,20 +593,28 @@ public class Main : MonoBehaviour
             if (!BattleScoreRules.TryParse(battleScoreXml, out BattleScoreRules battleScore, out string battleScoreError))
             {
                 Debug.LogError($"[시작 데이터] {BattleScoreRules.Address}: {battleScoreError}");
-                yield return WaitForLobbyRetry(status, "대전 점수 규칙을 읽을 수 없습니다.");
+                yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.battle_rules_failed"));
+                continue;
+            }
+            string lobbyStageXml = null;
+            yield return assets.ReadStartupText(LobbyStageRules.Address, text => lobbyStageXml = text);
+            if (!LobbyStageRules.TryParse(lobbyStageXml, out LobbyStageRules lobbyStages, out string lobbyStageError))
+            {
+                Debug.LogError($"[시작 데이터] {LobbyStageRules.Address}: {lobbyStageError}");
+                yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.stage_rules_failed"));
                 continue;
             }
             if (onProgress != null)
             {
                 onProgress(2);
             }
-            status.text = "카드 정보를 불러오는 중…";
+            status.text = LocalizationManager.Text(TextLanguage.English, "startup.loading_cards");
             string cardXml = null;
             yield return assets.ReadStartupText(LobbyUnit.CatalogAddress, text => cardXml = text);
             if (!LobbyUnit.TryInitialize(cardXml, out string cardError))
             {
                 Debug.LogError($"[시작 데이터] {LobbyUnit.CatalogAddress}: {cardError}");
-                yield return WaitForLobbyRetry(status, "카드 정보를 읽을 수 없습니다.");
+                yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.cards_failed"));
                 continue;
             }
 
@@ -573,8 +626,81 @@ public class Main : MonoBehaviour
             {
                 onProgress(3);
             }
-            status.text = "게임 데이터 준비 완료";
+            status.text = LocalizationManager.Text(TextLanguage.English, "startup.data_ready");
         }
+    }
+
+    /// <summary>문구 표를 아직 읽지 않았으면 한 번 읽어 적용한다. 실패하면 기록만 남기고 호출자가 다시 시도한다.</summary>
+    private IEnumerator LoadTexts()
+    {
+        LocalizationManager localization = LocalizationManager.Instance;
+        if (localization.HasTable)
+        {
+            yield break;
+        }
+        string textXml = null;
+        yield return AssetManager.Instance.ReadStartupText(LocalizationTable.Address, text => textXml = text);
+        if (!LocalizationTable.TryParse(textXml, out LocalizationTable texts, out string textError))
+        {
+            Debug.LogError($"[시작 데이터] {LocalizationTable.Address}: {textError}");
+            yield break;
+        }
+        localization.Apply(texts);
+    }
+
+    /// <summary>선택 언어에 폰트 팩이 필요하면 기기에 있는지 확인하고, 없으면 CDN에서 받아 설치할 때까지 <paramref name="status"/>에 진행과 재시도를 표시하며 기다린다.
+    /// CDN 주소가 없거나 팩을 쓰지 않는 플랫폼에서는 읽을 수 있는 폰트만 연결하고 넘어간다.</summary>
+    private IEnumerator EnsureLanguageFont(TMP_Text status)
+    {
+        LocalizationManager localization = LocalizationManager.Instance;
+        if (!localization.NeedsFont)
+        {
+            yield break;
+        }
+        AssetManager assets = AssetManager.Instance;
+        LocalizationTable.Language language = localization.RequestedLanguage;
+        string baseUrl = localization.FontBaseUrl;
+        bool canDownload = ContentPackDownloader.Platform != null && baseUrl.Length > 0;
+        bool hadPack = assets.HasPack(language.FontPack);
+        // 기기에 팩이 없으면 받아서 읽을 때까지 로딩을 넘기지 않는다.
+        while (canDownload && !assets.HasPack(language.FontPack))
+        {
+            bool installed = false;
+            yield return ContentPackDownloader.Install(baseUrl, language.FontPack, true,
+                progress => status.text = LocalizationManager.Text(TextLanguage.English, "startup.font_download", Mathf.FloorToInt(progress * 100f)),
+                success => installed = success);
+            if (installed)
+            {
+                // 방금 설치한 팩의 카탈로그를 읽어 폰트 주소를 찾을 수 있게 한다.
+                yield return assets.RefreshCatalogs(success => installed = success);
+            }
+            if (!installed || !assets.HasPack(language.FontPack))
+            {
+                yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.font_failed"));
+            }
+        }
+        if (canDownload && hadPack)
+        {
+            // 이미 읽은 팩은 세션 중에 바꾸지 않으므로 새 판은 받아만 두고 다음 시작 때 교체한다.
+            StartCoroutine(ContentPackDownloader.Install(baseUrl, language.FontPack, false, null, null));
+        }
+
+        bool loaded = false;
+        TMP_FontAsset font = null;
+        assets.MarkPersistent(language.FontAddress);
+        assets.LoadAssetAsync(new AssetManager.AssetArguments<TMP_FontAsset>
+        {
+            address = language.FontAddress,
+            successCallback = asset => { font = asset; loaded = true; },
+            failedCallback = () => loaded = true
+        });
+        yield return new WaitUntil(() => loaded);
+        if (font == null)
+        {
+            Debug.LogWarning($"[언어] {language.Code} 폰트를 준비하지 못해 기본 언어로 표시합니다.");
+            yield break;
+        }
+        localization.AttachFont(font);
     }
 
     /// <summary>로비 전장과 메뉴 원화를 미리 읽고 <paramref name="status"/>에 진행 상태와 재시도를 표시한다.</summary>
@@ -582,14 +708,14 @@ public class Main : MonoBehaviour
     {
         while (true)
         {
-            status.text = "로비 화면을 준비하는 중…";
+            status.text = LocalizationManager.Text(TextLanguage.English, "startup.preparing_lobby");
             AssetManager.PreloadBatch art = LobbyMain.PreloadArt();
             yield return art;
             if (!art.Failed)
             {
                 yield break;
             }
-            yield return WaitForLobbyRetry(status, "로비 원화를 불러오지 못했습니다.");
+            yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.art_failed"));
         }
     }
 
@@ -617,7 +743,7 @@ public class Main : MonoBehaviour
 
         TMP_Text label = Instantiate(status, rect, false);
         label.name = "Label";
-        label.text = "다시 시도";
+        label.text = LocalizationManager.Instance.HasTable ? LocalizationManager.Text(TextLanguage.English, "startup.retry") : "Retry";
         label.alignment = TextAlignmentOptions.Center;
         label.rectTransform.anchorMin = Vector2.zero;
         label.rectTransform.anchorMax = Vector2.one;

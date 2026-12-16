@@ -19,8 +19,9 @@ internal sealed class LobbyUnit
 
     internal readonly string Key;
     internal readonly int CatalogIndex;
+    /// <summary>카드 이름을 가리키는 문구 표의 로컬 키다.</summary>
     internal readonly string Name;
-    internal readonly string NameTag;
+    /// <summary>전투 거리 분류를 가리키는 문구 표의 로컬 키다. 트랩에는 없다.</summary>
     internal readonly string DistanceTag;
     internal readonly LobbyDefenseBoard.Piece Role;
     internal readonly VisualStyle Visual;
@@ -62,11 +63,12 @@ internal sealed class LobbyUnit
     internal sealed class GradeRule
     {
         public readonly int MinBonus;
+        /// <summary>등급 이름을 가리키는 문구 표의 로컬 키다.</summary>
         public readonly string Name;
         public readonly int Stars;
         public readonly bool Gold;
-        private int _bandEnd;
-        private string _band;
+        /// <summary>현재 뽑기 상한 안에서 이 등급에 드는 마지막 보너스 합계다.</summary>
+        internal int BandEnd { get; private set; }
 
         /// <summary><paramref name="row"/>의 등급 시작점과 현재 카드 UI에 표시할 별을 읽는다.</summary>
         internal GradeRule(XElement row)
@@ -83,12 +85,8 @@ internal sealed class LobbyUnit
         /// <summary><paramref name="end"/>를 포함하는 등급 범위를 카드 상세용 문구로 만든다.</summary>
         internal void SetBand(int end)
         {
-            _bandEnd = end;
-            _band = MinBonus == end ? $"{MinBonus}점" : $"{MinBonus}~{end}점";
+            BandEnd = end;
         }
-
-        /// <summary>보유 카드의 <paramref name="bonusTotal"/>이 현재 뽑기 상한을 넘으면 등급의 시작점만 표시한다.</summary>
-        internal string BandFor(int bonusTotal) => bonusTotal > _bandEnd ? $"{MinBonus}점 이상" : _band;
     }
 
     /// <summary>한 XML에 있는 전체 카드·시작 명단·등급을 검증한 뒤 ID와 과거 종류 번호의 색인을 함께 제공한다.</summary>
@@ -179,7 +177,6 @@ internal sealed class LobbyUnit
         Key = Text(row, "id");
         CatalogIndex = index;
         Name = Text(row, "name");
-        NameTag = Name.Replace(" ", string.Empty);
         if (row.Name == "Ghost")
         {
             PrefabPath = ReadPrefab(row);
@@ -397,7 +394,6 @@ internal sealed class LobbyCard
     internal int TotalDefense => Unit.BaseDefense + Defense + DefenseGrowth;
     internal int TotalHealth => Unit.BaseHealth + Health + HealthGrowth;
     internal int BonusTotal => Attack + Defense + Health;
-    internal string Stats => $"공 {TotalAttack} · 방 {TotalDefense} · 체 {TotalHealth}";
     private int GradeIndex
     {
         get
@@ -416,7 +412,7 @@ internal sealed class LobbyCard
     internal int StarCount => LobbyUnit.Grades[GradeIndex].Stars;
     internal bool HasGoldStars => LobbyUnit.Grades[GradeIndex].Gold;
     internal string Grade => LobbyUnit.Grades[GradeIndex].Name;
-    internal string GradeBand => LobbyUnit.Grades[GradeIndex].BandFor(BonusTotal);
+    internal LobbyUnit.GradeRule GradeRule => LobbyUnit.Grades[GradeIndex];
     internal int GrowthLimit => (GradeIndex + 1) * LobbyUnit.Growth.CapPerGrade;
     internal int SalvageSand => (GradeIndex + 1) * LobbyUnit.Growth.SandPerGrade;
 
@@ -509,23 +505,5 @@ internal sealed class LobbyCard
             case Stat.Health: return TotalHealth;
             default: throw new ArgumentOutOfRangeException(nameof(stat));
         }
-    }
-
-    /// <summary><paramref name="tags"/>에 현재 카드의 종류·분류·전투 거리·등급·배치 상태를 표시 순서로 채운다.</summary>
-    internal void GetTags(List<string> tags)
-    {
-        tags.Clear();
-        tags.Add(Unit.NameTag);
-        if (Unit.Role == LobbyDefenseBoard.Piece.Trap)
-        {
-            tags.Add("시설");
-        }
-        else
-        {
-            tags.Add("유닛");
-            tags.Add(Unit.DistanceTag);
-        }
-        tags.Add(Grade.Replace(" ", string.Empty));
-        tags.Add(Cell < 0 ? "미배치" : "배치중");
     }
 }

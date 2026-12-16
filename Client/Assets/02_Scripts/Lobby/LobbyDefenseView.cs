@@ -110,37 +110,15 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             if (!LobbyDefenseBoard.ValidStages(stages))
             {
-                Debug.LogWarning("[로비] 스테이지 편성이 비어 있거나 소환 간격이 잘못되어 기본 편성을 사용합니다.");
-                stages = LobbyDefenseBoard.DefaultStages();
+                Debug.LogError("[로비] 스테이지 규칙 데이터가 없어 방어전을 시작할 수 없습니다.");
+                status.text = LocalizationManager.Text("defense.stage_data_failed");
+                return null;
             }
             LobbyDefenseBoard.Progress saved = null;
             if (PlayerPrefs.HasKey(SaveKey))
             {
-                string json = PlayerPrefs.GetString(SaveKey);
-                try
-                {
-                    saved = JsonUtility.FromJson<LobbyDefenseBoard.Progress>(json);
-                }
-                catch (System.ArgumentException exception)
-                {
-                    Debug.LogWarning($"[로비] 방어전 저장 데이터를 읽지 못했습니다. {exception.Message}");
-                }
-                if (saved == null || !saved.TryRestoreLayout())
-                {
-                    if (saved != null)
-                    {
-                        string incompatibleCard = saved.FindIncompatibleCard();
-                        if (incompatibleCard != null)
-                        {
-                            Debug.LogError($"[로비] 현재 게임 데이터로 보유 카드 '{incompatibleCard}'를 복원할 수 없습니다.");
-                            status.text = "보유 카드와 게임 데이터가 맞지 않습니다. 업데이트 후 다시 실행해 주세요.";
-                            return null;
-                        }
-                    }
-                    PlayerPrefs.SetString(SaveKey + ".Recovery", json);
-                    Debug.LogWarning("[로비] 복구할 수 없는 저장본을 별도로 보관하고 새 방어전을 시작합니다.");
-                    saved = null;
-                }
+                status.text = LocalizationManager.Text("defense.server_cards_failed");
+                return null;
             }
             _session = new LobbyDefenseBoard(stages, System.Guid.NewGuid().GetHashCode(), saved);
             SaveProgress();
@@ -385,7 +363,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _summary = Label(Element("Stage", stage, 0, 17, 460, 44), 30);
         _summary.alignment = TextAlignmentOptions.MidlineLeft;
         _summary.fontStyle = FontStyles.Bold;
-        _stageButton = MakeButton(header, "다음 스테이지", 260, 206, 66, Honey, Cocoa, StartStage);
+        _stageButton = MakeButton(header, LocalizationManager.Text("defense.next_stage"), 260, 206, 66, Honey, Cocoa, StartStage);
         _stageAction = _stageButton.GetComponentInChildren<TMP_Text>();
         _waveTime = Label(Element("WaveTimer", stage, 0, -23, 460, 33), 22);
         _waveTime.alignment = TextAlignmentOptions.MidlineLeft;
@@ -1004,31 +982,31 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>웨이브와 남은 시간 또는 종료 사유·최초 보상을 표시하고 결과에 맞는 진행 버튼을 연다.</summary>
     private void RefreshStageControls()
     {
-        string timer = "첫 카드 배치 대기";
+        string timer = LocalizationManager.Text("defense.waiting");
         if (_session.Cleared)
         {
-            timer = "방어 완료";
+            timer = LocalizationManager.Text("defense.cleared");
             if (_session.Save.AwardedGold > 0)
             {
-                timer += $"  ·  최초 보상 +{_session.Save.AwardedGold} 골드";
+                timer += "  " + LocalizationManager.Text("defense.first_reward", _session.Save.AwardedGold);
             }
         }
         else if (_session.Finished)
         {
-            timer = _session.Save.Result == LobbyDefenseBoard.StageResult.Breached ? "방어 실패  ·  적 돌파" : "방어 실패  ·  시간 초과";
+            timer = _session.Save.Result == LobbyDefenseBoard.StageResult.Breached ? LocalizationManager.Text("defense.breached") : LocalizationManager.Text("defense.timeout");
         }
         else if (_session.Started)
         {
-            string spawn = _session.SpawnsFinished ? "남은 적 방어" : $"다음 소환 {_session.NextSpawn}초";
+            string spawn = _session.SpawnsFinished ? LocalizationManager.Text("defense.hold") : LocalizationManager.Text("defense.next_spawn", _session.NextSpawn);
             int seconds = _session.RemainingTime;
-            timer = $"남은 시간 {seconds / 60}:{seconds % 60:00}  ·  {spawn}";
+            timer = LocalizationManager.Text("defense.timer", seconds / 60, seconds % 60, spawn);
         }
         _stageButton.gameObject.SetActive(_session.Finished);
-        _stageAction.text = _session.Cleared ? "다음 스테이지" : "다시 도전";
-        _summary.text = $"스테이지 {_session.Stage}";
+        _stageAction.text = _session.Cleared ? LocalizationManager.Text("defense.next_stage") : LocalizationManager.Text("defense.retry");
+        _summary.text = LocalizationManager.Text("defense.stage", _session.Stage);
         if (_session.Started)
         {
-            _summary.text += $"  ·  웨이브 {_session.Wave}/{_session.WaveCount}";
+            _summary.text += "  " + LocalizationManager.Text("defense.wave", _session.Wave, _session.WaveCount);
         }
         _waveTime.text = timer;
     }
@@ -1067,37 +1045,37 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             {
                 if (LobbyDefenseBoard.IsSpawnCell(_selected))
                 {
-                    return "몬스터 스폰 구역 · 4열부터 배치할 수 있습니다";
+                    return LocalizationManager.Text("defense.hint_spawn_zone");
                 }
-                return "이 칸에는 배치할 수 없습니다";
+                return LocalizationManager.Text("defense.hint_blocked_cell");
             }
             if (PreviewNeedsSiegeConfirmation)
             {
-                return "통로 봉쇄 · 적이 방어 유닛을 공격합니다";
+                return LocalizationManager.Text("defense.hint_siege");
             }
             if (_awaitingRangeConfirmation && PreviewNeedsRangeConfirmation)
             {
-                return "공격 가능 0칸 · 같은 칸을 다시 누르면 배치";
+                return LocalizationManager.Text("defense.hint_no_reach");
             }
             if (_previewAttackCells >= 0)
             {
-                return $"첫 경로 {_previewLength}칸 · 공격 가능 {_previewAttackCells}칸 · 스폰 {_previewSpawnCells}/{LobbyDefenseBoard.SpawnCellCount}칸";
+                return LocalizationManager.Text("defense.hint_route", _previewLength, _previewAttackCells, _previewSpawnCells, LobbyDefenseBoard.SpawnCellCount);
             }
-            return _session.PreviewSiege ? "통로 봉쇄 · 방벽 공격" : $"선택한 칸으로 배치하면 경로 {_previewLength}칸";
+            return _session.PreviewSiege ? LocalizationManager.Text("defense.hint_siege_wall") : LocalizationManager.Text("defense.hint_route_len", _previewLength);
         }
         if (_moving >= 0)
         {
-            return "유닛을 옮길 빈 칸을 선택하세요";
+            return LocalizationManager.Text("defense.hint_move");
         }
         if (_selectedCard == null)
         {
-            return _session.Finished ? "카드 또는 옮길 유닛을 선택하세요" : "배치할 카드를 선택하세요";
+            return _session.Finished ? LocalizationManager.Text("defense.hint_select_any") : LocalizationManager.Text("defense.hint_select_card");
         }
         if (_fieldScroll.viewport.rect.width < FieldWidth - .01f)
         {
-            return "좌우로 밀어 이동 · 4열부터 배치";
+            return LocalizationManager.Text("defense.hint_swipe");
         }
-        return "4열부터 배치할 빈 칸을 선택하세요";
+        return LocalizationManager.Text("defense.hint_pick_cell");
     }
 
     /// <summary><paramref name="mesh"/>에 격자, 경로, 유닛과 체력이 표시된 몬스터를 그린다.</summary>

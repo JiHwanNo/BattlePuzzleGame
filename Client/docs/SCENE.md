@@ -19,7 +19,8 @@
 | 사운드 매니저 틀 (스텁) | [SoundManager.cs](../Assets/02_Scripts/Manager/SoundManager.cs) | `Awake` |
 | 세션에 적용한 게임 데이터 보관(대전 점수 규칙; 퍼즐 사양 로드는 StageInjection) | [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | `Awake`, `Apply`, `BattleScoreRules` |
 | 공통 UI 매니저 틀 (스텁; 팝업/탭은 DomainManager) | [UIManager.cs](../Assets/02_Scripts/Manager/UIManager.cs) | `Awake` |
-| 다국어 매니저 틀 (스텁) | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Awake` |
+| 언어 설정·텍스트와 폰트 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) · [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `Apply`, `SetLanguage`, `AttachFont`, `TryParse`, `Find`, `Get` |
+| 로딩 중 콘텐츠 팩 설치와 적용 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) | `Install`, `ApplyStaged` |
 
 게임 씬의 Controller는 [INGAME.md](INGAME.md), 팝업/탭 매니저는 [UI.md](UI.md), 네트워크/유저 데이터 매니저는 [SERVER.md](SERVER.md)에 매핑되어 있습니다.
 
@@ -88,7 +89,7 @@ Main.MoveScene(preScene, nextScene)
 | SoundManager | 사운드 재생/정지 |
 | GameDataManager | 게임 설정 데이터 관리 |
 | UIManager | 공통 UI 연출 (토스트, 로딩 등) |
-| LocalizationManager | 다국어 지원 |
+| LocalizationManager | 언어 선택, 문구 표 조회, 언어 폰트 연결 |
 
 **스텁 매니저 패턴**: Awake에서 싱글톤 등록 + DontDestroyOnLoad. 구현 시 이 패턴 유지.
 

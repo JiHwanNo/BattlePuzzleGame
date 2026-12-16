@@ -126,10 +126,28 @@ public class AssetManager
         {
             string platform = Application.platform == RuntimePlatform.Android ? "Android" : "iOS";
             string root = Path.Combine(Application.persistentDataPath, "ContentPacks", platform);
+            // 지난 세션에 받아 둔 새 팩은 이번 세션에 어떤 팩도 읽기 전에만 교체한다. 읽은 뒤에 바꾸면 열린 카탈로그가 사라진 번들을 가리킨다.
+            if (_packs.Count == 0)
+            {
+                ContentPackDownloader.ApplyStaged(root);
+            }
             yield return LoadInstalledPacks(root, completed);
             yield break;
         }
         completed(true);
+    }
+
+    /// <summary>이번 세션에 <paramref name="group"/> 이름의 콘텐츠 팩을 읽어 두었는지 확인한다.</summary>
+    internal bool HasPack(string group)
+    {
+        for (int i = 0; i < _packs.Count; i++)
+        {
+            if (Path.GetFileName(_packs.Keys[i]) == group)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary><paramref name="folder"/>를 번들 루트로 지정하고 호출자가 해제할 카탈로그 핸들을 반환한다.</summary>

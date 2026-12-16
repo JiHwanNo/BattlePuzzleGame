@@ -25,6 +25,8 @@ internal static class BoardRegression
         CheckCascade(board, 2, GameMode.Stage);
         CheckCascade(board, 1, GameMode.Battle);
         DefenseRegression.Run();
+        LocalizationRegression.Run();
+        Console.WriteLine("문구 표의 언어·폰트 팩 규칙과 잘못된 표 거부 검증 통과");
         Console.WriteLine("방어 판정의 실시간·재계산 일치와 기록 변조 검출 검증 통과");
         Console.WriteLine("초기 배치·연쇄·피벗·리플레이 호환, 마지막 틱, 연출 목록과 재초기화 검증 통과");
     }

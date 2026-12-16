@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-16 — 문구를 로컬 키로 분리하고 한국어 폰트를 콘텐츠 팩으로 이동
+
+- **문구 표.** [문구 표](../Assets/04_Resources/Localization.xml)에 로컬 키별 영어·한국어 문구를 등록하고 `LocalizationManager.Text`로 읽는다. 로딩, 로비, 인벤토리·강화·합성, 준비 팝업, 인게임 결과와 상대 리플레이 문구를 모두 옮겼고 카드 XML의 카드·등급 이름과 거리 분류도 로컬 키로 바꿨다. 로그와 맵 에디터 문구는 한글로 둔다.
+- **폰트.** 앱에는 영문 `font_En`만 남기고 한·중·일 폰트와 원본 폰트를 `Resources` 밖으로 옮겼다. 씬·프리팹·TMP 설정의 한글 폰트 직접 참조도 `font_En`으로 바꿨다. 한글 문장 안의 영문과 숫자는 이제 모든 화면에서 Fredoka로 표시된다.
+- **플레이 변화.** 한국어 폰트는 어드레서블 그룹 `Font_Ko`의 콘텐츠 팩으로만 배포하고, 로딩에서 CDN의 팩을 받아 설치한다. 로딩 화면 문구는 언어 설정과 관계없이 영어로 나온다. 팩이 없으면 받을 때까지 로딩에서 기다리고 실패하면 다시 시도를 안내한다. CDN 주소(`fontBaseUrl`)는 아직 비어 있어, 팩을 직접 설치하지 않은 기기는 영어로 표시된다.
+- **상세.** [언어와 폰트](LOCALIZATION.md)
+
 ## 2026-12-16 — 방어 판정을 서버가 재계산할 수 있는 공용 엔진으로 분리
 
 두 보드, 피벗과 양쪽 전장의 틱 진행을 Unity 없이 도는 [BattleSimulation](../Assets/02_Scripts/Battle/BattleSimulation.cs)과 [ReplayRunner](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs)로 옮겼다. 게임 화면과 상대 미리보기는 이 엔진의 결과를 읽어 그리기만 한다. 완주 기록에는 방어 규칙 버전, 상대 기록의 내용 해시와 전장별 소환·처치·생존 수, 진행 검증값을 남기며 `BattleSimulation.Verify`가 조작된 기록을 사유별로 거부한다. [검증 절차](SERVER.md#대전-기록-검증) · [기록 필드](DATA.md#replaydata-json-구조)

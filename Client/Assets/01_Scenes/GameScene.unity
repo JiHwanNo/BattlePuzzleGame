@@ -178,8 +178,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: ""
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 05947997c1511744d878cc7977116a3e, type: 2}
-  m_sharedMaterial: {fileID: 5488988152928790656, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
+  m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -775,8 +775,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: ""
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 05947997c1511744d878cc7977116a3e, type: 2}
-  m_sharedMaterial: {fileID: 5488988152928790656, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
+  m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -1163,8 +1163,8 @@ MonoBehaviour:
       m_Calls: []
   m_text:
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 05947997c1511744d878cc7977116a3e, type: 2}
-  m_sharedMaterial: {fileID: 5488988152928790656, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
+  m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -1300,8 +1300,8 @@ MonoBehaviour:
       m_Calls: []
   m_text:
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 05947997c1511744d878cc7977116a3e, type: 2}
-  m_sharedMaterial: {fileID: 5488988152928790656, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
+  m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -1515,8 +1515,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: ""
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 05947997c1511744d878cc7977116a3e, type: 2}
-  m_sharedMaterial: {fileID: 5488988152928790656, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
+  m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -1700,11 +1700,11 @@ PrefabInstance:
     - target: {fileID: 5290254282973616013, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_fontAsset
       value:
-      objectReference: {fileID: 11400000, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+      objectReference: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
     - target: {fileID: 5290254282973616013, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_sharedMaterial
       value:
-      objectReference: {fileID: 5488988152928790656, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+      objectReference: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
     - target: {fileID: 4760552368652298055, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_SizeDelta.x
       value: 226
@@ -1826,11 +1826,11 @@ PrefabInstance:
     - target: {fileID: 5290254282973616013, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_fontAsset
       value:
-      objectReference: {fileID: 11400000, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+      objectReference: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
     - target: {fileID: 5290254282973616013, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_sharedMaterial
       value:
-      objectReference: {fileID: 5488988152928790656, guid: 05947997c1511744d878cc7977116a3e, type: 2}
+      objectReference: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
     - target: {fileID: 160604638974810638, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_Sprite
       value:

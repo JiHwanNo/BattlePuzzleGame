@@ -1,0 +1,86 @@
+# 언어와 폰트
+
+화면 문구를 언어별로 분리하고, 언어에 필요한 폰트를 앱과 따로 배포하는 방법을 정리한다. 현재 지원 언어는 영어(`en`, 기본)와 한국어(`ko`)다.
+
+## 콘텐츠와 C# 매핑
+
+| 콘텐츠 | 파일 | 주요 심볼 |
+|---|---|---|
+| [문구 표](../Assets/04_Resources/Localization.xml)의 언어·폰트 팩·로컬 키 검증 | [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `TryParse`, `Languages`, `DefaultCode`, `FontBaseUrl`, `Find`, `Get` |
+| 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
+| CDN의 콘텐츠 팩 수신·검증·설치와 다음 시작 때의 교체 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `Install`, `ApplyStaged`, `Platform`, `AssetManager.HasPack`, `RefreshCatalogs` |
+| 시작 로딩에서 문구 표 적용과 언어 폰트 준비 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `LoadTexts`, `EnsureLanguageFont`, `EnsureLobbyData` |
+| 문구 표 회귀 검사 | [LocalizationRegression.cs](../Tests/PuzzleCore/LocalizationRegression.cs) | `Run` |
+
+## 문구 표
+
+화면에 보이는 문구는 코드에 쓰지 않고 [문구 표](../Assets/04_Resources/Localization.xml)에 로컬 키로 등록한 뒤 `LocalizationManager.Text("키")`로 읽는다. 값이 들어가는 자리는 `{0}`, `{1}`로 쓰고 `Text("키", 값)`으로 채운다. 언어 설정과 관계없이 한 언어로 고정할 문구는 `Text(TextLanguage.English, "키")`처럼 언어를 지정하고, `TextLanguage.Default`는 언어 설정을 따른다.
+
+```xml
+<Localization default="en" fontBaseUrl="">
+  <Language code="en" />
+  <Language code="ko" fontPack="Font_Ko" fontAddress="Font_Ko" />
+  <Text key="startup.retry" en="Retry" ko="다시 시도" />
+</Localization>
+```
+
+| 항목 | 규칙 |
+|---|---|
+| `Language` | `code`는 소문자 두 글자다. 앱에 없는 글자를 쓰는 언어는 `fontPack`(콘텐츠 팩 그룹 이름)과 `fontAddress`(폰트 주소)를 함께 적는다. |
+| `default` | 폰트 팩이 없는 언어여야 한다. 폰트를 받기 전이나 받지 못했을 때 이 언어로 표시한다. |
+| `fontBaseUrl` | 폰트 팩을 받을 CDN 기준 주소다. 비우면 내려받지 않고 기기에 설치된 팩만 쓴다. |
+| `Text` | `key`는 소문자·숫자를 점이나 밑줄로 이은 이름이며 중복할 수 없다. 등록한 모든 언어의 문구가 있어야 하고 `{n}` 자리 표시가 언어마다 같아야 한다. |
+| 폰트 팩이 없는 언어의 문구 | 기본 폰트에 있는 ASCII 문자만 쓴다. 말줄임표는 `...`로 적는다. |
+
+규칙에 어긋난 표는 시작 로딩에서 거부하고 영문 안내와 다시 시도 버튼을 보여 준다. 표에 없는 키를 조회하면 누락을 알아볼 수 있도록 키 문자열이 그대로 나온다.
+
+**키를 추가하는 순서.** 문구 표에 `Text`를 추가하고, 코드의 문자열을 `LocalizationManager.Text`로 바꾼 뒤 `dotnet run --project Client/Tests/PuzzleCore`로 표를 검사한다.
+
+**로딩 화면.** 시작 로딩, 씬 전환과 계정 확인 안내(`startup`·`loading`·`scene`·`account` 키)는 언어 폰트를 받기 전에 뜨므로 항상 영어로 지정해 읽는다.
+
+**카드 데이터.** [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 카드·등급 `name`과 `distance`에는 문구가 아닌 로컬 키(`card.*`, `grade.*`, `distance.*`)를 적는다. 서버와 함께 쓰는 `LobbyUnit`·`LobbyDefenseBoard`는 문구 표를 읽지 않고 이름과 제한 사유를 키로만 돌려주며, 화면 코드가 `LocalizationManager.Text`로 바꿔 표시한다.
+
+**옮기지 않은 문구.** 로그와 예외 메시지, 오브젝트 이름, 맵 에디터(ToolScene) 문구는 개발용이라 한글로 둔다. 계정·통신 오류의 상세 사유도 화면에 내지 않으므로 옮기지 않았다.
+
+## 표시 언어
+
+1. `LocalizationManager.Apply`가 저장한 언어를 고르고, 없으면 기기 언어가 한국어일 때 `ko`, 그 밖에는 기본 언어를 고른다.
+2. 고른 언어에 폰트 팩이 필요하고 아직 연결하지 않았으면 기본 언어로 표시한다(`DisplayCode`).
+3. `AttachFont`가 폰트를 연결하면 고른 언어로 바뀌고 `Changed`로 알린다. 지금은 폰트 연결이 로딩 중에만 일어나 이 알림을 듣는 화면이 없다. 언어 선택 화면을 만들 때 떠 있는 화면이 이 알림으로 글자를 다시 넣게 한다.
+
+`SetLanguage`로 언어를 바꾸면 기기에 저장한다. 언어 선택 화면은 아직 없다.
+
+## 폰트
+
+| 폰트 | 위치 | 배포 |
+|---|---|---|
+| `font_En` (Fredoka, ASCII 95자) | `Assets/Resources/Font/` | 앱에 포함. TMP 기본 폰트다. |
+| `font_Ko` (Noto Sans CJK KR, 한글 11,172자) | `Assets/04_Resources/Font/` | 어드레서블 그룹 `Font_Ko`. 앱에 넣지 않고 콘텐츠 팩으로만 배포한다. |
+| `font_Jp`, `font_Ch`, `font_Tw`, 원본 Noto 폰트 | `Assets/04_Resources/Font/` | 어느 그룹에도 없어 빌드에 들어가지 않는다. 언어를 추가할 때 그룹을 만든다. |
+
+- 씬·프리팹의 글자는 모두 `font_En`을 가리킨다. 앱에 넣지 않을 폰트를 씬이나 TMP 설정의 대체 폰트 목록에서 직접 참조하면 앱에 딸려 들어가므로 참조하지 않는다.
+- 내려받은 폰트는 `TMP_Settings.fallbackFontAssets`의 맨 앞에 넣는다. 기본 폰트에 없는 글자만 이 폰트에서 찾으므로 한글 문장 안의 영문과 숫자는 `font_En`으로 그린다.
+- 에디터는 어드레서블을 에셋 데이터베이스에서 읽으므로 팩 없이도 한글이 나온다.
+
+## 폰트 팩 배포와 설치
+
+폰트 팩은 [독립 콘텐츠 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)과 같은 형식이다.
+
+```sh
+python3 -B Tools/Build/mobile.py Android --pack Font_Ko
+python3 -B Tools/Build/mobile.py iOS --pack Font_Ko
+```
+
+결과 폴더의 `build.json`과 `<플랫폼>-Font_Ko.zip`을 CDN의 `<fontBaseUrl>/<플랫폼>/Font_Ko/` 아래에 그대로 올린다.
+
+| 순서 | 동작 |
+|---|---|
+| 1 | 카탈로그 확인 뒤 `EnsureLanguageFont`가 고른 언어의 팩이 기기에 있는지 본다. |
+| 2 | 없으면 `build.json`을 받아 플랫폼·팩 이름과 카탈로그 해시를 확인하고 ZIP을 받는다. 로딩 화면에 수신 비율을 표시한다. |
+| 3 | ZIP에서 해당 팩 폴더의 카탈로그와 번들만 풀고, 카탈로그 해시가 `build.json`과 같을 때만 `ContentPacks/<플랫폼>/Font_Ko`에 설치한다. |
+| 4 | 카탈로그를 다시 읽어 폰트를 불러오고 연결한다. |
+
+- 팩이 이미 있으면 바로 폰트를 연결한다. CDN의 해시가 바뀌었으면 새 팩을 대기 폴더(`ContentPackStaging`)에 받아 두고 다음 시작 때 교체한다.
+- 팩이 없는데 받지 못하거나 검증에 실패하면 로딩을 넘기지 않고 다시 시도 버튼을 보여 준다. `fontBaseUrl`이 비어 있거나 팩을 쓰지 않는 플랫폼에서는 기다리지 않고, 읽을 수 있는 폰트가 없으면 기본 언어로 계속한다.
+- CDN이 없을 때는 ZIP을 기기의 `Application.persistentDataPath`에 직접 풀어도 같은 팩으로 읽는다.
+- 내려받기는 Android와 iOS에서만 한다. `fontBaseUrl`은 임시 설정이며 [서버가 CDN 주소를 내려 주면](GAME-FLOW.md#스플래시) 그 값으로 바꾼다.

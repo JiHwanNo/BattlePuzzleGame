@@ -10,5 +10,9 @@
     <Compile Include="$(Scripts)/Battle/BattleSummonField.cs" />
     <Compile Include="$(Scripts)/Battle/BattleSimulation.cs" />
     <Compile Include="$(Scripts)/Battle/BattleDefenseReplay.cs" />
+    <Compile Include="$(Scripts)/Manager/LocalizationTable.cs" />
+    <Compile Include="$(Scripts)/Manager/GameDataVersion.cs" />
+    <Content Include="../../Assets/04_Resources/Localization.xml" Link="Localization.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/04_Resources/LobbyUnitCatalog.xml" Link="LobbyUnitCatalog.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

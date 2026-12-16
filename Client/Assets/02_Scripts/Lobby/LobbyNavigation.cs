@@ -9,8 +9,7 @@ using UnityEngine.UI;
 internal sealed partial class LobbyNavigation : MonoBehaviour
 {
     private const int MainPage = 2;
-    private const string MotionKey = "Lobby.TabMotion";
-    private static readonly string[] Names = { "상점", "인벤토리", "메인", "미확정", "옵션" };
+    private static readonly string[] Names = { "nav.shop", "nav.inventory", "nav.main", "nav.pending", "nav.options" };
     private const int CardsPerPage = 6;
     private static readonly Color Ink = new Color32(13, 67, 79, 255);
     private static readonly Color Lagoon = new Color32(6, 105, 117, 255);
@@ -116,15 +115,50 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         string message = string.Empty;
         if (puzzleGold > 0)
         {
-            message = $"퍼즐 처치 +{puzzleGold:N0} 골드";
+            _rewardMessages.Enqueue(LocalizationManager.Text("lobby.reward_puzzle", puzzleGold));
         }
         if (idleGold > 0)
         {
             if (puzzleGold > 0)
             {
-                message += "\n";
+                RewardCurrency.FreeGold => LocalizationManager.Text("currency.free_gold"),
+                RewardCurrency.PaidGold => LocalizationManager.Text("currency.paid_gold"),
+                RewardCurrency.FreeDia => LocalizationManager.Text("currency.free_dia"),
+                RewardCurrency.PaidDia => LocalizationManager.Text("currency.paid_dia"),
+                RewardCurrency.Lives => LocalizationManager.Text("currency.life"),
+                RewardCurrency.GoldenSand => LocalizationManager.Text("currency.golden_sand"),
+                RewardCurrency.Sand => LocalizationManager.Text("currency.sand"),
+                _ => LocalizationManager.Text("lobby.reward_idle")
+            };
+            if (grant.currency == RewardCurrency.Sand && LobbyUnit.TryGetById(grant.unitKey, out LobbyUnit unit))
+            {
+                name = LocalizationManager.Text(unit.Name) + " " + LocalizationManager.Text("currency.sand");
             }
-            message += $"방치 보상 +{idleGold:N0} 골드";
+            _rewardMessages.Enqueue(LocalizationManager.Text("lobby.reward_idle") + $"  {name} +{grant.amount:N0}");
+        }
+        if (!_returnReward.gameObject.activeSelf)
+        {
+            ShowRewardPage();
+        }
+        RefreshResources();
+        if (_growthOverlay != null && _growthOverlay.gameObject.activeSelf && _detailCard != null)
+        {
+            RefreshGrowthPreview();
+        }
+    }
+
+    /// <summary>서로 다른 재화가 한 줄에 겹치지 않도록 한 번에 두 항목까지 순서대로 표시한다.</summary>
+    private void ShowRewardPage()
+    {
+        if (_rewardMessages.Count == 0)
+        {
+            _returnReward.gameObject.SetActive(false);
+            return;
+        }
+        string message = _rewardMessages.Dequeue();
+        if (_rewardMessages.Count > 0)
+        {
+            message += "\n" + _rewardMessages.Dequeue();
         }
         _returnRewardText.text = message;
         _hideReturnRewardAt = Time.unscaledTimeAsDouble + 8d;
@@ -153,7 +187,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             Button button = tab.gameObject.AddComponent<Button>();
             button.targetGraphic = Icon(tab, i, .645f, .59f);
             button.onClick.AddListener(() => Select(index));
-            _tabLabels[i] = Label(tab, Names[i], .035f, .055f, .965f, .32f, 26);
+            _tabLabels[i] = Label(tab, LocalizationManager.Text(Names[i]), .035f, .055f, .965f, .32f, 26);
             _tabLabels[i].fontStyle = FontStyles.Bold;
         }
         ShowSelectedTab(MainPage);
@@ -173,9 +207,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         group.blocksRaycasts = false;
         group.interactable = false;
         Texture2D atlas = AssetManager.Instance.LoadAsset<Texture2D>("LobbyResourceBar");
-        _lifeAmount = ResourceAmount(atlas, "Life", "라이프", 0);
-        _goldAmount = ResourceAmount(atlas, "Gold", "골드", 1);
-        _gemAmount = ResourceAmount(atlas, "Gem", "잼", 2);
+        _lifeAmount = ResourceAmount(atlas, "Life", LocalizationManager.Text("currency.life"), 0);
+        _goldAmount = ResourceAmount(atlas, "Gold", LocalizationManager.Text("common.gold"), 1);
+        _gemAmount = ResourceAmount(atlas, "Gem", LocalizationManager.Text("currency.gem"), 2);
         BuildProfile();
         _user = UserDataManager.Instance;
         if (_user != null)
@@ -232,10 +266,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         RectTransform profile = JellyPanel("UserProfile", _resourceBar, .006f, -.95f, .36f, -.09f, Ink);
         RectTransform portrait = JellyPanel("Monogram", profile, .025f, .12f, .215f, .88f, Mint);
-        _profileInitial = Label(portrait, "·", .08f, .06f, .92f, .94f, 33);
+        _profileInitial = Label(portrait, LocalizationManager.Text("lobby.profile_blank"), .08f, .06f, .92f, .94f, 33);
         _profileInitial.richText = false;
         _profileInitial.fontStyle = FontStyles.Bold;
-        _profileName = Label(profile, "플레이어", .25f, .10f, .96f, .90f, 28);
+        _profileName = Label(profile, LocalizationManager.Text("lobby.player_default"), .25f, .10f, .96f, .90f, 28);
         _profileName.richText = false;
         _profileName.alignment = TextAlignmentOptions.Left;
         _profileName.textWrappingMode = TextWrappingModes.NoWrap;
@@ -249,8 +283,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         string nickname = profile == null ? null : profile.Nickname;
         bool named = !string.IsNullOrWhiteSpace(nickname);
-        _profileName.text = named ? nickname : "플레이어";
-        _profileInitial.text = named ? StringInfo.GetNextTextElement(nickname) : "·";
+        _profileName.text = named ? nickname : LocalizationManager.Text("lobby.player_default");
+        _profileInitial.text = named ? StringInfo.GetNextTextElement(nickname) : LocalizationManager.Text("lobby.profile_blank");
         _gemAmount.text = profile == null ? "—" : profile.TotalDia.ToString("N0", CultureInfo.InvariantCulture);
     }
 
@@ -351,7 +385,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         RectTransform banner = JellyPanel("Header", page, .035f, .795f, .965f, .977f, Lagoon);
         RectTransform emblem = Box("Emblem", banner, .055f, .09f, .34f, .91f);
         Icon(emblem, index, .5f, .88f);
-        TMP_Text title = Label(banner, Names[index], .38f, .18f, .94f, .82f, 54);
+        TMP_Text title = Label(banner, LocalizationManager.Text(Names[index]), .38f, .18f, .94f, .82f, 54);
         title.color = Pearl;
         title.fontStyle = FontStyles.Bold;
         title.alignment = TextAlignmentOptions.Left;
@@ -366,12 +400,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         else if (index == 3)
         {
             RectTransform notice = JellyPanel("Pending", page, .12f, .61f, .88f, .735f, Pearl);
-            Label(notice, "준비 중", .08f, .12f, .92f, .88f, 36);
+            Label(notice, LocalizationManager.Text("lobby.coming_soon"), .08f, .12f, .92f, .88f, 36);
         }
         else
         {
             RectTransform row = JellyPanel("Motion", page, .055f, .615f, .945f, .745f, Pearl);
-            TMP_Text setting = Label(row, "화면 전환 애니메이션", .055f, .15f, .675f, .85f, 30);
+            TMP_Text setting = Label(row, LocalizationManager.Text("options.motion"), .055f, .15f, .675f, .85f, 30);
             setting.alignment = TextAlignmentOptions.Left;
             RectTransform indicator = JellyPanel("State", row, .695f, .23f, .955f, .77f, Mint);
             _motionIndicator = indicator.GetComponent<Image>();
@@ -389,7 +423,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void BuildShop(RectTransform parent)
     {
         CatalogPage page = _shop;
-        _draw = CardButton(parent, "Draw", $"카드 뽑기 · {SpendingCosts.Current.CardDrawGold} 골드",
+        _draw = CardButton(parent, "Draw", LocalizationManager.Text("catalog.draw", SpendingCosts.Current.CardDrawGold),
             Rect.MinMaxRect(.235f, .71f, .765f, .779f), 26, Lemon);
         _draw.onClick.AddListener(DrawCard);
         for (int i = 0; i < CardsPerPage; i++)
@@ -413,8 +447,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             card.Name.fontSizeMin = 8;
             card.Value.fontSizeMin = 8;
         }
-        page.Previous = CatalogButton(parent, "이전", .08f, () => TurnPage(-1));
-        page.Next = CatalogButton(parent, "다음", .69f, () => TurnPage(1));
+        page.Previous = CatalogButton(parent, LocalizationManager.Text("common.previous"), .08f, () => TurnPage(-1));
+        page.Next = CatalogButton(parent, LocalizationManager.Text("common.next"), .69f, () => TurnPage(1));
         page.PageNumber = Label(parent, "", .34f, .065f, .66f, .15f, 27);
     }
 
@@ -464,7 +498,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>전환 효과의 사용 여부에 맞게 옵션 버튼의 글자와 바탕색을 갱신한다.</summary>
     private void UpdateMotionIndicator()
     {
-        _motionLabel.text = _motion ? "켜짐" : "꺼짐";
+        _motionLabel.text = _motion ? LocalizationManager.Text("options.on") : LocalizationManager.Text("options.off");
         LagoonUI.Surface(_motionIndicator, _motion ? Mint : PageBackground);
     }
 
@@ -567,21 +601,21 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
                 continue;
             }
             LobbyUnit unit = LobbyUnit.Catalog[index];
-            card.Name.text = unit.Name;
-            card.BaseStats.text = $"기본  공 {unit.BaseAttack} · 방 {unit.BaseDefense} · 체 {unit.BaseHealth}";
-            card.Value.text = "길막";
-            if (unit.Role == LobbyDefenseBoard.Piece.Archer)
+            card.Name.text = LocalizationManager.Text(unit.Name);
+            card.BaseStats.text = LocalizationManager.Text("catalog.base_stats", unit.BaseAttack, unit.BaseDefense, unit.BaseHealth);
+            card.Value.text = LocalizationManager.Text("catalog.role_wall");
+            if (unit.Role == LobbyDefenseBoard.Piece.Trap)
             {
-                card.Value.text = $"사수 · 사거리 {unit.AttackRange}칸";
+                card.Value.text = LocalizationManager.Text("catalog.role_trap");
             }
             else if (unit.Role == LobbyDefenseBoard.Piece.Trap)
             {
-                card.Value.text = "트랩";
+                card.Value.text = LocalizationManager.Text("common.pair", LocalizationManager.Text(unit.DistanceTag), AreaLabel(unit));
             }
             _field.SetPortrait(card.Portrait, unit);
             int copies = page.OwnedCounts[slot];
             bool isOwned = copies > 0;
-            card.Ownership.text = isOwned ? $"보유 {copies}장" : "미보유";
+            card.Ownership.text = isOwned ? LocalizationManager.Text("catalog.owned", copies) : LocalizationManager.Text("catalog.not_owned");
             LagoonUI.Surface(card.Surface, isOwned ? Pearl : new Color32(208, 211, 212, 255));
             LagoonUI.Surface(card.RoleSurface, isOwned ? Mint : new Color32(186, 190, 191, 255));
             card.Portrait.color = isOwned ? Color.white : new Color32(0, 0, 0, 100);

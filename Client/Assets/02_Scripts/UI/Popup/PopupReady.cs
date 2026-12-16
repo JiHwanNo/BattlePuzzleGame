@@ -16,7 +16,7 @@ public class PopupReady : PopupHandler
 
     // 이미지의 왼쪽부터 링크, 3매치, 탭 매치 순서입니다.
     private static readonly string[] RulePaths = { "LinkMatchRule", "ThreeMatchRule", "TapMatchRule" };
-    private static readonly string[] ModeNames = { "링크", "3매치", "탭 매치" };
+    private static readonly string[] ModeNames = { "mode.link", "mode.three_match", "mode.tap_match" };
 
     private Vector2 _previewSize;
     private int _selectedMode;
@@ -28,6 +28,8 @@ public class PopupReady : PopupHandler
     protected override void Awake()
     {
         base.Awake();
+        _titleText.text = LocalizationManager.Text("ready.title_stage");
+        _statusText.text = LocalizationManager.Text("ready.modes");
         _previewSize = _reel.rectTransform.sizeDelta;
         LagoonUI.Backplate(_reel.rectTransform, "ReelPlate", new Color32(41, 159, 170, 255), new Vector2(12f, 55f));
         LagoonUI.Backplate(_lifeText.rectTransform, "LifePlate", new Color32(180, 246, 229, 255), Vector2.zero);
@@ -39,7 +41,7 @@ public class PopupReady : PopupHandler
     internal void ConfigureBattle()
     {
         _isBattle = true;
-        _titleText.text = "90초 대전 준비";
+        _titleText.text = LocalizationManager.Text("ready.title_battle");
     }
 
     /// <summary>팝업이 열린 동안 초 단위로 다음 회복 시각과 버튼 상태를 갱신합니다.</summary>
@@ -61,14 +63,14 @@ public class PopupReady : PopupHandler
         SpendingCosts costs = SpendingCosts.Current;
         if (costs == null)
         {
-            _lifeText.text = "입장 비용을 불러오지 못했습니다.";
+            _lifeText.text = LocalizationManager.Text("ready.cost_failed");
             _startButton.interactable = false;
             return;
         }
-        _lifeText.text = $"라이프 {lives}/{PlayerLives.Capacity} · 입장 {costs.PuzzleEntryLives}개";
+        _lifeText.text = LocalizationManager.Text("ready.lives", lives, PlayerLives.Capacity, costs.PuzzleEntryLives);
         if (seconds > 0)
         {
-            _lifeText.text += $"     +1까지  {seconds / 60:00}:{seconds % 60:00}";
+            _lifeText.text += "     " + LocalizationManager.Text("ready.next_life", seconds / 60, seconds % 60);
         }
         _startButton.interactable = !_spinning && lives >= costs.PuzzleEntryLives;
     }
@@ -89,7 +91,7 @@ public class PopupReady : PopupHandler
     /// <summary>릴을 감속해 선택된 칸에 정지한 뒤 데이터를 준비하고 라이프를 사용합니다.</summary>
     private IEnumerator SpinAndStart()
     {
-        _statusText.text = "모드 추첨 중";
+        _statusText.text = LocalizationManager.Text("ready.drawing");
         const float spinSeconds = 3f;
         const float resultSeconds = 2f;
         int steps = RulePaths.Length * 4 + _selectedMode;
@@ -107,14 +109,14 @@ public class PopupReady : PopupHandler
         }
         _reel.rectTransform.sizeDelta = new Vector2(300f, 300f);
         _reel.uvRect = new Rect((float)_selectedMode / RulePaths.Length, 0f, 1f / RulePaths.Length, 1f);
-        _statusText.text = $"<b><color=#00646A>{ModeNames[_selectedMode]}</color></b> 모드 당첨!";
+        _statusText.text = LocalizationManager.Text("ready.mode_won", LocalizationManager.Text(ModeNames[_selectedMode]));
         yield return new WaitForSecondsRealtime(resultSeconds);
 
         if (_popup.IsAnimating || Main.Instance == null || Main.Instance.IsMovingScene ||
             StageInjection.Instance == null || !PrepareSelectedGame())
         {
             Debug.LogError("[PopupReady] 게임 진입을 준비하지 못했습니다.");
-            RestoreButtons("게임을 준비하지 못했습니다. 다시 시도해 주세요.");
+            RestoreButtons(LocalizationManager.Text("common.prepare_failed"));
             yield break;
         }
         StartPreparedGame();
@@ -129,7 +131,7 @@ public class PopupReady : PopupHandler
         }
         if (!StageInjection.Instance.TryRequestPaidEntry())
         {
-            RestoreButtons("라이프가 충전되면 시작할 수 있어요.");
+            RestoreButtons(LocalizationManager.Text("ready.need_lives"));
             return;
         }
         Main.Instance.MoveScene(SceneEnum.LobbyScene, SceneEnum.GameScene);

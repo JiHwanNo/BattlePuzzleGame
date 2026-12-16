@@ -546,19 +546,19 @@ internal sealed class LobbyDefenseBoard
     {
         if (card == null || !Save.Cards.Contains(card))
         {
-            return "보유 카드가 아닙니다.";
+            return "board.not_owned";
         }
         if (Save.Cards.Count <= 1)
         {
-            return "마지막 보유 카드 한 장은 남겨야 합니다.";
+            return "board.last_card";
         }
         if (card.Cell >= 0)
         {
-            return "전장에서 회수한 뒤 분해할 수 있습니다.";
+            return "board.recall_before_salvage";
         }
         if (SandFor(card) > int.MaxValue - card.SalvageSand)
         {
-            return "일반 모래 보유 한도에 도달했습니다.";
+            return "board.sand_cap";
         }
         return null;
     }
@@ -587,23 +587,23 @@ internal sealed class LobbyDefenseBoard
     {
         if (first == null || second == null)
         {
-            return "합성할 카드 두 장을 선택하세요.";
+            return "board.pick_two";
         }
         if (!Save.Cards.Contains(first) || !Save.Cards.Contains(second))
         {
-            return "보유한 카드만 합성할 수 있습니다.";
+            return "board.fuse_owned_only";
         }
         if (first == second || first.Unit != second.Unit)
         {
-            return "같은 종류의 서로 다른 두 장이 필요합니다.";
+            return "board.fuse_same_kind";
         }
         if (first.Cell >= 0 || second.Cell >= 0)
         {
-            return "전장에서 회수한 뒤 합성할 수 있습니다.";
+            return "board.recall_before_fuse";
         }
         if (Gold < SpendingCosts.Current.CardFusionGold)
         {
-            return "합성에 필요한 골드가 부족합니다.";
+            return "board.fuse_gold";
         }
         return null;
     }
@@ -633,11 +633,11 @@ internal sealed class LobbyDefenseBoard
         goldenCost = 0;
         if (card == null || !Save.Cards.Contains(card))
         {
-            return "보유 카드가 아닙니다.";
+            return "board.not_owned";
         }
         if (card.GrowthPoints(stat) >= card.GrowthLimit)
         {
-            return "이 능력치의 강화 상한에 도달했습니다.";
+            return "board.upgrade_cap";
         }
         int cost = SpendingCosts.Current.CardUpgradeSand;
         int normal = SandFor(card);
@@ -648,11 +648,11 @@ internal sealed class LobbyDefenseBoard
         }
         if (!useGolden)
         {
-            return "일반 모래가 부족합니다.";
+            return "board.need_sand";
         }
         normalCost = normal;
         goldenCost = cost - normal;
-        return Save.GoldenSand < goldenCost ? "황금 모래가 부족합니다." : null;
+        return Save.GoldenSand < goldenCost ? "board.need_golden" : null;
     }
 
     /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 1 올리고 <paramref name="useGolden"/> 선택대로 재료를 차감한다.</summary>

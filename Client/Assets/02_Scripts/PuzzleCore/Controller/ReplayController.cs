@@ -326,29 +326,29 @@ public class ReplayController : MonoBehaviour
         switch (statusState)
         {
             case ReplayStatusState.Failed:
-                status = "리플레이를 불러오지 못했습니다";
+                status = LocalizationManager.Text("replay.failed");
                 break;
             case ReplayStatusState.LegacyComplete:
-                status = "이전 기록 · 재생 완료";
+                status = LocalizationManager.Text("replay.legacy_done");
                 break;
             case ReplayStatusState.Complete:
-                status = "재생 완료";
+                status = LocalizationManager.Text("replay.done");
                 break;
             case ReplayStatusState.Mismatch:
-                status = "기록 불일치 · 점수 비교 제외";
+                status = LocalizationManager.Text("replay.mismatch");
                 break;
             default:
-                string label = statusState == ReplayStatusState.Waiting ? "남은 입력 없음" : "재생 중";
-                status = $"{label} · {seconds / 60}:{seconds % 60:00}";
+                string label = statusState == ReplayStatusState.Waiting ? LocalizationManager.Text("replay.no_input") : LocalizationManager.Text("replay.playing");
+                status = LocalizationManager.Text("replay.status_time", label, seconds / 60, seconds % 60);
                 break;
         }
         bool needsAttention = statusState == ReplayStatusState.Failed || statusState == ReplayStatusState.Mismatch;
         _statusText.color = needsAttention ? new Color32(255, 222, 132, 255) : new Color32(217, 255, 248, 255);
-        string text = $"<b>상대 리플레이</b>\n{status}\n점수 {score}";
+        string text = LocalizationManager.Text("replay.summary", status, score);
         if (pivotPercent >= 0)
         {
-            string pivotState = pivotActive ? "피벗 모드" : "피벗 충전";
-            text += $"\n{pivotState} · {pivotPercent}%";
+            string pivotState = pivotActive ? LocalizationManager.Text("replay.pivot_mode") : LocalizationManager.Text("replay.pivot_charge");
+            text += "\n" + LocalizationManager.Text("replay.pivot", pivotState, pivotPercent);
         }
         _statusText.text = text;
     }
@@ -375,12 +375,12 @@ public class ReplayController : MonoBehaviour
         if (state == ReplayStatusState.Playing)
         {
             status.color = new Color32(189, 194, 195, 255);
-            status.text = $"상대 {score}점";
+            status.text = LocalizationManager.Text("replay.opponent_score", score);
         }
         else
         {
             status.color = new Color32(255, 222, 132, 255);
-            status.text = state == ReplayStatusState.Failed ? "상대 재생 실패" : "상대 기록 불일치";
+            status.text = state == ReplayStatusState.Failed ? LocalizationManager.Text("replay.play_failed") : LocalizationManager.Text("replay.opponent_mismatch");
         }
     }
 
