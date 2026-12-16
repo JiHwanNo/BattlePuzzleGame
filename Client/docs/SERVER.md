@@ -15,7 +15,7 @@
 | 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
 | 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsVerified`, `SetData`, `SetLoginData` |
-| 카드·배치, 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `LoadSnapshot`, `Send`, `Dispatch`, `GetBalance`, `TakeRewards`, `Clear` |
+| 카드·배치, 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `GetBalance`, `TakeRewards`, `Clear` |
 | 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
 | 서버와 공유하는 대전 판정·기록 재계산 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [ReplayRunner.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs) · [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `Verify`, `BattleVerdict`, `Advance`, `BuildSpec`, `TryCreate`, `ComputeInputHash`, `BattleDefenseResult` |
 
@@ -133,10 +133,11 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 |---|---|---|---|---|
 | GET | `health` | — | `status`, `dataVersion` | 로컬 상태 확인 |
 | GET | `user/identity` | — | `UserIdentity` | `IdentityLayer.Request()` |
-| GET | `user/cards` | — | `CardResponse` | `ServerProgress.LoadSnapshot()` |
-| GET | `user/progress` | — | `StageResponse` | `ServerProgress.LoadSnapshot()` |
-| GET | `user/replays` | — | `ReplayResponse` | `ServerProgress.LoadSnapshot()` |
-| GET | `user/history` | — | `revision`, `events` | 행동·보상·점수 확인 |
+| GET | `user/snapshot` | — | `Snapshot` | `ServerProgress.LoadSnapshot()`에서 한 변경 번호로 카드·진행도·기록을 조회 |
+| GET | `user/cards` | — | `Snapshot.inventory` | 구형 서버에서만 개별 조회 |
+| GET | `user/progress` | — | `Snapshot.defense`, `motion` | 구형 서버에서만 개별 조회 |
+| GET | `user/replays` | — | `Snapshot.records` | 구형 서버에서만 개별 조회 |
+| GET | `user/history` | `offset`, `limit` 선택 | `revision`, `events` | 행동·보상·점수 확인 |
 | POST | `user/actions` | `Command` | `Receipt` | `ServerProgress.Dispatch()` |
 | POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |
 | POST | `auth/link` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Link()` |
@@ -149,15 +150,15 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 서버는 제출된 시드와 입력으로 완주 기록을 다시 계산해 점수와 전장 결과를 대조한다. 입장 시 내 퍼즐 시드를 서버가 발급하거나 검증하지는 않는다. 판정 코드는 Unity에 의존하지 않으므로 [테스트 프로젝트](../Tests/PuzzleCore/PuzzleCore.csproj)처럼 `PuzzleCore/Module`, `Battle/Pivot`과 [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs), [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs), [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs)를 그대로 빌드해 쓴다. 클라이언트도 같은 엔진으로 경기를 진행하므로 판정을 한 곳에서만 고친다.
 
-1. [입장 처리](../../Server/ProgressActions.cs)는 클라이언트가 보낸 해시로 이 계정의 상대 기록을 찾아 보관한다. 상대 해시가 비어 있으면 기존 기록이 있어도 단독 경기를 허용한다. 완주 검증은 입장 때 보관한 상대를 사용한다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣는다.
+1. [입장 처리](../../Server/ProgressActions.cs)는 클라이언트가 보낸 해시로 이 계정의 상대 기록을 찾아 보관한다. 상대 해시가 비어 있으면 기존 기록이 있어도 단독 경기를 허용한다. 완주 검증은 입장 때 보관한 상대를 사용한다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣고 서버 원문으로 `RuleFingerprint`를 계산한다.
 2. 제출자 계정에 방어선이 있으면 `requiresPlayerDefense`를 true로 넘긴다. `BattleSimulation.Verify`는 먼저 두 퍼즐 기록만 0번 틱부터 재생해 전장별 소환 기록을 세고, 이어 `BattleDefenseReplay`로 방어선과 소환 기록만 가지고 각 전장을 따로 재생한 뒤 `BattleVerdict`를 돌려준다. 방어는 퍼즐 결과를 받기만 하고 퍼즐에 영향을 주지 않는다. `hasDefenseResult`가 true이고 검증을 마친 기록의 소환 기록은 신뢰할 수 있으므로, 이후 방어만 다시 계산하거나 보여 줄 때는 `BattleDefenseReplay.Run`만 쓴다. `Valid`가 아니면 해당 경기를 승패·보상 집계에서 제외한다.
 
 | 판정 | 거부 사유 |
 |---|---|
 | `InvalidRecord` | 90초 완주 기록이 아니거나 방어선·사양을 재생할 수 없거나, 기록의 퍼즐 종류가 서버 Rule과 다르다. |
-| `UnsupportedRules` | 제출 기록의 방어·득점·콤보·난수열 버전이 최신이 아니거나, 정찰병 수치(`Verify`에 넘긴 `BattleDefenseRules`)·피벗 설정·(사양에 넣었다면) 규칙 지문이 서버 게임 데이터와 다르다. 구형 버전은 이미 저장된 상대 기록에만 허용한다. |
+| `UnsupportedRules` | 제출 기록의 방어·득점·콤보·난수열 버전이 최신이 아니거나, 정찰병 수치(`Verify`에 넘긴 `BattleDefenseRules`)·피벗 설정·[규칙·맵 지문](../Assets/02_Scripts/Manager/GameDataVersion.cs)이 서버 게임 데이터와 다르다. 구형 버전은 이미 저장된 상대 기록에만 허용한다. |
 | `ReplayMismatch` | 입력을 재생한 종료 틱이나 퍼즐 점수가 기록과 다르다. |
-| `OpponentMismatch` | 상대 기록의 내용 해시나 상대 방어선이 실제 상대와 다르다. |
+| `OpponentMismatch` | 상대 기록의 ID·내용 해시·방어선이 실제 상대와 다르거나 단독 경기에 상대 ID가 있다. ID가 없는 구형 상대는 빈 ID만 허용한다. |
 | `DefenseMismatch` | 방어선이 있어야 하는 기록(첫 기록 포함)에 방어선이 없거나, 전투가 없는 기록에 소환 기록이 있거나, 소환 기록 도입 전에 저장한 방어 대전 기록이거나, 퍼즐에서 다시 센 소환 기록 또는 재계산한 전장별 소환·처치·생존 수·진행 검증값이 기록과 다르다. |
 | `OpponentReplayFailed` | 제출 기록은 재현됐지만 상대 기록이 서버 사양에서 재현되지 않았다. 부정이 아닌 무효 경기로 처리한다. |
 

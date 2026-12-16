@@ -16,11 +16,13 @@ internal static class Program
 
         WebApplication app = builder.Build();
         app.MapGet("/health", Health);
-        foreach (string name in new[] { "identity", "cards", "progress", "replays", "history" })
+        foreach (string name in new[] { "identity", "cards", "progress", "replays", "snapshot" })
         {
-            app.MapGet("/user/" + name, (AccountStore store, HttpRequest request) => store.Handle(request, null));
+            app.MapGet("/user/" + name, (AccountStore store, HttpRequest request) => store.Handle(request, name));
         }
-        app.MapPost("/user/actions", (AccountStore store, HttpRequest request, Command command) => store.Handle(request, command));
+        app.MapGet("/user/history", (AccountStore store, HttpRequest request, int? offset, int? limit) =>
+            store.Handle(request, "history", offset: offset, limit: limit));
+        app.MapPost("/user/actions", (AccountStore store, HttpRequest request, Command command) => store.Handle(request, "actions", command));
         app.Run();
     }
 

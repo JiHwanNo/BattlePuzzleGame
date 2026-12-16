@@ -162,8 +162,7 @@ public class StageInjection
     {
         _ruleAddress = ruleAddress;
         _stageAddress = stageAddress;
-        if (!TryBuildRuleSpec(ruleAddress, mode, out _gameSpec) ||
-            !TryResolveStage(stageAddress, null, out _gameSpec.stageData, requireCells: mode == GameMode.Battle))
+        if (!TryBuildRuleSpec(ruleAddress, stageAddress, mode, null, out _gameSpec))
         {
             _gameSpec = null;
             return false;
@@ -172,10 +171,28 @@ public class StageInjection
         return true;
     }
 
-    /// <summary><paramref name="ruleAddress"/>의 규칙을 읽고 <paramref name="mode"/>에 맞는 초기 <paramref name="spec"/>을 만든다.</summary>
-    internal static bool TryBuildRuleSpec(string ruleAddress, GameMode mode, out GameSpec spec)
+    /// <summary><paramref name="ruleAddress"/>와 <paramref name="stageAddress"/>로 <paramref name="mode"/>의 <paramref name="spec"/>을 만든다.
+    /// 상대 <paramref name="record"/>가 있으면 저장된 맵을 사용하고 규칙 지문을 확인한다.</summary>
+    internal static bool TryBuildRuleSpec(string ruleAddress, string stageAddress, GameMode mode, ReplayData record, out GameSpec spec)
     {
         spec = new GameSpec { mode = mode };
+        string stageJson = record == null ? null : record.stageJson;
+        if (string.IsNullOrEmpty(stageJson))
+        {
+            TextAsset stageAsset = AssetManager.Instance.LoadAsset<TextAsset>(stageAddress);
+            if (stageAsset == null)
+            {
+                Debug.LogError($"[StageInjection] 스테이지 에셋 로드 실패: {stageAddress}");
+                spec = null;
+                return false;
+            }
+            stageJson = stageAsset.text;
+        }
+        if (!TryResolveStage(stageAddress, stageJson, out spec.stageData, requireCells: mode == GameMode.Battle))
+        {
+            spec = null;
+            return false;
+        }
         // 1. 규칙(Rule) 데이터 로드 및 파싱
         TextAsset ruleAsset = AssetManager.Instance.LoadAsset<TextAsset>(ruleAddress);
         if (ruleAsset != null)
@@ -217,7 +234,16 @@ public class StageInjection
                 try
                 {
                     spec.pivotSettings = spec.pivotSettings.CopyValidated();
-                    spec.RuleFingerprint = Hash128.Compute(JsonUtility.ToJson(ruleContainer)).ToString();
+                    spec.RuleFingerprint = GameDataVersion.BattleFingerprint(ruleAsset.text, stageJson);
+                    if (record != null && !string.IsNullOrEmpty(record.ruleFingerprint) && record.ruleFingerprint != spec.RuleFingerprint)
+                    {
+                        // 구형 서버가 보낸 상대의 기존 Unity 지문만 이전 방식으로 확인한다. 새 기록에는 공용 지문을 쓴다.
+                        if (record.ruleFingerprint.Length != 32 || record.ruleFingerprint != Hash128.Compute(JsonUtility.ToJson(ruleContainer)).ToString())
+                        {
+                            spec = null;
+                            return false;
+                        }
+                    }
                 }
                 catch (System.ArgumentOutOfRangeException exception)
                 {

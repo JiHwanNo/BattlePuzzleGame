@@ -94,9 +94,51 @@ internal sealed class ProgressActions
         };
     }
 
+    /// <summary><paramref name="account"/>의 경기 및 비활성 상태에서 <paramref name="kind"/>를 처리할 수 있는지 확인한다.</summary>
+    private static bool CanApply(Account account, string kind)
+    {
+        if (account.AwaySince != 0)
+        {
+            return kind is "open" or "resume";
+        }
+        if (kind is "open" or "lobby" or "pause" or "resume" or "heartbeat")
+        {
+            return true;
+        }
+        if (account.InRound)
+        {
+            return kind == "finish";
+        }
+        if (account.CanRetry)
+        {
+            return kind == "retry";
+        }
+        return kind is not ("retry" or "finish");
+    }
+
+    /// <summary>승인한 <paramref name="cmd"/>의 재전송 식별자와 시각 <paramref name="now"/>를 <paramref name="account"/>에 기록한다.</summary>
+    private static void Confirm(Account account, Command cmd, long now)
+    {
+        account.Revision++;
+        account.LastRequest = cmd.RequestId;
+        account.LastKind = cmd.Kind;
+        account.LastSeen = now;
+    }
+
     /// <summary>서버 <paramref name="account"/>에 <paramref name="cmd"/>를 <paramref name="now"/> 기준으로 적용한다. 거부하면 사본을 폐기한다.</summary>
     internal bool Apply(Account account, Command cmd, long now)
     {
+        if (!CanApply(account, cmd.Kind))
+        {
+            return false;
+        }
+        account.Rewards = [];
+        account.PuzzleGold = 0;
+        if (cmd.Kind == "heartbeat")
+        {
+            Confirm(account, cmd, now);
+            return true;
+        }
         LobbyDefenseBoard.Progress state = account.Board;
         LobbyDefenseBoard board = new LobbyDefenseBoard(_rules.Stages, account.Seed, state);
         int oldGold = state.Gold;
@@ -105,23 +147,27 @@ internal sealed class ProgressActions
         int oldStage = state.Stage;
         int oldWave = board.Wave;
         LobbyDefenseBoard.StageResult oldResult = state.Result;
-        account.Rewards = [];
-        account.PuzzleGold = 0;
         string? id = null;
         int? score = null;
         int? opponentScore = null;
 
-        if (account.AwaySince != 0 && cmd.Kind != "open" && cmd.Kind != "resume")
-        {
-            return false;
-        }
         switch (cmd.Kind)
         {
             case "open":
-                account.Records = _rules.CompatibleRecords(account.Records);
+            case "lobby":
+                if (cmd.Kind == "open")
+                {
+                    account.Records = _rules.CompatibleRecords(account.Records);
+                }
+                else
+                {
+                    account.LastSeen = now;
+                }
                 account.InRound = false;
                 account.CanRetry = false;
                 account.Opponent = null;
+                account.RoundRule = null;
+                account.RoundPausedSeconds = 0;
                 Settle(account, board, now);
                 break;
             case "claim":
@@ -134,13 +180,16 @@ internal sealed class ProgressActions
             case "resume":
                 if (account.AwaySince > 0)
                 {
+                    if (account.InRound)
+                    {
+                        // 방치형 보상 상한과 무관하게 실제로 정지한 구간 전체를 경기 시간에서 뺀다.
+                        account.RoundPausedSeconds += Math.Max(0, now - Math.Max(account.AwaySince, account.RoundStart));
+                    }
                     Settle(account, board, now, includePuzzle: false);
                 }
                 break;
             case "pause":
                 account.AwaySince = now;
-                break;
-            case "heartbeat":
                 break;
             case "motion":
                 account.Motion = cmd.Option;
@@ -149,10 +198,7 @@ internal sealed class ProgressActions
             case "retry":
                 if (cmd.Kind == "enter")
                 {
-                    if (account.InRound)
-                    {
-                        return false;
-                    }
+                    account.RoundRule = null;
                     int cost = SpendingCosts.Current.PuzzleEntryLives;
                     if (PlayerLives.Remaining(account.FullAt, now, out _) < cost)
                     {
@@ -166,33 +212,24 @@ internal sealed class ProgressActions
                         return false;
                     }
                 }
-                else if (!account.CanRetry)
-                {
-                    return false;
-                }
                 account.RoundStart = now;
+                account.RoundPausedSeconds = 0;
                 account.InRound = true;
                 account.CanRetry = false;
                 break;
             case "finish":
-                if (!account.InRound || string.IsNullOrEmpty(cmd.Replay) || now - account.RoundStart < GameSpec.BattleDurationSeconds - 1)
+                long played = now - account.RoundStart - account.RoundPausedSeconds;
+                if (string.IsNullOrEmpty(cmd.Replay) || played < GameSpec.BattleDurationSeconds)
                 {
                     return false;
                 }
-                (id, score, opponentScore) = _rules.Verify(account, cmd.Replay);
+                (id, score, opponentScore) = _rules.Verify(account, board, cmd.Replay);
                 board.RecordPuzzleRound(GameSpec.BattleFrameCount);
                 account.InRound = false;
                 account.CanRetry = true;
                 break;
-            case "lobby":
-                account.CanRetry = false;
-                account.InRound = false;
-                account.Opponent = null;
-                account.LastSeen = now;
-                Settle(account, board, now);
-                break;
             default:
-                if (account.InRound || !ApplyBoard(board, cmd, account, now))
+                if (!ApplyBoard(board, cmd, account, now))
                 {
                     return false;
                 }
@@ -208,12 +245,9 @@ internal sealed class ProgressActions
             }
             account.PaidGold = paidLeft;
         }
-        account.Revision++;
-        account.LastRequest = cmd.RequestId;
-        account.LastKind = cmd.Kind;
-        account.LastSeen = now;
+        Confirm(account, cmd, now);
         bool changed = state.Gold != oldGold || state.Stage != oldStage || state.Result != oldResult || board.Wave != oldWave;
-        if (changed || (cmd.Kind != "tick" && cmd.Kind != "heartbeat"))
+        if (changed || cmd.Kind != "tick")
         {
             if (cmd.Kind is "draw" or "fuse")
             {

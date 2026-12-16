@@ -21,6 +21,7 @@ internal static class DefenseRegression
             throw new InvalidOperationException("검증용 경기에서 소환·처치·생존이 모두 일어나지 않아 판정을 확인할 수 없음");
         }
         Expect(BattleVerdict.Valid, record, opponent, "정상 기록");
+        CheckOpponentId(record, opponent);
         Expect(BattleVerdict.Valid, record, opponent, "같은 기록의 두 번째 재계산");
         BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), _rules, true, out BattleDefenseResult player, out BattleDefenseResult rival);
         if (!player.Matches(livePlayer) || !rival.Matches(liveOpponent))
@@ -39,6 +40,21 @@ internal static class DefenseRegression
         CheckDefenseReplay(record, opponent);
         CheckCardOrder(record, opponent);
         CheckAttackArea();
+    }
+
+    /// <summary>경기 <paramref name="record"/>의 상대 ID를 <paramref name="opponent"/>와 대조하고 구형 기록의 빈 값 호환을 확인한다.</summary>
+    private static void CheckOpponentId(ReplayData record, ReplayData opponent)
+    {
+        string id = opponent.recordId;
+        record.opponentRecordId = "other";
+        Expect(BattleVerdict.OpponentMismatch, record, opponent, "상대 ID 변경");
+        record.opponentRecordId = "";
+        Expect(BattleVerdict.OpponentMismatch, record, opponent, "상대 ID 누락");
+        opponent.recordId = null;
+        Expect(BattleVerdict.Valid, record, opponent, "ID가 없는 구형 상대");
+        record.opponentRecordId = id;
+        Expect(BattleVerdict.OpponentMismatch, record, opponent, "구형 상대 ID 추가");
+        opponent.recordId = id;
     }
 
     /// <summary>골드와 다이아의 무료 우선 차감과 잔액 부족 시 원자성을 검사한다.</summary>
@@ -161,6 +177,13 @@ internal static class DefenseRegression
             version == GameDataVersion.Compute(new[] { "a\nb", "c", "d", "f" }) || version == GameDataVersion.Compute(new[] { "a\nbc", "", "d", "e" }))
         {
             throw new InvalidOperationException("게임 데이터 버전 계산 오류");
+        }
+        string fingerprint = GameDataVersion.BattleFingerprint("a\nb", "stage");
+        if (fingerprint != GameDataVersion.BattleFingerprint("\uFEFFa\r\nb", "stage") ||
+            fingerprint == GameDataVersion.BattleFingerprint("a\nb", "other") ||
+            fingerprint == GameDataVersion.BattleFingerprint("other", "stage"))
+        {
+            throw new InvalidOperationException("규칙과 맵 지문 계산 오류");
         }
     }
 

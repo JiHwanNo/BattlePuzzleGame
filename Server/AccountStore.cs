@@ -1,17 +1,18 @@
 ﻿using System.Text.Json;
-using System.Text.Json.Nodes;
-using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
 /// <summary>단일 테스트 계정의 행동을 순차 처리하고 계정·카드·진행·기록을 한 번에 교체한다.</summary>
 internal sealed class AccountStore
 {
+    // 저장 형식과 달리 응답에는 읽기 전용 익명 타입의 속성도 포함한다.
+    private static readonly JsonSerializerOptions SnapshotFields = new JsonSerializerOptions { IncludeFields = true };
     private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
     private readonly LocalProfileStore _profiles;
     private readonly ProgressActions _actions;
     private readonly GameRules _rules;
     private readonly string _path;
+    private readonly HistoryArchive _history;
     private readonly ILogger<AccountStore> _log;
     private Account? _lastTick;
     private DateTime _tickWriteTime;
@@ -21,17 +22,26 @@ internal sealed class AccountStore
     public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules, ILogger<AccountStore> log)
     {
         _path = Path.Combine(environment.ContentRootPath, "App_Data", "progress.json");
+        _history = new HistoryArchive(Path.Combine(environment.ContentRootPath, "App_Data", "History"));
         _profiles = profiles;
         _actions = actions;
         _rules = rules;
         _log = log;
     }
 
-    /// <summary>조회 <paramref name="request"/>와 선택적 <paramref name="command"/>를 순서대로 처리한다.</summary>
-    internal async Task<IResult> Handle(HttpRequest request, Command? command)
+    /// <summary><paramref name="request"/>의 등록 경로 <paramref name="name"/>로 조회하고 <paramref name="command"/> 변경만 직렬화한다.
+    /// 이력은 <paramref name="offset"/>부터 <paramref name="limit"/>건까지 읽는다.</summary>
+    internal async Task<IResult> Handle(HttpRequest request, string name, Command? command = null, int? offset = null, int? limit = null)
     {
         request.HttpContext.Response.Headers.CacheControl = "no-store";
-        await _gate.WaitAsync();
+        if (offset < 0 || limit is < 1 or > 1000)
+        {
+            return Results.BadRequest();
+        }
+        if (command != null)
+        {
+            await _gate.WaitAsync(request.HttpContext.RequestAborted);
+        }
         try
         {
             PlayerProfile? profile = await _profiles.ReadAsync();
@@ -40,13 +50,9 @@ internal sealed class AccountStore
                 return Results.StatusCode(503);
             }
             Account? account = command == null ? null : TakeTickState(command);
-            if (account == null && File.Exists(_path))
+            if (account == null)
             {
-                account = JsonSerializer.Deserialize<Account>(await File.ReadAllTextAsync(_path), GameRules.Fields);
-                if (account == null || account.Board == null || account.Revision < 1)
-                {
-                    return Results.StatusCode(503);
-                }
+                account = await LoadAsync();
             }
             if (account != null && account.Uid != profile.Uid)
             {
@@ -55,7 +61,12 @@ internal sealed class AccountStore
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (command == null)
             {
-                return Read(request.Path.Value!, account, profile, now);
+                if (name == "history" && account != null)
+                {
+                    List<History> events = await _history.ReadAsync(account, offset.GetValueOrDefault(), limit.GetValueOrDefault(int.MaxValue));
+                    return Results.Ok(new { account.Revision, events });
+                }
+                return Read(name, account, profile, now);
             }
             return await Commit(command, profile, account, now);
         }
@@ -66,14 +77,38 @@ internal sealed class AccountStore
         }
         finally
         {
-            _gate.Release();
+            if (command != null)
+            {
+                _gate.Release();
+            }
         }
     }
 
-    /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="path"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.</summary>
-    private static IResult Read(string path, Account? account, PlayerProfile profile, long now)
+    /// <summary>파일 교체와 동시에 조회해도 열린 시점의 진행 파일을 끝까지 읽는다. 최초 생성 전에는 null을 반환한다.</summary>
+    private async Task<Account?> LoadAsync()
     {
-        if (path == "/user/identity")
+        try
+        {
+            await using FileStream stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            Account? account = await JsonSerializer.DeserializeAsync<Account>(stream, GameRules.Fields);
+            if (account == null || account.Board == null || account.Revision < 1 || account.Events == null ||
+                account.HistoryPages < 0 || account.HistoryPages > int.MaxValue / HistoryArchive.PageSize ||
+                (account.HistoryPages > 0 && account.HistoryId == Guid.Empty))
+            {
+                throw new InvalidDataException("계정 저장 형식 오류");
+            }
+            return account;
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="name"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.</summary>
+    private static IResult Read(string name, Account? account, PlayerProfile profile, long now)
+    {
+        if (name == "identity")
         {
             if (account == null)
             {
@@ -86,32 +121,31 @@ internal sealed class AccountStore
         {
             return Results.Conflict();
         }
-        if (path == "/user/replays")
+        if (name == "replays")
         {
             return Results.Ok(new { account.Revision, account.Records });
         }
-        if (path == "/user/history")
+        long revision = account.Revision;
+        bool motion = account.Motion;
+        LobbyDefenseBoard.Progress board = account.Board;
+        // 외부 필드는 camelCase, Unity가 읽는 모델 내부는 PascalCase로 유지한다.
+        object inventory = new { board.Cards, board.CardPoints, board.AllCardPoint };
+        if (name == "cards")
         {
-            return Results.Ok(new { account.Revision, account.Events });
+            return Results.Json(new { revision, inventory }, SnapshotFields);
         }
-        // Unity JsonUtility의 필드 이름을 보존한다. 잔액과 정산 기준은 별도의 서버 전용 값이다.
-        JsonObject board = JsonSerializer.SerializeToNode(account.Board, GameRules.Fields)!.AsObject();
-        JsonObject cards = new JsonObject();
-        foreach (string key in new[] { "Cards", nameof(LobbyDefenseBoard.Progress.CardPoints), nameof(LobbyDefenseBoard.Progress.AllCardPoint) })
+        object defense = new
         {
-            JsonNode? value = board[key];
-            board.Remove(key);
-            cards[key] = value;
-        }
-        if (path == "/user/cards")
+            board.Version, board.Monsters, board.IdleWaves, board.IdleWaveSeconds, board.Stage,
+            board.Spawned, board.Escaped, board.StageTime, board.HasWaveProgress, board.LastSpawnTime,
+            board.HighestClearedStage, board.AwardedGold, board.Result, board.Seconds, board.Started
+        };
+        return name switch
         {
-            return Results.Ok(new { account.Revision, inventory = cards });
-        }
-        foreach (string key in new[] { "Gold", "HasAwayBaseline", "AccountedAwaySeconds", "PendingPuzzleFrames", "IdleRemainder" })
-        {
-            board.Remove(key);
-        }
-        return Results.Ok(new { account.Revision, account.Motion, defense = board });
+            "progress" => Results.Json(new { revision, motion, defense }, SnapshotFields),
+            "snapshot" => Results.Json(new { revision, inventory, motion, defense, records = account.Records }, SnapshotFields),
+            _ => Results.NotFound()
+        };
     }
 
     /// <summary>쓰기 잠금 안에서 <paramref name="command"/>가 연속 전투 요청이면 직전에 저장한 계정을 한 번만 넘긴다.</summary>
@@ -172,10 +206,13 @@ internal sealed class AccountStore
             _log.LogWarning("진행 요청 거부 {Type}", error.GetType().Name);
             return Results.UnprocessableEntity();
         }
+        if (cmd.Kind == "finish" && await _history.ContainsRecordAsync(account, account.Events[^1].RecordId!))
+        {
+            return Results.UnprocessableEntity();
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        string temp = _path + ".next";
-        await File.WriteAllBytesAsync(temp, JsonSerializer.SerializeToUtf8Bytes(account, GameRules.Fields));
-        File.Move(temp, _path, true);
+        await _history.ArchiveAsync(account);
+        await WriteAsync(_path, account);
         if (cmd.Kind == "tick")
         {
             FileInfo file = new FileInfo(_path);
@@ -186,10 +223,18 @@ internal sealed class AccountStore
         return Receipt(account, profile, now);
     }
 
+    /// <summary><paramref name="value"/>를 임시 파일에 모두 쓴 뒤 <paramref name="path"/>를 한 번에 교체한다.</summary>
+    internal static async Task WriteAsync<T>(string path, T value)
+    {
+        string temp = path + ".next";
+        await File.WriteAllBytesAsync(temp, JsonSerializer.SerializeToUtf8Bytes(value, GameRules.Fields));
+        File.Move(temp, path, true);
+    }
+
     /// <summary>처리한 <paramref name="account"/>의 거래와 <paramref name="profile"/> 기본 정보를 <paramref name="now"/> 시각에 동기화한다.</summary>
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
-        user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold,
+        user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
         account.LastRequest, allCardPoint = account.Board.AllCardPoint, idleWaves = account.Board.IdleWaves
     });
 }

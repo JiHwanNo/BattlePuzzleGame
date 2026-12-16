@@ -17,7 +17,8 @@
 | 위치 | 보관 단위 | 읽는 곳 |
 |---|---|---|
 | `Data/player.json` | 초기 프로필 한 개 | [LocalProfileStore.ReadAsync](LocalProfileStore.cs) |
-| `App_Data/progress.json` | 현재 계정 전체 한 개 | [AccountStore.Handle](AccountStore.cs) |
+| `App_Data/progress.json` | 계정 상태와 최근 이력 | [AccountStore.Handle](AccountStore.cs) · `GET /user/snapshot` |
+| `App_Data/History/{HistoryId}-{번호}.json` | 오래된 이력 256건씩, 번호는 0부터 시작 | [HistoryArchive.ReadAsync](HistoryArchive.cs) |
 | `Board.Cards[]`, `Board.CardPoints[]` | 카드 한 장, 종류별 재료 한 건 | `GET /user/cards` → `inventory` |
 | `Board`, `Board.Monsters[]` | 방어 진행도 한 개, 전장에 남은 적 한 기씩 | `GET /user/progress` → `defense` |
 | `Records[]` | 퍼즐별 최근 완주 기록 한 건씩 | `GET /user/replays` → `records` |
@@ -25,7 +26,9 @@
 
 경로는 서버 콘텐츠 루트 기준이다. 저장소 루트에서 `dotnet run --project Server`로 실행하면 `Server/` 아래다. 조회만으로 진행도 파일이 생기지 않는다. 첫 `open`이 승인되면 생성되며 Git에서 제외된다.
 
-[AccountStore.Commit](AccountStore.cs)은 프로세스 안에서 요청을 직렬화하고, 승인된 계정 전체를 `progress.json.next`에 쓴 뒤 `progress.json`을 교체한다. 변경 전 파일을 별도로 보관하지 않는다. 한 저장 폴더는 서버 한 개가 사용한다. 이력이 늘면 계정 조회와 저장 때 처리할 파일도 커진다.
+[AccountStore.Commit](AccountStore.cs)은 한 계정의 변경 요청만 순차 처리한다. 조회는 열린 시점의 파일을 끝까지 읽는다. 한 저장 폴더는 서버 한 개가 사용한다.
+
+[HistoryArchive.ArchiveAsync](HistoryArchive.cs)는 기존 단일 파일을 포함해 변경 승인 시 256건 단위로 오래된 이력을 먼저 쓴다. `progress.json.next`를 `progress.json`으로 교체해야 새 묶음이 확정된다. 저장 도중 중단되면 이전 진행 파일이 가리키지 않는 묶음은 무시한다. **백업·복원할 때는 서버를 멈추고 App_Data 전체를 함께 옮긴다.** 분리한 이력을 모르는 구형 서버로 이 파일을 다시 저장하지 않는다.
 
 연속된 로비 `tick` 요청은 [AccountStore.TakeTickState](AccountStore.cs)에서 직전 저장에 성공한 계정을 한 번만 재사용한다. UID·변경 번호·파일 크기·수정 시각이 맞아야 하며, 다른 행동이나 판정 거부·저장 실패가 끼면 다음 요청은 파일을 다시 읽는다. 조회는 저장된 파일을 읽고 승인된 전투 진행은 매번 저장한다.
 
@@ -61,8 +64,11 @@
 | `InRound`, `CanRetry` | bool | 경기 진행 여부, 직전 완주 후 무료 재도전 가능 여부 |
 | `Opponent` | string? | 입장 때 선택한 상대 리플레이 원문. 단독 경기는 null. 재도전까지 유지 |
 | `RoundStart` | long | 입장 또는 재도전 승인 시각 |
+| `RoundPausedSeconds` | long | 경기 중 복귀할 때마다 합산한 정지 시간. 다음 입장·재도전·로비 복귀 때 초기화 |
+| `RoundRule` | string? | 완주 시 확정한 규칙 주소. 같은 상대와 재도전할 때 유지 |
 | `Rewards`, `PuzzleGold` | Grant[], int | 마지막 행동에서 지급한 방치형 보상 목록과 퍼즐 완주 골드 |
-| `Events` | List&lt;History&gt; | 행동·정산·점수 이력. 현재 보관 기간이나 최대 건수 제한 없음 |
+| `HistoryId`, `HistoryPages` | Guid, int | 이력 파일 집합의 ID와 확정된 묶음 수 |
+| `Events` | List&lt;History&gt; | 아직 분리하지 않은 최근 행동·정산·점수 이력. 저장 후 최대 255건 |
 
 ## 방어 진행도
 
@@ -122,11 +128,11 @@
 | `recordId`, `recordedAt` | string | 클라이언트가 만든 기록 ID와 기록 시각 문자열. 구형 기록은 ID가 없을 수 있다. 신규 완주의 승인 시각은 이력의 `Utc` |
 | `mode`, `puzzleType`, `timeLimit`, `frameCount` | enum, enum, float, ulong | 대전 모드, 퍼즐 종류, 제한 초, 종료 틱 |
 | `finalScore` | int | **감점 전 퍼즐 점수**. 이력의 `Score`와 구분 |
-| `ruleAddress`, `stageAddress`, `ruleFingerprint`, `stageJson` | string | 규칙·맵 주소, 클라이언트 규칙 지문, 서버가 적용한 맵 JSON 문자열 |
+| `ruleAddress`, `stageAddress`, `ruleFingerprint`, `stageJson` | string | 규칙·맵 주소, 규칙과 맵의 공용 SHA-256 지문, 서버가 적용한 맵 JSON 문자열 |
 | `formatVersion`, `numericRuleVersion`, `comboRuleVersion`, `randomVersion`, `defenseRuleVersion` | int | 저장·득점·콤보·난수·방어 규칙 버전 |
 | `randomSeed`, `restoresBlockedLinks`, `pivotSettings` | int, bool, 객체 | 내 보드 시드, 링크 복구 규칙과 피벗 설정 |
 | `inputs`, `inputEnds` | 배열 | 틱 `frame`과 순번 `sequence`. 좌표 입력에는 `position.X`, `position.Y` 추가 |
-| `opponentRecordId`, `opponentInputHash` | string | 상대 ID와 입력 해시. 검증에서 상대를 대조할 때 해시와 방어선 사용 |
+| `opponentRecordId`, `opponentInputHash` | string | 입장 때 정한 상대 ID·입력 해시. 방어선과 함께 대조하며 단독 경기에는 둘 다 비워 둔다. |
 | `playerDefense`, `opponentDefense` | 객체 | 양측 방어선의 지형·배치·전투 능력치 사본 |
 | `ScoutHealth`, `ScoutStepFrames`, `hasDefenseResult` | int, int, bool | 정찰병 체력, 이동 틱 간격, 전장 결과 유무 |
 | `playerFieldSummons`, `opponentFieldSummons` | 객체 | 전장별 `entries[]`에 소환 틱 `frame`과 수량 `count` 기록 |
@@ -136,7 +142,7 @@
 
 ## 행동과 경기 이력
 
-[History와 Grant](Account.cs)는 `Events[]`와 그 안의 `IdleRewards[]`에 들어간다. [ProgressActions.Apply](ProgressActions.cs)는 단순 접속 갱신과 주요 상태 변화가 없는 전투 초를 생략하므로 이력의 변경 번호는 건너뛸 수 있다.
+[History와 Grant](Account.cs)는 최근 `Events[]`와 분리한 이력 파일에서 같은 구조를 쓴다. [ProgressActions.Apply](ProgressActions.cs)는 단순 접속 갱신과 주요 상태 변화가 없는 전투 초를 생략하므로 이력의 변경 번호는 건너뛸 수 있다. 완주 시 [ContainsRecordAsync](HistoryArchive.cs)가 분리된 묶음의 기록 ID를 메모리에 색인한다. 서버 재시작 후 첫 완주에는 기존 묶음을 모두 읽는다.
 
 | 이력 필드 | 형식 | 의미 |
 |---|---|---|

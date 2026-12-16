@@ -1,5 +1,6 @@
 """임시 계정과 별도 포트로 로컬 HTTP 서버를 검사한다."""
 from xml.etree import ElementTree
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import http.client
 import json
@@ -256,18 +257,136 @@ class LocalApiTests(unittest.TestCase):
 
     def solo(self, record_id):
         assets = SERVER.parent / "Client/Assets"
-        rules = json.loads((assets / "05_Table/Rule/TapMatchRule.json").read_text(encoding="utf-8-sig"))
+        rule = (assets / "05_Table/Rule/TapMatchRule.json").read_text(encoding="utf-8-sig")
+        stage = (assets / "05_Table/Stage/Stage.json").read_text(encoding="utf-8-sig")
+        fingerprint = hashlib.sha256(f"Rule\n{rule}\0Stage\n{stage}\0".encode()).hexdigest()
+        rules = json.loads(rule)
         snapshot = (assets / "02_Scripts/PuzzleCore/Module/ReplayData.cs").read_text(encoding="utf-8-sig")
         version = int(re.search(r"public const int CurrentVersion = (\d+)", snapshot.split("class BattleDefenseSnapshot", 1)[1])[1])
         score = (assets / "04_Resources/GameData/BattleScoreRules.xml").read_text(encoding="utf-8-sig")
         health, step = map(int, re.search(r'<Scout health="(\d+)" stepFrames="(\d+)"', score).groups())
         return dict(recordId=record_id, formatVersion=1, mode=1, timeLimit=90, frameCount=4500,
-                    ruleAddress="TapMatchRule", stageAddress="Stage", puzzleType=3, finalScore=0,
+                    ruleAddress="TapMatchRule", stageAddress="Stage", ruleFingerprint=fingerprint, puzzleType=3, finalScore=0,
                     numericRuleVersion=3, comboRuleVersion=1, randomVersion=1, randomSeed=73,
                     inputs=[], inputEnds=[], pivotSettings=rules["pivotSettings"], defenseRuleVersion=1,
                     ScoutHealth=health, ScoutStepFrames=step,
                     playerDefense=dict(Version=version, Width=20, Height=10, Entrance=80, Exit=99,
                                        RouteLength=19, Cards=[]))
+
+    def shift_clock(self, **seconds):
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        for field, value in seconds.items():
+            data[field] -= value
+        path.write_text(json.dumps(data))
+
+    def test_active_round_time(self):
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, HighestClearedStage=1,
+                     HasWaveProgress=True, IdleWaveSeconds=18)
+        self.action("open", legacyBoard=json.dumps(board))
+        self.action("enter")
+        replay = json.dumps(self.solo("active"))
+        for delay in (90, 9 * 3600):
+            self.action("pause")
+            self.shift_clock(RoundStart=delay, AwaySince=delay, LastSeen=delay)
+            self.action("finish", 422, replay=replay)
+            resumed = self.action("resume")
+            self.assertGreaterEqual(resumed["idleWaves"], 5)
+            self.action("resume")
+            self.action("finish", 422, replay=replay)
+        self.shift_clock(RoundStart=90)
+        self.action("finish", replay=replay)
+        self.assertEqual(self.action("lobby")["puzzleGold"], 15)
+
+    def test_round_states_and_fingerprints(self):
+        self.action("open")
+        self.action("enter")
+        self.shift_clock(RoundStart=90)
+        record = self.solo("solo")
+        revision = self.get("identity")["revision"]
+        for change in [dict(opponentRecordId="other"), dict(ruleFingerprint="0" * 64),
+                       dict(ruleFingerprint="f" * 32), dict(ruleFingerprint=None)]:
+            self.action("finish", 422, replay=json.dumps(dict(record, **change)))
+        self.assertEqual(self.get("identity")["revision"], revision)
+        self.action("finish", replay=json.dumps(record))
+        for kind in ("draw", "place", "enter", "motion", "tick"):
+            self.action(kind, 422, first=0, second=86)
+        self.action("heartbeat")
+        self.assertEqual(self.action("retry")["user"]["lives"], 4)
+        self.action("finish", 422, replay=json.dumps(self.solo("retry")))
+        self.action("lobby")
+        self.action("place", first=0, second=86)
+        self.action("retry", 422)
+
+    def test_replay_migration(self):
+        record = self.solo("old")
+        self.action("open", legacyRecords=[json.dumps(dict(record, ruleFingerprint="a" * 32))])
+        for _ in range(2):
+            self.action("open")
+            migrated = json.loads(self.get("replays")["records"][0])
+            self.assertEqual(migrated["ruleFingerprint"], record["ruleFingerprint"])
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        data["Records"] = [json.dumps(dict(record, ruleFingerprint="0" * 64))]
+        path.write_text(json.dumps(data))
+        self.action("open")
+        self.assertEqual(self.get("replays")["records"], [])
+
+    def test_routes_and_snapshot(self):
+        self.assertEqual(self.request("/user/snapshot")[0], 409)
+        self.assertTrue(self.action("open")["supportsSnapshot"])
+        self.action("place", first=0, second=86)
+        snapshot = self.get("snapshot")
+        self.assertEqual(snapshot, self.get("cards") | self.get("progress") | self.get("replays"))
+        for name in ("identity", "cards", "history", "replays", "progress", "snapshot"):
+            self.assertEqual(self.get(name).keys(), self.get(name.upper() + "/").keys())
+
+    def test_parallel_requests(self):
+        self.action("open")
+        count = len(self.get("cards")["inventory"]["Cards"])
+        cmd = dict(uid=self.player["uid"], revision=1, kind="draw", data=data_version())
+
+        def request(index):
+            if index % 2:
+                return self.request("/user/actions", "POST", dict(cmd, requestId=uuid.uuid4().hex))[0]
+            snapshot = self.get("snapshot")
+            self.assertEqual(len(snapshot["inventory"]["Cards"]), count + snapshot["revision"] - 1)
+            return 0
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            statuses = list(pool.map(request, range(24)))
+        self.assertEqual((statuses.count(200), statuses.count(409)), (1, 11))
+
+    def test_history_archive(self):
+        self.action("open")
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        data["Events"] = [dict(data["Events"][0], Revision=i + 1) for i in range(515)]
+        data["Events"][0].update(Kind="finish", RecordId="archived")
+        data["Revision"] = 515
+        path.write_text(json.dumps(data))
+        # 진행 파일 교체가 실패하면 새 이력 묶음이 보이지 않아야 한다.
+        blocked = path.with_suffix(".json.next")
+        blocked.mkdir()
+        self.action("motion", 503)
+        self.assertEqual(len(self.get("history")["events"]), 515)
+        blocked.rmdir()
+        self.action("motion")
+        saved = json.loads(path.read_text())
+        self.assertEqual((saved["HistoryPages"], len(saved["Events"])), (2, 4))
+        self.stop_server()
+        self.start_server()
+        events = self.get("history")["events"]
+        self.assertEqual([e["revision"] for e in events], list(range(1, 517)))
+        for offset in (0, 254, 511, 512, 516, 1000):
+            self.assertEqual(self.get(f"history?offset={offset}&limit=5")["events"], events[offset:offset + 5])
+        for query in ("offset=-1", "limit=0", "limit=1001"):
+            self.assertEqual(self.request("/user/history?" + query)[0], 400)
+        self.action("enter")
+        self.shift_clock(RoundStart=90)
+        self.action("finish", 422, replay=json.dumps(self.solo("archived")))
+        self.action("finish", replay=json.dumps(self.solo("new")))
+        self.assertEqual(self.action("lobby")["puzzleGold"], 15)
 
     def test_incompatible_import(self):
         self.action("open", 422, legacyBoard="{")

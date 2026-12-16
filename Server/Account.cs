@@ -91,7 +91,7 @@ internal sealed class StoredGrantConverter : JsonConverter<Grant>
     }
 }
 
-/// <summary>최근 거래와 경기 결과를 잔액과 같은 파일에 저장한다.</summary>
+/// <summary>한 행동의 거래 내역과 경기 결과를 보관한다.</summary>
 internal sealed record History(long Revision, long Utc, string Kind, int Gold, int Stage,
     int GoldChange, int PaidGold, int FreeDia, int PaidDia, string? UnitKey, int First, int Second,
     int Lives, Grant[] IdleRewards, int PuzzleGold, string? RecordId, int? Score, int? OpponentScore);
@@ -117,10 +117,14 @@ internal sealed class Account
     public bool InRound { get; set; }
     public bool CanRetry { get; set; }
     public string? Opponent { get; set; }
+    public string? RoundRule { get; set; }
     public long RoundStart { get; set; }
+    public long RoundPausedSeconds { get; set; }
     public Grant[] Rewards { get; set; } = [];
     public int PuzzleGold { get; set; }
     public List<History> Events { get; set; } = [];
+    public Guid HistoryId { get; set; }
+    public int HistoryPages { get; set; }
 
     /// <summary>서버에서 정한 다이아 비용 <paramref name="cost"/>을 무료 잔액부터 차감한다.</summary>
     internal bool TrySpendDia(int cost)

@@ -150,14 +150,6 @@ public class LobbyMain : MonoBehaviour
     /// <summary><paramref name="record"/>의 규칙 해시를 확인하고 당시 맵을 복원한 대전 사양을 <paramref name="spec"/>에 반환한다.</summary>
     internal static bool TryRestoreBattleSpec(ReplayData record, out GameSpec spec)
     {
-        if (!StageInjection.TryBuildRuleSpec(record.ruleAddress, GameMode.Battle, out spec))
-        {
-            return false;
-        }
-        if (!string.IsNullOrEmpty(record.ruleFingerprint) && record.ruleFingerprint != spec.RuleFingerprint)
-        {
-            return false;
-        }
-        return StageInjection.TryResolveStage(record.stageAddress, record.stageJson, out spec.stageData);
+        return StageInjection.TryBuildRuleSpec(record.ruleAddress, record.stageAddress, GameMode.Battle, record, out spec);
     }
 }

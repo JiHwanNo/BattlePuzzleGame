@@ -18,7 +18,10 @@ internal sealed class GameRules
     internal string DataVersion { get; }
     private readonly BattleScoreRules _scoring;
     private readonly Dictionary<string, string> _rules = new Dictionary<string, string>();
+    private readonly Dictionary<string, string> _fingerprints = new Dictionary<string, string>();
     private readonly string _stage;
+    // 단일 계정의 마지막 검증본만 유지한다. 서버 재시작이나 저장 내용 변경 시 다시 재생한다.
+    private string[] _validatedRecords = [];
 
     /// <summary>테스트 서버와 Unity에 적용되는 XML과 퍼즐 사양을 한 번 읽는다.</summary>
     public GameRules()
@@ -48,7 +51,9 @@ internal sealed class GameRules
         _stage = Read("Stage.json");
         foreach (string key in new[] { "ThreeMatchRule", "LinkMatchRule", "TapMatchRule" })
         {
-            _rules.Add(key, Read(key + ".json"));
+            string rule = Read(key + ".json");
+            _rules.Add(key, rule);
+            _fingerprints.Add(key, GameDataVersion.BattleFingerprint(rule, _stage));
         }
     }
 
@@ -70,20 +75,25 @@ internal sealed class GameRules
     /// <summary>기록 <paramref name="record"/>에 들어 있는 임의의 규칙 대신 서버의 대전 사양을 사용한다.</summary>
     private GameSpec Build(ReplayData record)
     {
-        if (!_rules.TryGetValue(record.ruleAddress, out string? xml) || record.stageAddress != "Stage")
+        if (!_rules.TryGetValue(record.ruleAddress, out string? rule) || record.stageAddress != "Stage")
         {
             throw new InvalidDataException("등록되지 않은 규칙");
         }
-        GameRuleContainer data = JsonSerializer.Deserialize<GameRuleContainer>(xml, Fields)!;
+        GameRuleContainer data = JsonSerializer.Deserialize<GameRuleContainer>(rule, Fields)!;
         StageData stage = JsonSerializer.Deserialize<StageData>(_stage, Fields)!;
         GameSpec spec = ReplayRunner.BuildSpec(record, data.rule, data.blocks, stage);
         spec.pivotSettings = data.pivotSettings.CopyValidated();
+        spec.RuleFingerprint = _fingerprints[record.ruleAddress];
         return spec;
     }
 
     /// <summary>기존 <paramref name="records"/> 중 현재 서버 맵으로 재현되는 기록만 상대 후보로 돌려준다.</summary>
     internal string[] CompatibleRecords(string[] records)
     {
+        if (records.SequenceEqual(_validatedRecords))
+        {
+            return records;
+        }
         List<string> compatible = new List<string>();
         HashSet<PuzzleType> modes = new HashSet<PuzzleType>();
         foreach (string text in records)
@@ -96,7 +106,10 @@ internal sealed class GameRules
                 }
                 ReplayData record = Parse(text);
                 GameSpec spec = Build(record);
-                if (record.RecordedPuzzleType != spec.rule.puzzleType ||
+                bool legacy = string.IsNullOrEmpty(record.ruleFingerprint) ||
+                    (record.ruleFingerprint.Length == 32 && record.ruleFingerprint.All(Uri.IsHexDigit));
+                if ((!legacy && record.ruleFingerprint != spec.RuleFingerprint) ||
+                    record.RecordedPuzzleType != spec.rule.puzzleType ||
                     !record.HasCompatibleBattleRules(spec.pivotSettings, spec.rule.puzzleType) ||
                     (BattleDefenseSnapshot.IsPresent(record.playerDefense) && !record.playerDefense.IsValid()))
                 {
@@ -114,6 +127,7 @@ internal sealed class GameRules
                 if (runner.ResultValid && !runner.HasPendingInputs && modes.Add(record.RecordedPuzzleType))
                 {
                     record.stageJson = _stage;
+                    record.ruleFingerprint = spec.RuleFingerprint;
                     compatible.Add(JsonSerializer.Serialize(record, Fields));
                 }
             }
@@ -123,21 +137,34 @@ internal sealed class GameRules
                 continue;
             }
         }
-        return compatible.ToArray();
+        _validatedRecords = compatible.ToArray();
+        return _validatedRecords;
     }
 
-    /// <summary>서버 계정 <paramref name="account"/>의 상대와 방어선으로 <paramref name="json"/>을 재생하고 최신 기록과 점수를 확정한다.</summary>
-    internal (string id, int score, int? opponentScore) Verify(Account account, string json)
+    /// <summary><paramref name="account"/>의 상대와 <paramref name="board"/>의 방어선으로 <paramref name="json"/>을 재생하고 최신 기록과 점수를 확정한다.</summary>
+    internal (string id, int score, int? opponentScore) Verify(Account account, LobbyDefenseBoard board, string json)
     {
         ReplayData record = Parse(json);
         ReplayData? opponent = account.Opponent == null ? null : Parse(account.Opponent);
-        LobbyDefenseBoard board = new LobbyDefenseBoard(Stages, account.Seed, account.Board);
         if (string.IsNullOrWhiteSpace(record.recordId) ||
+            (account.RoundRule != null && account.RoundRule != record.ruleAddress) ||
             !BattleDefenseSnapshot.HasSameContent(record.playerDefense, board.CaptureDefense()) ||
-            account.Events.Any(entry => entry.RecordId == record.recordId) ||
-            account.Records.Any(text => Parse(text).recordId == record.recordId))
+            account.Events.Any(entry => entry.RecordId == record.recordId))
         {
             throw new InvalidDataException("방어선 또는 기록 식별자가 일치하지 않습니다.");
+        }
+        List<string> retained = new List<string>();
+        foreach (string text in account.Records)
+        {
+            ReplayData previous = Parse(text);
+            if (previous.recordId == record.recordId)
+            {
+                throw new InvalidDataException("이미 저장된 기록입니다.");
+            }
+            if (previous.RecordedPuzzleType != record.RecordedPuzzleType)
+            {
+                retained.Add(text);
+            }
         }
         GameSpec spec = Build(record);
         GameSpec? other = opponent == null ? null : Build(opponent);
@@ -150,8 +177,8 @@ internal sealed class GameRules
         // 다음 대전에서 클라이언트가 읽는 맵도 실제 판정에 사용한 서버 데이터로 고정한다.
         record.stageJson = _stage;
         string validated = JsonSerializer.Serialize(record, Fields);
-        account.Records = account.Records.Where(text => Parse(text).RecordedPuzzleType != record.RecordedPuzzleType)
-            .Prepend(validated).ToArray();
+        account.RoundRule = record.ruleAddress;
+        account.Records = retained.Prepend(validated).ToArray();
         int score = new BattleScore(record.finalScore, player.Survivors, _scoring.SurvivorPenalty).FinalScore;
         int? opponentScore = opponent == null ? null :
             new BattleScore(opponent.finalScore, rival.Survivors, _scoring.SurvivorPenalty).FinalScore;

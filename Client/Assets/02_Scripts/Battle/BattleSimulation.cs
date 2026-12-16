@@ -227,7 +227,7 @@ namespace Puzzle.Core
                 record.randomVersion == PuzzleRandom.CurrentVersion &&
                 record.restoresBlockedLinks == (record.RecordedPuzzleType == PuzzleType.Link);
             bool samePivot = spec.pivotSettings != null && spec.pivotSettings.IsValid() && spec.pivotSettings.HasSameRules(record.pivotSettings);
-            // 지문은 Unity에서만 만들므로 서버 사양에 지문을 넣었을 때만 대조한다.
+            // 실제 서버는 규칙과 맵의 공용 지문을 지정한다. 별도 데이터 없이 실행하는 모델 검사에서는 생략할 수 있다.
             bool sameRule = string.IsNullOrEmpty(spec.RuleFingerprint) || spec.RuleFingerprint == record.ruleFingerprint;
             return currentVersions && samePivot && sameRule;
         }
@@ -241,7 +241,8 @@ namespace Puzzle.Core
             if (opponent == null)
             {
                 // 첫 기록 도전은 상대와 전투 결과가 모두 없어야 한다.
-                bool claimsOpponent = !string.IsNullOrEmpty(record.opponentInputHash) || record.hasDefenseResult;
+                bool claimsOpponent = !string.IsNullOrEmpty(record.opponentRecordId) ||
+                    !string.IsNullOrEmpty(record.opponentInputHash) || record.hasDefenseResult;
                 if (claimsOpponent)
                 {
                     return BattleVerdict.OpponentMismatch;
@@ -265,7 +266,11 @@ namespace Puzzle.Core
             {
                 return BattleVerdict.InvalidRecord;
             }
-            bool sameOpponent = record.opponentInputHash == opponent.ComputeInputHash() &&
+            // ID가 없던 구형 상대에 한해서만 null과 빈 문자열을 같은 값으로 본다.
+            bool sameId = string.IsNullOrEmpty(opponent.recordId)
+                ? string.IsNullOrEmpty(record.opponentRecordId)
+                : record.opponentRecordId == opponent.recordId;
+            bool sameOpponent = sameId && record.opponentInputHash == opponent.ComputeInputHash() &&
                 BattleDefenseSnapshot.HasSameContent(record.opponentDefense, opponent.playerDefense);
             if (!samePuzzle || !sameOpponent)
             {

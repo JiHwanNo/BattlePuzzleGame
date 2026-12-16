@@ -16,7 +16,7 @@
 | 선택 | `GET /health` | 서버 상태와 XML 버전 확인 |
 | 1 | `GET /user/identity` | 계정과 현재 변경 번호 확인. 진행도 생성 전에는 0 |
 | 2 | `POST /user/actions` | 첫 연결 시 `open`, 그 뒤 한 번에 행동 하나씩 요청 |
-| 3 | `GET /user/cards`, `GET /user/progress`, `GET /user/replays` | 최초 연결과 로비 복귀 시 세 응답의 변경 번호가 마지막 성공 응답과 모두 같을 때 적용 |
+| 3 | `GET /user/snapshot` | 최초 연결과 로비 복귀 시 마지막 성공 응답과 변경 번호가 같을 때 적용 |
 | 필요 시 | `GET /user/history` | 행동·보상·경기 점수 확인. 현재 Unity 로비의 시즌 이력 화면은 미구현 |
 
 ## 서버 상태와 계정
@@ -70,7 +70,7 @@
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
 | `tick`, `next`, `motion` | `first`초 진행(1~60), 다음 도전 시작, `option`으로 탭 효과 설정 |
 | `enter`, `retry` | `enter`는 라이프 차감과 상대 지정. `opponent`가 비면 단독 경기. `retry`는 직전 상대 유지 |
-| `finish`, `lobby` | `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
+| `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
 | `pause`, `resume`, `heartbeat`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 수령 |
 
 배치 승인 응답 예시다. [Unity](../Client/Assets/02_Scripts/Manager/UserData/ServerProgress.cs)는 `lastRequest`, `user.uid`, `user.revision`을 요청과 대조한다.
@@ -82,7 +82,7 @@
     "freeDia":1,"paidDia":0,"lives":5,"fullAtUtc":0,"nextLifeAtUtc":0,
     "serverUtc":1800000000,"revision":2
   },
-  "seed":17,"lastRequest":"10101010101010101010101010101010",
+  "seed":17,"lastRequest":"10101010101010101010101010101010","supportsSnapshot":true,
   "rewards":[],"puzzleGold":0,"allCardPoint":0,"idleWaves":0
 }
 ```
@@ -90,6 +90,8 @@
 `seed`는 로비 뽑기·합성용이다. `puzzleGold`는 이번에 지급한 완주 골드다. `rewards`는 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 현재 응답에는 경기 점수·승패, `user.leagueRank`, `leagueEndsAtUtc`가 없다.
 
 ## 카드와 진행도
+
+행동 응답의 `supportsSnapshot`이 true이면 `GET /user/snapshot` 한 번으로 `revision`, `inventory`, `motion`, `defense`, `records`를 받는다. 이 필드가 없는 구형 서버에만 아래 세 조회를 요청한다. 통합 응답의 각 필드 형식은 아래와 같다.
 
 `GET /user/cards` 응답 예시다. 가독성을 위해 보유 카드 중 한 장만 표시했다. [카드별 필드](STORAGE.md#카드와-성장-재료)를 참조한다.
 
@@ -140,7 +142,7 @@
 {"revision":4,"records":["{\"recordId\":\"sample-round\",\"frameCount\":4500,\"finalScore\":2400}"]}
 ```
 
-`GET /user/history`의 배치 이력 한 건을 발췌했다. `score`와 `opponentScore`는 감점 후 최종 점수다. 경기 외 행동에는 null이며 단독 경기에서는 상대 점수만 null이다.
+`GET /user/history?offset=0&limit=100`은 오래된 순서로 0건을 건너뛰고 최대 100건을 읽는다. `offset`은 0 이상, `limit`은 1~1000이며 범위를 벗어나면 400이다. 생략하면 처음부터 끝까지 조회한다. 아래 배치 이력의 `score`와 `opponentScore`는 감점 후 최종 점수다. 경기 외 행동에는 null이며 단독 경기에서는 상대 점수만 null이다.
 
 ```json
 {

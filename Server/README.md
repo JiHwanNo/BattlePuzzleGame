@@ -26,10 +26,11 @@
 | --- | --- |
 | `GET /health` | [Program.Health](Program.cs)가 프로세스 응답 여부를 반환한다. |
 | `GET /user/identity` | [계정](Program.cs) · [초기값](LocalProfileStore.cs) · [잔액과 라이프](Account.cs) |
+| `GET /user/snapshot` | [카드·진행도·리플레이 통합 조회](AccountStore.cs) |
 | `GET /user/cards` | [카드·성장·배치](AccountStore.cs) |
 | `GET /user/progress` | [스테이지·웨이브·탭 설정](AccountStore.cs) |
 | `GET /user/replays` | [퍼즐별 완주 기록](AccountStore.cs) |
-| `GET /user/history` | [행동·보상·경기 이력](AccountStore.cs) |
+| `GET /user/history` | [행동·보상·경기 이력과 범위 조회](HistoryArchive.cs) |
 | `POST /user/actions` | [진행 요청](ProgressActions.cs) · [경기 검증](GameRules.cs) |
 
 [서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 테스트 계정 하나를 사용한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 로그인·계정 연결과 서버 배포는 후속 작업이다.

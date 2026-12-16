@@ -46,14 +46,19 @@ internal static class ServerProgress
         public int allCardPoint;
         public int idleWaves;
         public int puzzleGold;
+        public bool supportsSnapshot;
         public Grant[] rewards;
     }
 
+    /// <summary>통합 조회 또는 해당 항목만 채워진 구형 서버의 개별 조회 응답이다.</summary>
     [Serializable]
-    private sealed class CardResponse
+    private sealed class Snapshot
     {
         public long revision;
         public Inventory inventory;
+        public LobbyDefenseBoard.Progress defense;
+        public bool motion;
+        public string[] records;
     }
 
     [Serializable]
@@ -64,25 +69,12 @@ internal static class ServerProgress
         public int AllCardPoint;
     }
 
-    [Serializable]
-    private sealed class StageResponse
-    {
-        public long revision;
-        public LobbyDefenseBoard.Progress defense;
-        public bool motion;
-    }
-
-    [Serializable]
-    private sealed class ReplayResponse
-    {
-        public long revision;
-        public string[] records;
-    }
 #pragma warning restore CS0649
 
     private static Command _pending;
     private static bool _paused;
     private static bool _pauseRequested;
+    private static bool _supportsSnapshot;
     private static long _version;
     private static string _uid;
     private static double _receivedAt;
@@ -115,6 +107,7 @@ internal static class ServerProgress
         _pending = null;
         _uid = null;
         _version = 0;
+        _supportsSnapshot = false;
         FullAt = 0;
         LeagueEndsAtUtc = 0;
         _serverUtc = 0;
@@ -221,6 +214,7 @@ internal static class ServerProgress
         }
         _pending = null;
         _version = result.user.revision;
+        _supportsSnapshot = result.supportsSnapshot;
         _serverUtc = result.user.serverUtc;
         LeagueEndsAtUtc = result.leagueEndsAtUtc;
         FullAt = result.user.fullAtUtc;
@@ -323,32 +317,46 @@ internal static class ServerProgress
         }
     }
 
-    /// <summary>클라이언트 전장 구성에 필요한 사본을 조합하며 서버의 각 조회 결과를 따로 검증한다.</summary>
+    /// <summary>전장과 기록을 한 번에 읽는다. 구형 서버에서만 세 응답의 변경 번호를 각각 대조한다.</summary>
     private static IEnumerator LoadSnapshot()
     {
         NetworkManager network = NetworkManager.Instance;
-        CardResponse cards = null;
-        StageResponse stage = null;
-        ReplayResponse replay = null;
+        Snapshot snapshot = null;
         long version = _version;
-        yield return network.Get<CardResponse>("user/cards", data => cards = data, error => Failed = true);
-        yield return network.Get<StageResponse>("user/progress", data => stage = data, error => Failed = true);
-        yield return network.Get<ReplayResponse>("user/replays", data => replay = data, error => Failed = true);
-        if (Failed || cards == null || stage == null || replay == null || cards.inventory == null ||
-            cards.inventory.Cards == null || cards.inventory.CardPoints == null || stage.defense == null ||
-            replay.records == null || cards.revision != version || stage.revision != version ||
-            replay.revision != version || version != _version)
+        if (_supportsSnapshot)
+        {
+            yield return network.Get<Snapshot>("user/snapshot", data => snapshot = data, error => Failed = true);
+        }
+        else
+        {
+            Snapshot cards = null;
+            Snapshot replay = null;
+            yield return network.Get<Snapshot>("user/cards", data => cards = data, error => Failed = true);
+            yield return network.Get<Snapshot>("user/progress", data => snapshot = data, error => Failed = true);
+            yield return network.Get<Snapshot>("user/replays", data => replay = data, error => Failed = true);
+            if (Failed || snapshot == null || cards == null || replay == null ||
+                cards.revision != version || replay.revision != version)
+            {
+                Failed = true;
+                yield break;
+            }
+            snapshot.inventory = cards.inventory;
+            snapshot.records = replay.records;
+        }
+        if (Failed || snapshot == null || snapshot.inventory == null || snapshot.inventory.Cards == null ||
+            snapshot.inventory.CardPoints == null || snapshot.defense == null || snapshot.records == null ||
+            snapshot.revision != version || version != _version)
         {
             Failed = true;
             yield break;
         }
-        Board = stage.defense;
-        Board.Cards = cards.inventory.Cards;
-        Board.CardPoints = cards.inventory.CardPoints;
-        Board.AllCardPoint = cards.inventory.AllCardPoint;
+        Board = snapshot.defense;
+        Board.Cards = snapshot.inventory.Cards;
+        Board.CardPoints = snapshot.inventory.CardPoints;
+        Board.AllCardPoint = snapshot.inventory.AllCardPoint;
         Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
-        Motion = stage.motion;
-        Replays = replay.records;
+        Motion = snapshot.motion;
+        Replays = snapshot.records;
         LobbyDefenseView.ResetSession();
         VerifyAwards();
     }
