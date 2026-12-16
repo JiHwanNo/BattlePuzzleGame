@@ -197,8 +197,9 @@
   <Text key="growth.preview" en="{0}   {1} -&gt; {2}" ko="{0}   {1} → {2}" />
   <Text key="growth.preview_max" en="{0}   {1} - Max reached" ko="{0}   {1} · 상한 도달" />
   <Text key="growth.progress" en="&lt;size=70%&gt;Upgrade +{0} / +{1}   -   Growth left {2}&lt;/size&gt;" ko="&lt;size=70%&gt;강화 +{0} / +{1}   ·   남은 성장 {2}&lt;/size&gt;" />
-  <Text key="growth.materials" en="Sand   {0}     {3}   {1}&#10;Upgrade cost   {2} sand" ko="일반 모래   {0}     {3}   {1}&#10;강화 비용   모래 {2}개" />
-  <Text key="growth.materials_after" en="Upgrade cost   {0} sand&#10;Sand   {1} -&gt; {2}&#10;{5}   {3} -&gt; {4}" ko="강화 비용   모래 {0}개&#10;일반 모래   {1} → {2}&#10;{5}   {3} → {4}" />
+  <Text key="growth.cost" en="Upgrade cost   {0} sand" ko="강화 비용   모래 {0}개" />
+  <Text key="growth.materials" en="{0}&#10;{1}" ko="{0}&#10;{1}" />
+  <Text key="growth.materials_after" en="{0}&#10;{1} -&gt; {2}" ko="{0}&#10;{1} → {2}" />
   <Text key="combat.trap_desc" en="On step: {0} damage - {1}s stun&#10;Recharge {2}s" ko="적이 밟으면 피해 {0} · 마비 {1}초&#10;재충전 {2}초" />
   <Text key="combat.attack_title" en="Attack range - {0}" ko="공격 범위 · {0}" />
   <Text key="combat.attack_desc" en="Every {0:0.#}s, deals {1} damage to the enemy in range closest to the exit" ko="{0:0.#}초마다 범위 안에서 출구에 가까운 적 한 기에 피해 {1}" />

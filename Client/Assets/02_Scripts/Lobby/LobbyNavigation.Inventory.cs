@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Puzzle.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -58,7 +59,11 @@ internal sealed partial class LobbyNavigation
     private TMP_Text _growthTitle;
     private TMP_Text _growthCardInfo;
     private TMP_Text _growthPreview;
+    private RectTransform _salvageMaterials;
     private TMP_Text _growthMaterials;
+    private RectTransform _upgradeMaterials;
+    private TMP_Text _cardPointBalance;
+    private TMP_Text _allCardPointBalance;
     private TMP_Text _growthNote;
     private TMP_Text _growthConfirmText;
     private TMP_Text _allCardPointText;
@@ -1154,7 +1159,14 @@ internal sealed partial class LobbyNavigation
         }
         _growthPreview = Label(_growthPanel, "", .065f, .503f, .935f, .638f, 34);
         _growthPreview.fontStyle = FontStyles.Bold;
-        _growthMaterials = Label(_growthPanel, "", .065f, .35f, .935f, .499f, 24);
+        _salvageMaterials = Box("SalvageMaterials", _growthPanel, .09f, .35f, .91f, .499f);
+        Image salvage = Box("CardPoint", _salvageMaterials, .025f, .1f, .19f, .9f).gameObject.AddComponent<Image>();
+        bool shown = BindPointIcon(salvage, AssetType.CardPoint);
+        _growthMaterials = Label(_salvageMaterials, "", shown ? .19f : 0, 0, 1, 1, 24);
+        _upgradeMaterials = Box("UpgradeMaterials", _growthPanel, .05f, .35f, .95f, .50f);
+        Label(_upgradeMaterials, LocalizationManager.Text("growth.cost", SpendingCosts.Current.CardUpgradePoint), 0, .70f, 1, 1, 22);
+        _cardPointBalance = BuildPointBalance(AssetType.CardPoint, 0, .49f);
+        _allCardPointBalance = BuildPointBalance(AssetType.AllCardPoint, .51f, 1);
         _allCardPointOption = CardButton(_growthPanel, "AllCardPoint", "", new Rect(.16f, .267f, .68f, .077f), 22, Mint);
         _allCardPointText = _allCardPointOption.GetComponentInChildren<TMP_Text>();
         _allCardPointOption.onClick.AddListener(ToggleAllCardPoint);
@@ -1167,10 +1179,24 @@ internal sealed partial class LobbyNavigation
         _growthOverlay.gameObject.SetActive(false);
     }
 
+    /// <summary>강화 재료 <paramref name="type"/>의 아이콘과 잔액을 <paramref name="left"/>부터 <paramref name="right"/> 사이에 나란히 둔다.</summary>
+    private TMP_Text BuildPointBalance(AssetType type, float left, float right)
+    {
+        Color tint = type == AssetType.CardPoint ? PageBackground : new Color32(255, 239, 191, 255);
+        RectTransform panel = JellyPanel(type.ToString(), _upgradeMaterials, left, .04f, right, .68f, tint);
+        Image icon = Box("Point", panel, .02f, .05f, .29f, .95f).gameObject.AddComponent<Image>();
+        bool shown = BindPointIcon(icon, type);
+        TMP_Text balance = Label(panel, "", shown ? .29f : .04f, .035f, .96f, .965f, 23);
+        balance.textWrappingMode = TextWrappingModes.NoWrap;
+        return balance;
+    }
+
     /// <summary><paramref name="salvage"/>에 따라 선택한 장의 분해 또는 강화 미리보기를 연다.</summary>
     private void OpenGrowth(bool salvage)
     {
         _salvaging = salvage;
+        _salvageMaterials.gameObject.SetActive(salvage);
+        _upgradeMaterials.gameObject.SetActive(!salvage);
         _useAllCardPoint = false;
         _growthStat = LobbyCard.Stat.Attack;
         _detailControls.interactable = false;
@@ -1233,9 +1259,13 @@ internal sealed partial class LobbyNavigation
         string blocked = board.QuoteUpgrade(card, _growthStat, _useAllCardPoint, out int regularCost, out int allCardPointCost);
         int allCardPoint = board.Save.AllCardPoint;
         string allCardPointName = LocalizationManager.Text("currency.all_card_point");
-        _growthMaterials.text = blocked == null
-            ? LocalizationManager.Text("growth.materials_after", regularCost + allCardPointCost, normal, normal - regularCost, allCardPoint, allCardPoint - allCardPointCost, allCardPointName)
-            : LocalizationManager.Text("growth.materials", normal, allCardPoint, SpendingCosts.Current.CardUpgradePoint, allCardPointName);
+        string cardPointName = LocalizationManager.Text("currency.card_point");
+        _cardPointBalance.text = blocked == null
+            ? LocalizationManager.Text("growth.materials_after", cardPointName, normal, normal - regularCost)
+            : LocalizationManager.Text("growth.materials", cardPointName, normal);
+        _allCardPointBalance.text = blocked == null
+            ? LocalizationManager.Text("growth.materials_after", allCardPointName, allCardPoint, allCardPoint - allCardPointCost)
+            : LocalizationManager.Text("growth.materials", allCardPointName, allCardPoint);
         _allCardPointText.text = LocalizationManager.Text(_useAllCardPoint ? "growth.all_card_point_off" : "growth.all_card_point_on", allCardPointName);
         _allCardPointOption.interactable = remaining > 0 && allCardPoint > 0;
         _growthNote.text = LocalizationManager.Text("growth.note");

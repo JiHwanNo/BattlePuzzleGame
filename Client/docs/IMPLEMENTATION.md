@@ -26,7 +26,7 @@
 | 라이프와 퍼즐 진입 | 구현 | 라이프 회복 시각을 저장하고 로비에서 시작한 판은 게임 씬의 보드·스프라이트가 준비된 뒤 한 개를 차감한다. 3·2·1이 끝나면 경기 시간이 흐르고, 내 보드의 초기 연출이 끝난 뒤부터 새 입력을 받는다. 결과 화면에서 재도전할 때는 추가 차감 없이 게임 씬을 다시 연다. [PlayerLives](../Assets/02_Scripts/Lobby/PlayerLives.cs) · [LobbyMain](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [경기 재도전](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) |
 | 웨이브·실패·최초 클리어 | 구현 | 웨이브를 전멸시키면 다음 편성을 소환한다. 일반 적의 첫 돌파나 제한 시간 초과로 실패해도 처치 골드는 남는다. 마지막 웨이브 방어 시 최초 보상을 한 번 지급하고 버튼으로 다음 단계에 진입한다. 구 저장본은 진행·골드를 복원하고, 현재 단계에 이미 돌파 기록이 있으면 실패로 표시한다. [방어 보드](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [스테이지 표시](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) 적 능력치·단계별 성장·편성·처치 골드는 [로비 스테이지 규칙 XML](../Assets/04_Resources/GameData/LobbyStageRules.xml)을 [LobbyStageRules](../Assets/02_Scripts/Manager/LobbyStageRules.cs)가 검증해 `GameDataManager`로 전달한다. [밸런스 기준서](BALANCE.md#로비-스테이지) |
 | 봉쇄·치료 | 부분 구현 | 카드 배치·이동으로 새로 통로를 끊으면 확인창에서 배치하거나 취소한다. 봉쇄된 적과 유령은 주변 유닛을 공격한다. 봉쇄 피해 가중, 파괴·회수 카드의 체력 회복 조건과 치료 아이템은 후속 작업이다. [봉쇄의 대가](LOBBY-DEFENSE.md#봉쇄의-대가) |
-| 퍼즐 완주·방치형 보상 | 구현 | [서버](../../Server/ProgressActions.cs)가 보상을 [보유 재화](../../Server/PROGRESS.md#공용-보상-번호)로 변환해 한 번 적립한다. 카드별 포인트와 공용 포인트를 구분한다. [복귀 사양](LOBBY-DEFENSE.md#5-자리-비움과-복귀) |
+| 퍼즐 완주·방치형 보상 | 구현 | [서버](../../Server/ProgressActions.cs)가 보상을 [보유 재화](../../Server/PROGRESS.md#공용-보상-번호)로 변환해 한 번 적립한다. [별 모래더미](ART-STYLE.md#카드-포인트)로 카드별·공용 잔액을 구분한다. [복귀 사양](LOBBY-DEFENSE.md#5-자리-비움과-복귀) |
 | 사이드 스테이지 해금 보상 | 기획 | 사이드 퍼즐의 해금 조건과 별의 지급·사용 방식은 미정이다. [해금과 재화 초기안](LOBBY-DEFENSE.md#사이드-퍼즐-해금과-재화에-관한-초기안) |
 
 ## 인게임

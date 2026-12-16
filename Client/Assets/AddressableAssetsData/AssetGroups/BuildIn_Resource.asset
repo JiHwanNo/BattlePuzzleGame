@@ -60,6 +60,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f7d9532f5ccc4060b7185ce5b0d99647
+    m_Address: LobbyCardPoints
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5bfb98f03d714887892b1d3777c569de
     m_Address: LobbyCardIcons
     m_ReadOnly: 0

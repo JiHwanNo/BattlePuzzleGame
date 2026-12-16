@@ -43,8 +43,10 @@ internal static class LocalizationRegression
                     throw new InvalidOperationException($"재화 이름 누락 {language} {key}");
                 }
             }
-            if (!string.Format(table.Get(language, "growth.materials"), 1, 3, 2, label).Contains(label) ||
-                !string.Format(table.Get(language, "growth.materials_after"), 2, 1, 0, 3, 2, label).Contains(label))
+            string current = string.Format(table.Get(language, "growth.materials"), label, 11);
+            string after = string.Format(table.Get(language, "growth.materials_after"), label, 11, 9);
+            if (!current.Contains(label) || !current.Contains("11") || !after.Contains(label) ||
+                !after.Contains("11") || !after.Contains("9") || !string.Format(table.Get(language, "growth.cost"), 2).Contains("2"))
             {
                 throw new InvalidOperationException($"강화 전후 재화 이름 누락 {language}");
             }

@@ -16,7 +16,7 @@ public class LobbyMain : MonoBehaviour
         AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
         art.Add<Texture2D>("LobbyTerrain", "LobbyArcher8Way", "LobbyCardIcons", "LobbyWillowMeadow",
             "LobbyRaiders", "LobbyPlaceIcon", "LobbyNavigation", "LobbyInventoryCard", "LobbyResourceBar",
-            "LobbyCardDetailIcons");
+            "LobbyCardDetailIcons", "LobbyCardPoints");
         art.Add<Sprite>("LobbyCardBack");
         return art;
     }

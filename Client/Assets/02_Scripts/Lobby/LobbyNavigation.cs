@@ -30,9 +30,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private TMP_Text _lifeAmount;
     private TMP_Text _goldAmount;
     private RectTransform _returnReward;
-    private TMP_Text _returnRewardText;
+    private Sprite _cardPointSprite;
+    private Sprite _allCardPointSprite;
+    private readonly TMP_Text[] _rewardLabels = new TMP_Text[2];
+    private readonly Image[] _rewardIcons = new Image[2];
     private double _hideReturnRewardAt;
-    private readonly Queue<string> _rewardMessages = new Queue<string>();
+    private readonly Queue<(AssetType Type, string Text)> _rewardMessages = new Queue<(AssetType, string)>();
     private TMP_Text _gemAmount;
     private TMP_Text _profileName;
     private TMP_Text _profileInitial;
@@ -89,6 +92,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         nav._field = field;
         nav._icons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyNavigation");
         nav._cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
+        nav.CreatePointSprites(AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardPoints"));
         nav._motion = ServerProgress.Motion;
         nav.Build();
         field.ReturnRewardsReceived += nav.ShowReturnReward;
@@ -100,6 +104,15 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>로비 UI가 닫히면 계정·배치·정산 알림 구독을 해제한다.</summary>
     private void OnDestroy()
     {
+        // 원본 텍스처는 AssetManager가 관리하고 로비에서 만든 두 영역만 해제한다.
+        if (_cardPointSprite != null)
+        {
+            Destroy(_cardPointSprite);
+        }
+        if (_allCardPointSprite != null)
+        {
+            Destroy(_allCardPointSprite);
+        }
         if (_user != null)
         {
             _user.ProfileChanged -= RefreshProfile;
@@ -116,7 +129,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         if (puzzleGold > 0)
         {
-            _rewardMessages.Enqueue(LocalizationManager.Text("lobby.reward_puzzle", puzzleGold));
+            _rewardMessages.Enqueue((AssetType.FreeGold, LocalizationManager.Text("lobby.reward_puzzle", puzzleGold)));
         }
         foreach (ServerProgress.Grant grant in rewards)
         {
@@ -135,7 +148,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             {
                 name = LocalizationManager.Text(unit.Name) + " " + LocalizationManager.Text("currency.card_point");
             }
-            _rewardMessages.Enqueue(LocalizationManager.Text("lobby.reward_idle") + $"  {name} +{grant.amount:N0}");
+            _rewardMessages.Enqueue((grant.currency.ToAssetType(), LocalizationManager.Text("lobby.reward_idle") + $"  {name} +{grant.amount:N0}"));
         }
         if (!_returnReward.gameObject.activeSelf)
         {
@@ -156,14 +169,62 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             _returnReward.gameObject.SetActive(false);
             return;
         }
-        string message = _rewardMessages.Dequeue();
-        if (_rewardMessages.Count > 0)
+        int rows = Math.Min(_rewardMessages.Count, _rewardLabels.Length);
+        for (int i = 0; i < _rewardLabels.Length; i++)
         {
-            message += "\n" + _rewardMessages.Dequeue();
+            TMP_Text label = _rewardLabels[i];
+            Image icon = _rewardIcons[i];
+            label.gameObject.SetActive(i < rows);
+            if (i >= rows)
+            {
+                icon.gameObject.SetActive(false);
+                continue;
+            }
+            (AssetType type, string text) = _rewardMessages.Dequeue();
+            float bottom = rows == 1 ? .07f : .50f - i * .46f;
+            float top = rows == 1 ? .93f : bottom + .46f;
+            RectTransform slot = icon.rectTransform;
+            slot.anchorMin = new Vector2(.022f, bottom);
+            slot.anchorMax = new Vector2(rows == 1 ? .15f : .10f, top);
+            bool shown = BindPointIcon(icon, type);
+            label.rectTransform.anchorMin = new Vector2(shown ? slot.anchorMax.x + .01f : .025f, bottom);
+            label.rectTransform.anchorMax = new Vector2(.975f, top);
+            label.text = text;
         }
-        _returnRewardText.text = message;
         _hideReturnRewardAt = Time.unscaledTimeAsDouble + (_rewardMessages.Count == 0 ? 8d : 4d);
         _returnReward.gameObject.SetActive(true);
+    }
+
+    /// <summary>원본 <paramref name="atlas"/>의 네 번째 열에서 파란 별과 금빛 왕관 별을 한 번씩 만든다.</summary>
+    private void CreatePointSprites(Texture2D atlas)
+    {
+        if (atlas == null)
+        {
+            return;
+        }
+        // 원본 좌하단을 기준으로 임포트 해상도에 맞춰 영역을 환산한다.
+        float scale = atlas.width / 1983f;
+        float side = Mathf.Round(380f * scale);
+        float x = Mathf.Round(1181f * scale);
+        Rect individual = new Rect(x, Mathf.Round(404f * atlas.height / 793f), side, side);
+        Rect shared = new Rect(x, Mathf.Round(22f * atlas.height / 793f), side, side);
+        _cardPointSprite = Sprite.Create(atlas, individual, Vector2.one * .5f, 100f, 0, SpriteMeshType.FullRect);
+        _allCardPointSprite = Sprite.Create(atlas, shared, Vector2.one * .5f, 100f, 0, SpriteMeshType.FullRect);
+    }
+
+    /// <summary><paramref name="type"/>에 맞는 별 모래더미를 <paramref name="icon"/>에 표시하며 그림이 없으면 문구만 남긴다.</summary>
+    private bool BindPointIcon(Image icon, AssetType type)
+    {
+        icon.sprite = type switch
+        {
+            AssetType.CardPoint => _cardPointSprite,
+            AssetType.AllCardPoint => _allCardPointSprite,
+            _ => null
+        };
+        icon.preserveAspect = true;
+        icon.raycastTarget = false;
+        icon.gameObject.SetActive(icon.sprite != null);
+        return icon.sprite != null;
     }
 
     /// <summary>페이지와 탭 바를 한 번 생성하고 첫 선택을 메인으로 표시한다.</summary>
@@ -218,9 +279,15 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             RefreshProfile(_user.Profile);
         }
         _returnReward = JellyPanel("ReturnReward", _resourceBar, .38f, -.95f, .994f, -.09f, Ink);
-        _returnRewardText = Label(_returnReward, string.Empty, .025f, .04f, .975f, .96f, 24);
-        _returnRewardText.color = Lemon;
-        _returnRewardText.fontStyle = FontStyles.Bold;
+        for (int i = 0; i < _rewardLabels.Length; i++)
+        {
+            _rewardIcons[i] = Box("RewardIcon", _returnReward, 0, 0, 1, 1).gameObject.AddComponent<Image>();
+            TMP_Text label = Label(_returnReward, string.Empty, .025f, .04f, .975f, .96f, 24);
+            label.color = Lemon;
+            label.fontStyle = FontStyles.Bold;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            _rewardLabels[i] = label;
+        }
         _returnReward.gameObject.SetActive(false);
         RefreshResources();
     }
