@@ -54,11 +54,11 @@
 ## 4. Model-View 계약
 
 ### 큐 기반 단방향 통신
-- `PuzzleBoardView`는 `IPuzzleBoard`를 참조해 초기 보드를 그린다. 이후 보드가 생성·이동·파괴 결과를 `BoardViewAction`으로 쌓으면 뷰가 `FetchActions()`로 가져와 연출한다.
+- `PuzzleBoardView`는 `IPuzzleBoard`를 참조해 초기 보드를 그린다. 이후 보드가 생성·이동·파괴 결과를 `BoardViewAction`으로 쌓으면 뷰가 `SwapActions(ref _frameActions)`로 가져와 연출한다.
 
 ### FetchActions() 소유권 이전
-- 세 보드는 `BoardViewAction.FetchSorted`로 연출을 정렬해 `IReadOnlyList<BoardViewAction>`를 반환한다. 비어 있으면 빈 배열을 공유한다.
-- 액션이 있으면 기존 목록을 호출자에게 넘기고 새 목록에 기록하므로 코루틴 대기 중에도 이전 목록은 유지된다.
+- `FetchActions()`는 정렬한 액션 목록을 호출자에게 넘기고 빈 결과에는 공유 배열을 쓴다. 보드는 반환한 목록을 변경하지 않는다.
+- 뷰와 대전 검증은 `SwapActions`로 이전 버퍼를 비워 보드와 교환한다. 뷰는 다음 교환 전에 `BoardViewAction` 값을 연출 그룹에 복사한다.
 
 ### 정렬 규약
 - `frame` + `orderIndex` 기준 `List.Sort()` 정렬(**불안정 정렬**).

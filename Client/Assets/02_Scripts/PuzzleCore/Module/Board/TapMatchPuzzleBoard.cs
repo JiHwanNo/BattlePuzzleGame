@@ -356,7 +356,10 @@ namespace Puzzle.Core
                     }
 
                     // 같은 논리 틱의 파괴·낙하보다 셔플이 뒤에 실행되도록 순서를 유지합니다.
-                    CheckAndShuffleIfNoMoves();
+                    if (!CheckAndShuffleIfNoMoves() && Objective.TryFinishWithoutMoves())
+                    {
+                        State = BoardState.Finish;
+                    }
                     _currentOrderIndex = 0;
                     break;
             }
@@ -527,6 +530,9 @@ namespace Puzzle.Core
         /// <summary>등록된 연출을 틱과 실행 순서로 정렬해 반환한다.</summary>
         public IReadOnlyList<BoardViewAction> FetchActions() => BoardViewAction.FetchSorted(ref _views);
 
+        /// <inheritdoc/>
+        public void SwapActions(ref List<BoardViewAction> buffer) => BoardViewAction.SwapSorted(ref _views, ref buffer);
+
         /// <summary> 연출 액션에 현재 프레임과 처리 순서를 부여해 등록합니다. </summary>
         /// <param name="view">등록할 연출 액션</param>
         /// <param name="customOrder">직접 지정할 연출 순서이며 생략하면 내부 순서를 사용</param>
@@ -593,11 +599,11 @@ namespace Puzzle.Core
         }
 
         /// <summary> 가능한 조작이 없으면 재배치를 시도하고 실패 시 기존 배치를 복원합니다. </summary>
-        private void CheckAndShuffleIfNoMoves()
+        private bool CheckAndShuffleIfNoMoves()
         {
             if (HasPossibleMoves())
             {
-                return;
+                return true;
             }
 
             List<Block> blocks = new List<Block>();
@@ -618,7 +624,7 @@ namespace Puzzle.Core
 
             if (blocks.Count == 0)
             {
-                return;
+                return false;
             }
 
             // 실패 시 원래 블럭 참조와 배치를 그대로 복원하여 뷰와 일치시킵니다.
@@ -654,27 +660,21 @@ namespace Puzzle.Core
                 {
                     GetCell(positions[i]).Block = originalBlocks[i];
                 }
-                return;
+                return false;
             }
 
-            if (success)
+            uint shuffleOrder = _currentOrderIndex++;
+            foreach (GridPos pos in positions)
             {
-                uint shuffleOrder = _currentOrderIndex++;
-                foreach (GridPos pos in positions)
+                PuzzleCell cell = GetCell(pos);
+                AddView(new BoardViewAction
                 {
-                    PuzzleCell cell = GetCell(pos);
-                    if (cell != null && cell.Block != null)
-                    {
-                        AddView(new BoardViewAction
-                        {
-                            type = ViewType.Create,
-                            frame = (uint)_frameCount,
-                            position = pos,
-                            blockData = cell.Block
-                        }, shuffleOrder);
-                    }
-                }
+                    type = ViewType.Create,
+                    position = pos,
+                    blockData = cell.Block
+                }, shuffleOrder);
             }
+            return true;
         }
     }
 }

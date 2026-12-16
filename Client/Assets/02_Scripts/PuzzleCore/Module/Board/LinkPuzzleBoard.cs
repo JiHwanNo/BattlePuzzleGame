@@ -304,8 +304,7 @@ namespace Puzzle.Core
                 case BoardState.Falling:
                     ProcessFallingAndFilling();
                     EnsurePlayableLink(true);
-                    // 링크 게임은 자동 매칭이 없으므로 낙하/보충 후 바로 대기 상태로 전환
-                    State = BoardState.Waiting;
+                    State = Objective.HasNoMoves ? BoardState.Finish : BoardState.Waiting;
                     _currentOrderIndex = 0;
                     break;
 
@@ -424,6 +423,7 @@ namespace Puzzle.Core
             }
             if (!TryFindLink(false, out PuzzleCell center, out PuzzleCell first, out PuzzleCell second))
             {
+                Objective.TryFinishWithoutMoves();
                 Log("링크 가능한 세 칸이 인접한 구간이 없습니다.");
                 return;
             }
@@ -660,6 +660,9 @@ namespace Puzzle.Core
 
         /// <summary>등록된 연출을 틱과 실행 순서로 정렬해 반환한다.</summary>
         public IReadOnlyList<BoardViewAction> FetchActions() => BoardViewAction.FetchSorted(ref _views);
+
+        /// <inheritdoc/>
+        public void SwapActions(ref List<BoardViewAction> buffer) => BoardViewAction.SwapSorted(ref _views, ref buffer);
 
         /// <summary> 연출 액션에 현재 프레임과 처리 순서를 부여해 등록합니다. </summary>
         /// <param name="view">등록할 연출 액션</param>

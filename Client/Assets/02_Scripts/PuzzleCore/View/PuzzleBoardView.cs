@@ -74,6 +74,7 @@ public class PuzzleBoardView : MonoBehaviour
     private Dictionary<GridPos, PuzzleBlockView> _blockViews = new Dictionary<GridPos, PuzzleBlockView>();
 
     /// <summary> 보드 연출 액션 그룹 대기열 (프레임 단위로 그룹화됨) </summary>
+    private List<BoardViewAction> _frameActions = new List<BoardViewAction>();
     private Queue<List<BoardViewAction>> _actionQueue = new Queue<List<BoardViewAction>>();
 
     /// <summary> 액션 그룹 리스트 재사용 풀 </summary>
@@ -675,11 +676,11 @@ public class PuzzleBoardView : MonoBehaviour
             }
         }
 
-        IReadOnlyList<BoardViewAction> actions = _board.FetchActions();
-        if (actions.Count > 0)
+        _board.SwapActions(ref _frameActions);
+        if (_frameActions.Count > 0)
         {
-            // LINQ 대신 수동 그룹화로 GC 할당 방지
-            GroupActionsByFrameAndOrder(actions);
+            // 연출 그룹에는 값을 복사하므로 다음 프레임에 원본 버퍼를 다시 넘길 수 있다.
+            GroupActionsByFrameAndOrder(_frameActions);
         }
 
         if (!_isAnimating && _actionQueue.Count > 0)
@@ -957,7 +958,7 @@ public class PuzzleBoardView : MonoBehaviour
     /// <summary> 파괴 액션에 담긴 폭탄마다 해당 좌표에서 판정 반경까지 충격파를 펼칩니다. </summary>
     private void PlayBombWaves(BoardViewAction action)
     {
-        if (action.blockData == null)
+        if (action.blockData == null || !action.blockData.HasGimmicks)
         {
             return;
         }
@@ -1184,7 +1185,7 @@ public class PuzzleBoardView : MonoBehaviour
     /// <param name="actions">그룹화할 뷰 액션 리스트 (정렬 완료 상태)</param>
     private void GroupActionsByFrameAndOrder(IReadOnlyList<BoardViewAction> actions)
     {
-        // FetchActions()에서 이미 frame → orderIndex 순으로 정렬되어 반환됨
+        // SwapActions()에서 이미 frame → orderIndex 순으로 정렬되어 반환됨
         List<BoardViewAction> currentGroup = GetActionGroupList();
         uint prevFrame = actions[0].frame;
         uint prevOrder = actions[0].orderIndex;
@@ -1276,10 +1277,11 @@ public class PuzzleBoardView : MonoBehaviour
             {
                 int completedCount = 0;
                 int totalCount = _tempOtherActions.Count;
+                TweenCallback onComplete = () => completedCount++;
 
                 for (int i = 0; i < _tempOtherActions.Count; i++)
                 {
-                    ExecuteSingleAction(_tempOtherActions[i], () => completedCount++);
+                    ExecuteSingleAction(_tempOtherActions[i], onComplete);
                 }
 
                 while (completedCount < totalCount)
@@ -1352,6 +1354,7 @@ public class PuzzleBoardView : MonoBehaviour
             }
         }
 
+        TweenCallback onComplete = () => completedCount++;
         for (int i = 0; i < _batchActions.Count; i++)
         {
             BoardViewAction action = _batchActions[i];
@@ -1361,19 +1364,7 @@ public class PuzzleBoardView : MonoBehaviour
             _blockViews[to] = view;
 
             Vector3 targetPos = GetLocalPos(to);
-            System.Action onComplete = () =>
-            {
-                view.CompleteMovement(to);
-                completedCount++;
-            };
-            if (action.type == ViewType.Move)
-            {
-                view.PlayMoveAnimation(targetPos, onComplete);
-            }
-            else
-            {
-                view.PlayFallAnimation(targetPos, onComplete);
-            }
+            view.PlayMovement(action.type, to, targetPos, onComplete);
         }
 
         int processedCount = _batchActions.Count;
@@ -1391,90 +1382,35 @@ public class PuzzleBoardView : MonoBehaviour
     /// <summary> 단일 연출 액션을 실행하고 완료 콜백을 전달합니다. </summary>
     /// <param name="action">실행할 연출 액션</param>
     /// <param name="onComplete">연출 완료 시 호출할 콜백</param>
-    private void ExecuteSingleAction(BoardViewAction action, System.Action onComplete)
+    private void ExecuteSingleAction(BoardViewAction action, TweenCallback onComplete)
     {
-        switch (action.type)
+        if (action.type == ViewType.Destroy)
         {
-            case ViewType.Destroy:
-                PlayBombWaves(action);
-                if (_blockViews.TryGetValue(action.position, out PuzzleBlockView dView))
-                {
-                    _blockViews.Remove(action.position);
-                    /// <summary> 파괴 연출 후 뷰를 풀에 반환하고 완료를 알립니다. </summary>
-                    void OnDestroyCompleted()
-                    {
-                        PoolManager.Instance.Release(dView.gameObject);
-                        if (onComplete != null)
-                        {
-                            onComplete.Invoke();
-                        }
-                    }
-
-                    PlayMatchFragments(dView);
-                    dView.PlayDestroyAnimation(OnDestroyCompleted);
-                }
-                else
-                {
-                    if (onComplete != null)
-                    {
-                        onComplete.Invoke();
-                    }
-                }
-                break;
-
-            case ViewType.Create:
-                if (action.blockData != null)
-                {
-                    if (_blockViews.ContainsKey(action.position))
-                    {
-                        HandleImmediateDestroy(action.position);
-                    }
-
-                    if (_blockPrefabObj != null)
-                    {
-                        GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, blockRoot);
-                        blockObj.transform.localPosition = GetLocalPos(action.position);
-                        blockObj.name = $"Block_{action.position.X}_{action.position.Y}";
-
-                        PuzzleBlockView bView = blockObj.GetComponent<PuzzleBlockView>();
-                        if (bView != null)
-                        {
-                            bView.Initialize(action.blockData, action.position, this);
-                            _blockViews[action.position] = bView;
-                            bView.PlayCreateAnimation(onComplete);
-                        }
-                        else
-                        {
-                            if (onComplete != null)
-                            {
-                                onComplete.Invoke();
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if (onComplete != null)
-                        {
-                            onComplete.Invoke();
-                        }
-                    }
-                }
-                else
-                {
-                    if (onComplete != null)
-                    {
-                        onComplete.Invoke();
-                    }
-                }
-                break;
-
-            default:
-                if (onComplete != null)
-                {
-                    onComplete.Invoke();
-                }
-                break;
+            PlayBombWaves(action);
+            if (_blockViews.TryGetValue(action.position, out PuzzleBlockView view))
+            {
+                _blockViews.Remove(action.position);
+                PlayMatchFragments(view);
+                view.PlayDestroyAnimation(onComplete);
+                return;
+            }
         }
+        else if (action.type == ViewType.Create && action.blockData != null && _blockPrefabObj != null)
+        {
+            HandleImmediateDestroy(action.position);
+            GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, blockRoot);
+            blockObj.transform.localPosition = GetLocalPos(action.position);
+            blockObj.name = $"Block_{action.position.X}_{action.position.Y}";
+            if (blockObj.TryGetComponent(out PuzzleBlockView view))
+            {
+                view.Initialize(action.blockData, action.position, this);
+                _blockViews[action.position] = view;
+                view.PlayCreateAnimation(onComplete);
+                return;
+            }
+            PoolManager.Instance.Release(blockObj);
+        }
+        onComplete.Invoke();
     }
 
     /// <summary> 지정 좌표의 블럭 뷰를 즉시 제거하고 풀에 반환합니다. </summary>

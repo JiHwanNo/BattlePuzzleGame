@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace Puzzle.Core
 {
@@ -12,6 +13,7 @@ namespace Puzzle.Core
     {
         /// <summary> 기믹 타입으로부터 기믹 인스턴스를 생성하는 팩토리 </summary>
         private readonly GimmickFactory _gimmickFactory = new GimmickFactory();
+        private readonly Dictionary<BlockData, InputType> _inputTypes = new Dictionary<BlockData, InputType>();
 
         /// <summary>
         /// 데이터로부터 블럭을 생성하고, gimmickIds(문자열)를 GimmickType으로 변환해 기믹을 부착합니다.
@@ -25,8 +27,13 @@ namespace Puzzle.Core
                 return null;
             }
 
-            // 모든 블럭은 단일 클래스(Block)로 생성한다.
-            Block block = new Block(data);
+            // 보드 초기화마다 새 팩토리를 만들므로 이전 규칙의 입력 플래그는 남지 않는다.
+            if (!_inputTypes.TryGetValue(data, out InputType inputType))
+            {
+                inputType = Block.ParseInputType(data);
+                _inputTypes.Add(data, inputType);
+            }
+            Block block = new Block(data, inputType);
 
             // 데이터에 명시된 기믹 문자열 id들을 enum으로 변환해 부착한다.
             if (data.gimmickIds != null)

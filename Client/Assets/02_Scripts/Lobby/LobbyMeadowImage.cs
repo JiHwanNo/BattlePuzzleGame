@@ -12,11 +12,13 @@ internal sealed class LobbyMeadowImage : RawImage
     private const float TopV = 1f - 366f / 1422f;
     private const int VerticesPerColumn = 4;
     private bool _placing;
+    private bool _extendSides;
     private RectTransform _viewport;
 
-    /// <summary>일반 전투의 <paramref name="meadow"/> 원화를 같은 부모의 <paramref name="viewport"/> 경계에 맞춘다.</summary>
-    internal void Bind(Texture meadow, RectTransform viewport)
+    /// <summary>일반 전투의 <paramref name="meadow"/> 원화를 같은 부모의 <paramref name="viewport"/> 경계에 맞추고 <paramref name="extendSides"/>로 넓은 여백을 채운다.</summary>
+    internal void Bind(Texture meadow, RectTransform viewport, bool extendSides)
     {
+        _extendSides = extendSides;
         texture = meadow;
         _viewport = viewport;
         SetVerticesDirty();
@@ -49,9 +51,17 @@ internal sealed class LobbyMeadowImage : RawImage
         mesh.Clear();
         // 화면이 넓어져도 전장 안의 흙길과 잔디는 같은 셀을 덮고 양옆 여백만 늘어난다.
         AddColumn(mesh, heights, screen.xMin, 0f);
-        AddColumn(mesh, heights, board.xMin, BoardLeftU);
+        float left = BoardLeftU;
+        float right = BoardRightU;
+        if (_extendSides)
+        {
+            // 여백이 넓으면 바깥쪽 한 줄의 발자국만 늘어나지 않도록 흙길과 잔디를 각각 균일하게 채운다.
+            left = SpawnU * Mathf.InverseLerp(screen.xMin, spawnRight, board.xMin);
+            right = Mathf.Lerp(SpawnU, 1f, Mathf.InverseLerp(spawnRight, screen.xMax, board.xMax));
+        }
+        AddColumn(mesh, heights, board.xMin, left);
         AddColumn(mesh, heights, spawnRight, SpawnU);
-        AddColumn(mesh, heights, board.xMax, BoardRightU);
+        AddColumn(mesh, heights, board.xMax, right);
         AddColumn(mesh, heights, screen.xMax, 1f);
 
         for (int rightColumn = VerticesPerColumn; rightColumn < mesh.currentVertCount; rightColumn += VerticesPerColumn)

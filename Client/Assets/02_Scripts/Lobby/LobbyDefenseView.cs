@@ -92,6 +92,23 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         public Vector2 End;
     }
 
+    /// <summary>로비와 배틀이 공유하는 전장 원화를 <paramref name="art"/>에 한 번에 등록한다.</summary>
+    internal static void PreloadField(AssetManager.PreloadBatch art)
+    {
+        art.Add<Texture2D>("LobbyTerrain", "LobbyArcher8Way", "LobbyCardIcons", "LobbyWillowMeadow", "LobbyRaiders");
+    }
+
+    /// <summary>전장 원화와 캐릭터 시트를 공용 프리팹에 연결한다.</summary>
+    private void BindFieldArt()
+    {
+        _terrain = AssetManager.Instance.LoadAsset<Texture2D>("LobbyTerrain");
+        _archerSheet = AssetManager.Instance.LoadAsset<Texture2D>("LobbyArcher8Way");
+        CardIcons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardIcons");
+        _background.Bind(AssetManager.Instance.LoadAsset<Texture2D>("LobbyWillowMeadow"), _fieldScroll.viewport, _battle != null);
+        _raiders = AssetManager.Instance.LoadAsset<Texture2D>("LobbyRaiders");
+        LagoonUI.Surface(_rim, _rim.color);
+    }
+
     /// <summary>새 플레이 세션의 로비 전투 상태를 초기화한다.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     internal static void ResetSession()
@@ -129,13 +146,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         status.outlineColor = DeepTeal;
         status.outlineWidth = 0.24f;
 
-        _terrain = AssetManager.Instance.LoadAsset<Texture2D>("LobbyTerrain");
-        _archerSheet = AssetManager.Instance.LoadAsset<Texture2D>("LobbyArcher8Way");
-        CardIcons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardIcons");
         _canvasRect = (RectTransform)status.canvas.rootCanvas.transform;
-        _background.Bind(AssetManager.Instance.LoadAsset<Texture2D>("LobbyWillowMeadow"), _fieldScroll.viewport);
-        _raiders = AssetManager.Instance.LoadAsset<Texture2D>("LobbyRaiders");
-        LagoonUI.Surface(_rim, _rim.color);
+        BindFieldArt();
         FitTab();
         _stageHeader = controls.Header;
         controls.Bind(_world.transform, this);
@@ -403,14 +415,17 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         float size = rectTransform.rect.width / LobbyDefenseBoard.Width;
         for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
         {
-            LobbyUnit unit = _session.UnitAt(cell);
+            LobbyUnit unit = _battle == null ? _session.UnitAt(cell) : _battleUnits[cell];
             if (HasUnitArt(unit))
             {
                 ShowUnit(unit, cell, size);
             }
         }
-        ShowGhosts(size);
-        RefreshCombatActors(size);
+        if (_battle == null)
+        {
+            ShowGhosts(size);
+            RefreshCombatActors(size);
+        }
         for (int i = _visibleCells.Count; i < _unitIcons.Count; i++)
         {
             _unitIcons[i].enabled = false;
@@ -447,15 +462,15 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             icon.rectTransform.sizeDelta = Vector2.one * size * (_placing ? 1.18f : 2.05f);
             return;
         }
-        LobbyDefenseBoard.UnitContact contact = _session.ContactAt(cell);
-        int direction = DirectionIndex(new Vector2(contact.ColumnDelta, -contact.RowDelta));
+        AttackPose contact = GetAttackPose(cell);
+        int direction = DirectionIndex(contact.Aim);
         string pose = "Idle_";
         int actionSecond = -1;
-        if (contact.Second > 0 && contact.Second == _session.Seconds)
+        if (contact.Age < 1f)
         {
             bool normalShot = unit.Role == LobbyDefenseBoard.Piece.Archer && !contact.FinishingBlow;
             pose = normalShot ? "Attack_" : "Special_";
-            actionSecond = contact.Second;
+            actionSecond = contact.Id;
         }
         ShowActor(GetArt(unit), size, cell, null, pose, direction, actionSecond);
     }
@@ -511,7 +526,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         actor.Rect.gameObject.SetActive(true);
         actor.Rect.SetParent(_rows[cell / LobbyDefenseBoard.Width], false);
         actor.Rect.localScale = Vector3.one * (size * (_placing ? 1.12f : 1.92f) / actor.Rect.rect.width);
-        actor.Rect.anchoredPosition = ActorCenter(cell, size, defender: monster == null && _session.HasUnit(cell));
+        actor.Rect.anchoredPosition = ActorCenter(cell, size, defender: monster == null && (_battle != null || _session.HasUnit(cell)));
         actor.Group.alpha = cell == _selected && monster == null ? 0.35f : 1f;
         int state = PoseState(pose, direction);
         bool changed = actor.Monster != monster || (monster == null && actor.Cell != cell);
@@ -568,27 +583,24 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             int cell = _visibleCells[i];
             RawImage icon = _unitIcons[i];
-            LobbyDefenseBoard.UnitContact contact = _session.ContactAt(cell);
-            Vector2 aim = new Vector2(contact.ColumnDelta, -contact.RowDelta).normalized;
-            float shotAge = contact.Second > 0 && contact.Second == _session.Seconds ? _elapsed : 1f;
-            float breath = 0.04f * Mathf.Sin((_session.Seconds % 2 + _elapsed) * Mathf.PI + cell);
+            AttackPose contact = GetAttackPose(cell);
+            float time = _battle == null ? _session.Seconds % 2 + _elapsed : BattleTime;
+            float breath = 0.04f * Mathf.Sin(time * Mathf.PI + cell);
             float size = rectTransform.rect.width / LobbyDefenseBoard.Width;
-            AnimateRabbit(icon, ActorCenter(cell, size, defender: true), aim, size, shotAge, breath, false);
+            AnimateRabbit(icon, ActorCenter(cell, size, defender: true), contact.Aim.normalized, size, contact.Age, breath);
         }
-        AnimateCombat();
+        if (_battle == null)
+        {
+            AnimateCombat();
+        }
     }
 
     /// <summary><paramref name="icon"/>의 토끼 사수를 <paramref name="position"/>에 세우고 <paramref name="aim"/>으로 조준한다.
-    /// <paramref name="size"/> 칸 너비, <paramref name="shotAge"/> 발사 경과 초, <paramref name="breath"/> 호흡량과 <paramref name="special"/>로 자세와 반동을 정한다.</summary>
-    internal static void AnimateRabbit(RawImage icon, Vector2 position, Vector2 aim, float size, float shotAge, float breath, bool special)
+    /// <paramref name="size"/> 칸 너비, <paramref name="shotAge"/> 발사 경과 초, <paramref name="breath"/> 호흡량으로 자세와 반동을 정한다.</summary>
+    internal static void AnimateRabbit(RawImage icon, Vector2 position, Vector2 aim, float size, float shotAge, float breath)
     {
         bool action = shotAge < 0.42f;
-        Rect region = PoseRegion(DirectionIndex(aim), action);
-        if (action && special)
-        {
-            region.y = 0f;
-        }
-        icon.uvRect = region;
+        icon.uvRect = PoseRegion(DirectionIndex(aim), action);
         RectTransform rect = icon.rectTransform;
         rect.localScale = new Vector3(1f - breath * 0.5f, 1f + breath, 1f);
         if (action)

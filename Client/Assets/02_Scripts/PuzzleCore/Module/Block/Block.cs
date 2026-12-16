@@ -17,29 +17,37 @@ namespace Puzzle.Core
         private readonly InputType _inputType;
 
         /// <summary> 이 블럭에 부착된 기믹 목록 (행동은 기믹이 담당) </summary>
-        public List<IGimmick> Gimmicks { get; } = new List<IGimmick>();
+        private List<IGimmick> _gimmicks;
+        internal bool HasGimmicks => _gimmicks != null && _gimmicks.Count > 0;
+        public List<IGimmick> Gimmicks
+        {
+            get
+            {
+                if (_gimmicks == null)
+                {
+                    _gimmicks = new List<IGimmick>(1);
+                }
+                return _gimmicks;
+            }
+        }
 
         /// <summary> 블럭의 현재 논리적 상태 </summary>
         public BlockState State { get; protected set; } = BlockState.Idle;
 
-        /// <summary>
-        /// 지정된 데이터를 사용하여 새로운 블럭 인스턴스를 생성합니다.
-        /// 데이터의 조작 방식(문자열 목록)을 InputType 플래그로 변환해 캐싱합니다.
-        /// </summary>
-        /// <param name="data">블럭 설정 데이터</param>
-        public Block(BlockData data)
+        /// <summary><paramref name="data"/>에서 직접 조작 방식을 읽어 블럭을 만든다.</summary>
+        public Block(BlockData data) : this(data, ParseInputType(data))
         {
-            _blockData = data;
-            _inputType = ParseInputType(data);
         }
 
-        /// <summary>
-        /// 데이터의 조작 방식 문자열 목록(예: ["Swap","Touch"])을 InputType 플래그로 변환합니다.
-        /// 데이터는 가독성을 위해 문자열, 게임 로직은 enum(int)으로 다룹니다.
-        /// </summary>
-        /// <param name="data">블럭 설정 데이터</param>
-        /// <returns>합성된 InputType 플래그 (없으면 None)</returns>
-        private static InputType ParseInputType(BlockData data)
+        /// <summary><paramref name="data"/>와 보드에서 미리 계산한 <paramref name="inputType"/>으로 블럭을 만든다.</summary>
+        internal Block(BlockData data, InputType inputType)
+        {
+            _blockData = data;
+            _inputType = inputType;
+        }
+
+        /// <summary><paramref name="data"/>의 조작 방식 문자열 목록을 입력 플래그로 합친다.</summary>
+        internal static InputType ParseInputType(BlockData data)
         {
             InputType result = InputType.None;
             if (data != null && data.inputType != null)
@@ -114,9 +122,13 @@ namespace Puzzle.Core
         /// <param name="myPos">파괴된 위치</param>
         internal void FireDestroyed(IPuzzleBoard board, GridPos myPos)
         {
-            for (int i = 0; i < Gimmicks.Count; i++)
+            if (!HasGimmicks)
             {
-                Gimmicks[i].OnDestroyed(board, myPos);
+                return;
+            }
+            for (int i = 0; i < _gimmicks.Count; i++)
+            {
+                _gimmicks[i].OnDestroyed(board, myPos);
             }
         }
     }

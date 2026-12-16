@@ -7,42 +7,26 @@ using UnityEngine.UI;
 /// <summary>대전 전장에 고정 배치와 실시간 방어 전투를 그린다.</summary>
 internal sealed class BattleSummonFieldView : MonoBehaviour
 {
-    private const float CellSize = 36f;
-    [SerializeField] private RawImage _ground;
+    [SerializeField] private LobbyDefenseView _board;
+    [SerializeField] private RectTransform _viewport;
     [SerializeField] private Image _shade;
     [SerializeField] private TextMeshProUGUI _label;
-    [SerializeField] private RectTransform _map;
-    [SerializeField] private BattleRouteGraphic _route;
-    [SerializeField] private Image _entrance;
-    [SerializeField] private Image _exit;
-    [SerializeField] private TMP_Text _entranceLabel;
-    [SerializeField] private TMP_Text _exitLabel;
-    [SerializeField] private RectTransform _combatLayer;
     [SerializeField] private BattleRaiderView _raiderPrefab;
     [SerializeField] private BattleHitGraphic _hitPrefab;
-    [SerializeField] private RawImage _defenderPrefab;
     [SerializeField] internal RectTransform PreviewHost;
     private BattleSummonField _field;
     private string _title;
-    private RectTransform[] _actorRows;
-    private Texture2D _raiderSheet;
     private int[] _displayedPerCell;
     private readonly Dictionary<int, BattleRaiderView> _actorsById = new Dictionary<int, BattleRaiderView>();
     private readonly List<BattleRaiderView> _raiders = new List<BattleRaiderView>();
     private readonly Stack<BattleRaiderView> _spareRaiders = new Stack<BattleRaiderView>();
     private readonly List<RaiderImpact> _pendingImpacts = new List<RaiderImpact>();
-    private Defender[] _defenders;
     private ulong[] _shownHitTicks;
     private readonly Stack<BattleHitGraphic> _spareHits = new Stack<BattleHitGraphic>();
-    private readonly List<Defender> _rabbits = new List<Defender>();
-    private readonly List<int> _traps = new List<int>();
     private readonly List<BattleHitGraphic> _visibleHits = new List<BattleHitGraphic>();
     private int _lastCount = -1;
     private int _lastOccupancyVersion = -1;
     private int _lastCombatVersion = -1;
-    private int _lastSpawned;
-    private float _spawnPulseUntil;
-    private Vector2 _lastSize;
 
     /// <summary>탄착 시점에 반영할 정찰병의 체력과 피격 자세를 보관한다.</summary>
     private struct RaiderImpact
@@ -53,166 +37,40 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         public bool IsTrap;
     }
 
-    /// <summary>방어 카드의 실제 시트 또는 프리팹에서 표적을 향한 대기와 공격 자세를 재생한다.</summary>
-    private sealed class Defender
-    {
-        public RawImage Art;
-        public Animator Rig;
-        public bool Rabbit;
-        public int Cell;
-        public Vector2 Center;
-        public Vector2 Aim;
-        public float FiredAt = float.NegativeInfinity;
-        public bool FinishingBlow;
-
-        /// <summary><paramref name="pose"/>에 해당하는 프리팹 동작을 현재 조준 방향에서 시작한다.</summary>
-        public void PlayRig(string pose)
-        {
-            if (Rig != null)
-            {
-                Rig.Play(LobbyDefenseView.PoseState(pose, LobbyDefenseView.DirectionIndex(Aim)), 0, 0f);
-            }
-        }
-    }
-
     /// <summary>프리팹에 <paramref name="template"/>의 글꼴과 <paramref name="field"/>에 확정된 배치를 연결한다.</summary>
     internal void Initialize(TMP_Text template, BattleSummonField field)
     {
         _field = field;
         _title = LocalizationManager.Text("battle.my_field");
-        _ground.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyBattleMeadow");
+        _board.BindBattle(field);
         LagoonUI.Surface(_shade, _shade.color);
         _label.font = template.font;
         _label.fontSharedMaterial = template.fontSharedMaterial;
-        BattleDefenseSnapshot defense = field.Defense;
-        _map.sizeDelta = new Vector2(defense.Width, defense.Height) * CellSize;
-        // 원점은 왼쪽 위이고 모든 자식은 같은 배율로 그려져 화면 비율이 변해도 셀은 정사각형이다.
-        int cellCount = defense.Width * defense.Height;
+        int cellCount = field.Defense.Width * field.Defense.Height;
         _displayedPerCell = new int[cellCount];
         _shownHitTicks = new ulong[cellCount];
-        _defenders = new Defender[cellCount];
-        DrawRoute();
-        BindGate(_entrance, _entranceLabel, defense.Entrance, "battle.entrance");
-        BindGate(_exit, _exitLabel, defense.Exit, "battle.exit");
-        _actorRows = new RectTransform[defense.Height];
-        for (int row = 0; row < _actorRows.Length; row++)
-        {
-            _actorRows[row] = Rect("배우 행 " + row, _map, Vector2.zero, _map.rect.size);
-        }
-        _raiderSheet = AssetManager.Instance.LoadAsset<Texture2D>("LobbyRaiders");
-        foreach (BattleDefenseSnapshot.PlacedCard card in defense.Cards)
-        {
-            _defenders[card.Cell] = CreateDefender(card);
-            if (card.RechargeSeconds > 0)
-            {
-                _traps.Add(card.Cell);
-            }
-        }
-        _combatLayer.SetAsLastSibling();
+        FitField();
         Refresh();
     }
 
-    /// <summary>보드가 실제 다음 걸음으로 사용하는 칸을 따라 입구에서 출구까지 길을 그린다.</summary>
-    private void DrawRoute()
+    /// <summary>상대 미리보기 아래에 로비의 전장을 맞춘다. 카운트다운 중 화면이 회전한 경우에도 즉시 반영한다.</summary>
+    internal void FitField()
     {
-        BattleDefenseSnapshot defense = _field.Defense;
-        int cell = defense.Entrance;
-        int gateDistance = Mathf.Abs(cell % defense.Width - defense.Exit % defense.Width) + Mathf.Abs(cell / defense.Width - defense.Exit / defense.Width);
-        List<Vector2> points = new List<Vector2> { CellCenter(cell) };
-        for (int step = 0; step < _field.NextCells.Count; step++)
+        Vector2 size = _viewport.rect.size;
+        if (_field == null || size.x <= 0f || size.y <= 0f)
         {
-            int next = _field.NextCells[cell];
-            bool reachesAdjacentExit = cell == defense.Entrance && gateDistance == 1;
-            if (next == cell && !reachesAdjacentExit)
-            {
-                break;
-            }
-            // 출구에 들어서는 틱에 즉시 입구로 복귀하는 모델을 화면에서는 출구까지의 길로 그린다.
-            if (next == defense.Entrance)
-            {
-                next = defense.Exit;
-            }
-            points.Add(CellCenter(next));
-            if (next == defense.Exit)
-            {
-                break;
-            }
-            cell = next;
+            return;
         }
-        _route.SetPath(points, _field.Defense);
+        float previewScale = Mathf.Min(1f, size.y * 0.22f / BattleReplayPreview.MaxHeight);
+        PreviewHost.localScale = Vector3.one * previewScale;
+        _board.FitBattle(size, BattleReplayPreview.MaxHeight * previewScale);
     }
 
-    /// <summary><paramref name="card"/>에 저장된 카드 ID로 로비와 같은 방향 시트, 트랩 보석 또는 애니메이션 프리팹을 배치한다.</summary>
-    private Defender CreateDefender(BattleDefenseSnapshot.PlacedCard card)
-    {
-        bool trap = card.RechargeSeconds > 0;
-        Vector2 position = CellCenter(card.Cell);
-        if (!trap)
-        {
-            position.y += CellSize * 0.43f;
-        }
-        Defender defender = new Defender { Cell = card.Cell, Center = position, Aim = (CellCenter(_field.Defense.Entrance) - CellCenter(card.Cell)).normalized };
-        if (LobbyUnit.TryGetById(card.UnitKey, out LobbyUnit unit))
-        {
-            defender.Rabbit = unit.Visual == LobbyUnit.VisualStyle.RabbitAtlas;
-            if (unit.PrefabPath != null)
-            {
-                LobbyUnitRig prefab = LobbyUnitRig.Load(unit.PrefabPath);
-                if (prefab != null)
-                {
-                    RectTransform host = Centered("방어 카드 " + card.Cell, ActorRow(card.Cell), position, Vector2.one * CellSize);
-                    LobbyUnitRig actor = Instantiate(prefab, host, false);
-                    RectTransform rig = (RectTransform)actor.transform;
-                    rig.anchorMin = rig.anchorMax = rig.pivot = new Vector2(0.5f, 0.5f);
-                    rig.anchoredPosition = Vector2.zero;
-                    rig.localScale = Vector3.one * (CellSize * 1.92f / rig.rect.width);
-                    defender.Rig = actor.Animator;
-                    defender.PlayRig("Idle_");
-                    return defender;
-                }
-            }
-        }
-
-        RawImage art = Instantiate(_defenderPrefab, ActorRow(card.Cell), false);
-        RectTransform root = art.rectTransform;
-        root.anchoredPosition = position;
-        defender.Art = art;
-        if (defender.Rabbit)
-        {
-            art.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyArcher8Way");
-            root.sizeDelta = Vector2.one * (CellSize * 2.05f);
-            _rabbits.Add(defender);
-        }
-        else if (trap)
-        {
-            art.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardIcons");
-            art.uvRect = LobbyDefenseView.CardIconRegion(3);
-            root.sizeDelta = Vector2.one * (CellSize * 0.74f);
-        }
-        else
-        {
-            // 과거 기록에서 카탈로그 원화가 사라져도 해당 칸의 차단과 공격은 계속 보인다.
-            root.sizeDelta = Vector2.one * (CellSize * 0.55f);
-            art.color = new Color32(66, 89, 102, 255);
-        }
-        return defender;
-    }
-
-    /// <summary>정사각형 셀을 유지하며 가용 공간에 전장을 맞추고 실제 점유·타격·생존 수를 갱신한다.</summary>
+    /// <summary>로비의 전장 표시와 배틀의 정찰병 무리, 피격 효과를 같은 논리 틱으로 갱신한다.</summary>
     internal void Refresh()
     {
-        Vector2 size = _ground.rectTransform.rect.size;
-        if (size != _lastSize && size.x > 0f && size.y > 0f)
-        {
-            _lastSize = size;
-            FitField(size);
-        }
-        if (_lastSpawned != _field.TotalSpawned)
-        {
-            _lastSpawned = _field.TotalSpawned;
-            _spawnPulseUntil = Time.unscaledTime + 0.35f;
-        }
-        if (_lastOccupancyVersion != _field.OccupancyVersion || _lastCombatVersion != _field.CombatVersion)
+        bool combatChanged = _lastCombatVersion != _field.CombatVersion;
+        if (_lastOccupancyVersion != _field.OccupancyVersion || combatChanged)
         {
             _lastOccupancyVersion = _field.OccupancyVersion;
             int total = _field.Monsters.Count;
@@ -223,66 +81,9 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
             }
             BindRaiders();
         }
-        if (_spawnPulseUntil > 0f)
-        {
-            float remaining = Mathf.Clamp01((_spawnPulseUntil - Time.unscaledTime) / 0.35f);
-            _entrance.transform.localScale = Vector3.one * (1f + 0.18f * remaining);
-            if (remaining == 0f)
-            {
-                _spawnPulseUntil = 0f;
-            }
-        }
-        RefreshCombat();
-        AnimateRaiders(Time.time);
-        foreach (int cell in _traps)
-        {
-            RawImage gem = _defenders[cell].Art;
-            if (gem != null)
-            {
-                gem.color = _field.IsTrapReady(cell) ? Color.white : new Color32(152, 136, 165, 215);
-            }
-        }
-    }
-
-    /// <summary><paramref name="size"/>의 상단 HUD 아래에 배우의 머리·발과 공격 동작까지 들어가는 정사각 격자를 놓는다.</summary>
-    private void FitField(Vector2 size)
-    {
-        float header = Mathf.Min(_shade.rectTransform.rect.height + 18f, size.y * 0.25f);
-        if (PreviewHost != null)
-        {
-            // 낮은 화면에서는 상대 점수가 읽히는 크기를 우선하고 전장과 겹치는 부분은 HUD가 앞에 그려진다.
-            float previewScale = Mathf.Clamp(size.y / (3f * BattleReplayPreview.MaxHeight), 0.78f, 1f);
-            previewScale = Mathf.Min(previewScale, size.y / BattleReplayPreview.MaxHeight);
-            PreviewHost.localScale = Vector3.one * previewScale;
-            header = Mathf.Max(header, Mathf.Min(BattleReplayPreview.MaxHeight * previewScale, size.y * 0.30f));
-        }
-
-        // 첫 행은 위로 올린 몸통과 공격 자세, 양쪽 끝은 반동, 마지막 행은 체력 바와 무리 표시까지 포함한다.
-        const float headroom = 1.35f * CellSize;
-        const float footroom = 0.65f * CellSize;
-        float scale = Mathf.Min(size.x / (_map.rect.width + 2f * CellSize),
-            (size.y - header) / (_map.rect.height + headroom + footroom));
-        float actorsHeight = (_map.rect.height + headroom + footroom) * scale;
-        float actorsTop = header + (size.y - header - actorsHeight) * 0.5f;
-        _map.localScale = Vector3.one * scale;
-        _map.anchoredPosition = new Vector2((size.x - _map.rect.width * scale) * 0.5f, -actorsTop - headroom * scale);
-
-        if (_ground.texture != null)
-        {
-            // 초지 원화의 위 20%는 숲과 성, 아래 16%는 수풀이다. 배우가 서는 구간을 그 사이의 잔디와 맞춘다.
-            float fullWidthHeight = size.y / size.x * _ground.texture.width / _ground.texture.height;
-            float sampleHeight = Mathf.Min(fullWidthHeight, Mathf.Min(0.8f, 0.64f * size.y / actorsHeight));
-            float sampleWidth = sampleHeight / fullWidthHeight;
-            float top = Mathf.Min(1f, 0.8f + sampleHeight * actorsTop / size.y);
-            _ground.uvRect = new Rect((1f - sampleWidth) * 0.5f, Mathf.Max(0f, top - sampleHeight), sampleWidth, sampleHeight);
-        }
-    }
-
-    /// <summary>카드별 새 타격에서만 발사를 시작하고 이동하는 표적까지의 투사체, 착탄과 트랩을 재생한다.</summary>
-    private void RefreshCombat()
-    {
-        float now = Time.time;
-        if (_lastCombatVersion != _field.CombatVersion)
+        _board.RefreshBattle(combatChanged);
+        float now = (float)_field.CurrentFrame / GameSpec.LogicFramesPerSecond;
+        if (combatChanged)
         {
             _lastCombatVersion = _field.CombatVersion;
             foreach (BattleDefenseSnapshot.PlacedCard card in _field.Defense.Cards)
@@ -294,34 +95,24 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
                 }
                 _shownHitTicks[card.Cell] = hit.Frame + 1;
                 RegisterRaiderHit(hit, now);
-                Defender defender = _defenders[card.Cell];
-                defender.Aim = (CellCenter(hit.TargetCell) - CellCenter(card.Cell)).normalized;
-                defender.FiredAt = now;
-                defender.FinishingBlow = hit.Defeated;
-                defender.PlayRig(hit.Defeated ? "Special_" : "Attack_");
-                BeginEffect(defender, hit, now);
+                BeginEffect(card, hit, now);
             }
         }
-        foreach (Defender rabbit in _rabbits)
-        {
-            float breath = 0.04f * Mathf.Sin(now * Mathf.PI + rabbit.Cell);
-            LobbyDefenseView.AnimateRabbit(rabbit.Art, rabbit.Center, rabbit.Aim, CellSize, now - rabbit.FiredAt, breath, rabbit.FinishingBlow);
-        }
+        AnimateRaiders(now);
         for (int i = _visibleHits.Count - 1; i >= 0; i--)
         {
             BattleHitGraphic flash = _visibleHits[i];
-            if (flash.Refresh(RaiderHitPosition(flash.Hit), now))
+            if (!flash.Refresh(RaiderHitPosition(flash.Hit), now))
             {
-                continue;
+                flash.gameObject.SetActive(false);
+                _visibleHits.RemoveAt(i);
+                _spareHits.Push(flash);
             }
-            flash.gameObject.SetActive(false);
-            _visibleHits.RemoveAt(i);
-            _spareHits.Push(flash);
         }
     }
 
-    /// <summary><paramref name="defender"/>의 <paramref name="hit"/>을 <paramref name="now"/>부터 재생하고 발사 주기가 짧으면 이전 탄도 함께 유지한다.</summary>
-    private void BeginEffect(Defender defender, BattleSummonField.CombatHit hit, float now)
+    /// <summary>로비 전장 위에 <paramref name="card"/>의 <paramref name="hit"/> 연출을 <paramref name="now"/>부터 재생한다.</summary>
+    private void BeginEffect(BattleDefenseSnapshot.PlacedCard card, BattleSummonField.CombatHit hit, float now)
     {
         BattleHitGraphic flash;
         if (_spareHits.Count > 0)
@@ -331,14 +122,11 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         }
         else
         {
-            flash = Instantiate(_hitPrefab, _combatLayer, false);
-            flash.Projectile.texture = _raiderSheet;
+            flash = Instantiate(_hitPrefab, _board.Effects, false);
+            flash.Projectile.texture = _board.RaiderSheet;
         }
-        if (flash.CardCell != defender.Cell)
-        {
-            flash.gameObject.name = (hit.IsTrap ? "트랩 발동 " : "사격 ") + defender.Cell;
-        }
-        flash.Show(defender.Cell, defender.Center, defender.Rabbit, hit, now);
+        Vector2 center = hit.IsTrap ? _board.CellPosition(card.Cell) : _board.BattlePosition(card.Cell, true);
+        flash.Show(card.Cell, center, _board.FiresArrow(card.Cell), hit, now);
         _visibleHits.Add(flash);
     }
 
@@ -364,9 +152,10 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
                     hidden.Monster = monster;
                     hidden.RemainingHealth = monster.Health;
                     hidden.Companion = false;
+                    hidden.Visual.Root.localScale = Vector3.one;
                     hidden.GroupCount = 0;
                     hidden.Badge.gameObject.SetActive(false);
-                    RectTransform hiddenRow = ActorRow(cell);
+                    RectTransform hiddenRow = _board.ActorRow(cell);
                     if (hidden.Root.parent != hiddenRow)
                     {
                         hidden.Root.SetParent(hiddenRow, false);
@@ -377,13 +166,17 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
             BattleRaiderView actor = GetRaider(monster);
             actor.Monster = monster;
             actor.RemainingHealth = monster.Health;
-            RectTransform row = ActorRow(cell);
+            RectTransform row = _board.ActorRow(cell);
             if (actor.Root.parent != row)
             {
                 actor.Root.SetParent(row, false);
             }
             actor.Seen = true;
-            actor.Companion = companion;
+            if (actor.Companion != companion)
+            {
+                actor.Companion = companion;
+                actor.Visual.Root.localScale = companion ? Vector3.one * 0.8f : Vector3.one;
+            }
             int count = companion ? 1 : _field.CellCounts[cell];
             if (actor.GroupCount != count)
             {
@@ -420,11 +213,12 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         actor.PendingDamage = 0;
         actor.Seen = false;
         actor.Companion = false;
-        actor.FacesLeft = false;
+        actor.Visual.Root.localScale = Vector3.one;
+        actor.Visual.FacesLeft = false;
         actor.Falling = false;
         actor.RecoilAt = float.NegativeInfinity;
-        actor.Root.SetParent(ActorRow(monster.Cell), false);
-        actor.Root.anchoredPosition = ScoutCenter(monster.Cell);
+        actor.Root.SetParent(_board.ActorRow(monster.Cell), false);
+        actor.Visual.Root.anchoredPosition = ScoutCenter(monster.Cell);
         actor.Root.gameObject.SetActive(true);
         actor.Badge.gameObject.SetActive(false);
         _actorsById.Add(monster.Id, actor);
@@ -439,7 +233,7 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         if (!actor.Seen && hit.Defeated)
         {
             actor.Monster = hit.Target;
-            actor.Root.SetParent(ActorRow(hit.TargetCell), false);
+            actor.Root.SetParent(_board.ActorRow(hit.TargetCell), false);
             actor.Badge.gameObject.SetActive(false);
         }
         // 판정이 끝난 체력에 아직 화면에서 도착하지 않은 피해만 더해, 먼저 밟은 트랩과 비행 중인 사격을 각각 표시한다.
@@ -457,13 +251,13 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
     {
         if (_actorsById.TryGetValue(hit.Target.Id, out BattleRaiderView actor))
         {
-            return actor.Root.anchoredPosition;
+            return actor.Visual.Root.anchoredPosition;
         }
         return ScoutCenter(hit.TargetCell);
     }
 
     /// <summary>정찰병의 발이 <paramref name="cell"/> 중심에 닿도록 몸통을 로비의 발높이만큼 들어 올린다.</summary>
-    private Vector2 ScoutCenter(int cell) => CellCenter(cell) + Vector2.up * (CellSize * 0.43f);
+    private Vector2 ScoutCenter(int cell) => _board.BattlePosition(cell);
 
     /// <summary><paramref name="now"/>에 도착한 사격과 트랩 반동을 반영하고, 쓰러짐이 끝난 정찰병은 풀로 돌려보낸다.</summary>
     private void AnimateRaiders(float now)
@@ -502,27 +296,16 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
             }
             float walk = 0f;
             Vector2 body = actor.Falling ? actor.HitPosition : WalkingPosition(actor, out walk);
-            float facing = actor.FacesLeft ? -1f : 1f;
             float recoil = Mathf.Sin(Mathf.PI * reaction);
-            float fall = actor.Falling ? reaction : 0f;
-            body.x -= facing * recoil * 4f;
-            body.y += Mathf.Abs(walk) * 3.2f - fall * 5f;
-            actor.Root.anchoredPosition = body;
-            RectTransform art = actor.Body.rectTransform;
-            float span = actor.Companion ? 0.80f : 1f;
-            art.localScale = new Vector3(facing * span * (1f - Mathf.Abs(walk) * 0.045f), span * (1f + Mathf.Abs(walk) * 0.06f), 1f);
-            art.localEulerAngles = new Vector3(0f, 0f, facing * (walk * 5f + fall * 40f - recoil * 6f));
+            float fade = actor.Falling ? 1f - reaction : 1f;
             bool stunned = actor.Monster.NextStepFrame > _field.CurrentFrame + _field.StepFrames;
-            Color tint = stunned ? new Color32(194, 163, 255, 255) : Color.white;
-            tint = Color.Lerp(tint, new Color32(255, 128, 91, 255), recoil);
-            tint.a = 1f - fall;
-            actor.Body.color = tint;
-            bool showBar = actor.VisibleHealth > 0 && actor.VisibleHealth < _field.ScoutHealth && !actor.Companion;
-            actor.Bar.gameObject.SetActive(showBar);
-            if (showBar)
+            LobbyRaiderView scout = actor.Visual;
+            if (scout.Stun.enabled != stunned)
             {
-                actor.Fill.anchorMax = new Vector2((float)actor.VisibleHealth / _field.ScoutHealth, 1f);
+                LobbyDefenseView.BindScout(scout, stunned);
             }
+            scout.Move(body, walk, recoil, fade, 0f);
+            scout.SetHealth(actor.Companion ? 0 : actor.VisibleHealth, _field.ScoutHealth, true);
         }
     }
 
@@ -533,18 +316,21 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         Vector2 end = ScoutCenter(monster.Cell);
         if (actor.Companion)
         {
-            end += new Vector2(-CellSize * 0.25f, CellSize * 0.19f);
+            end += new Vector2(-0.25f, 0.19f) * LobbyDefenseView.CellWidth;
         }
-        Vector2 delta = CellCenter(monster.Cell) - CellCenter(monster.PreviousCell);
         walk = 0f;
-        // 출구를 통과해 입구로 복귀할 때는 전장을 가로질러 걷지 않는다.
-        if (delta.sqrMagnitude < 1f || delta.sqrMagnitude > CellSize * CellSize * 1.01f)
+        // 로비의 가로와 세로 칸 크기가 다르므로 화면 거리 대신 셀 좌표로 인접 여부를 판정한다.
+        int width = _field.Defense.Width;
+        int dx = monster.Cell % width - monster.PreviousCell % width;
+        int dy = monster.Cell / width - monster.PreviousCell / width;
+        if (Mathf.Abs(dx) + Mathf.Abs(dy) != 1)
         {
             return end;
         }
+        Vector2 delta = ScoutCenter(monster.Cell) - ScoutCenter(monster.PreviousCell);
         if (delta.x != 0f)
         {
-            actor.FacesLeft = delta.x < 0f;
+            actor.Visual.FacesLeft = delta.x < 0f;
         }
         if (monster.NextStepFrame > monster.EnteredFrame + _field.StepFrames)
         {
@@ -560,49 +346,10 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
     /// <summary>재사용할 정찰병에 전장의 공통 원화와 글꼴을 한 번 연결한다.</summary>
     private BattleRaiderView CreateRaider()
     {
-        BattleRaiderView actor = Instantiate(_raiderPrefab, _map, false);
-        actor.Body.texture = _raiderSheet;
+        BattleRaiderView actor = Instantiate(_raiderPrefab, _board.Effects, false);
+        actor.Bind(_board.CreateRaider(actor.Root));
         actor.Number.font = _label.font;
         actor.Number.fontSharedMaterial = _label.fontSharedMaterial;
         return actor;
-    }
-
-    /// <summary><paramref name="cell"/> 옆에 <paramref name="plate"/>를 맞추고 <paramref name="label"/>에 <paramref name="key"/> 번역을 적용한다.</summary>
-    private void BindGate(Image plate, TMP_Text label, int cell, string key)
-    {
-        Vector2 position = CellCenter(cell);
-        position.y += cell < _field.Defense.Width ? -CellSize * 0.71f : CellSize * 0.71f;
-        plate.rectTransform.anchoredPosition = position;
-        LagoonUI.Surface(plate, plate.color);
-        label.font = _label.font;
-        label.fontSharedMaterial = _label.fontSharedMaterial;
-        label.text = LocalizationManager.Text(key);
-    }
-
-    /// <summary><paramref name="cell"/>의 중심 위치를 고정 셀 크기의 전장 좌표로 변환한다.</summary>
-    private Vector2 CellCenter(int cell) => new Vector2((cell % _field.Defense.Width + 0.5f) * CellSize, -(cell / _field.Defense.Width + 0.5f) * CellSize);
-
-    /// <summary><paramref name="cell"/>의 발 위치에 맞춰 화면 아래쪽 배우를 앞에 그리는 부모를 고른다.</summary>
-    private RectTransform ActorRow(int cell) => _actorRows[cell / _field.Defense.Width];
-
-    /// <summary><paramref name="parent"/>의 왼쪽 위 기준 <paramref name="position"/>에 중심이 오는 <paramref name="name"/>을 <paramref name="size"/>로 만든다.</summary>
-    private static RectTransform Centered(string name, Transform parent, Vector2 position, Vector2 size)
-    {
-        RectTransform rect = Rect(name, parent, position, size);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        return rect;
-    }
-
-    /// <summary><paramref name="parent"/> 왼쪽 위에 <paramref name="name"/> 영역을 <paramref name="position"/>과 <paramref name="size"/>로 만든다.</summary>
-    private static RectTransform Rect(string name, Transform parent, Vector2 position, Vector2 size)
-    {
-        GameObject item = new GameObject(name, typeof(RectTransform));
-        item.layer = parent.gameObject.layer;
-        RectTransform rect = (RectTransform)item.transform;
-        rect.SetParent(parent, false);
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
-        return rect;
     }
 }

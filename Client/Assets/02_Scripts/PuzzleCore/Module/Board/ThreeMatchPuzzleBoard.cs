@@ -418,6 +418,10 @@ namespace Puzzle.Core
                             State = BoardState.Finish;
                             Log("[ThreeMatchBoard] 반복 연쇄를 중단할 수 있는 배치를 찾지 못했습니다.");
                         }
+                        else if (!playable && Objective.TryFinishWithoutMoves())
+                        {
+                            State = BoardState.Finish;
+                        }
                     }
                     break;
 
@@ -758,6 +762,9 @@ namespace Puzzle.Core
         /// <summary>등록된 연출을 틱과 실행 순서로 정렬해 반환한다.</summary>
         public IReadOnlyList<BoardViewAction> FetchActions() => BoardViewAction.FetchSorted(ref _views);
 
+        /// <inheritdoc/>
+        public void SwapActions(ref List<BoardViewAction> buffer) => BoardViewAction.SwapSorted(ref _views, ref buffer);
+
         /// <summary><paramref name="view"/>에 현재 틱과 연출 순서를 기록합니다.
         /// <paramref name="customOrder"/>를 생략한 연속 파괴는 같은 틱의 직전 파괴와 함께 재생합니다.</summary>
         public void AddView(BoardViewAction view, uint? customOrder = null)
@@ -822,80 +829,60 @@ namespace Puzzle.Core
             AddView(new BoardViewAction { type = ViewType.Move, frame = (uint)_frameCount, position = b, targetPosition = a }, order);
         }
 
-        /// <summary> 이동 연출 없이 두 셀의 블럭 데이터만 교환합니다. </summary>
-        /// <param name="a">첫 번째 격자 좌표</param>
-        /// <param name="b">두 번째 격자 좌표</param>
-        private void SwapBlocksDataOnly(GridPos a, GridPos b)
-        {
-            PuzzleCell ca = GetCell(a);
-            PuzzleCell cb = GetCell(b);
-            if (ca == null || cb == null)
-            {
-                return;
-            }
-
-            Block t = ca.Block;
-            ca.Block = cb.Block;
-            cb.Block = t;
-        }
-
-        /// <summary> 현재 입력 규칙으로 매칭 가능한 조작이 있는지 확인합니다. </summary>
-        private bool HasPossibleMoves()
+        /// <summary>매칭이 없는 배치에서 오른쪽과 위쪽 교환을 한 번씩 확인한다.</summary>
+        internal bool HasPossibleMoves()
         {
             for (int y = 0; y < Height; y++)
             {
                 for (int x = 0; x < Width; x++)
                 {
-                    GridPos current = new GridPos(x, y);
-                    PuzzleCell cell = GetCell(current);
-                    if (cell == null || cell.Block == null || (cell.CellType != CellType.Normal && cell.CellType != CellType.Generator))
+                    GridPos pos = new GridPos(x, y);
+                    PuzzleCell cell = GetCell(pos);
+                    if (CanSwap(cell) && (WouldMatch(cell, GetCell(pos + GridPos.Right)) ||
+                        WouldMatch(cell, GetCell(pos + GridPos.Up))))
                     {
-                        continue;
-                    }
-
-                    if (!cell.Block.GetInputType().HasFlag(InputType.Swap))
-                    {
-                        continue;
-                    }
-
-                    // 오른쪽 스왑 체크
-                    if (x < Width - 1)
-                    {
-                        GridPos right = new GridPos(x + 1, y);
-                        PuzzleCell rCell = GetCell(right);
-                        if ((rCell != null && rCell.Block != null) && (rCell.CellType == CellType.Normal || rCell.CellType == CellType.Generator) &&
-                            rCell.Block.GetInputType().HasFlag(InputType.Swap))
-                        {
-                            SwapBlocksDataOnly(current, right);
-                            bool hasMatch = FindMatches().Count > 0;
-                            SwapBlocksDataOnly(current, right);
-                            if (hasMatch)
-                            {
-                                return true;
-                            }
-                        }
-                    }
-
-                    // 위쪽 스왑 체크
-                    if (y < Height - 1)
-                    {
-                        GridPos up = new GridPos(x, y + 1);
-                        PuzzleCell uCell = GetCell(up);
-                        if ((uCell != null && uCell.Block != null) && (uCell.CellType == CellType.Normal || uCell.CellType == CellType.Generator) &&
-                            uCell.Block.GetInputType().HasFlag(InputType.Swap))
-                        {
-                            SwapBlocksDataOnly(current, up);
-                            bool hasMatch = FindMatches().Count > 0;
-                            SwapBlocksDataOnly(current, up);
-                            if (hasMatch)
-                            {
-                                return true;
-                            }
-                        }
+                        return true;
                     }
                 }
             }
             return false;
+        }
+
+        /// <summary><paramref name="cell"/>에 교환 가능한 블럭이 있는지 확인한다.</summary>
+        private static bool CanSwap(PuzzleCell cell) =>
+            cell != null && cell.Block != null && (cell.CellType == CellType.Normal || cell.CellType == CellType.Generator) &&
+            (cell.Block.GetInputType() & InputType.Swap) != 0;
+
+        /// <summary><paramref name="first"/>와 <paramref name="second"/>를 잠시 교환하고 두 위치를 지나는 줄만 검사한다.</summary>
+        private bool WouldMatch(PuzzleCell first, PuzzleCell second)
+        {
+            if (!CanSwap(second) || first.Block.GetBlockId() == second.Block.GetBlockId())
+            {
+                return false;
+            }
+            Block original = first.Block;
+            first.Block = second.Block;
+            second.Block = original;
+            bool matched = MatchesAt(first) || MatchesAt(second);
+            second.Block = first.Block;
+            first.Block = original;
+            return matched;
+        }
+
+        /// <summary>교환한 <paramref name="cell"/>의 가로 또는 세로에 세 칸 이상이 이어지는지 확인한다.</summary>
+        private bool MatchesAt(PuzzleCell cell)
+        {
+            string id = cell.Block.GetBlockId();
+            return id != null && (MatchesLine(cell.Position, GridPos.Right, id) || MatchesLine(cell.Position, GridPos.Up, id));
+        }
+
+        /// <summary><paramref name="pos"/>에서 <paramref name="step"/> 축의 양쪽 두 칸까지 <paramref name="id"/>를 비교한다.</summary>
+        private bool MatchesLine(GridPos pos, GridPos step, string id)
+        {
+            bool before = GetBlockIdAt(pos - step) == id;
+            bool after = GetBlockIdAt(pos + step) == id;
+            return (before && after) || (before && GetBlockIdAt(pos - step - step) == id) ||
+                (after && GetBlockIdAt(pos + step + step) == id);
         }
 
         /// <summary>가능한 조작이 없거나 <paramref name="breakCascade"/>로 연쇄를 끊어야 하면 재배치하고, 실패 시 원래 배치를 복원한다.</summary>

@@ -3,9 +3,9 @@
 namespace Puzzle.Core
 {
     /// <summary>
-    /// 보드에서 발생한 상태 변화(매치, 파괴, 이동 등)를 화면(View)에 요청하기 위해 기록하는 데이터 클래스입니다.
+    /// 보드에서 발생한 상태 변화(매치, 파괴, 이동 등)를 화면(View)에 요청하기 위해 기록하는 값 형식입니다.
     /// </summary>
-    public class BoardViewAction
+    public struct BoardViewAction
     {
         /// <summary> 해당 연출이 발생한 보드 로직 프레임 (리플레이용) </summary>
         public uint frame;
@@ -27,15 +27,27 @@ namespace Puzzle.Core
             {
                 return System.Array.Empty<BoardViewAction>();
             }
-            pending.Sort((a, b) =>
+            List<BoardViewAction> result = new List<BoardViewAction>();
+            SwapSorted(ref pending, ref result);
+            return result;
+        }
+
+        /// <summary>사용이 끝난 <paramref name="buffer"/>를 비워 <paramref name="pending"/>과 교환하고 받은 연출을 정렬한다.</summary>
+        internal static void SwapSorted(ref List<BoardViewAction> pending, ref List<BoardViewAction> buffer)
+        {
+            buffer.Clear();
+            if (pending.Count == 0)
+            {
+                return;
+            }
+            List<BoardViewAction> actions = pending;
+            pending = buffer;
+            buffer = actions;
+            buffer.Sort((a, b) =>
             {
                 int frameOrder = a.frame.CompareTo(b.frame);
                 return frameOrder != 0 ? frameOrder : a.orderIndex.CompareTo(b.orderIndex);
             });
-            // 뷰가 이전 연출을 재생하는 동안 보드는 새 목록에만 액션을 추가한다.
-            List<BoardViewAction> actions = pending;
-            pending = new List<BoardViewAction>();
-            return actions;
         }
     }
 
@@ -88,6 +100,9 @@ namespace Puzzle.Core
 
         /// <summary>발생한 연출을 소비해 읽기 전용 목록으로 반환한다. 연출이 없으면 빈 배열을 공유한다.</summary>
         IReadOnlyList<BoardViewAction> FetchActions();
+
+        /// <summary>이전 내용을 더 사용하지 않는 <paramref name="buffer"/>를 보드에 넘기고 이번 연출을 받는다.</summary>
+        void SwapActions(ref List<BoardViewAction> buffer);
 
         /// <summary> 지금까지 기록된 유저의 모든 조작 내역을 반환합니다. (리플레이용) </summary>
         List<InputRecord> GetRecordedInputs();

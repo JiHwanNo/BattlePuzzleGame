@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace Puzzle.Core
 {
@@ -165,18 +166,19 @@ namespace Puzzle.Core
                 // 1단계 퍼즐 재생: 두 보드만 진행하며 각 보드의 매칭을 상대편 전장의 소환 기록으로 센다.
                 BattleSummonCounter playerAttack = new BattleSummonCounter(playerRunner.Board.Objective);
                 BattleSummonCounter opponentAttack = opponentRunner == null ? null : new BattleSummonCounter(opponentRunner.Board.Objective);
+                List<BoardViewAction> discarded = new List<BoardViewAction>();
                 // 정상 기록은 정확히 총 틱 수만큼 진행하면 끝난다. 끝나지 않는 기록은 아래 대조에서 걸러진다.
                 for (ulong frame = 0; frame < GameSpec.BattleFrameCount && !playerRunner.IsComplete; frame++)
                 {
                     playerRunner.Advance();
                     playerAttack.Take(frame);
                     // 화면이 없으므로 보드가 쌓는 연출 목록을 틱마다 버려 검증 한 번의 메모리를 일정하게 유지한다.
-                    playerRunner.Board.FetchActions();
+                    playerRunner.Board.SwapActions(ref discarded);
                     if (opponentRunner != null)
                     {
                         opponentRunner.Advance();
                         opponentAttack.Take(frame);
-                        opponentRunner.Board.FetchActions();
+                        opponentRunner.Board.SwapActions(ref discarded);
                     }
                 }
                 if (!playerRunner.IsComplete || !playerRunner.ResultValid)

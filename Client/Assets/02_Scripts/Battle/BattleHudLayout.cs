@@ -66,6 +66,9 @@ internal sealed class BattleHudLayout
     {
         float textWidth = _ending ? 138f : 78f;
         float trackLeft = 60f + textWidth;
+        // 종료 안내는 문장 원래의 자간을 쓰고 글꼴 외곽에 좌우 여백을 남긴다.
+        _timer.characterSpacing = _ending ? 0f : View.NumberSpacing;
+        _timer.margin = _ending ? new Vector4(3f, 0f, 3f, 0f) : Vector4.zero;
         Place(_timer.rectTransform, 51f, 7f, textWidth, 40f);
         Place(View.Track, trackLeft, 14f, View.TimePlate.rect.width - trackLeft - 17f, 26f);
     }
@@ -86,6 +89,8 @@ internal sealed class BattleHudLayout
     /// <summary>보드의 실제 윗변을 기준으로 경기 정보 줄과 조작 안내 또는 방어 전장을 맞춘다.</summary>
     internal void RefreshLayout()
     {
+        // 화면 크기가 같아도 캔버스의 기준 픽셀 수는 달라질 수 있다.
+        View.RefreshSurfaceDensity(_canvas.referencePixelsPerUnit);
         float scale = _canvas.scaleFactor;
         if (!UILayout.TryUpdate(ref _layout, scale))
         {
@@ -110,7 +115,7 @@ internal sealed class BattleHudLayout
         }
         float rowScale = Mathf.Min(1f, boardWidth / RowWidth);
         float available = Mathf.Max(1f, top - bottom - reservedTop - borderGap - RowHeight * rowScale - topGap);
-        float boardHeight = _hasField ? available * 0.60f : available;
+        float boardHeight = _hasField ? available * 0.54f : available;
         Rect bounds = new Rect(left * scale, bottom * scale, boardWidth * scale, boardHeight * scale);
         Rect fitted = _board.FitBattleBoard(_camera, bounds);
 
@@ -123,6 +128,7 @@ internal sealed class BattleHudLayout
         if (Field != null)
         {
             Place((RectTransform)Field.transform, safe.xMin, aboveRow, safe.width, Mathf.Max(1f, top - aboveRow));
+            Field.FitField();
         }
         Place(_hint.rectTransform, left, aboveRow, boardWidth, hintHeight);
         if (_tutorialBackdrop != null)

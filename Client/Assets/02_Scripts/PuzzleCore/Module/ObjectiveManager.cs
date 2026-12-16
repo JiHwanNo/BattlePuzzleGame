@@ -179,9 +179,19 @@ namespace Puzzle.Core
         /// </summary>
         public bool IsTimeOver() => TotalLimitTime > 0 && _remainingFrames <= 0;
 
+        /// <summary>무제한 스테이지에서 재배치로도 진행할 수 없어 종료했는지 나타낸다.</summary>
+        public bool HasNoMoves { get; private set; }
+
+        /// <summary>복구 실패 시 목표를 아직 달성하지 못한 무제한 스테이지만 중단한다.</summary>
+        internal bool TryFinishWithoutMoves()
+        {
+            HasNoMoves = _mode == GameMode.Stage && TotalLimitTime == 0 && !IsAllObjectivesCleared();
+            return HasNoMoves;
+        }
+
         /// <summary> 모드에 따라 목표 달성 또는 제한 시간 종료를 판정합니다. </summary>
         /// <returns>현재 게임을 종료할 수 있으면 true</returns>
-        public bool ShouldFinish() => IsTimeOver() || (_mode == GameMode.Stage && IsAllObjectivesCleared());
+        public bool ShouldFinish() => HasNoMoves || IsTimeOver() || (_mode == GameMode.Stage && IsAllObjectivesCleared());
 
         /// <summary>
         /// 유저 조작으로 매칭이 성공했을 때 콤보를 갱신합니다. 자동 매칭 호출은 이전 기록 재생 전용입니다.

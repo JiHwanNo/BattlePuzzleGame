@@ -8,6 +8,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 /// <summary>
 /// 유저의 입력을 감지하고 퍼즐 보드 모델 및 뷰와 통신하여 전체 게임 루프를 제어하는 컨트롤러 클래스입니다.
@@ -74,6 +75,7 @@ public class PuzzleGameController : MonoBehaviour
 
     /// <summary> 현재 드래그 중 마지막으로 머문 좌표 (되돌리기 등 경로 재진입 허용을 위해) </summary>
     private GridPos? _lastHoveredPos = null;
+    private ButtonControl _activePress;
 
     /// <summary> 보드가 정상적으로 초기화되었는지 여부 </summary>
     private bool _isInitialized = false;
@@ -117,7 +119,7 @@ public class PuzzleGameController : MonoBehaviour
                 art.Add<Shader>("BattleReplayInk");
                 if (spec.PlayerDefense != null && spec.OpponentDefense != null)
                 {
-                    art.Add<Texture2D>("LobbyBattleMeadow", "LobbyRaiders", "LobbyArcher8Way", "LobbyCardIcons", "LobbyTerrain");
+                    LobbyDefenseView.PreloadField(art);
                 }
             }
             else
@@ -326,6 +328,7 @@ public class PuzzleGameController : MonoBehaviour
                 if (_battleHud != null)
                 {
                     _battleHud.RefreshLayout();
+                    _pivotGaugeView.Refresh(0f);
                 }
             }
         }
@@ -400,64 +403,24 @@ public class PuzzleGameController : MonoBehaviour
     /// </summary>
     private void Update()
     {
-        if (!_isInitialized || _board == null || (Main.Instance != null && Main.Instance.IsAppInactive))
+        if (!_isInitialized || _board == null)
         {
             return;
         }
 
+        bool inactive = Main.Instance != null && Main.Instance.IsAppInactive;
+        if (_board.State != BoardState.Finish)
+        {
+            // 첫 조작 프레임의 짧은 탭도 감지하도록 입력 허용 전부터 버튼 변화를 읽는다.
+            UpdatePointer(inactive || !boardView.InputEnabled);
+        }
+        // 고정 틱 뒤에 계정 확인이 시작되어도 이미 확정된 점수와 피벗을 같은 프레임에 표시한다.
         if (_battleHud != null)
         {
             _battleHud.RefreshLayout();
         }
-        // 1. 마우스/터치를 누르고 있는 중인가?
-        bool allowPointer = boardView.InputEnabled;
-        if (allowPointer && _board.State != BoardState.Finish && IsPointerHeld())
-        {
-            // 뷰가 애니메이션 연출 중일 때는 어떠한 입력도 받지 않도록 차단합니다!
-            if (boardView == null || !boardView.IsAnimating)
-            {
-                if (_mainCamera == null)
-                {
-                    _mainCamera = Camera.main;
-                    if (_mainCamera == null)
-                    {
-                        return;
-                    }
-                }
 
-                Vector2 screenPosition = GetPointerPosition();
-                Vector2 worldPosition = _mainCamera.ScreenToWorldPoint(screenPosition);
-
-                // 현재 위치 아래의 콜라이더 감지 (사전 할당 버퍼 사용으로 GC 방지)
-                int hitCount = Physics2D.OverlapPoint(worldPosition, _noFilter, _hitBuffer);
-
-                // 모든 충돌체를 순회하며 PuzzleBlockCollider를 찾습니다.
-                for (int i = 0; i < hitCount; i++)
-                {
-                    Collider2D hitCollider = _hitBuffer[i];
-                    if (hitCollider.TryGetComponent<PuzzleBlockCollider>(out PuzzleBlockCollider blockCollider))
-                    {
-                        GridPos? pos = GetGridPosFromCollider(hitCollider);
-                        // 이전에 머물렀던 블럭과 다른 블럭으로 마우스가 이동했을 때만 입력 처리
-                        if (pos.HasValue && pos.Value != _lastHoveredPos)
-                        {
-                            _lastHoveredPos = pos.Value;
-                            blockCollider.OnClickBlock();
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. 마우스/터치를 뗐는가? -> 입력 종료 및 경로 초기화
-        if (allowPointer && _board.State != BoardState.Finish && IsPointerReleased())
-        {
-            _board.InputEnd();
-            _lastHoveredPos = null; // 포인터를 떼면 초기화
-        }
-
-        // 4. UI 갱신
+        // UI 갱신
         UpdateTimerUI();
         UpdateScoreUI();
         bool pivotActive = _pivotSession != null && _pivotSession.Mode.IsActive;
@@ -473,6 +436,10 @@ public class PuzzleGameController : MonoBehaviour
         {
             _pivotGaugeView.Refresh(boardView.PivotPulse);
         }
+        if (inactive)
+        {
+            return;
+        }
         if (_playerFieldView != null)
         {
             _playerFieldView.Refresh();
@@ -484,6 +451,11 @@ public class PuzzleGameController : MonoBehaviour
             if (_board is ThreeMatchPuzzleBoard threeMatch && threeMatch.HasUnresolvableCascade)
             {
                 ShowStartError(LocalizationManager.Text("game.err_loop"));
+                return;
+            }
+            if (_board.Objective.HasNoMoves)
+            {
+                ShowRoundResult(LocalizationManager.Text("game.err_no_moves"));
                 return;
             }
             StartCoroutine(ConfirmRoundResult());
@@ -757,21 +729,96 @@ public class PuzzleGameController : MonoBehaviour
         return false;
     }
 
-    /// <summary>
-    /// 현재 화면 클릭 또는 터치가 종료되었는지 확인합니다.
-    /// </summary>
-    private bool IsPointerReleased()
+    /// <summary><paramref name="inactive"/> 동안 새 조작을 막되 이미 받은 좌표의 해제는 다음 논리 틱에 전달한다.</summary>
+    private void UpdatePointer(bool inactive)
     {
-        if (Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame)
+        TouchControl touch = Touchscreen.current == null ? null : Touchscreen.current.primaryTouch;
+        Mouse mouse = Mouse.current;
+        bool touchDown = touch != null && touch.press.wasPressedThisFrame;
+        bool mouseDown = mouse != null && mouse.leftButton.wasPressedThisFrame;
+
+        // 앱이 멈춘 동안 해제 프레임 자체를 놓친 경우도 이전 조작을 먼저 끝낸다.
+        if (_activePress != null && (!_activePress.device.added || !_activePress.isPressed || _activePress.wasReleasedThisFrame))
         {
-            return true;
+            EndPointer();
+        }
+        if (inactive)
+        {
+            return;
+        }
+        if (_activePress == null)
+        {
+            if (touchDown)
+            {
+                _activePress = touch.press;
+            }
+            else if (mouseDown)
+            {
+                _activePress = mouse.leftButton;
+            }
+            else
+            {
+                return;
+            }
         }
 
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasReleasedThisFrame)
+        // 한 렌더 프레임 안에서 눌렀다 떼더라도 눌린 장치의 좌표를 해제보다 먼저 보낸다.
+        if (!boardView.IsAnimating)
         {
-            return true;
+            if (_activePress.device is Touchscreen screen)
+            {
+                SelectBlock(screen.primaryTouch.position.ReadValue());
+            }
+            else if (_activePress.device is Mouse activeMouse)
+            {
+                SelectBlock(activeMouse.position.ReadValue());
+            }
         }
-        return false;
+        if (!_activePress.isPressed)
+        {
+            EndPointer();
+        }
+    }
+
+    /// <summary>전달한 좌표가 있을 때만 종료 입력을 한 번 등록한다.</summary>
+    private void EndPointer()
+    {
+        if (_lastHoveredPos.HasValue)
+        {
+            _board.InputEnd();
+        }
+        _lastHoveredPos = null;
+        _activePress = null;
+    }
+
+    /// <summary>화면 좌표 <paramref name="screenPosition"/> 아래에서 새로 진입한 내 블럭만 선택한다.</summary>
+    private void SelectBlock(Vector2 screenPosition)
+    {
+        if (_mainCamera == null)
+        {
+            _mainCamera = Camera.main;
+            if (_mainCamera == null)
+            {
+                return;
+            }
+        }
+        Vector2 worldPosition = _mainCamera.ScreenToWorldPoint(screenPosition);
+        int hitCount = Physics2D.OverlapPoint(worldPosition, _noFilter, _hitBuffer);
+        for (int i = 0; i < hitCount; i++)
+        {
+            Collider2D hit = _hitBuffer[i];
+            if (!hit.TryGetComponent(out PuzzleBlockCollider blockCollider))
+            {
+                continue;
+            }
+            GridPos? pos = GetGridPosFromCollider(hit);
+            if (pos.HasValue && pos.Value != _lastHoveredPos)
+            {
+                _lastHoveredPos = pos.Value;
+                blockCollider.OnClickBlock();
+                break;
+            }
+        }
     }
 
     /// <summary>완주한 대전의 입력과 실제 보드 시드를 해당 퍼즐의 최신 기록에 저장한다.</summary>
@@ -853,21 +900,5 @@ public class PuzzleGameController : MonoBehaviour
         {
             Destroy(_playerFieldView.gameObject);
         }
-    }
-
-    /// <summary>
-    /// 현재 포인터의 스크린 좌표를 가져옵니다.
-    /// </summary>
-    private Vector2 GetPointerPosition()
-    {
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
-        {
-            return Touchscreen.current.primaryTouch.position.ReadValue();
-        }
-        if (Mouse.current != null)
-        {
-            return Mouse.current.position.ReadValue();
-        }
-        return Vector2.zero;
     }
 }

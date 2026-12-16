@@ -12,10 +12,14 @@ internal static class BoardRegression
         foreach (PuzzleType type in new[] { PuzzleType.ThreeMatch, PuzzleType.Link, PuzzleType.TapMatch })
         {
             CheckInitialFill(type);
+            CheckNoMoves(type);
+            CheckActionBuffers(type);
             CheckFinalTick(type, GameMode.Stage, false);
             CheckFinalTick(type, GameMode.Battle, false);
             CheckFinalTick(type, GameMode.Battle, true);
         }
+        CheckLocalSwaps();
+        CheckBlockFactory();
         CheckOpeningRewards(false);
         CheckOpeningRewards(true);
         CheckReplayCompatibility();
@@ -24,6 +28,7 @@ internal static class BoardRegression
         CheckCascade(board, 1, GameMode.Stage);
         CheckCascade(board, 2, GameMode.Stage);
         CheckCascade(board, 1, GameMode.Battle);
+        Console.WriteLine("무제한 스테이지 복구 실패, 교환 탐색, 블럭 생성과 연출 버퍼 검증 통과");
         DefenseRegression.Run();
         LocalizationRegression.Run();
         Console.WriteLine("문구 표의 언어·폰트 팩 규칙과 잘못된 표 거부 검증 통과");
@@ -107,6 +112,157 @@ internal static class BoardRegression
             {
                 throw new InvalidOperationException($"{type} 초기 배치 불일치");
             }
+        }
+    }
+
+    /// <summary><paramref name="type"/>에 입력할 수 없는 배치가 무제한 스테이지에서만 즉시 종료되는지 확인한다.</summary>
+    private static void CheckNoMoves(PuzzleType type)
+    {
+        IPuzzleBoard board = CreateBoard(type);
+        GameSpec spec = CreateSpec(type, false, "ABA");
+        spec.stageData.cells[1].cell_type = (int)CellType.Lock;
+        spec.rule.objectives = new List<ObjectiveData> { new ObjectiveData { type = ObjectiveType.Score, count = 10 } };
+        board.Initialize(spec);
+        board.FixedUpdate();
+        if (board.State != BoardState.Finish || !board.Objective.HasNoMoves || board.Objective.CurrentScore != 0 ||
+            board.FetchActions().Count != 0)
+        {
+            throw new InvalidOperationException($"{type} 무제한 스테이지 복구 실패 처리 오류");
+        }
+        spec.rule.timeLimit = 1;
+        board.Initialize(spec);
+        board.FixedUpdate();
+        if (board.State != BoardState.Waiting || board.Objective.HasNoMoves)
+        {
+            throw new InvalidOperationException($"{type} 제한 시간 스테이지 조기 중단");
+        }
+        spec.mode = GameMode.Battle;
+        board.Initialize(spec);
+        for (int tick = 1; tick < GameSpec.BattleFrameCount; tick++)
+        {
+            board.FixedUpdate();
+        }
+        if (board.State != BoardState.Waiting || board.Objective.HasNoMoves)
+        {
+            throw new InvalidOperationException($"{type} 대전 조기 중단");
+        }
+        board.FixedUpdate();
+        if (board.State != BoardState.Finish)
+        {
+            throw new InvalidOperationException($"{type} 대전 종료 틱 오류");
+        }
+    }
+
+    /// <summary><paramref name="type"/>의 연출 버퍼를 교환해도 보관 중인 목록과 액션 값이 변하지 않는지 확인한다.</summary>
+    private static void CheckActionBuffers(PuzzleType type)
+    {
+        IPuzzleBoard board = CreateBoard(type);
+        board.Initialize(CreateSpec(type, false, "AAB", "BBA"));
+        BoardViewAction action = new BoardViewAction { type = ViewType.Move };
+        board.AddView(action, 1);
+        IReadOnlyList<BoardViewAction> snapshot = board.FetchActions();
+        List<BoardViewAction> buffer = new List<BoardViewAction>();
+        List<BoardViewAction> first = buffer;
+        board.AddView(action, 2);
+        board.AddView(action, 0);
+        board.SwapActions(ref buffer);
+        if (buffer.Count != 2 || buffer[0].orderIndex != 0 || buffer[1].orderIndex != 2)
+        {
+            throw new InvalidOperationException($"{type} 액션 값 또는 정렬 오류");
+        }
+        board.AddView(action, 3);
+        board.SwapActions(ref buffer);
+        if (!ReferenceEquals(first, buffer) || buffer.Count != 1 || buffer[0].orderIndex != 3 ||
+            snapshot.Count != 1 || snapshot[0].orderIndex != 1)
+        {
+            throw new InvalidOperationException($"{type} 연출 버퍼 소유권 오류");
+        }
+        board.SwapActions(ref buffer);
+        if (buffer.Count != 0)
+        {
+            throw new InvalidOperationException($"{type} 이전 연출 재사용 오류");
+        }
+    }
+
+    /// <summary>3×3의 두 색 배치에서 실제 교환으로 완성되는 모든 행·열을 두 칸 주변 검사와 대조한다.</summary>
+    private static void CheckLocalSwaps()
+    {
+        ThreeMatchPuzzleBoard board = new ThreeMatchPuzzleBoard();
+        GameSpec spec = CreateSpec(PuzzleType.ThreeMatch, false, "ABA", "BAB", "ABA");
+        board.Initialize(spec);
+        Block[] blocks = new Block[9];
+        GridPos[] positions = new GridPos[9];
+        for (int mask = 0; mask < 512; mask++)
+        {
+            for (int i = 0; i < 9; i++)
+            {
+                positions[i] = new GridPos(i % 3, i / 3);
+                blocks[i] = new Block(spec.blocks[(mask >> i) & 1]);
+                board.GetCell(positions[i]).Block = blocks[i];
+            }
+            if (HasFullLine(blocks))
+            {
+                continue;
+            }
+            bool expected = false;
+            for (int i = 0; i < 9 && !expected; i++)
+            {
+                for (int j = i + 1; j < 9 && !expected; j++)
+                {
+                    if (GridPos.IsAdjacentSquare(positions[i], positions[j]))
+                    {
+                        (blocks[i], blocks[j]) = (blocks[j], blocks[i]);
+                        expected = HasFullLine(blocks);
+                        (blocks[i], blocks[j]) = (blocks[j], blocks[i]);
+                    }
+                }
+            }
+            if (board.HasPossibleMoves() != expected)
+            {
+                throw new InvalidOperationException($"교환 탐색 불일치 {mask}");
+            }
+            for (int i = 0; i < 9; i++)
+            {
+                if (board.GetCell(positions[i]).Block != blocks[i])
+                {
+                    throw new InvalidOperationException($"교환 탐색 후 배치 변경 {mask}");
+                }
+            }
+        }
+    }
+
+    /// <summary><paramref name="blocks"/>의 세 행과 세 열을 전부 검사한다.</summary>
+    private static bool HasFullLine(Block[] blocks)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            int row = i * 3;
+            string horizontal = blocks[row].GetBlockId();
+            string vertical = blocks[i].GetBlockId();
+            if ((horizontal == blocks[row + 1].GetBlockId() && horizontal == blocks[row + 2].GetBlockId()) ||
+                (vertical == blocks[i + 3].GetBlockId() && vertical == blocks[i + 6].GetBlockId()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>같은 ID인 다른 정의의 조작 권한과 같은 정의의 기믹 인스턴스가 섞이지 않는지 확인한다.</summary>
+    private static void CheckBlockFactory()
+    {
+        PuzzleBlockFactory factory = new PuzzleBlockFactory();
+        BlockData normal = new BlockData { blockId = "A", inputType = new List<string> { "touch" } };
+        BlockData bomb = new BlockData { blockId = "A", inputType = new List<string> { "Swap", "Link" },
+            gimmickIds = new List<string> { "Bomb" } };
+        Block first = factory.Create(bomb);
+        Block second = factory.Create(bomb);
+        Block plain = factory.Create(normal);
+        if (plain.HasGimmicks || plain.GetInputType() != InputType.Touch ||
+            second.GetInputType() != (InputType.Swap | InputType.Link) ||
+            !first.HasGimmicks || !second.HasGimmicks || first.Gimmicks[0] == second.Gimmicks[0])
+        {
+            throw new InvalidOperationException("블럭별 기믹 또는 조작 플래그 분리 오류");
         }
     }
 

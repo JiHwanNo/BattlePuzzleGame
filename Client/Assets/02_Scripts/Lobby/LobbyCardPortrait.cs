@@ -125,7 +125,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     {
         if (_rabbit != null)
         {
-            LobbyDefenseView.AnimateRabbit(_rabbit, Vector2.zero, _southeast, SpriteSize, elapsed, 0f, false);
+            LobbyDefenseView.AnimateRabbit(_rabbit, Vector2.zero, _southeast, SpriteSize, elapsed, 0f);
         }
         else if (_gem != null)
         {

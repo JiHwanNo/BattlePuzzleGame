@@ -276,6 +276,7 @@
   <Text key="game.hint_match3" en="Swap neighboring blocks to line up&#10;3 of the same color" ko="이웃한 블록을 바꿔&#10;같은 색 3개를 한 줄로 맞추세요" />
   <Text key="game.err_opponent_record" en="Could not prepare the opponent's record." ko="상대 퍼즐 기록을 준비할 수 없습니다." />
   <Text key="game.err_lives" en="Not enough lives to start." ko="라이프가 부족해 게임을 시작할 수 없습니다." />
+  <Text key="game.err_no_moves" en="No moves left. Retry the stage or return to the lobby." ko="가능한 수가 없습니다. 다시 도전하거나 로비로 돌아가세요." />
   <Text key="game.err_loop" en="The stage cannot continue because matches keep repeating." ko="자동 매칭이 반복되어 스테이지를 진행할 수 없습니다." />
   <Text key="game.checking_account" en="Checking your account..." ko="서버에서 유저 정보를 확인하는 중…" />
   <Text key="game.win" en="Victory" ko="승리" />

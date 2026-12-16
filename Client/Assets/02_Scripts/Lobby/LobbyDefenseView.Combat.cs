@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Puzzle.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,7 +9,7 @@ internal sealed partial class LobbyDefenseView
     private const float ReleaseTime = 0.12f;
     internal const float ImpactTime = 0.48f;
     internal const float ImpactEnd = 0.78f;
-    private const float CellWidth = FieldWidth / (float)LobbyDefenseBoard.Width;
+    internal const float CellWidth = FieldWidth / (float)LobbyDefenseBoard.Width;
     [SerializeField] private RectTransform[] _rows = new RectTransform[LobbyDefenseBoard.Height];
     private readonly List<LobbyRaiderView> _raiderActors = new List<LobbyRaiderView>();
     private readonly List<Shot> _shots = new List<Shot>();
@@ -23,6 +24,147 @@ internal sealed partial class LobbyDefenseView
     [SerializeField] private ScrollRect _fieldScroll;
     private Texture2D _raiders;
     private int _shotCount;
+    private const float NormalHeight = 510f;
+    private const float NormalCenterY = 90f;
+    private BattleSummonField _battle;
+    private LobbyUnit[] _battleUnits;
+    private readonly List<int> _battleTraps = new List<int>();
+    private int[] _recharge;
+    private ulong _nextIdle = ulong.MaxValue;
+    private float BattleTime => (float)_battle.CurrentFrame / GameSpec.LogicFramesPerSecond;
+    internal RectTransform Effects => _effects;
+    internal Texture2D RaiderSheet => _raiders;
+
+    /// <summary>두 전장에서 방향과 발사 시점, 마무리 동작을 같은 기준으로 읽는다.</summary>
+    private struct AttackPose
+    {
+        internal int Id;
+        internal Vector2 Aim;
+        internal float Age;
+        internal bool FinishingBlow;
+    }
+
+    /// <summary>로비 전장에 배틀의 고정 배치 <paramref name="field"/>만 연결하고 로비 조작과 진행을 차단한다.</summary>
+    internal void BindBattle(BattleSummonField field)
+    {
+        enabled = false;
+        _raycaster.enabled = false;
+        _fieldVisibility.blocksRaycasts = false;
+        _previewActor.gameObject.SetActive(false);
+        _battle = field;
+        BindFieldArt();
+        _battleUnits = new LobbyUnit[_rows.Length * LobbyDefenseBoard.Width];
+        _recharge = new int[_battleUnits.Length];
+        foreach (BattleDefenseSnapshot.PlacedCard card in field.Defense.Cards)
+        {
+            LobbyUnit.TryGetById(card.UnitKey, out _battleUnits[card.Cell]);
+            if (card.RechargeSeconds > 0)
+            {
+                _battleTraps.Add(card.Cell);
+                _recharge[card.Cell] = field.RechargeSecondsLeft(card.Cell);
+            }
+        }
+        SetBoardFrame(FieldWidth, NormalHeight, 1f, Vector2.zero);
+        RefreshGround();
+        RefreshUnitIcons();
+    }
+
+    /// <summary>로비의 일반 전장을 <paramref name="size"/>에 맞춰 균일하게 축소하고 <paramref name="header"/> 아래로 옮긴다.</summary>
+    internal void FitBattle(Vector2 size, float header)
+    {
+        float scale = Mathf.Min(size.x / 800f, (size.y - header) / (NormalHeight + 124f));
+        _world.transform.localScale = Vector3.one * scale;
+        Vector2 center = Vector2.down * (header * 0.5f / scale - 12f);
+        _fieldScroll.viewport.anchoredPosition = center;
+        // 로비 전장 위아래의 울타리를 같은 높이로 남기고 바깥 원화는 배틀 마스크로 자른다.
+        RectTransform background = _background.rectTransform;
+        background.anchoredPosition = center - Vector2.up * NormalCenterY;
+        float height = Mathf.Max(1422f, size.y / scale + 2f * Mathf.Abs(background.anchoredPosition.y));
+        background.sizeDelta = new Vector2(size.x / scale, height);
+        _background.SetVerticesDirty();
+    }
+
+    /// <summary>배틀의 <paramref name="combatChanged"/>와 대기 복귀 틱, 트랩 재충전 초가 바뀔 때만 배치를 다시 표시한다.</summary>
+    internal void RefreshBattle(bool combatChanged)
+    {
+        bool changed = false;
+        foreach (int cell in _battleTraps)
+        {
+            int remaining = _battle.RechargeSecondsLeft(cell);
+            if (remaining != _recharge[cell])
+            {
+                _recharge[cell] = remaining;
+                changed = true;
+            }
+        }
+        if (changed)
+        {
+            RefreshGround();
+        }
+        if (combatChanged || _battle.CurrentFrame >= _nextIdle)
+        {
+            _nextIdle = ulong.MaxValue;
+            RefreshUnitIcons();
+        }
+        else
+        {
+            AnimateUnits();
+        }
+    }
+
+    /// <summary><paramref name="cell"/>의 마지막 공격 방향과 경과 시간을 각 전장의 논리 시계로 구한다.</summary>
+    private AttackPose GetAttackPose(int cell)
+    {
+        if (_battle == null)
+        {
+            LobbyDefenseBoard.UnitContact contact = _session.ContactAt(cell);
+            return new AttackPose
+            {
+                Aim = new Vector2(contact.ColumnDelta, -contact.RowDelta),
+                Age = contact.Second > 0 && contact.Second == _session.Seconds ? _elapsed : 1f,
+                Id = contact.Second,
+                FinishingBlow = contact.FinishingBlow
+            };
+        }
+        BattleSummonField.CombatHit hit = _battle.LastHits[cell];
+        if (!hit.HasHit)
+        {
+            return new AttackPose { Age = 1f };
+        }
+        ulong idle = hit.Frame + GameSpec.LogicFramesPerSecond;
+        if (idle > _battle.CurrentFrame && idle < _nextIdle)
+        {
+            _nextIdle = idle;
+        }
+        int width = LobbyDefenseBoard.Width;
+        return new AttackPose
+        {
+            Aim = new Vector2(hit.TargetCell % width - cell % width, cell / width - hit.TargetCell / width),
+            Age = (float)(_battle.CurrentFrame - hit.Frame) / GameSpec.LogicFramesPerSecond,
+            Id = (int)hit.Frame,
+            FinishingBlow = hit.Defeated
+        };
+    }
+
+    /// <summary><paramref name="cell"/>의 사수가 로비 토끼의 화살을 쓰는지 판정한다.</summary>
+    internal bool FiresArrow(int cell) => _battleUnits[cell] != null && _battleUnits[cell].Visual == LobbyUnit.VisualStyle.RabbitAtlas;
+
+    /// <summary>트랩이 놓인 <paramref name="cell"/>의 바닥 중심을 반환한다.</summary>
+    internal Vector2 CellPosition(int cell) => CellCenter(cell, CellWidth);
+
+    /// <summary>배틀의 <paramref name="cell"/>을 이동·사격·트랩에 맞는 <paramref name="defender"/> 발높이로 변환한다.</summary>
+    internal Vector2 BattlePosition(int cell, bool defender = false) => ActorCenter(cell, CellWidth, defender);
+
+    /// <summary><paramref name="cell"/>의 발밑을 기준으로 행별 표시 순서를 결정한다.</summary>
+    internal RectTransform ActorRow(int cell) => _rows[cell / LobbyDefenseBoard.Width];
+
+    /// <summary><paramref name="parent"/> 아래에 로비와 배틀이 공유하는 몬스터 프리팹을 연결한다.</summary>
+    internal LobbyRaiderView CreateRaider(Transform parent)
+    {
+        LobbyRaiderView actor = Instantiate(_raiderPrefab, parent, false);
+        actor.Initialize(_raiders);
+        return actor;
+    }
 
     /// <summary>이번 논리 초에 실제로 발사된 투사체와 목표를 보관한다.</summary>
     private sealed class Shot
@@ -52,10 +194,10 @@ internal sealed partial class LobbyDefenseView
     private void FitBattlefield()
     {
         const float headerSpace = 136f;
-        float height = _placing ? FieldHeight : 510f;
+        float height = _placing ? FieldHeight : NormalHeight;
         float visibleWidth = FieldWidth;
         float scale = 1f;
-        Vector2 center = new Vector2(0f, 90f);
+        Vector2 center = new Vector2(0f, NormalCenterY);
         Vector2 headerCenter = new Vector2(0f, 410f);
         float headerScale = 1f;
         if (!_placing && _placementBounds.width > 0f)
@@ -79,6 +221,15 @@ internal sealed partial class LobbyDefenseView
             headerScale = titleScale / tabScale;
             headerCenter = new Vector2(_placementBounds.center.x, _placementBounds.yMax - titleHeight * .5f) / tabScale;
         }
+        SetBoardFrame(visibleWidth, height, scale, center);
+        _stageHeader.localScale = Vector3.one * headerScale;
+        _stageHeader.anchoredPosition = headerCenter;
+    }
+
+    /// <summary>전장 너비 <paramref name="visibleWidth"/>와 높이 <paramref name="height"/>에 맞춰 표시 영역의
+    /// <paramref name="scale"/>과 중심 <paramref name="center"/>을 적용한다.</summary>
+    private void SetBoardFrame(float visibleWidth, float height, float scale, Vector2 center)
+    {
         RectTransform viewport = _fieldScroll.viewport;
         viewport.sizeDelta = new Vector2(visibleWidth, height);
         viewport.localScale = Vector3.one * scale;
@@ -96,8 +247,6 @@ internal sealed partial class LobbyDefenseView
         _rim.rectTransform.anchoredPosition = center;
         _rim.enabled = _placing;
         _background.SetPlacementMode(_placing);
-        _stageHeader.localScale = Vector3.one * headerScale;
-        _stageHeader.anchoredPosition = headerCenter;
     }
 
     /// <summary>전장이 <paramref name="position"/>으로 스크롤되면 이동 전의 셀 미리보기를 지운다.</summary>
@@ -204,8 +353,7 @@ internal sealed partial class LobbyDefenseView
         }
         if (actor == null)
         {
-            actor = Instantiate(_raiderPrefab, _actorsRoot);
-            actor.Initialize(_raiders);
+            actor = CreateRaider(_actorsRoot);
             _raiderActors.Add(actor);
         }
         if (actor.Monster != monster)
@@ -220,14 +368,12 @@ internal sealed partial class LobbyDefenseView
             actor.FacesLeft = dx < 0;
         }
         actor.Root.SetParent(_rows[monster.Cell / LobbyDefenseBoard.Width], false);
-        float span = size * (_placing ? 0.96f : 1.64f);
-        actor.Body.rectTransform.sizeDelta = Vector2.one * span;
-        actor.Body.uvRect = AtlasRegion((int)monster.Kind, true);
-        actor.Stun.enabled = monster.Stun > 0;
-        actor.Stun.rectTransform.sizeDelta = new Vector2(span, span * 1.09f);
-        actor.Stun.rectTransform.anchoredPosition = Vector2.up * span * .08f;
-        actor.Bar.anchoredPosition = Vector2.up * span * (actor.Stun.enabled ? .67f : .53f);
+        actor.SetAppearance(AtlasRegion((int)monster.Kind, true), size, _placing, monster.Stun > 0);
     }
+
+    /// <summary>배틀 <paramref name="actor"/>도 로비 정찰병의 원화와 <paramref name="stunned"/> 상태를 공유한다.</summary>
+    internal static void BindScout(LobbyRaiderView actor, bool stunned) =>
+        actor.SetAppearance(AtlasRegion((int)LobbyDefenseBoard.EnemyKind.Scout, true), CellWidth, false, stunned);
 
     /// <summary><paramref name="index"/>번째 적 또는 효과의 행 <paramref name="upper"/>를 아틀라스 UV로 반환한다.</summary>
     private static Rect AtlasRegion(int index, bool upper) => new Rect(index / 3f, upper ? 0.5f : 0f, 1f / 3f, 0.5f);
@@ -265,21 +411,9 @@ internal sealed partial class LobbyDefenseView
         float fade = dead ? 1f - impact : 1f;
         float walk = _elapsed < 0.85f && monster.Cell != monster.PreviousCell ? Mathf.Sin(_elapsed / 0.85f * 4f * Mathf.PI) : 0f;
         float strike = monster.StrikeSecond == _session.Seconds ? Mathf.Sin(Mathf.Clamp01(_elapsed / 0.45f) * Mathf.PI) : 0f;
-        float facing = actor.FacesLeft ? -1f : 1f;
-        Vector2 position = RaiderPosition(monster);
-        position.x += facing * (strike * 6f - recoil * 4f);
-        position.y += Mathf.Abs(walk) * 3.2f;
-        actor.Root.anchoredPosition = position;
-        RectTransform body = actor.Body.rectTransform;
-        body.localScale = new Vector3(facing * (1f - Mathf.Abs(walk) * 0.045f), 1f + Mathf.Abs(walk) * 0.06f, 1f);
-        body.localEulerAngles = new Vector3(0f, 0f, facing * (walk * 5f - strike * 11f + (1f - fade) * 40f));
-        Color baseColor = monster.Stun > 0 ? new Color32(194, 163, 255, 255) : Color.white;
-        Color color = Color.Lerp(baseColor, new Color32(255, 128, 91, 255), recoil);
-        color.a = fade;
-        actor.Body.color = color;
+        actor.Move(RaiderPosition(monster), walk, recoil, fade, strike);
         int health = hit && _elapsed < ImpactTime ? monster.HealthBeforeHit : monster.Health;
-        actor.Bar.gameObject.SetActive(health > 0 && (!_placing || health < monster.MaxHealth));
-        actor.Fill.sizeDelta = new Vector2(36f * Mathf.Clamp01((float)health / monster.MaxHealth), 5f);
+        actor.SetHealth(health, monster.MaxHealth, !_placing);
     }
 
     /// <summary><paramref name="shot"/>의 화살 또는 마법탄을 사수에서 움직이는 실제 표적으로 보내고 착탄을 표시한다.</summary>
@@ -328,7 +462,8 @@ internal sealed partial class LobbyDefenseView
         Vector2 tile = Vector2.one * CellWidth;
         for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
         {
-            if (!_session.HasUnit(cell))
+            bool occupied = _battle == null ? _session.HasUnit(cell) : _battleUnits[cell] != null;
+            if (!occupied)
             {
                 continue;
             }
@@ -337,14 +472,16 @@ internal sealed partial class LobbyDefenseView
             {
                 GroundImage(_soil, soil++, _groundPrefab, center, tile);
             }
-            if (_session.PieceAt(cell) == LobbyDefenseBoard.Piece.Trap)
+            LobbyDefenseBoard.Piece role = _battle == null ? _session.PieceAt(cell) : _battleUnits[cell].Role;
+            if (role == LobbyDefenseBoard.Piece.Trap)
             {
                 Image seal = GroundImage(_seals, seals++, _sealPrefab, center, tile);
-                bool ready = _session.IsCharged(cell);
+                bool ready = _battle == null ? _session.IsCharged(cell) : _recharge[cell] == 0;
                 seal.color = ready ? Color.white : new Color32(150, 136, 172, 142);
                 if (!ready)
                 {
-                    ShowRecharge(timers++, center, _session.CardAt(cell).ReadyAt - _session.Seconds);
+                    int seconds = _battle == null ? _session.CardAt(cell).ReadyAt - _session.Seconds : _recharge[cell];
+                    ShowRecharge(timers++, center, seconds);
                 }
             }
         }

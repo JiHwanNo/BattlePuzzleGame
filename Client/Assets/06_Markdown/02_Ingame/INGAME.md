@@ -11,33 +11,33 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| 입력, 게임 루프, HUD 배지와 종료 결과 카드 | [PuzzleGameController.cs](../../02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `PrepareRound`, `WaitForRoundStart`, `CanDismissLoadingScreen`, `Update`, `FixedUpdate`, `ConfirmRoundResult`, `SaveReplay`, `GetBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
-| 보드 공통 계약 | [IPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/IPuzzleBoard.cs) | `IPuzzleBoard`, `BoardViewAction` |
-| 3매치 스왑·매칭·낙하·셔플 | [ThreeMatchPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/ThreeMatchPuzzleBoard.cs) | `ProcessSwapInput`, `FindMatches`, `ProcessFallingAndFilling`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `MatchTargetsExpanding` |
+| 입력, 게임 루프, HUD 배지와 종료 결과 카드 | [PuzzleGameController.cs](../../02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `PrepareRound`, `WaitForRoundStart`, `CanDismissLoadingScreen`, `Update`, `UpdatePointer`, `SelectBlock`, `EndPointer`, `FixedUpdate`, `ConfirmRoundResult`, `SaveReplay`, `GetBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
+| 보드 공통 계약 | [IPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/IPuzzleBoard.cs) | `IPuzzleBoard`, `SwapActions`, `BoardViewAction.SwapSorted`, `BoardViewAction.FetchSorted` |
+| 3매치 스왑·매칭·낙하·셔플 | [ThreeMatchPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/ThreeMatchPuzzleBoard.cs) | `ProcessSwapInput`, `FindMatches`, `HasPossibleMoves`, `WouldMatch`, `ProcessFallingAndFilling`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `MatchTargetsExpanding` |
 | 드래그 링크 성립 기준·연결·해제·낙하·매칭 대상 확장 | [LinkPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/LinkPuzzleBoard.cs) | `MinimumLinkLength`, `Input`, `InputEnd`(큐 등록), `FixedUpdate`, `UpdateState`, `ProcessFallingAndFilling`, `FillFromGenerator`, `HasEmptyCell`, `MatchTargetsExpanding` |
 | 탭 매치 연결 블럭 탐색·파괴 | [TapMatchPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/TapMatchPuzzleBoard.cs) | `Input`, `InputEnd`(큐 등록), `FixedUpdate`, `UpdateState`, `GetConnectedBlocks`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `MatchTargetsExpanding` |
-| 블럭 상태·입력 플래그·기믹 발화 | [Block.cs](../../02_Scripts/PuzzleCore/Module/Block/Block.cs) | `Block`, `GetInputType`, `FireDestroyed` |
-| 블럭 생성·기믹 부착 | [PuzzleBlockFactory.cs](../../02_Scripts/PuzzleCore/Module/Block/PuzzleBlockFactory.cs) | `PuzzleBlockFactory` |
+| 블럭 상태·입력 플래그·기믹 발화 | [Block.cs](../../02_Scripts/PuzzleCore/Module/Block/Block.cs) | `Block`, `ParseInputType`, `GetInputType`, `HasGimmicks`, `FireDestroyed` |
+| 블럭 생성·기믹 부착 | [PuzzleBlockFactory.cs](../../02_Scripts/PuzzleCore/Module/Block/PuzzleBlockFactory.cs) | `PuzzleBlockFactory.Create` |
 | 기믹 계약·호스트·기본 클래스 | [IGimmick.cs](../../02_Scripts/PuzzleCore/Module/Gimmick/IGimmick.cs) | `IGimmick`, `IGimmickHost`, `GimmickBase` |
 | 폭탄 범위·연쇄 파괴 | [BombGimmick.cs](../../02_Scripts/PuzzleCore/Module/Gimmick/BombGimmick.cs) | `Radius`, `OnDestroyed` |
 | 기믹 종류별 생성 | [GimmickFactory.cs](../../02_Scripts/PuzzleCore/Module/Gimmick/GimmickFactory.cs) | `Create` |
 | 공통 파괴·목표 갱신·뷰 액션 등록 | [GimmickUtil.cs](../../02_Scripts/PuzzleCore/Module/Gimmick/GimmickUtil.cs) | `DestroyBlock` |
 | 셀 상태와 블럭 보관 | [PuzzleCell.cs](../../02_Scripts/PuzzleCore/Module/PuzzleCell.cs) | `PuzzleCell` |
 | 바닥 패널 기본 타입 | [PuzzlePanel.cs](../../02_Scripts/PuzzleCore/Module/PuzzlePanel.cs) | `PuzzlePanel`, `NormalPanel` |
-| 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../../02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `IsResolvingOpening`, `OnMatchEvent`, `OnBlockDestroyed`, `UpdateTimer`, `ShouldFinish`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
+| 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../../02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `IsResolvingOpening`, `OnMatchEvent`, `OnBlockDestroyed`, `UpdateTimer`, `ShouldFinish`, `TryFinishWithoutMoves`, `HasNoMoves`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
 | 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `FitBattleBoard`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
-| 블럭 스프라이트·3매치 파괴 전 원색 유지·클릭/이동/낙하/파괴 연출 | [PuzzleBlockView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBlockView.cs) | `UpdateVisual`, `CompleteMovement`, `UpdateStateVisual`, `PlayMoveAnimation`, `PlayFallAnimation`, `PlayDestroyAnimation` |
+| 블럭 스프라이트·3매치 파괴 전 원색 유지·클릭/이동/낙하/파괴 연출 | [PuzzleBlockView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBlockView.cs) | `UpdateVisual`, `CompleteMovement`, `UpdateStateVisual`, `PlayMovement`, `OnMovementCompleted`, `OnDestroyCompleted`, `PlayDestroyAnimation` |
 | 사각·육각 보드 타일과 셀 상태 표시 | [PuzzleCellView.cs](../../02_Scripts/PuzzleCore/View/PuzzleCellView.cs) | `Initialize`, `UpdateVisual` |
 | 입력 충돌체와 블럭 뷰 연결 | [PuzzleBlockCollider.cs](../../02_Scripts/PuzzleCore/PuzzleBlockCollider.cs) | `PuzzleBlockCollider` |
 | 입력 충돌체와 셀 뷰 연결 | [PuzzleCellCollider.cs](../../02_Scripts/PuzzleCore/PuzzleCellCollider.cs) | `PuzzleCellCollider` |
-| 최상단 전장·배치·정찰병·투사체 | [전장](../../Resources/Prefab/UI/BattleField.prefab) · [BattleSummonFieldView.cs](../../02_Scripts/Battle/BattleSummonFieldView.cs) · [경로](../../02_Scripts/Battle/BattleRouteGraphic.cs) · [정찰병](../../02_Scripts/Battle/BattleRaiderView.cs) · [착탄](../../02_Scripts/Battle/BattleHitGraphic.cs) · [로비 전투 연출](../../02_Scripts/Lobby/LobbyDefenseView.Combat.cs) | `Initialize`, `FitField`, `DrawRoute`, `CreateDefender`, `AnimateRaiders`, `RefreshCombat`, `BattleRouteGraphic`, `BattleRaiderView`, `BattleHitGraphic`, `RenderProjectile` |
+| 최상단 전장·배치·정찰병·투사체 | [전장](../../Resources/Prefab/UI/BattleField.prefab) · [BattleSummonFieldView.cs](../../02_Scripts/Battle/BattleSummonFieldView.cs) · [공용 전장](../../Resources/Prefab/UI/Lobby/DefenseWorld.prefab) · [로비 보드](../../02_Scripts/Lobby/LobbyDefenseView.cs) · [공용 몬스터](../../02_Scripts/Lobby/LobbyRaiderView.cs) · [정찰병](../../02_Scripts/Battle/BattleRaiderView.cs) · [착탄](../../02_Scripts/Battle/BattleHitGraphic.cs) · [로비 전투 연출](../../02_Scripts/Lobby/LobbyDefenseView.Combat.cs) | `Initialize`, `FitField`, `BindBattle`, `FitBattle`, `RefreshBattle`, `RefreshUnitIcons`, `RefreshGround`, `AnimateRaiders`, `BattleRaiderView`, `BattleHitGraphic`, `RenderProjectile` |
 | 리플레이 보드 생성·프레임 입력 재생·축소 배치 | [상대 퍼즐](../../Resources/Prefab/UI/BattleReplay.prefab) · [BattleReplayPreview.cs](../../02_Scripts/Battle/BattleReplayPreview.cs) · [ReplayController.cs](../../02_Scripts/PuzzleCore/Controller/ReplayController.cs) | `Initialize`, `OnFrameAdvanced`, `HideRoundPreview`, `HasValidResult`, `HasCompatibleBattleRules`, `UpdateStatusPosition`, `AlignToTopRight` |
 | 시드 기반 난수 | [PuzzleRandom.cs](../../02_Scripts/PuzzleCore/Module/PuzzleRandom.cs) | `Next`, `NextDouble`, `SetSeed`, `CurrentVersion` |
 | 대전 피벗 충전·활성·연속 매칭 회복과 소비 감속 | [PivotMode.cs](../../02_Scripts/Battle/Pivot/PivotMode.cs) | `AdvanceTick`, `Stop`, `GaugeUnits`, `GaugePoints`, `GaugePercent`, `GaugeRatio`, `IsActive`, `ComboCount`, `CurrentDrainPercent` |
 | 피벗 발동 기준·소모 총점·콤보 회복 설정 | [PivotSettings.cs](../../02_Scripts/Battle/Pivot/PivotSettings.cs) | `Capacity`, `DrainCapacity`, `ActiveCapacity`, `RefillPercentPerRapidCombo`, `IsValid`, `CopyValidated`, `HasSameRules` |
 | 보드 통계·모드별 효과와 독립 피벗 모듈 연결 | [BattlePivotSession.cs](../../02_Scripts/Battle/Pivot/BattlePivotSession.cs) | `BattlePivotSession`, `AdvanceAfterBoardTick`, `Dispose` |
 | 세 모드 피벗의 이웃 한 겹 추가 파괴 | [LinkPivotEffect.cs](../../02_Scripts/Battle/Pivot/LinkPivotEffect.cs) | `LinkPivotEffect`, `ExpandTargets`, `ExpandSquareTargets`, `ExpandNeighbors` |
-| 플레이어 피벗 게이지·발동 강조·활성 중 보드 테두리 | [BattleHudView.cs](../../02_Scripts/Battle/BattleHudView.cs) · [PivotGaugeView.cs](../../02_Scripts/Battle/Pivot/PivotGaugeView.cs), [PuzzleBoardView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `BattleHudView.Bind`, `Refresh`, `PlayActivationPulse`, `SetPivotBorderVisible`, `PivotPulse`, `Dispose` |
+| 플레이어 피벗 게이지·발동 강조·활성 중 보드 테두리 | [BattleHudView.cs](../../02_Scripts/Battle/BattleHudView.cs) · [PivotGaugeView.cs](../../02_Scripts/Battle/Pivot/PivotGaugeView.cs), [PuzzleBoardView.cs](../../02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `BattleHudView.Bind`, `RefreshSurfaceDensity`, `Refresh`, `PlayActivationPulse`, `SetPivotBorderVisible`, `PivotPulse`, `Dispose` |
 
 규칙/좌표/입력 기록 타입과 리플레이 파일 저장은 [DATA.md](../../../docs/DATA.md)의 코드 표를 함께 확인하세요.
 
@@ -47,8 +47,9 @@
 - `ConfirmRoundResult`는 [서버 계정 재확인](../../../docs/GAME-FLOW.md#서버-계정-확인)이 끝난 뒤에만 정산 시간·리플레이를 저장하고 결과를 표시한다.
 - `Update()`: 마우스/터치 입력 → `Physics2D.OverlapPoint` → `PuzzleBlockCollider` → `board.Input(gridPos)`
 - 카운트다운이나 초기 연출 중 누른 손은 뗄 때까지 무시하고 해제도 기록하지 않는다. 이후 새로 누른 손을 떼면 `board.InputEnd()`를 호출한다.
+- 배틀은 `DefenseWorld`의 로비 진행과 입력을 끄고 `BindBattle`로 경기 배치와 논리 틱을 연결한다.
 - `FixedUpdate()`: `BattleSimulation.Advance()`가 내 보드, 상대 재생, 양쪽 전장을 동일한 공통 틱에서 진행하고 컨트롤러는 결과만 읽는다
-- `boardView.IsAnimating` 동안에는 포인터 아래 블럭을 새로 선택하지 않는다. 포인터 해제는 별도로 감지해 `InputEnd()`를 전달한다.
+- `boardView.IsAnimating` 동안에는 포인터 아래 블럭을 새로 선택하지 않는다. 한 프레임 안에 눌렀다 떼면 좌표를 먼저 보낸다. 좌표를 보낸 조작만 `InputEnd()`를 한 번 등록하며, 계정 확인 중 떼면 재개 후 첫 논리 틱에 처리한다.
 
 ### Board 상태 머신 (FixedUpdate 내부 UpdateState)
 ```
@@ -73,7 +74,7 @@ Finish
 | `FixedUpdate()` | 입력 큐 소비 + 타이머/상태 머신 판정 + 논리 프레임 전진 |
 | `Pause(bool)` | 일시정지 |
 | `AddView(BoardViewAction)` | 뷰 액션 기록 |
-| `FetchActions()` | 기록된 뷰 액션 반환 후 초기화 |
+| `SwapActions(ref buffer)` / `FetchActions()` | 정렬된 뷰 액션을 재사용 버퍼와 교환하거나 호출자가 보관할 목록으로 반환한다. |
 | `GetRecordedInputs()` | 리플레이용 입력 기록 반환 |
 | `GetRecordedInputEnds()` | 리플레이용 입력 종료 기록 반환 |
 
@@ -83,7 +84,7 @@ Finish
 
 ## 블럭 아키텍처 (기믹 컴포지션)
 
-`Block`은 `inputType`으로 조작 플래그를 구성하고, `PuzzleBlockFactory`는 `gimmickIds`에 지정한 기믹을 부착한다. 보드가 블럭을 파괴하면 `FireDestroyed`가 부착된 기믹의 `OnDestroyed`를 호출한다.
+`PuzzleBlockFactory`는 `BlockData`별로 조작 플래그를 한 번 해석해 재사용하고 `gimmickIds`에 지정한 기믹을 부착한다. `Block`은 필요한 경우에만 기믹 목록을 만든다. 보드가 블럭을 파괴하면 `FireDestroyed`가 부착된 기믹의 `OnDestroyed`를 호출한다.
 
 기믹 생성, 폭탄 연쇄와 새 행동 등록 절차는 [블럭 기믹 확장 지침](INGAME_GIMMICK.md)을 따른다.
 
@@ -91,7 +92,7 @@ Finish
 
 - `PuzzleGameController.GetGridPosFromCollider()`는 `PuzzleBlockView.BoardView`가 플레이어 보드인 경우만 입력을 받습니다. 리플레이의 `PuzzleBoardView.InputEnabled`는 꺼 두며, 뷰를 직접 클릭해도 모델에 사용자 입력을 전달하지 않습니다.
 - 3매치는 `Close`/`Lock` 셀을 선택 및 스왑 대상에서 제외한다. 새 판은 세 모드 모두 처음 그리기 전에 낙하와 생성기로 빈칸을 채우고 초기 이동 연출은 만들지 않는다. 수치 규칙 버전 3 미만의 리플레이는 첫 틱에 빈칸을 보충한다. 생성기가 없는 구간은 빈칸을 허용한다. 3매치 판정은 카운트다운이 끝난 뒤 첫 틱에 시작한다.
-- 3매치/탭 매치의 셔플은 100회 내 유효 배치를 찾지 못하면 원래 블럭 참조와 배치를 복원합니다. 성공했을 때만 새 배치의 뷰 액션을 전달합니다.
+- 매칭이 없는 3매치 보드에서 가능한 교환을 찾을 때는 두 칸을 지나는 가로·세로만 검사한다. 3매치와 탭 매치는 셔플 100회 실패 시 원본을 복원하고 성공 시에만 연출한다. 무제한 스테이지에서 셔플이나 링크 보정에 실패하고 목표가 남으면 `HasNoMoves`로 종료한다.
 - 탭 매치의 셔플 성공 시 같은 논리 틱의 연출 순서는 **파괴 → 낙하/생성 낙하 → 셔플 생성**입니다. 순서 인덱스는 셔플 등록 후 초기화합니다.
 - 이동 가능 여부 검사도 실제 입력 규칙을 따릅니다. 3매치는 교환 양쪽에 `Swap`, 탭 매치는 시작 블럭에 `Touch`가 있어야 합니다. 탭의 같은 색 연결 대상은 `Touch`가 없어도 실제 파괴 판정과 동일하게 인정합니다.
 - 세 보드의 낙하 처리에서 누락된 셀 좌표는 낙하 경계로 취급합니다. 맵은 모든 셀을 작성하는 것이 원칙이며, 누락 데이터에서도 블럭 참조를 덮어쓰지 않도록 방어합니다.

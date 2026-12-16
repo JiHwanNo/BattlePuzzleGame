@@ -8,7 +8,7 @@ namespace Battle.Pivot
     public sealed class PivotGaugeView
     {
         private readonly RectTransform _host;
-        private readonly RectTransform _root;
+        private readonly Image _frame;
         private readonly Sprite _slicedFrame;
         private readonly Image _fillImage;
         private readonly PivotMode _mode;
@@ -21,7 +21,7 @@ namespace Battle.Pivot
             _mode = mode;
             _host = view.Pivot;
             Image frame = view.PivotFrame;
-            _root = frame.rectTransform;
+            _frame = frame;
 
             // 원화의 별과 양 끝 곡선은 고정하고 시간·점수 사이에 맞춰 가운데만 늘린다.
             Sprite source = frame.sprite;
@@ -32,7 +32,6 @@ namespace Battle.Pivot
                 density, 0, SpriteMeshType.FullRect, border);
             frame.sprite = _slicedFrame;
             frame.type = Image.Type.Sliced;
-            frame.pixelsPerUnitMultiplier = frame.canvas.referencePixelsPerUnit;
 
             // 별과 금색 테두리 사이의 짙은 홈 안쪽만 채운다.
             _fillImage = view.PivotFill;
@@ -45,20 +44,28 @@ namespace Battle.Pivot
         /// <summary>충전 중에는 민트색으로, 활성 중에는 보드의 <paramref name="pulse"/>에 맞춘 금색으로 잔량을 표시한다.</summary>
         public void Refresh(float pulse)
         {
-            if (_root == null)
+            if (_frame == null)
             {
                 return;
             }
             bool visible = _mode.IsEnabled && !_mode.IsStopped;
-            if (_root.gameObject.activeSelf != visible)
+            if (_frame.gameObject.activeSelf != visible)
             {
-                _root.gameObject.SetActive(visible);
+                _frame.gameObject.SetActive(visible);
             }
             if (!visible)
             {
+                _fillImage.fillAmount = 0f;
+                _lastActive = false;
                 return;
             }
 
+            // 캔버스가 교체되거나 배율이 바뀌어도 별의 지름과 채움 시작점이 맞아야 한다.
+            float reference = _frame.canvas.referencePixelsPerUnit;
+            if (_frame.pixelsPerUnitMultiplier != reference)
+            {
+                _frame.pixelsPerUnitMultiplier = reference;
+            }
             bool active = _mode.IsActive;
             _fillImage.fillAmount = _mode.GaugeRatio;
             _fillImage.color = active ? BattleHudLayout.PivotGold(pulse) : new Color32(81, 238, 220, 255);
@@ -87,9 +94,9 @@ namespace Battle.Pivot
             {
                 _pulse.Kill();
             }
-            if (_root != null)
+            if (_frame != null)
             {
-                _root.gameObject.SetActive(false);
+                _frame.gameObject.SetActive(false);
             }
             Object.Destroy(_slicedFrame);
         }

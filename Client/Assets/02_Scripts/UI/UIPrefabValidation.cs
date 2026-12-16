@@ -47,7 +47,16 @@ internal static class UIPrefabValidation
                             throw new InvalidOperationException("게임 화면에 공용 패널 프리팹이 없습니다.");
                         }
                         Check((BattleHudView)scene.FindProperty("_hudPrefab").objectReferenceValue);
-                        Check((BattleSummonFieldView)scene.FindProperty("_fieldPrefab").objectReferenceValue);
+                        BattleSummonFieldView battle = (BattleSummonFieldView)scene.FindProperty("_fieldPrefab").objectReferenceValue;
+                        Check(battle);
+                        using SerializedObject field = new SerializedObject(battle);
+                        LobbyDefenseView board = (LobbyDefenseView)field.FindProperty("_board").objectReferenceValue;
+                        Check(board);
+                        LobbyDefenseView original = PrefabUtility.GetCorrespondingObjectFromSource(board);
+                        if (original == null || AssetDatabase.GetAssetPath(original) != Root + "Lobby/DefenseWorld.prefab" || board.enabled)
+                        {
+                            throw new InvalidOperationException("배틀은 로비 조작을 끈 DefenseWorld 원본을 중첩해야 합니다.");
+                        }
                     }
                     foreach (ReplayController replay in root.GetComponentsInChildren<ReplayController>(true))
                     {

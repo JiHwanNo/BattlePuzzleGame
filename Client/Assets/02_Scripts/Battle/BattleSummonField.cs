@@ -149,6 +149,17 @@ namespace Puzzle.Core
         /// <summary><paramref name="cell"/>에 설치된 트랩의 재충전이 현재 논리 틱에 끝났는지 확인한다.</summary>
         internal bool IsTrapReady(int cell) => CurrentFrame >= _trapReadyFrames[cell];
 
+        /// <summary><paramref name="cell"/>의 트랩이 다시 준비되기까지 남은 논리 초를 올림한다.</summary>
+        internal int RechargeSecondsLeft(int cell)
+        {
+            if (IsTrapReady(cell))
+            {
+                return 0;
+            }
+            const ulong frames = GameSpec.LogicFramesPerSecond;
+            return (int)((_trapReadyFrames[cell] - CurrentFrame + frames - 1) / frames);
+        }
+
         /// <summary>지금까지의 소환·처치·생존 수와 진행 검증값이다. 종료 뒤에는 기록에 저장해 서버 재계산과 대조한다.</summary>
         internal BattleDefenseResult Result => new BattleDefenseResult
         {

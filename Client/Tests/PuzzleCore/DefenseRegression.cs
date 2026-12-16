@@ -29,6 +29,7 @@ internal static class DefenseRegression
             throw new InvalidOperationException("실시간 진행과 기록 재계산의 방어 결과 불일치");
         }
         Expect(BattleVerdict.Valid, PlaySolo(11, 5), null, "첫 기록 도전");
+        CheckTrapClock();
         CheckRandomSequence();
         CheckReturnReward();
         CheckRewardAssets();
@@ -508,6 +509,34 @@ internal static class DefenseRegression
             }
         }
         return stage;
+    }
+
+    /// <summary>트랩 발동 직후와 초 경계에서 로비 공용 재충전 배지의 남은 초를 검증한다.</summary>
+    private static void CheckTrapClock()
+    {
+        BattleDefenseSnapshot defense = CreateDefense(1);
+        defense.Cards.RemoveAt(0);
+        BattleDefenseSnapshot.PlacedCard trap = defense.Cards[0];
+        BattleSummonField field = new BattleSummonField(defense, _rules);
+        const int ticks = GameSpec.LogicFramesPerSecond;
+        int triggered = -1;
+        for (int tick = 0; tick < 20 * ticks; tick++)
+        {
+            field.Advance((ulong)tick, tick == 0 ? 1 : 0);
+            if (triggered < 0 && field.LastHits[trap.Cell].HasHit)
+            {
+                triggered = tick;
+            }
+            int expected = triggered < 0 ? 0 : Math.Max(0, trap.RechargeSeconds - (tick - triggered) / ticks);
+            if (field.RechargeSecondsLeft(trap.Cell) != expected || field.IsTrapReady(trap.Cell) != (expected == 0))
+            {
+                throw new InvalidOperationException($"트랩 재충전 표시 불일치 {tick}틱");
+            }
+        }
+        if (triggered < 0 || !field.IsTrapReady(trap.Cell))
+        {
+            throw new InvalidOperationException("검증용 트랩이 발동과 재충전을 마치지 못함");
+        }
     }
 
     /// <summary>길을 우회시키는 길막 유닛, 트랩과 공격력 <paramref name="archerAttack"/>의 사수를 둔 20×10 방어선을 만든다.</summary>

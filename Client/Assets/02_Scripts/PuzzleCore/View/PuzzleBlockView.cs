@@ -1,7 +1,6 @@
 using Puzzle.Core;
 using UnityEngine;
 using DG.Tweening;
-using System;
 
 /// <summary>
 /// 개별 퍼즐 블럭의 시각적 표현과 애니메이션을 담당하는 클래스입니다.
@@ -22,6 +21,10 @@ public class PuzzleBlockView : MonoBehaviour
     /// <summary> 이 뷰와 연결된 블럭 모델 데이터 </summary>
     private Block _blockData;
     private BlockState? _displayedState;
+    private GridPos _destination;
+    private TweenCallback _groupCompleted;
+    private TweenCallback _movementCompleted;
+    private TweenCallback _destroyCompleted;
 
     /// <summary> 이 블럭이 위치한 보드상의 그리드 좌표 </summary>
     private GridPos _gridPos;
@@ -59,6 +62,12 @@ public class PuzzleBlockView : MonoBehaviour
 
         // 생성되거나 풀에서 재사용될 때 이전의 애니메이션 상태(예: Scale 0)를 리셋
         transform.DOKill();
+        _groupCompleted = null;
+        if (_movementCompleted == null)
+        {
+            _movementCompleted = OnMovementCompleted;
+            _destroyCompleted = OnDestroyCompleted;
+        }
         transform.localScale = Vector3.one;
 
         UpdateVisual();
@@ -164,73 +173,52 @@ public class PuzzleBlockView : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 블럭이 클릭되었을 때의 시각적 연출을 수행합니다.
-    /// </summary>
-    /// <param name="onComplete">연출 완료 시 호출할 콜백</param>
-    public void PlayClickAnimation(Action onComplete)
+    /// <summary>선택한 블럭을 잠깐 확대한다.</summary>
+    private void PlayClickAnimation()
     {
-        Tween tween = transform.DOScale(1.1f, 0.038f).SetLoops(2, LoopType.Yoyo);
-        if (onComplete != null)
-        {
-            tween.OnComplete(() => onComplete.Invoke());
-        }
+        transform.DOScale(1.1f, 0.038f).SetLoops(2, LoopType.Yoyo);
     }
 
-    /// <summary>
-    /// 지정된 좌표로 부드럽게 이동하는 애니메이션을 수행합니다.
-    /// </summary>
-    /// <param name="targetLocalPos">이동할 로컬 좌표</param>
-    /// <param name="onComplete">연출 완료 시 호출할 콜백</param>
-    public void PlayMoveAnimation(Vector3 targetLocalPos, Action onComplete)
+    /// <summary><paramref name="type"/>에 따라 <paramref name="targetLocalPos"/>까지 이동 또는 낙하하고
+    /// <paramref name="destination"/>을 적용한 뒤 같은 그룹의 <paramref name="onComplete"/>를 호출한다.</summary>
+    internal void PlayMovement(ViewType type, GridPos destination, Vector3 targetLocalPos, TweenCallback onComplete)
     {
-        Tween tween = transform.DOLocalMove(targetLocalPos, 0.075f).SetEase(Ease.OutBack);
-        if (onComplete != null)
-        {
-            tween.OnComplete(() => onComplete.Invoke());
-        }
+        _destination = destination;
+        _groupCompleted = onComplete;
+        Ease ease = type == ViewType.Move ? Ease.OutBack : Ease.OutQuad;
+        transform.DOLocalMove(targetLocalPos, 0.075f).SetEase(ease).OnComplete(_movementCompleted);
     }
 
-    /// <summary>
-    /// 지정된 좌표로 낙하하는 애니메이션을 수행합니다.
-    /// </summary>
-    /// <param name="targetLocalPos">이동할 로컬 좌표</param>
-    /// <param name="onComplete">연출 완료 시 호출할 콜백</param>
-    public void PlayFallAnimation(Vector3 targetLocalPos, Action onComplete)
+    /// <summary>도착한 블럭의 좌표를 갱신하고 이동 그룹에 완료를 알린다.</summary>
+    private void OnMovementCompleted()
     {
-        float duration = 0.075f;
-        Tween tween = transform.DOLocalMove(targetLocalPos, duration).SetEase(Ease.OutQuad);
-        if (onComplete != null)
-        {
-            tween.OnComplete(() => onComplete.Invoke());
-        }
+        TweenCallback completed = _groupCompleted;
+        _groupCompleted = null;
+        CompleteMovement(_destination);
+        completed.Invoke();
     }
 
-    /// <summary>
-    /// 블럭이 파괴될 때의 시각적 연출을 수행합니다.
-    /// </summary>
-    /// <param name="onComplete">연출 완료 시 호출할 콜백</param>
-    public void PlayDestroyAnimation(Action onComplete)
+    /// <summary>파괴 연출 후 풀에 반납하고 <paramref name="onComplete"/>로 완료를 알린다.</summary>
+    internal void PlayDestroyAnimation(TweenCallback onComplete)
     {
-        Tween tween = transform.DOScale(0f, 0.075f).SetEase(Ease.InBack);
-        if (onComplete != null)
-        {
-            tween.OnComplete(() => onComplete.Invoke());
-        }
+        _groupCompleted = onComplete;
+        transform.DOScale(0f, 0.075f).SetEase(Ease.InBack).OnComplete(_destroyCompleted);
     }
 
-    /// <summary>
-    /// 블럭이 생성될 때의 시각적 연출을 수행합니다.
-    /// </summary>
-    /// <param name="onComplete">연출 완료 시 호출할 콜백</param>
-    public void PlayCreateAnimation(Action onComplete)
+    /// <summary>풀에 반환하기 전에 이번 그룹의 콜백을 분리한다.</summary>
+    private void OnDestroyCompleted()
+    {
+        TweenCallback completed = _groupCompleted;
+        _groupCompleted = null;
+        PoolManager.Instance.Release(gameObject);
+        completed.Invoke();
+    }
+
+    /// <summary>생성 연출이 끝나면 <paramref name="onComplete"/>로 완료를 알린다.</summary>
+    internal void PlayCreateAnimation(TweenCallback onComplete)
     {
         transform.localScale = Vector3.zero;
-        Tween tween = transform.DOScale(1.0f, 0.075f).SetEase(Ease.OutBack);
-        if (onComplete != null)
-        {
-            tween.OnComplete(() => onComplete.Invoke());
-        }
+        transform.DOScale(1.0f, 0.075f).SetEase(Ease.OutBack).OnComplete(onComplete);
     }
 
     /// <summary>
@@ -257,6 +245,6 @@ public class PuzzleBlockView : MonoBehaviour
         }
 
         // 클릭 애니메이션 재생 (비동기)
-        PlayClickAnimation(null);
+        PlayClickAnimation();
     }
 }
