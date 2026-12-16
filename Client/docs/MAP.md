@@ -49,7 +49,7 @@
 | 로딩 배경 선택·화면 비율·진행 게이지와 단계 안내 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) · [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | [로딩 사양](GAME-FLOW.md#로딩) |
 | 에셋 로드·씬 전환 후 리소스 소실 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | [SCENE.md](SCENE.md#콘텐츠와-c-매핑) |
 | 풀 생성·반환 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | [SCENE.md](SCENE.md#콘텐츠와-c-매핑) |
-| 서버 API·네트워크 | [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | [SERVER.md](SERVER.md#콘텐츠와-c-매핑) |
+| 서버 API·클라이언트 네트워크 | [로컬 서버](../../Server/README.md#서버-동작) · [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | [SERVER.md](SERVER.md#콘텐츠와-c-매핑) |
 | 대전 판정 엔진·서버의 기록 재계산과 치트 검출 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) | [기록 검증](SERVER.md#대전-기록-검증) · [코드 매핑](INGAME.md#콘텐츠와-c-매핑) |
 | 서버 계정 확인·유저 정보·재시도 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) · [Main.cs](../Assets/02_Scripts/Manager/Main.cs) · [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | [SERVER.md](SERVER.md#콘텐츠와-c-매핑) |
 
@@ -77,7 +77,7 @@
 3. 초기화 순서 의존성 있으면 `Main`에서 순서 보장 → 상세: [SCENE.md](SCENE.md)
 
 ### 새 서버 API 추가
-1. 공유 DLL(`PuzleBattleShared`)에 DTO 추가 → `Plugins/`로 복사
+1. [서버 구현 범위](../../Server/README.md)와 [공유 DTO 준비 절차](SERVER-API-GUIDE.md)를 확인한다.
 2. `UserData/`에 Layer 클래스 작성 (Endpoint + Request)
 3. `UserDataManager`에 Layer 등록 → 상세: [SERVER.md](SERVER.md)
 

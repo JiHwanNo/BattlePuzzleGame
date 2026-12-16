@@ -35,6 +35,40 @@ class ContextTests(unittest.TestCase):
                 for value in expected:
                     self.assertIn(value, result.stdout)
 
+    def test_server_routes(self):
+        for query in ("identity", "/user/identity", "GET /user/identity", "서버 계정 확인", "유저 정보"):
+            with self.subTest(query=query):
+                result = run_tool("context.py", query, "--direct")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for expected in ("Server/README.md", "GAME-FLOW.md:", "IMPLEMENTATION.md:",
+                                 "GET /user/identity", "IdentityLayer.cs", "UserDataManager.cs", "Main.cs"):
+                    self.assertIn(expected, result.stdout)
+                self.assertLessEqual(len(result.stdout.encode()), 4096)
+        for query in ("server", "서버"):
+            self.assertIn("Server/README.md", run_tool("context.py", query).stdout)
+
+    def test_local_api_coverage(self):
+        for route in ("GET /health", "GET /user/identity"):
+            result = run_tool("context.py", route, "--direct")
+            self.assertIn("Server/Program.cs", result.stdout)
+        for route in ("POST /auth/login", "POST /auth/link"):
+            result = run_tool("context.py", route, "--direct")
+            self.assertIn("클라이언트 규격만 있음", result.stdout)
+            self.assertNotIn("Server/Program.cs", result.stdout)
+
+    def test_api_table_matches_client(self):
+        routes = list(context.api_routes())
+        self.assertTrue(routes)
+        for _, verb, path, call in routes:
+            with self.subTest(path=path):
+                filename = call.split(".")[0] + ".cs"
+                source = methods.source_path(filename).read_text(encoding="utf-8-sig")
+                self.assertIn('"' + path + '"', source)
+                self.assertIn(call.split(".")[1].split("(")[0] + "(", source)
+                result = run_tool("context.py", f"{verb} /{path}")
+                self.assertIn(filename, result.stdout)
+                self.assertIn(call, result.stdout)
+
     def test_limit_and_no_matches(self):
         result = run_tool("context.py", "로비", "--limit", "1")
         self.assertIn("건 더 있음", result.stdout)
@@ -168,6 +202,20 @@ Test Run Failed.
 
 
 class AuditTests(unittest.TestCase):
+    def test_ai_document_links(self):
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            link = context.ROOT / name
+            self.assertEqual(os.readlink(link), "AI/" + name)
+            self.assertTrue(link.samefile(context.ROOT / "AI" / name))
+        entries = [(context.ROOT / name).resolve() for name in measure.ENTRY]
+        self.assertEqual(entries.count(context.ROOT / "AI/AGENTS.md"), 1)
+
+    def test_project_skill_links(self):
+        skills = context.ROOT / "AI/Skills"
+        discovered = context.ROOT / ".agents/skills"
+        self.assertTrue(discovered.samefile(skills))
+        self.assertTrue(any(skills.glob("*/SKILL.md")))
+
     def test_workspace_documents(self):
         documents = {p.relative_to(context.ROOT).as_posix() for p in verify_docs.documents()}
         for name in ("README.md", "AI/AGENTS.md", "AI/Agents/AGENT_TEAM.md",

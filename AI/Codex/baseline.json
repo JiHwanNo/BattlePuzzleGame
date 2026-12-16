@@ -1,4 +1,11 @@
 {
+  "identity": {
+    "full": 111889,
+    "docs": 25947,
+    "context": 1170,
+    "methods": 4347,
+    "selected": 31464
+  },
   "inventory": {
     "full": 179639,
     "docs": 28603,

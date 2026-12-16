@@ -1,10 +1,10 @@
 # PuzleBattleGame - Claude Code 개발 가이드라인
 
-> Codex와 작업할 때의 기본 가이드는 `AGENTS.md`를 사용한다.
+> 문서 링크는 `AI/` 기준이다. Codex의 기본 가이드는 [AGENTS.md](AGENTS.md)다.
 > 이 문서는 Claude Code 호환을 위해 유지한다.
 
 Unity URP 기반 퍼즐 배틀 게임 프레임워크. 에디터 버전은 [프로젝트 설정](../Client/ProjectSettings/ProjectVersion.txt)을 따른다.
-경로 표기는 Unity 프로젝트 `Client/`를 기준으로 한다. 세부 작업 시 `docs/MAP.md`를 읽고 해당 참고 문서로 이동.
+Unity 경로는 `Client/` 기준이다. Unity 플레이·녹화 전에 [서버 실행 절차](../Server/README.md#플레이-테스트)에 따라 계정 응답을 확인한다. 꺼져 있으면 루트에서 `dotnet run --project Server`로 시작하고 [클라이언트 연동](../Client/docs/SERVER.md)을 검사하는 동안 유지한다. [탐색 도구](Codex/README.md)의 명령은 저장소 루트에서 실행한다.
 
 기능별 구현 파일은 [docs/MAP.md](../Client/docs/MAP.md)의 작업별 빠른 경로와 각 영역 문서의 **콘텐츠와 C# 매핑** 표에서 확인한다. C# 파일 추가·이동·책임 변경 시 해당 매핑도 함께 갱신한다.
 
@@ -140,5 +140,5 @@ MVC 엄격 분리, 데이터 기반 생성, 결정론적 리플레이, 인터페
 | 데이터/설정 (JSON, GameSpec, 추가 방법, ReplayData) | `Assets/06_Markdown/03_Data/DATA.md` |
 | UI/팝업/탭 (도메인 시스템, UIButton) | `Assets/06_Markdown/04_UI/UI.md` |
 | 씬/매니저/인프라 (씬 전환, AssetManager, Pool) | `Assets/06_Markdown/05_Scene/SCENE.md` |
-| 서버 통신/API/공유 DTO/네트워크 레이어 | `Assets/06_Markdown/06_Server/SERVER.md` |
+| 서버 통신/API/공유 DTO/네트워크 레이어 | [API 표](../Client/docs/SERVER.md#api-엔드포인트-목록) · [Unity 네트워크](../Client/Assets/06_Markdown/06_Server/SERVER.md) |
 | 변경 이력 | `Assets/06_Markdown/CHANGELOG.md` |

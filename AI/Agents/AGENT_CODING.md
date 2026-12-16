@@ -6,8 +6,8 @@
 
 ## 필수 확인 문서
 
-- `MAP.md`
-- `AGENTS.md`
+- [MAP.md](../../Client/docs/MAP.md)
+- [AGENTS.md](../AGENTS.md)
 - 대상 영역 문서
 
 ---

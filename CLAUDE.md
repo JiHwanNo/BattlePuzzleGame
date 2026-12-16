@@ -1,1 +1,1 @@
-@AI/CLAUDE.md
+AI/CLAUDE.md

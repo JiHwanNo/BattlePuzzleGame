@@ -1,6 +1,6 @@
 # PuzleBattleGame 서버 통신 참고 문서
 
-서버 API 연동, 공유 DTO, 네트워크 레이어 작업 시 참고.
+클라이언트의 HTTP 요청과 공유 DTO를 설명한다. 서버 실행 가능 여부와 소스 위치는 [서버 구현 현황](../../Server/README.md)을 참고한다.
 
 ## 콘텐츠와 C# 매핑
 
@@ -26,7 +26,7 @@
 
 | 항목 | 값 |
 |------|-----|
-| 서버 프레임워크 | ASP.NET Core Web API (.NET 10) |
+| 로컬 서버 | ASP.NET Core Web API (.NET 10) |
 | 클라이언트 HTTP | `UnityWebRequest` (코루틴 기반) |
 | 통신 형식 | REST JSON |
 | 기본 base URL | `http://localhost:7777` |
@@ -124,6 +124,8 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ## API 엔드포인트 목록
 
+[로컬 서버](../../Server/README.md#서버-동작)는 아래 표의 계정 조회만 제공한다. 로그인·계정 연결은 클라이언트 호출 규격이다.
+
 | 메서드 | 경로 | 요청 DTO | 응답 DTO | 사용처 |
 |---|---|---|---|---|
 | GET | `user/identity` | — | `UserData` | `IdentityLayer.Request()` |
@@ -133,6 +135,8 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 ---
 
 ## 대전 기록 검증
+
+아래는 판정 엔진을 서버에 연결할 때의 설계다. 현재 로컬 서버에는 대전 기록 제출과 검증 API가 없다.
 
 서버는 완주 기록을 처음부터 다시 계산해 치트와 부정 제출을 가려낸다. 판정 코드는 Unity에 의존하지 않으므로 [테스트 프로젝트](../Tests/PuzzleCore/PuzzleCore.csproj)처럼 `PuzzleCore/Module`, `Battle/Pivot`과 [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs), [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs)를 그대로 빌드해 쓴다. 클라이언트도 같은 엔진으로 경기를 진행하므로 판정을 한 곳에서만 고친다.
 

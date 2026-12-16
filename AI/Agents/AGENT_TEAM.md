@@ -2,7 +2,7 @@
 
 작업 규모에 따라 단독 진행과 팀 에이전트 진행을 구분한다.
 
-[작업 지도](../../Client/docs/MAP.md)에서 기능을 찾고 [Unity 기술 지도](../../Client/Assets/06_Markdown/MAP.md)에서 보조 자료를 확인한다. 역할별 문서는 이 파일과 같은 폴더에 있다.
+[작업 지도](../../Client/docs/MAP.md)에서 기능을 찾고 [Unity 기술 지도](../../Client/Assets/06_Markdown/MAP.md)에서 보조 자료를 확인한다. 서버 작업은 [구현 현황](../../Server/README.md)과 [클라이언트 연동](../../Client/docs/SERVER.md)을 확인한다.
 
 ---
 
@@ -26,7 +26,7 @@
 - 빌드 오류 한두 개의 국소 수정
 - 사용자가 명확한 구현 지시를 준 단순 작업
 
-단독 진행 시에도 `MAP.md`, `AGENTS.md`, 대상 영역 문서를 확인하고 가능한 검증을 수행한다.
+단독 진행 시에도 [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), 대상 영역 문서를 확인하고 가능한 검증을 수행한다.
 
 ---
 
@@ -47,11 +47,11 @@
 
 | 에이전트 | 역할 | 상세 문서 |
 |----------|------|-----------|
-| 아키텍처 에이전트 | 사용자 프롬프트를 요구사항과 설계로 정리 | `AGENT_ARCHITECT.md` |
-| 코딩 에이전트 | 아키텍처 설계를 바탕으로 실제 구현 | `AGENT_CODING.md` |
-| 리뷰 에이전트 | 버그, 회귀, 최적화, 결정론 위험 점검 및 수정 | `AGENT_REVIEW.md` |
-| 코딩 컨벤션 에이전트 | 주석, 네이밍, 스타일, 저장소 규칙 점검 및 수정 | `AGENT_CONVENTION.md` |
-| 이미지 프롬프트 에이전트 | 프로젝트 톤에 맞는 이미지 생성 전용 프롬프트 작성 | `AGENT_IMAGE_PROMPT.md` |
+| 아키텍처 에이전트 | 사용자 프롬프트를 요구사항과 설계로 정리 | [AGENT_ARCHITECT.md](AGENT_ARCHITECT.md) |
+| 코딩 에이전트 | 아키텍처 설계를 바탕으로 실제 구현 | [AGENT_CODING.md](AGENT_CODING.md) |
+| 리뷰 에이전트 | 버그, 회귀, 최적화, 결정론 위험 점검 및 수정 | [AGENT_REVIEW.md](AGENT_REVIEW.md) |
+| 코딩 컨벤션 에이전트 | 주석, 네이밍, 스타일, 저장소 규칙 점검 및 수정 | [AGENT_CONVENTION.md](AGENT_CONVENTION.md) |
+| 이미지 프롬프트 에이전트 | 프로젝트 톤에 맞는 이미지 생성 전용 프롬프트 작성 | [AGENT_IMAGE_PROMPT.md](AGENT_IMAGE_PROMPT.md) |
 
 ---
 
@@ -73,11 +73,11 @@
 
 | 에이전트 | 필수 문서 |
 |----------|-----------|
-| 아키텍처 에이전트 | `MAP.md`, `AGENTS.md`, 대상 영역 문서 |
-| 코딩 에이전트 | `MAP.md`, `AGENTS.md`, 대상 영역 문서 |
-| 리뷰 에이전트 | `MAP.md`, `AGENTS.md`, `CONVENTIONS.md`, 대상 영역 문서 |
-| 코딩 컨벤션 에이전트 | `MAP.md`, `AGENTS.md`, `CONVENTIONS.md`, 대상 영역 문서 |
-| 이미지 프롬프트 에이전트 | `MAP.md`, `AGENTS.md`, `README.md`, 필요 시 `UI.md`/`INGAME.md`/`DATA.md` |
+| 아키텍처 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), 대상 영역 문서 |
+| 코딩 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), 대상 영역 문서 |
+| 리뷰 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), [CONVENTIONS.md](../../Client/docs/CONVENTIONS.md), 대상 영역 문서 |
+| 코딩 컨벤션 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), [CONVENTIONS.md](../../Client/docs/CONVENTIONS.md), 대상 영역 문서 |
+| 이미지 프롬프트 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), [README.md](../../Client/docs/README.md), 필요 시 [UI.md](../../Client/docs/UI.md)/[INGAME.md](../../Client/docs/INGAME.md)/[DATA.md](../../Client/docs/DATA.md) |
 
 ---
 

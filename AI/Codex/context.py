@@ -8,7 +8,8 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "Client/docs"
 ALIASES = {"inventory": "인벤토리", "replay": "리플레이", "lobby": "로비",
-           "puzzle": "퍼즐", "loading": "로딩", "swap": "스왑"}
+           "puzzle": "퍼즐", "loading": "로딩", "swap": "스왑",
+           "server": "서버", "identity": "서버 계정 확인", "유저 정보": "서버 계정 확인"}
 LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
 
 
@@ -57,6 +58,26 @@ def mapping_rows():
                     files = {Path(target).name for _, target in LINK.findall(row)
                              if target.endswith(".cs")}
                     yield f"{name}:{number}", row, files
+
+
+def api_routes():
+    """클라이언트 API 표의 경로와 호출 지점을 연결한다."""
+    for number, row in enumerate(lines("SERVER.md"), 1):
+        cells = [value.strip(" `") for value in row.strip("|").split("|")]
+        if len(cells) != 5 or cells[0] not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+            continue
+        verb, path, _, _, call = cells
+        yield number, verb, path.lstrip("/"), call
+
+
+def local_routes():
+    """서버 동작 표에서 로컬로 제공하는 경로와 구현 파일을 찾는다."""
+    path = ROOT / "Server/README.md"
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        route = re.match(r"^\| `([A-Z]+ /[^`]+)` \| ", line)
+        if route:
+            files = [f"Server/{target}" for _, target in LINK.findall(line) if target.endswith(".cs")]
+            yield route[1], f"Server/README.md:{number} " + " · ".join(files)
 
 
 def technical_hits(matches):
@@ -141,9 +162,31 @@ def main():
     if not key or args.limit < 1:
         parser.error("검색어와 양수 한도가 필요합니다.")
 
+    terms = {key, ALIASES.get(key, key)}
+    api = []
+    local = dict(local_routes())
+    for number, verb, path, call in api_routes():
+        route = f"{verb} /{path}"
+        queries = {path.casefold(), "/" + path.casefold(), route.casefold(),
+                   path.rsplit("/", 1)[-1].casefold(), call.casefold()}
+        if call.startswith("IdentityLayer."):
+            queries.update((ALIASES["identity"], "계정 확인", "유저 정보"))
+        if key not in queries:
+            continue
+        location = local.pop(route, "클라이언트 규격만 있음")
+        api.append(f"SERVER.md:{number} {route} · {call} · {location}")
+        terms.add(call.split(".")[0].casefold() + ".cs")
+        if call.startswith("IdentityLayer."):
+            terms.add(ALIASES["identity"])
+
+    for route, location in local.items():
+        path = route.split(" ", 1)[1].casefold()
+        if key in (route.casefold(), path, path.lstrip("/")):
+            api.append(f"{route} · {location}")
+
     def matches(line):
         value = line.casefold()
-        return key in value or (key in ALIASES and ALIASES[key] in value)
+        return any(term in value for term in terms)
 
     # 사양에는 스왑을 ‘교환’으로 표현하는 절도 있다.
     def spec_matches(line):
@@ -158,13 +201,15 @@ def main():
               for i, line in enumerate(lines("IMPLEMENTATION.md"), 1)
               if line.startswith("|") and matches(line)]
     technical = list(technical_hits(matches))
+    if api or key in {"server", "서버", "서버 api"}:
+        technical.insert(0, "Server/README.md · 서버 구현 현황")
     if not (specs or direct or status or technical):
         hits = fallback(key)
         if hits:
             print(compact([("문서 일치 없음 · C# 선언으로 재검색", hits)], args.limit, args.budget))
             return
         parser.error("일치 항목 없음. 더 짧은 기능명 또는 rg로 원문 확인 후 매핑을 점검하세요.")
-    output = [("사양 후보", specs), ("구현 현황", status), ("기술 문서", technical)]
+    output = [("사양 후보", specs), ("구현 현황", status), ("기술 문서", technical), ("API", api)]
     groups = [("직접 일치", direct)]
     if args.related:
         groups.append(("같은 C# 파일", related))

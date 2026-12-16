@@ -39,7 +39,7 @@
 | [UI.md](UI.md) | 도메인 시스템, 팝업/탭 생명주기, UIButton, 추가 방법 | UI 작업 시 |
 | [ART-STYLE.md](ART-STYLE.md) | 화면별 색·글자, 버튼·게이지·팝업 원본, 로비 유닛·퍼즐 블록의 기준 원화와 임포트 규격 | UI를 구성하거나 게임 이미지를 만들 때 |
 | [SCENE.md](SCENE.md) | 씬 전환, SharedScene, 매니저, AssetManager, PoolManager | 인프라 작업 시 |
-| [SERVER.md](SERVER.md) | 서버 계정 확인·재시도, 기본 정보, 공유 DLL, API 연동 | 서버 API 작업 시 |
+| [서버 실행과 플레이 테스트](../../Server/README.md#플레이-테스트) · [클라이언트 연동](SERVER.md) | 서버 계정 확인·재시도, 기본 정보, 공유 DLL, API 연동 | 서버 API 작업 시 |
 | [SERVER-API-GUIDE.md](SERVER-API-GUIDE.md) | 공유 DTO·데이터 레이어·POST 요청 추가 절차 | 새 서버 API를 붙일 때 |
 | [RULES-AND-STAGES.md](RULES-AND-STAGES.md) | 규칙·스테이지 JSON과 피벗 설정 | 게임 데이터 추가 시 |
 | [INGAME-VIEW-AND-BATTLE.md](INGAME-VIEW-AND-BATTLE.md) | 뷰 동기화·리플레이·대전 | 연출과 대전 처리 확인 시 |

@@ -2,19 +2,21 @@
 
 [프로젝트 작업 지도](../../Client/docs/MAP.md) · [공통 규칙](../AGENTS.md) · [개발 규칙](../../Client/docs/DEVELOPMENT.md)
 
-Python 3.9 이상 표준 라이브러리로 실행한다. 프로젝트 루트 기준 예시다. 도구는 파일, Git 상태, Unity 설정을 변경하지 않으며 네트워크를 사용하지 않는다.
+Python 3.9 이상 표준 라이브러리로 실행한다. 예시는 저장소 루트에서 실행한다. 도구는 파일, Git 상태, Unity 설정을 변경하지 않으며 네트워크를 사용하지 않는다.
 
 ## 1. 기능에서 원문 위치 찾기
 
 ```sh
 python3 AI/Codex/context.py inventory
+python3 AI/Codex/context.py "GET /user/identity" --direct
 python3 AI/Codex/context.py 스왑
 python3 AI/Codex/context.py ExecuteBatchMovement --related --limit 8
 ```
 
 - [최상위 사양서](../../Client/docs/SPEC.md)가 연결한 영역 문서에서 일치하는 절을 찾는다. 제목 일치를 우선하며 범위는 다음 제목 직전까지다. 하위 절과 공통 규칙·미정 항목도 확인한다.
 - [구현 현황](../../Client/docs/IMPLEMENTATION.md), 작업 지도의 빠른 경로, UI·INGAME·DATA·SCENE·SERVER 문서의 매핑 표를 매번 조회한다. 결과 경로는 문서는 `Client/docs/`, C#은 `Client/Assets/02_Scripts/` 기준이다.
-- 대소문자 구분 없이 문자열을 찾는다. 영문 별칭은 inventory, lobby, replay, puzzle, loading, swap이다. 결과는 분류별 기본 5건이며 생략 수가 표시된다. 같은 파일과 연결된 행은 후보 3개까지 요약한다. `--related`로 상세를, `--direct`로 직접 결과만 본다.
+- 대소문자 구분 없이 문자열을 찾는다. 영문 별칭은 inventory, lobby, replay, puzzle, loading, swap, server, identity다. 결과는 분류별 기본 5건이며 생략 수가 표시된다. 같은 파일과 연결된 행은 후보 3개까지 요약한다. `--related`로 상세를, `--direct`로 직접 결과만 본다.
+- `server`는 [서버 구현 현황](../../Server/README.md)과 클라이언트의 연동 위치를 찾는다. [API 표](../../Client/docs/SERVER.md#api-엔드포인트-목록)와 [서버 동작 표](../../Server/README.md#서버-동작)를 대조하여 경로별 호출 메서드와 로컬 구현 파일을 찾는다. `GET /health`는 서버에만 있고 로그인과 계정 연결은 클라이언트 규격만 있다. `identity`와 `서버 계정 확인`은 같은 계정 사양을 가리킨다.
 - 기본 출력 목표는 4,096바이트다. 초과 시 연관 요약과 분류별 건수를 줄이고 축소 사실을 표시한다. 각 분류의 첫 결과는 목표를 초과해도 유지한다. `--budget 0 --limit 20`으로 확대한다.
 - 작업 지도와 Unity 지도가 연결한 기술 문서에서도 절 위치를 찾는다. 문서 일치가 없는 영문 메서드명은 프로젝트 C# 선언에서 다시 찾는다.
 - 검색 결과는 후보 목록이다. 예를 들어 태그 오류라면 인벤토리 절과 공통 규칙, 관련 매핑을 읽고 `FilterOwnedCards`에서 `LobbyCard.GetTags`까지 따라간다. 사양에 심볼이 없으면 기능명으로 재검색한다.
@@ -51,6 +53,7 @@ python3 -B AI/Codex/test_tools.py
 python3 -B AI/Codex/verify_docs.py --limit 10
 python3 -B AI/Codex/measure.py --check
 python3 -B AI/Codex/measure.py inventory --json
+python3 -B AI/Codex/measure.py identity --check
 ```
 
 첫 명령은 회귀 테스트·문서 검사·조회량 비교를 차례로 실행한다. 한 검사가 실패해도 다음 검사를 수행하며 하나라도 실패하면 종료 코드 1을 반환한다. 평상시에는 필요한 개별 도구만 실행한다.
@@ -70,6 +73,6 @@ Codex가 도구 개선을 맡은 경우 실패 사례를 최소화해 [회귀 �
 
 ### 측정 기준
 
-[측정기](measure.py)는 인벤토리·스왑·로딩 각각에서 같은 파일을 전부 조회한 크기와 필요한 문서 절 및 실제 탐색 명령의 표준 출력 크기를 UTF-8 바이트로 비교한다. 도구의 출력은 터미널 기본 인코딩과 관계없이 UTF-8과 LF 개행을 사용한다. 측정 대상은 코드의 `CASES`에 있다. 전체 실행 세션, 캐시, 추가 탐색, 추론 및 청구 토큰은 포함하지 않는다.
+[측정기](measure.py)는 인벤토리·스왑·로딩·서버 계정 확인 각각에서 같은 파일을 전부 조회한 크기와 필요한 문서 절 및 실제 탐색 명령의 표준 출력 크기를 UTF-8 바이트로 비교한다. 도구의 출력은 터미널 기본 인코딩과 관계없이 UTF-8과 LF 개행을 사용한다. 측정 대상은 코드의 `CASES`에 있다. 루트의 `AGENTS.md` 링크와 원본은 한 번만 센다. 계정 확인에는 `Server/README.md`도 포함한다. 전체 실행 세션, 캐시, 추가 탐색, 추론 및 청구 토큰은 포함하지 않는다.
 
 `--check`는 [기준값](baseline.json) 대비 선택 조회 합계 또는 개별 항목이 10%를 초과해 증가하거나 절감이 사라지면 원인을 표시하고 실패한다. 10%는 이 프로젝트의 초기 진단값이며 `--tolerance`로 일시 비교할 수 있다. 측정 대상이 의도적으로 바뀌면 `--json`과 기존 값을 검토한 뒤 합의한 경우에만 기준을 갱신한다.

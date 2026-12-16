@@ -6,10 +6,10 @@
 
 ## 필수 확인 문서
 
-- `MAP.md`
-- `AGENTS.md`
+- [MAP.md](../../Client/docs/MAP.md)
+- [AGENTS.md](../AGENTS.md)
 - 대상 영역 문서
-- 필요 시 `ARCHITECTURE.md`, `ARCHITECTURE_FLOW.md`
+- 필요 시 [ARCHITECTURE.md](../../Client/docs/ARCHITECTURE.md), [ARCHITECTURE_FLOW.md](../../Client/Assets/06_Markdown/01_Architecture/ARCHITECTURE_FLOW.md)
 
 ---
 

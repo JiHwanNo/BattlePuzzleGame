@@ -11,11 +11,16 @@ import methods
 
 HERE = Path(__file__).resolve().parent
 ROOT = context.ROOT
-ENTRY = ("AGENTS.md", "AI/AGENTS.md", "Client/Assets/06_Markdown/MAP.md", "Client/docs/SPEC.md")
-COMMON = ENTRY + ("Client/docs/MAP.md", "Client/docs/IMPLEMENTATION.md", "Client/docs/DEVELOPMENT.md")
+ENTRY = ("AI/AGENTS.md", "Client/Assets/06_Markdown/MAP.md", "Client/docs/SPEC.md")
+COMMON = ("Client/docs/MAP.md", "Client/docs/IMPLEMENTATION.md", "Client/docs/DEVELOPMENT.md")
 
 # 행 번호가 바뀌어도 같은 절과 메서드를 비교한다.
 CASES = {
+    "identity": (
+        {"GAME-FLOW": ["서버 계정 확인"], "IMPLEMENTATION": ["게임 플로우"],
+         "SERVER": ["UserDataManager API", "IdentityLayer", "API 엔드포인트 목록"]},
+        {"UserDataManager.cs": "VerifyIdentity LoadIdentity", "IdentityLayer.cs": "Request Fail SetData",
+         "Main.cs": "RequireAccount"}),
     "inventory": (
         {"LOBBY-TABS": ["탭 구성", "공통 규칙", "인벤토리", "다음에 정할 것"],
          "UI": [], "IMPLEMENTATION": ["카드"]},
@@ -51,12 +56,13 @@ def output(tool, *args):
 
 def measure(key):
     docs, requests = CASES[key]
-    files = {ROOT / name for name in COMMON}
+    entry = ENTRY + (("Server/README.md",) if key == "identity" else ())
+    files = {ROOT / name for name in (*COMMON, *entry)}
     files.update(context.DOCS / (doc + ".md") for doc in docs)
     files.update(methods.source_path(name) for name in requests)
     full = sum(p.stat().st_size for p in files)
     # MAP의 매핑 행은 context 출력에 포함되므로 중복 가산하지 않는다.
-    selected = sum((ROOT / name).stat().st_size for name in ENTRY)
+    selected = sum((ROOT / name).stat().st_size for name in entry)
     selected += section_size("MAP", ["작업 지도", "디버깅/최적화 시 필독"])
     coding = [title for _, title, _ in context.sections("DEVELOPMENT.md")]
     selected += section_size("DEVELOPMENT", coding[:coding.index("주의사항 (Known Pitfalls)")])

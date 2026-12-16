@@ -6,9 +6,9 @@
 
 ## 필수 확인 문서
 
-- `MAP.md`
-- `AGENTS.md`
-- `CONVENTIONS.md`
+- [MAP.md](../../Client/docs/MAP.md)
+- [AGENTS.md](../AGENTS.md)
+- [CONVENTIONS.md](../../Client/docs/CONVENTIONS.md)
 - 대상 영역 문서
 
 ---

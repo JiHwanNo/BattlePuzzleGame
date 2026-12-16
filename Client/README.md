@@ -6,8 +6,8 @@
 
 ## 실행 흐름
 
-1. 프로젝트에 지정된 Unity 에디터로 열고 `TitleScene`에서 Play를 누릅니다. 에디터 버전은 [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt), URP·Addressables·Input System 버전은 [manifest.json](Packages/manifest.json)에 있습니다.
-2. 타이틀이 표시될 때 `Main`이 공통 매니저와 카메라가 있는 `SharedScene`을 추가로 로드합니다. 타이틀 연출이 끝나면 로딩 씬을 거쳐 로비로 이동합니다.
+1. [로컬 서버를 먼저 확인](../Server/README.md#플레이-테스트)하고 `GET /user/identity`가 성공하면 지정된 Unity 에디터로 `Client`를 열고 `TitleScene`에서 Play를 누릅니다. 에디터 버전은 [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt), URP·Addressables·Input System 버전은 [manifest.json](Packages/manifest.json)에 있습니다.
+2. 타이틀이 표시될 때 `Main`이 공통 매니저와 카메라가 있는 `SharedScene`을 추가로 로드합니다. 로딩 중 [계정 확인](docs/GAME-FLOW.md#서버-계정-확인)에 성공해야 로비로 이동합니다. 연결을 복구하면 **다시 시도**를 누릅니다.
 3. 로비 메인에서 플레이를 눌러 퍼즐 대전에 들어갑니다. 종료 후 결과 화면에서 다시 도전하거나 로비로 돌아갑니다. 세부 규칙은 [한 판의 진행](docs/INGAME-BATTLE.md#한-판의-진행)을 참고하세요.
 
 [모바일 빌드 가이드](docs/MOBILE-BUILD.md)에서 푸시 시 C# 컴파일 검사와 수동 Android·iOS 빌드 방법을 확인할 수 있습니다.

@@ -6,10 +6,10 @@
 
 ## 필수 확인 문서
 
-- `MAP.md`
-- `AGENTS.md`
-- `README.md`
-- 필요 시 `UI.md`, `INGAME.md`, `DATA.md`
+- [MAP.md](../../Client/docs/MAP.md)
+- [AGENTS.md](../AGENTS.md)
+- [README.md](../../Client/docs/README.md)
+- 필요 시 [UI.md](../../Client/docs/UI.md), [INGAME.md](../../Client/docs/INGAME.md), [DATA.md](../../Client/docs/DATA.md)
 
 ---
 

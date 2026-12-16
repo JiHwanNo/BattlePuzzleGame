@@ -1,6 +1,6 @@
 # PuzleBattleGame 서버 통신 참고 문서
 
-서버 API 연동, 공유 DTO, 네트워크 레이어 작업 시 참고.
+클라이언트의 HTTP 요청과 공유 DTO를 설명한다. 서버 실행 가능 여부와 소스 위치는 [서버 구현 현황](../../../../Server/README.md)을 참고한다.
 
 ## 콘텐츠와 C# 매핑
 
@@ -25,7 +25,7 @@
 
 | 항목 | 값 |
 |------|-----|
-| 서버 프레임워크 | ASP.NET Core Web API (.NET 10) |
+| 로컬 서버 | ASP.NET Core Web API (.NET 10) |
 | 클라이언트 HTTP | `UnityWebRequest` (코루틴 기반) |
 | 통신 형식 | REST JSON |
 | 기본 base URL | `http://localhost:7777` |
@@ -90,6 +90,8 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 - 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
 ## API 엔드포인트 목록
+
+[로컬 서버](../../../../Server/README.md#서버-동작)는 아래 표의 계정 조회만 제공한다. 로그인·계정 연결은 클라이언트 호출 규격이다.
 
 | 메서드 | 경로 | 요청 DTO | 응답 DTO | 사용처 |
 |---|---|---|---|---|
