@@ -19,7 +19,8 @@
 | 대전 종료 점수·생존 정찰병 감점 수치 | [점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 로비 적·스테이지 편성 수치 | [스테이지 규칙 XML](../Assets/04_Resources/GameData/LobbyStageRules.xml) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 카드 ID·종류별 능력치·시작 지급·등급·보유 카드 복원 | [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
-| 스테이지·90초 대전 준비 팝업·슬롯·라이프 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
+| 배틀 매칭·프로필·퍼즐 모드 공개 | [PopupBattle.cs](../Assets/02_Scripts/UI/Popup/PopupBattle.cs) | [UI.md](UI.md#준비-팝업의-플레이-진입) |
+| 스테이지 준비 팝업·슬롯·라이프 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | [보유 재화·콘텐츠 보상](../../Server/PROGRESS.md#공용-보상-번호), 카드·배치 동기화와 방치형 보상 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | [자리 비움과 복귀](LOBBY-DEFENSE.md#5-자리-비움과-복귀) |
 | 로비 튜토리얼·대전 진입·확정한 방어선 복사 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | [UI.md](UI.md#준비-팝업의-플레이-진입) |
 | 퍼즐 매칭으로 정찰병 소환·이동·출구 순환, 사격·트랩·처치 | [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs) | [방어 전투](INGAME-BATTLE.md#방어선-연동안) · [코드 매핑](INGAME.md#콘텐츠와-c-매핑) |

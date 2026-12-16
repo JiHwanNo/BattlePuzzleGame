@@ -4,6 +4,11 @@ using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
+/// <summary>진행도 생성 전후에 같은 형식으로 전달하는 계정 정보다. 등급이 없는 계정은 기존 필드만 보낸다.</summary>
+internal sealed record IdentityResponse(string Uid, string Nickname, int FreeGold, int PaidGold, int FreeDia,
+    int PaidDia, int Lives, long FullAtUtc, long NextLifeAtUtc, long ServerUtc, long Revision,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LeagueRank);
+
 /// <summary>기기 저장본은 첫 연결에서만 받고 이후에는 게임 행동과 대상만 받는다.</summary>
 internal sealed class Command
 {
@@ -175,13 +180,10 @@ internal sealed class Account
     }
 
     /// <summary>기본 정보 <paramref name="profile"/>와 서버 시각 <paramref name="now"/>를 이용해 보유 재화와 충전 시각을 반환한다.</summary>
-    internal object Identity(PlayerProfile profile, long now)
+    internal IdentityResponse Identity(PlayerProfile profile, long now)
     {
         int lives = PlayerLives.Remaining(FullAt, now, out int next);
-        return new
-        {
-            Uid, profile.Nickname, freeGold = Board.Gold - PaidGold, PaidGold, FreeDia, PaidDia,
-            lives, fullAtUtc = FullAt, nextLifeAtUtc = next == 0 ? 0 : now + next, serverUtc = now, Revision
-        };
+        return new IdentityResponse(Uid, profile.Nickname, Board.Gold - PaidGold, PaidGold, FreeDia, PaidDia,
+            lives, FullAt, next == 0 ? 0 : now + next, now, Revision, profile.LeagueRank);
     }
 }

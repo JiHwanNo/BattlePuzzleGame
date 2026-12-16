@@ -9,18 +9,26 @@ namespace Puzzle.Core
     /// <summary>서버의 최근 대전 기록과 첫 접속 때만 사용하는 이전 기기 기록을 읽는다.</summary>
     public static class ReplayStorage
     {
-        /// <summary>확인된 서버 기록을 최신 순으로 <paramref name="records"/>에 반환한다.</summary>
-        internal static bool TryLoadLatest(out ReplayData[] records)
+        /// <summary>이번 매칭 응답의 <paramref name="source"/>를 최신 순으로 검증해 <paramref name="records"/>에 반환한다.</summary>
+        internal static bool TryLoadLatest(string[] source, out ReplayData[] records)
         {
             List<ReplayData> latest = new List<ReplayData>();
             records = Array.Empty<ReplayData>();
-            if (ServerProgress.Replays == null)
+            if (source == null)
             {
                 return false;
             }
-            foreach (string text in ServerProgress.Replays)
+            foreach (string text in source)
             {
-                ReplayData data = JsonUtility.FromJson<ReplayData>(text);
+                ReplayData data;
+                try
+                {
+                    data = JsonUtility.FromJson<ReplayData>(text);
+                }
+                catch (ArgumentException)
+                {
+                    return false;
+                }
                 if (data == null || !data.IsCompleteBattleRecord())
                 {
                     return false;

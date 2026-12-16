@@ -278,6 +278,19 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(user[key], drawn[key])
         self.assertEqual((user["freeDia"], user["paidDia"]), (56, 7))
 
+    def test_matching_profile_and_records(self):
+        self.player["leagueRank"] = "Gold II"
+        self.write(self.player)
+        self.assertEqual(self.get("identity")["leagueRank"], "Gold II")
+        self.assertEqual(self.request("/user/replays?match=1")[0], 409)
+        self.action("open")
+        result = self.get("replays?match=1")
+        public = result.pop("opponent")
+        self.assertEqual(public, dict(nickname=self.player["nickname"], leagueRank="Gold II"))
+        self.assertEqual(self.get("identity")["leagueRank"], public["leagueRank"])
+        self.assertEqual(result, self.get("replays"))
+        self.assertEqual(result["records"], [])
+
     def test_life_and_records(self):
         self.action("open")
         user = self.action("enter")["user"]
@@ -359,6 +372,12 @@ class LocalApiTests(unittest.TestCase):
         for _ in range(2):
             self.action("open")
             migrated = json.loads(self.get("replays")["records"][0])
+            match = self.get("replays?match=1")
+            self.assertEqual(json.loads(match["records"][0]), migrated)
+            self.assertEqual(match["opponent"]["nickname"], self.player["nickname"])
+            snapshot = self.get("snapshot")
+            self.assertEqual(snapshot.pop("records"), match["records"])
+            self.assertEqual(self.get("snapshot?replays=0"), snapshot)
             self.assertEqual(migrated["ruleFingerprint"], record["ruleFingerprint"])
         path = self.root / "App_Data/progress.json"
         data = json.loads(path.read_text())

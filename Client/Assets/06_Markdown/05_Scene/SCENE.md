@@ -162,7 +162,8 @@ Main.MoveScene(preScene, nextScene)
 
 ```
 LobbyMain.OnClickPlay()
-  → LobbyMain.PrepareBattle(null)로 GameSpec과 상대 기록 준비
+  → PopupBattle에서 서버 기록 조회 및 양쪽 프로필 표시
+  → LobbyMain.PrepareBattle로 GameSpec과 상대 기록 준비 후 모드 공개
   → 입장 비용 확인·예약 후 Main.MoveScene(LobbyScene, GameScene)
 ```
 

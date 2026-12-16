@@ -48,7 +48,7 @@ DTO 필드 정의(UserData / RewardData / RewardType / AuthProvider / AuthLoginR
 ```
 NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 └─ HttpNetworkClient (순수 C# 클래스)
-    ├─ Get<TResponse>(endpoint, onSuccess, onFailed)
+    ├─ Get<TResponse>(endpoint, onSuccess, onFailed, cancellation)
     └─ Post<TRequest, TResponse>(endpoint, body, onSuccess, onFailed)
 ```
 
@@ -57,7 +57,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | 메서드 | 용도 |
 |--------|------|
 | `Initialize(baseUrl?)` | HTTP 클라이언트 생성 (기본 `localhost:7777`) |
-| `Get<TResponse>(endpoint, onSuccess, onFailed)` | GET 요청 |
+| `Get<TResponse>(endpoint, onSuccess, onFailed, cancellation = default)` | 선택적으로 취소 토큰을 전달한다. 매칭 팝업이 파괴되면 진행 중인 조회를 중단하고 콜백을 생략한다. |
 | `Post<TRequest, TResponse>(endpoint, body, onSuccess, onFailed)` | POST 요청 |
 | `BaseUrl` | 현재 서버 URL |
 | `IsInitialized` | 클라이언트 생성 여부 |

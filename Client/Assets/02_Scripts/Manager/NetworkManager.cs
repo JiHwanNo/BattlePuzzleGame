@@ -1,5 +1,6 @@
 ﻿using System;
 using UnityEngine;
+using System.Threading;
 
 /// <summary>
 /// 서버 통신 및 API 호출/응답을 관리하는 싱글톤 매니저.
@@ -61,7 +62,8 @@ public class NetworkManager : MonoBehaviour
     /// <param name="onSuccess">성공 시 호출되는 콜백</param>
     /// <param name="onFailed">실패 시 호출되는 콜백</param>
     /// <returns>코루틴 핸들</returns>
-    public Coroutine Get<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed)
+    /// <param name="cancellation">화면이 닫히면 조회를 취소할 수 있는 토큰</param>
+    public Coroutine Get<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation = default)
     {
         if (_client == null)
         {
@@ -74,7 +76,7 @@ public class NetworkManager : MonoBehaviour
             return null;
         }
 
-        return _client.Get(endpoint, onSuccess, onFailed);
+        return _client.Get(endpoint, onSuccess, onFailed, cancellation);
     }
 
     /// <summary>

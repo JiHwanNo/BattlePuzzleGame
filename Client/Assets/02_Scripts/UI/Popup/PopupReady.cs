@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>준비 팝업에서 미리 고른 퍼즐을 슬롯으로 공개하고 스테이지 또는 대전을 시작합니다.</summary>
+/// <summary>스테이지 팝업에서 미리 고른 퍼즐을 슬롯으로 공개하고 시작한다.</summary>
 public class PopupReady : PopupHandler
 {
     [SerializeField] private Image _platePrefab;
@@ -22,7 +22,6 @@ public class PopupReady : PopupHandler
     private Vector2 _previewSize;
     private int _selectedMode;
     private bool _spinning;
-    private bool _isBattle;
     private long _lastSecond = -1;
 
     /// <summary>첫 프레임 전에 결과를 정하고 라이프 상태를 표시합니다.</summary>
@@ -35,13 +34,6 @@ public class PopupReady : PopupHandler
         LagoonUI.Backplate(_platePrefab, _lifeText.rectTransform, "LifePlate", new Color32(180, 246, 229, 255), Vector2.zero);
         _selectedMode = UnityEngine.Random.Range(0, RulePaths.Length);
         RefreshLives(ServerProgress.Now);
-    }
-
-    /// <summary>로비에서 대전을 선택한 팝업에 제목과 대전 진입 경로를 설정합니다.</summary>
-    internal void ConfigureBattle()
-    {
-        _isBattle = true;
-        _titleText.text = LocalizationManager.Text("ready.title_battle");
     }
 
     /// <summary>팝업이 열린 동안 초 단위로 다음 회복 시각과 버튼 상태를 갱신합니다.</summary>
@@ -142,16 +134,8 @@ public class PopupReady : PopupHandler
         Main.Instance.MoveScene(SceneEnum.LobbyScene, SceneEnum.GameScene);
     }
 
-    /// <summary>릴에 표시한 규칙 주소로 요청된 종류의 게임을 준비합니다.</summary>
-    private bool PrepareSelectedGame()
-    {
-        string ruleAddress = RulePaths[_selectedMode];
-        if (_isBattle)
-        {
-            return LobbyMain.PrepareBattle(ruleAddress);
-        }
-        return StageInjection.Instance.MakeGameSpec(ruleAddress, "Stage");
-    }
+    /// <summary>릴에 표시한 규칙 주소로 스테이지를 준비한다.</summary>
+    private bool PrepareSelectedGame() => StageInjection.Instance.MakeGameSpec(RulePaths[_selectedMode], "Stage");
 
     /// <summary>시작 실패 시 선택 결과를 감추고 버튼을 다시 활성화합니다.</summary>
     /// <param name="message">팝업에 표시할 실패 사유입니다.</param>

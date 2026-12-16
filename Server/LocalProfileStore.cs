@@ -7,6 +7,7 @@ internal sealed class PlayerProfile
 {
     public required string Uid { get; init; }
     public required string Nickname { get; init; }
+    public string? LeagueRank { get; init; }
     public required int FreeGold { get; init; }
     public required int PaidGold { get; init; }
     public required int FreeDia { get; init; }

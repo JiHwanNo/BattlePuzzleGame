@@ -94,7 +94,7 @@ internal static class UIPrefabValidation
         Check(Load<LobbyRaiderView>("Lobby/Raider"));
         foreach (Component view in new Component[] { Load<InventoryTagView>("Lobby/TagChip"),
             Load<InventoryCardView>("Lobby/InventoryCard"), Load<InventoryCardView>("Lobby/PlacementCard"),
-            Load<StartupRetry>("StartupRetry"), Load<PopupReady>("Popup/PopupReady") })
+            Load<StartupRetry>("StartupRetry"), Load<PopupReady>("Popup/PopupReady"), Load<PopupBattle>("Popup/PopupBattle") })
         {
             Check(view);
             count += CheckButtons(view.gameObject);

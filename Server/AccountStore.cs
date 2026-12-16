@@ -66,7 +66,7 @@ internal sealed class AccountStore
                     List<History> events = await _history.ReadAsync(account, offset.GetValueOrDefault(), limit.GetValueOrDefault(int.MaxValue));
                     return Results.Ok(new { account.Revision, events });
                 }
-                return Read(name, account, profile, now);
+                return Read(name, account, profile, now, request.Query);
             }
             return await Commit(command, profile, account, now);
         }
@@ -105,15 +105,16 @@ internal sealed class AccountStore
         }
     }
 
-    /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="name"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.</summary>
-    private static IResult Read(string name, Account? account, PlayerProfile profile, long now)
+    /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="name"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.
+    /// <paramref name="query"/>로 매칭 프로필 포함과 로비의 기록 제외를 선택한다.</summary>
+    private static IResult Read(string name, Account? account, PlayerProfile profile, long now, IQueryCollection query)
     {
         if (name == "identity")
         {
             if (account == null)
             {
-                return Results.Ok(new { profile.Uid, profile.Nickname, profile.FreeGold, profile.PaidGold,
-                    profile.FreeDia, profile.PaidDia, lives = PlayerLives.Capacity, fullAtUtc = 0, nextLifeAtUtc = 0, serverUtc = now, revision = 0 });
+                return Results.Ok(new IdentityResponse(profile.Uid, profile.Nickname, profile.FreeGold, profile.PaidGold,
+                    profile.FreeDia, profile.PaidDia, PlayerLives.Capacity, 0, 0, now, 0, profile.LeagueRank));
             }
             return Results.Ok(account.Identity(profile, now));
         }
@@ -123,6 +124,15 @@ internal sealed class AccountStore
         }
         if (name == "replays")
         {
+            // 로컬 서버는 이 계정의 완주 기록만 보유한다.
+            if (query["match"] == "1")
+            {
+                return Results.Ok(new
+                {
+                    account.Revision, account.Records,
+                    opponent = new { profile.Nickname, profile.LeagueRank }
+                });
+            }
             return Results.Ok(new { account.Revision, account.Records });
         }
         long revision = account.Revision;
@@ -143,6 +153,7 @@ internal sealed class AccountStore
         return name switch
         {
             "progress" => Results.Json(new { revision, motion, defense }, SnapshotFields),
+            "snapshot" when query["replays"] == "0" => Results.Json(new { revision, inventory, motion, defense }, SnapshotFields),
             "snapshot" => Results.Json(new { revision, inventory, motion, defense, records = account.Records }, SnapshotFields),
             _ => Results.NotFound()
         };

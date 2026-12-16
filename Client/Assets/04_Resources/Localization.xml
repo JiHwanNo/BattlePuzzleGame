@@ -256,6 +256,17 @@
   <Text key="defense.hint_route" en="First route {0} - in range {1} - spawn {2}/{3}" ko="첫 경로 {0}칸 · 공격 가능 {1}칸 · 스폰 {2}/{3}칸" />
   <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
   <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
+  <Text key="match.title" en="Battle matchmaking" ko="배틀 매칭" />
+  <Text key="match.searching" en="Searching" ko="탐색 중" />
+  <Text key="match.choosing" en="Selecting mode..." ko="모드 선택 중" />
+  <Text key="match.found" en="Match found" ko="매칭 완료" />
+  <Text key="match.confirmed" en="{0} selected!" ko="{0} 확정!" />
+  <Text key="match.first" en="Set your first score!" ko="첫 기록 도전" />
+  <Text key="match.solo" en="Solo" ko="혼자 도전" />
+  <Text key="match.entry" en="Entry: {0} life" ko="입장 {0}개" />
+  <Text key="match.duration" en="90s battle" ko="90초 대전" />
+  <Text key="match.error" en="Match unavailable" ko="매칭 실패" />
+  <Text key="match.failed" en="Close and try joining again." ko="닫고 다시 참여해 주세요." />
   <Text key="ready.modes" en="Link - Match-3 - Tap Match" ko="링크 · 3매치 · 탭 매치" />
   <Text key="ready.title_battle" en="90-second battle" ko="90초 대전 준비" />
   <Text key="ready.cost_failed" en="Could not load the entry cost." ko="입장 비용을 불러오지 못했습니다." />

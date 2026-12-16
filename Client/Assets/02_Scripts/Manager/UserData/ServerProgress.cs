@@ -58,7 +58,6 @@ internal static class ServerProgress
         public Inventory inventory;
         public LobbyDefenseBoard.Progress defense;
         public bool motion;
-        public string[] records;
     }
 
     [Serializable]
@@ -83,7 +82,6 @@ internal static class ServerProgress
     private static readonly List<Grant> _awards = new List<Grant>();
     private static int _verifiedAwards;
     internal static LobbyDefenseBoard.Progress Board { get; private set; }
-    internal static string[] Replays { get; private set; }
     internal static bool Motion { get; private set; }
     internal static bool RoundActive { get; private set; }
     internal static bool CanRetry { get; private set; }
@@ -114,7 +112,6 @@ internal static class ServerProgress
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
         _verifiedAwards = 0;
         Board = null;
-        Replays = null;
         _puzzleGold = 0;
         _awards.Clear();
         LobbyDefenseView.ResetSession();
@@ -317,7 +314,7 @@ internal static class ServerProgress
         }
     }
 
-    /// <summary>전장과 기록을 한 번에 읽는다. 구형 서버에서만 세 응답의 변경 번호를 각각 대조한다.</summary>
+    /// <summary>카드와 전장을 한 변경 번호로 읽는다. 대전 기록은 참여할 때만 요청한다.</summary>
     private static IEnumerator LoadSnapshot()
     {
         NetworkManager network = NetworkManager.Instance;
@@ -325,26 +322,22 @@ internal static class ServerProgress
         long version = _version;
         if (_supportsSnapshot)
         {
-            yield return network.Get<Snapshot>("user/snapshot", data => snapshot = data, error => Failed = true);
+            yield return network.Get<Snapshot>("user/snapshot?replays=0", data => snapshot = data, error => Failed = true);
         }
         else
         {
             Snapshot cards = null;
-            Snapshot replay = null;
             yield return network.Get<Snapshot>("user/cards", data => cards = data, error => Failed = true);
             yield return network.Get<Snapshot>("user/progress", data => snapshot = data, error => Failed = true);
-            yield return network.Get<Snapshot>("user/replays", data => replay = data, error => Failed = true);
-            if (Failed || snapshot == null || cards == null || replay == null ||
-                cards.revision != version || replay.revision != version)
+            if (Failed || snapshot == null || cards == null || cards.revision != version)
             {
                 Failed = true;
                 yield break;
             }
             snapshot.inventory = cards.inventory;
-            snapshot.records = replay.records;
         }
         if (Failed || snapshot == null || snapshot.inventory == null || snapshot.inventory.Cards == null ||
-            snapshot.inventory.CardPoints == null || snapshot.defense == null || snapshot.records == null ||
+            snapshot.inventory.CardPoints == null || snapshot.defense == null ||
             snapshot.revision != version || version != _version)
         {
             Failed = true;
@@ -356,7 +349,6 @@ internal static class ServerProgress
         Board.AllCardPoint = snapshot.inventory.AllCardPoint;
         Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
         Motion = snapshot.motion;
-        Replays = snapshot.records;
         LobbyDefenseView.ResetSession();
         VerifyAwards();
     }

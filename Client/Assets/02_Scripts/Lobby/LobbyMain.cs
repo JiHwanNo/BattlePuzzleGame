@@ -65,7 +65,7 @@ public class LobbyMain : MonoBehaviour
         CanDismissLoadingScreen = true;
     }
 
-    /// <summary>호환 기록을 찾아 튜토리얼 또는 상대 대전을 준비하고 게임 씬으로 이동한다.</summary>
+    /// <summary>입장 비용을 확인하고 매칭 팝업을 한 번만 연다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OnClickPlay()
     {
@@ -79,39 +79,29 @@ public class LobbyMain : MonoBehaviour
             _statusText.text = LocalizationManager.Text("lobby.need_lives", entryLives, seconds / 60, seconds % 60);
             return;
         }
-        if (!PrepareBattle(null))
-        {
-            _statusText.text = LocalizationManager.Text("common.prepare_failed");
-            return;
-        }
-        if (StageInjection.Instance.TryRequestPaidEntry())
-        {
-            Main.Instance.MoveScene(SceneEnum.LobbyScene, SceneEnum.GameScene);
-        }
+        DomainManager.Instance.OpenPopup(nameof(PopupBattle), null, singleInstance: true);
     }
 
-    /// <summary><paramref name="ruleAddress"/> 규칙 또는 null이면 모든 규칙의 최신 호환 기록을 찾고, 없으면 첫 기록을 준비한다.</summary>
-    internal static bool PrepareBattle(string ruleAddress)
+    /// <summary><paramref name="records"/>에서 최신 호환 <paramref name="opponent"/>와 대전 <paramref name="battle"/>을 찾는다.
+    /// 호환 기록이 없으면 첫 판을 준비한다. 팝업 취소 시 게임 씬에 사양을 남기지 않는다.</summary>
+    internal static bool PrepareBattle(ReplayData[] records, out ReplayData opponent, out GameSpec battle)
     {
+        opponent = null;
+        battle = null;
         BattleDefenseSnapshot playerDefense = LobbyDefenseView.CaptureBattleDefense();
         if (playerDefense == null || !playerDefense.IsValid())
         {
             Debug.LogError("[LobbyMain] 현재 방어선 배치를 준비하지 못했습니다.");
             return false;
         }
-        bool readable = ReplayStorage.TryLoadLatest(out ReplayData[] records);
-        if (!readable && ruleAddress == null)
-        {
-            return false;
-        }
         foreach (ReplayData candidate in records)
         {
-            if (candidate == null || (ruleAddress != null && candidate.ruleAddress != ruleAddress) ||
-                candidate.mode != GameMode.Battle || candidate.timeLimit != GameSpec.BattleDurationSeconds)
+            if (candidate == null || candidate.mode != GameMode.Battle || candidate.timeLimit != GameSpec.BattleDurationSeconds)
             {
                 continue;
             }
             if (!TryRestoreBattleSpec(candidate, out GameSpec spec) ||
+                candidate.RecordedPuzzleType != spec.rule.puzzleType ||
                 !candidate.HasCompatibleBattleRules(spec.pivotSettings, spec.rule.puzzleType))
             {
                 continue;
@@ -129,21 +119,17 @@ public class LobbyMain : MonoBehaviour
             spec.PlayerDefense = playerDefense;
             spec.OpponentDefense = opponentDefense;
             spec.rule.timeLimit = GameSpec.BattleDurationSeconds;
-            StageInjection.Instance.SetPreparedBattle(candidate, spec);
+            opponent = candidate;
+            battle = spec;
             return true;
         }
-        if (ruleAddress == null)
-        {
-            ruleAddress = "TapMatchRule";
-        }
-        if (!StageInjection.Instance.MakeGameSpec(ruleAddress, "Stage", GameMode.Battle))
+        if (!StageInjection.TryBuildRuleSpec(StageInjection.FirstBattleRule, "Stage", GameMode.Battle, null, out battle))
         {
             Debug.LogError("[LobbyMain] 첫 대전용 데이터를 준비하지 못했습니다.");
             return false;
         }
-        GameSpec first = StageInjection.Instance.GetGameSpec();
-        first.PlayerDefense = playerDefense;
-        first.rule.timeLimit = GameSpec.BattleDurationSeconds;
+        battle.PlayerDefense = playerDefense;
+        battle.rule.timeLimit = GameSpec.BattleDurationSeconds;
         return true;
     }
 

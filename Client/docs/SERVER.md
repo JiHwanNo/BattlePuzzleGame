@@ -81,7 +81,7 @@
 ```
 NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 └─ HttpNetworkClient (순수 C# 클래스)
-    ├─ Get<TResponse>(endpoint, onSuccess, onFailed)
+    ├─ Get<TResponse>(endpoint, onSuccess, onFailed, cancellation)
     └─ Post<TRequest, TResponse>(endpoint, body, onSuccess, onFailed)
 ```
 
@@ -90,7 +90,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | 메서드 | 용도 |
 |--------|------|
 | `Initialize(baseUrl?)` | HTTP 클라이언트 생성 (기본 `localhost:7777`) |
-| `Get<TResponse>(endpoint, onSuccess, onFailed)` | GET 요청 |
+| `Get<TResponse>(endpoint, onSuccess, onFailed, cancellation = default)` | 선택적으로 취소 토큰을 전달한다. 매칭 팝업이 파괴되면 진행 중인 조회를 중단하고 콜백을 생략한다. |
 | `Post<TRequest, TResponse>(endpoint, body, onSuccess, onFailed)` | POST 요청 |
 | `BaseUrl` | 현재 서버 URL |
 | `IsInitialized` | 클라이언트 생성 여부 |
@@ -119,7 +119,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ### IdentityLayer
 
-- `UserProfile`은 UID·닉네임, 무료·유료 골드와 다이아, 라이프·충전 시각, 서버 시각과 변경 번호를 보관한다. `ServerProgress`는 같은 변경 번호의 카드·진행도·기록을 확인한 뒤 전장을 연다.
+- `UserProfile`은 UID·닉네임·리그 등급, 무료·유료 골드와 다이아, 라이프·충전 시각, 서버 시각과 변경 번호를 보관한다. `ServerProgress`는 같은 변경 번호의 카드와 진행도를 확인한 뒤 전장을 연다.
 - `Request`는 동시 조회를 묶는다. 실패하면 `IsVerified`를 해제하고 실패 콜백을 호출한다. 마지막 프로필이 남아 있어도 진행 조건을 만족하지 않는다.
 - 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
@@ -133,10 +133,10 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 |---|---|---|---|---|
 | GET | `health` | — | `status`, `dataVersion` | 로컬 상태 확인 |
 | GET | `user/identity` | — | `UserIdentity` | `IdentityLayer.Request()` |
-| GET | `user/snapshot` | — | `Snapshot` | `ServerProgress.LoadSnapshot()`에서 한 변경 번호로 카드·진행도·기록을 조회 |
+| GET | `user/snapshot?replays=0` | — | `Snapshot` | `ServerProgress.LoadSnapshot()`에서 한 변경 번호로 카드와 진행도를 조회 |
 | GET | `user/cards` | — | `Snapshot.inventory` | 구형 서버에서만 개별 조회 |
 | GET | `user/progress` | — | `Snapshot.defense`, `motion` | 구형 서버에서만 개별 조회 |
-| GET | `user/replays` | — | `Snapshot.records` | 구형 서버에서만 개별 조회 |
+| GET | `user/replays?match=1` | — | `PopupBattle.MatchResponse` | [매칭 팝업](../Assets/02_Scripts/UI/Popup/PopupBattle.cs)에서 상대 프로필과 기록을 조회한다. 프로필이 없는 구형 로컬 서버에서는 현재 계정의 이름과 등급을 쓴다. |
 | GET | `user/history` | `offset`, `limit` 선택 | `revision`, `events` | 행동·보상·점수 확인 |
 | POST | `user/actions` | `Command` | `Receipt` | `ServerProgress.Dispatch()` |
 | POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |

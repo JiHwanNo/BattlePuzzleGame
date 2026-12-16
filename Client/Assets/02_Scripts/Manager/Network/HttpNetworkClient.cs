@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Text;
+using System.Threading;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -35,7 +36,9 @@ public class HttpNetworkClient
     /// <param name="onSuccess">성공 시 호출되는 콜백</param>
     /// <param name="onFailed">실패 시 호출되는 콜백</param>
     /// <returns>코루틴 핸들</returns>
-    public Coroutine Get<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed) => _coroutineRunner.StartCoroutine(CoGet(endpoint, onSuccess, onFailed));
+    /// <param name="cancellation">화면을 닫을 때 조회를 중단하는 토큰</param>
+    public Coroutine Get<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation = default) =>
+        _coroutineRunner.StartCoroutine(CoGet(endpoint, onSuccess, onFailed, cancellation));
 
     /// <summary>
     /// POST 요청을 전송하고 응답을 역직렬화하여 콜백으로 반환합니다.
@@ -56,13 +59,14 @@ public class HttpNetworkClient
     /// <param name="endpoint">API 엔드포인트 경로</param>
     /// <param name="onSuccess">성공 콜백</param>
     /// <param name="onFailed">실패 콜백</param>
-    private IEnumerator CoGet<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed)
+    /// <param name="cancellation">취소된 조회의 콜백을 생략하는 토큰</param>
+    private IEnumerator CoGet<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation)
     {
         string url = BuildUrl(endpoint);
 
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
-            yield return Send(request, onSuccess, onFailed);
+            yield return Send(request, onSuccess, onFailed, cancellation);
         }
     }
 
@@ -89,9 +93,14 @@ public class HttpNetworkClient
         }
     }
 
-    /// <summary>요청을 제한 시간 안에 전송하고 시작 예외도 실패 콜백으로 전달한다.</summary>
-    private IEnumerator Send<TResponse>(UnityWebRequest request, Action<TResponse> onSuccess, Action<string> onFailed)
+    /// <summary><paramref name="request"/>의 결과를 <paramref name="onSuccess"/> 또는 <paramref name="onFailed"/>로 전달한다.
+    /// <paramref name="cancellation"/>이 취소되면 전송만 중단한다.</summary>
+    private IEnumerator Send<TResponse>(UnityWebRequest request, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation = default)
     {
+        if (cancellation.IsCancellationRequested)
+        {
+            yield break;
+        }
         UnityWebRequestAsyncOperation operation;
         try
         {
@@ -107,8 +116,14 @@ public class HttpNetworkClient
             }
             yield break;
         }
-        yield return operation;
-        HandleResponse(request, onSuccess, onFailed);
+        using (CancellationTokenRegistration registration = cancellation.CanBeCanceled ? cancellation.Register(request.Abort) : default)
+        {
+            yield return operation;
+        }
+        if (!cancellation.IsCancellationRequested)
+        {
+            HandleResponse(request, onSuccess, onFailed);
+        }
     }
 
     /// <summary>

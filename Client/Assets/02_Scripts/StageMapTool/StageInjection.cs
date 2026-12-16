@@ -7,6 +7,7 @@ using Puzzle.Core;
 /// </summary>
 public class StageInjection
 {
+    internal const string FirstBattleRule = "TapMatchRule";
     #region Singleton
     private static StageInjection _instance;
 
@@ -296,11 +297,11 @@ public class StageInjection
         return true;
     }
 
-    /// <summary><paramref name="opponent"/>의 입력 기록과 같은 맵으로 준비한 <paramref name="spec"/>을 게임 씬에 전달한다.</summary>
+    /// <summary><paramref name="opponent"/>와 같은 맵 또는 상대가 없을 때 첫 판으로 준비한 <paramref name="spec"/>을 게임 씬에 전달한다.</summary>
     internal void SetPreparedBattle(ReplayData opponent, GameSpec spec)
     {
-        _ruleAddress = opponent.ruleAddress;
-        _stageAddress = opponent.stageAddress;
+        _ruleAddress = opponent == null ? FirstBattleRule : opponent.ruleAddress;
+        _stageAddress = opponent == null ? "Stage" : opponent.stageAddress;
         _gameSpec = spec;
         _replayData = opponent;
     }

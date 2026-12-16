@@ -16,7 +16,7 @@
 | 선택 | `GET /health` | 서버 상태와 XML 버전 확인 |
 | 1 | `GET /user/identity` | 계정과 현재 변경 번호 확인. 진행도 생성 전에는 0 |
 | 2 | `POST /user/actions` | 첫 연결 시 `open`, 그 뒤 한 번에 행동 하나씩 요청 |
-| 3 | `GET /user/snapshot` | 최초 연결과 로비 복귀 시 마지막 성공 응답과 변경 번호가 같을 때 적용 |
+| 3 | `GET /user/snapshot?replays=0` | 최초 연결과 로비 복귀 시 마지막 성공 응답과 변경 번호가 같을 때 적용 |
 | 필요 시 | `GET /user/history` | 행동·보상·경기 점수 확인. 현재 Unity 로비의 시즌 이력 화면은 미구현 |
 
 ## 서버 상태와 계정
@@ -27,7 +27,7 @@
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
 ```
 
-`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 초기 계정 파일에서 읽는다. 라이프가 가득 찼으면 `nextLifeAtUtc`는 0이다.
+`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임과 선택 항목인 `leagueRank`는 첫 접속부터 초기 계정 파일에서 읽는다. 라이프가 가득 찼으면 `nextLifeAtUtc`는 0이다.
 
 ```json
 {
@@ -91,7 +91,7 @@
 
 ## 카드와 진행도
 
-행동 응답의 `supportsSnapshot`이 true이면 `GET /user/snapshot` 한 번으로 `revision`, `inventory`, `motion`, `defense`, `records`를 받는다. 이 필드가 없는 구형 서버에만 아래 세 조회를 요청한다. 통합 응답의 각 필드 형식은 아래와 같다.
+기본 `GET /user/snapshot`은 `revision`, `inventory`, `motion`, `defense`, `records`를 반환한다. 행동 응답의 `supportsSnapshot`이 true이면 로비는 `?replays=0`을 붙여 `records`를 제외한다. 구형 서버에서는 카드와 진행도만 따로 읽는다. 리플레이는 참여하기를 누를 때 조회한다.
 
 `GET /user/cards` 응답 예시다. 가독성을 위해 보유 카드 중 한 장만 표시했다. [카드별 필드](STORAGE.md#카드와-성장-재료)를 참조한다.
 
@@ -129,6 +129,8 @@
 ```
 
 ## 리플레이와 이력
+
+`GET /user/replays?match=1`은 같은 응답에 기록 소유자의 공개 프로필 `opponent.nickname`과 `opponent.leagueRank`를 추가한다. 등급이 비어 있으면 미배치로 표시한다. 로컬 서버는 동일한 테스트 계정의 완주 기록만 돌려준다. 조회는 라이프를 차감하지 않는다.
 
 `GET /user/replays`는 첫 `open` 이후 퍼즐별 최신 기록을 최신순으로 최대 세 건 반환한다. 처음 연결할 때 호환되는 기기 기록을 이관했다면 서버에서 아직 완주한 적이 없어도 해당 기록이 보인다. 이관한 기록도 완주한 기록도 없으면 아래처럼 빈 배열을 받는다.
 
