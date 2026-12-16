@@ -52,6 +52,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private TMP_Text[] _tabLabels = new TMP_Text[5];
     [SerializeField] private CatalogPage _shop = new CatalogPage();
     private int _barGold = -1;
+    private bool? _canSubmitCard;
     private int _barLives = -1;
     private UserDataManager _user;
     private double _nextLifeCheck;
@@ -97,6 +98,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         public TMP_Text Name;
         public TMP_Text BaseStats;
         public TMP_Text Value;
+        public readonly List<Image> RangeCells = new List<Image>();
     }
 
     /// <summary>상점 도감의 현재 페이지와 여섯 개의 표시 슬롯을 보관한다.</summary>
@@ -131,6 +133,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         UpdateMotionIndicator();
         ShowSelectedTab(MainPage);
         RefreshResources();
+        RefreshCardAvailability();
         LayoutResourceBar();
         field.ReturnRewardsReceived += ShowReturnReward;
         field.PlacementChanged += RefreshBottomBar;
@@ -150,7 +153,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             caption.Label.text = LocalizationManager.Text(caption.Key);
         }
-        _drawCost.text = LocalizationManager.Text("catalog.draw", SpendingCosts.Current.CardDrawGold);
         _upgradeCost.text = LocalizationManager.Text("growth.cost", SpendingCosts.Current.CardUpgradePoint);
         BindAtlas(_navigationArt, "LobbyNavigation");
         BindAtlas(_resourceArt, "LobbyResourceBar");
@@ -395,7 +397,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _barGold = gold;
             _goldAmount.text = gold.ToString("N0", CultureInfo.InvariantCulture);
-            _draw.interactable = gold >= SpendingCosts.Current.CardDrawGold;
         }
 
         double now = Time.unscaledTimeAsDouble;
@@ -412,6 +413,46 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
                 _barLives = lives;
                 _lifeAmount.text = $"{lives}/{PlayerLives.Capacity}";
             }
+        }
+    }
+
+    /// <summary>전투 진행 요청이 시작되거나 끝나면 잔액이 같아도 입력 가능 여부를 갱신한다.</summary>
+    private void LateUpdate()
+    {
+        RefreshCardAvailability();
+    }
+
+    /// <summary>서버 응답 대기 중에는 재화를 쓰거나 배치를 바꾸는 확정만 막고 취소와 탐색은 유지한다.</summary>
+    private void RefreshCardAvailability()
+    {
+        bool ready = ServerProgress.CanAct;
+        _draw.interactable = ready && _field.Board.Gold >= SpendingCosts.Current.CardDrawGold;
+        if (_canSubmitCard == ready)
+        {
+            return;
+        }
+        _canSubmitCard = ready;
+        _drawCost.text = ready ? LocalizationManager.Text("catalog.draw", SpendingCosts.Current.CardDrawGold)
+            : LocalizationManager.Text("card.syncing");
+        _confirmSiege.interactable = ready;
+        _confirmSiegeText.text = LocalizationManager.Text(ready ? "common.place" : "card.syncing");
+        _fusionConfirmText.text = LocalizationManager.Text(ready ? "fusion.confirm" : "card.syncing");
+        if (_field.IsPlacing)
+        {
+            _placementHint.text = _field.GetPlacementHint();
+        }
+        if (_detailCard == null)
+        {
+            return;
+        }
+        RefreshDetailPlacement();
+        if (_growthOverlay.gameObject.activeSelf)
+        {
+            RefreshGrowthPreview();
+        }
+        if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete)
+        {
+            RefreshFusionPreview();
         }
     }
 
@@ -582,12 +623,13 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             card.Value.text = LocalizationManager.Text("catalog.role_wall");
             if (unit.Role == LobbyDefenseBoard.Piece.Trap)
             {
-                card.Value.text = LocalizationManager.Text("catalog.role_trap");
+                card.Value.text = LocalizationManager.Text("catalog.role_trap", unit.RechargeSeconds);
             }
             else if (unit.AttackIntervalFrames > 0)
             {
-                card.Value.text = LocalizationManager.Text("common.pair", LocalizationManager.Text(unit.DistanceTag), AreaLabel(unit));
+                card.Value.text = LocalizationManager.Text("catalog.attack", LocalizationManager.Text(unit.DistanceTag), unit.AttackIntervalSeconds, AreaLabel(unit));
             }
+            BindRangeGrid(unit.Area, card.RoleSurface.rectTransform, card.RangeCells, new Rect(.03f, .1f, .22f, .8f));
             _field.SetPortrait(card.Portrait, unit);
             int copies = page.OwnedCounts[slot];
             bool isOwned = copies > 0;

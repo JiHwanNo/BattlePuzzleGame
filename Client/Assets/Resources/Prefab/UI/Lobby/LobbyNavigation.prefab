@@ -443,6 +443,7 @@ MonoBehaviour:
   _fusionNext: {fileID: 5249241430365345403}
   _fusionCancel: {fileID: 4575058282599897631}
   _fusionConfirm: {fileID: 5653855161960868421}
+  _fusionConfirmText: {fileID: 4019644583747438635}
   _fusionCancelText: {fileID: 3561151361661069660}
   _statChoices:
   - {fileID: 5756237229874236999}
@@ -470,6 +471,8 @@ MonoBehaviour:
   _inventoryPrefab: {fileID: 5902125808235483544, guid: 6ac788891348745a0baa9bdf1c88e3cd, type: 3}
   _placementPrefab: {fileID: 1528143089588315774, guid: a0e09cf90c32a417e9b672c2ec4258b0, type: 3}
   _cancelSiege: {fileID: 4007714776898136739}
+  _confirmSiege: {fileID: 7974799302013953681}
+  _confirmSiegeText: {fileID: 7330679907782567768}
   _placementControls: {fileID: 6431653242322792851}
   _placementHint: {fileID: 2474052171535538120}
   _placementScroll: {fileID: 407571672711437633}
@@ -684,16 +687,12 @@ MonoBehaviour:
     Key: stat.health
   - Label: {fileID: 3561151361661069660}
     Key: common.cancel
-  - Label: {fileID: 4019644583747438635}
-    Key: fusion.confirm
   - Label: {fileID: 1003025025716954089}
     Key: siege.title
   - Label: {fileID: 7343542354878138340}
     Key: siege.body
   - Label: {fileID: 3787414711534572483}
     Key: common.cancel
-  - Label: {fileID: 7330679907782567768}
-    Key: common.place
   _pages:
   - {fileID: 5802952515920008091}
   - {fileID: 8826555294756344970}
@@ -3210,6 +3209,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!114 &7974799302013953681 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4799653271215763124, guid: 2261c53bacaf74f70b4a888bace89bdc, type: 3}
+  m_PrefabInstance: {fileID: 1883658716836518776}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
 --- !u!114 &4007714776898136739 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 3295045876862628315, guid: 2261c53bacaf74f70b4a888bace89bdc, type: 3}

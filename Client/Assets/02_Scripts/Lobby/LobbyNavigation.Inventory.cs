@@ -40,6 +40,8 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private InventoryCardView _inventoryPrefab;
     [SerializeField] private InventoryCardView _placementPrefab;
     [SerializeField] private Button _cancelSiege;
+    [SerializeField] private Button _confirmSiege;
+    [SerializeField] private TMP_Text _confirmSiegeText;
     [SerializeField] private CanvasGroup _placementControls;
     [SerializeField] private TMP_Text _placementHint;
     private Vector2 _placementViewportSize;
@@ -413,6 +415,10 @@ internal sealed partial class LobbyNavigation
         else if (unit.Area.Shape == Puzzle.Core.AttackShape.Rect)
         {
             shape = unit.Area.Columns == unit.Area.Rows ? "unit.shape_square" : "unit.shape_rect";
+            if (unit.Area.Columns == 2 && unit.Area.Rows == 2 && unit.Area.Left == 1)
+            {
+                shape = unit.Area.Up == 1 ? "unit.shape_upper_left" : "unit.shape_lower_left";
+            }
         }
         return LocalizationManager.Text("unit.area", LocalizationManager.Text(shape), unit.Area.Columns, unit.Area.Rows);
     }

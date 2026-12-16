@@ -115,6 +115,7 @@
   <Text key="board.fuse_same_kind" en="You need two different cards of the same kind." ko="같은 종류의 서로 다른 두 장이 필요합니다." />
   <Text key="board.recall_before_fuse" en="Recall it from the field before fusing." ko="전장에서 회수한 뒤 합성할 수 있습니다." />
   <Text key="board.fuse_gold" en="Not enough gold to fuse." ko="합성에 필요한 골드가 부족합니다." />
+  <Text key="board.no_attack" en="This blocker cannot upgrade ATK." ko="공격하지 않는 방벽은 공격력 강화 불가" />
   <Text key="board.upgrade_cap" en="This stat is at its upgrade cap." ko="이 능력치의 강화 상한에 도달했습니다." />
   <Text key="board.need_card_point" en="Not enough sand." ko="일반 모래가 부족합니다." />
   <Text key="board.need_all_card_point" en="Not enough {0}." ko="{0} 부족" />
@@ -151,7 +152,11 @@
   <Text key="catalog.draw" en="Draw card - {0} gold" ko="카드 뽑기 · {0} 골드" />
   <Text key="catalog.base_stats" en="Base  ATK {0} / DEF {1} / HP {2}" ko="기본  공 {0} · 방 {1} · 체 {2}" />
   <Text key="catalog.role_wall" en="Blocker" ko="길막" />
-  <Text key="catalog.role_trap" en="Trap" ko="트랩" />
+  <Text key="catalog.role_trap" en="Trap - {0}s recharge" ko="트랩 · 재충전 {0}초" />
+  <Text key="catalog.attack" en="{0} - {1:0.##}s&#10;{2}" ko="{0} · {1:0.##}초&#10;{2}" />
+  <Text key="unit.shape_upper_left" en="Upper left" ko="좌상" />
+  <Text key="unit.shape_lower_left" en="Lower left" ko="좌하" />
+  <Text key="card.syncing" en="Syncing..." ko="동기화 중..." />
   <Text key="catalog.owned" en="Owned x{0}" ko="보유 {0}장" />
   <Text key="catalog.not_owned" en="Not owned" ko="미보유" />
   <Text key="inv.no_unplaced" en="No unplaced cards" ko="미배치 카드가 없습니다" />

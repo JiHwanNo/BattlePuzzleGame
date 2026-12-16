@@ -168,19 +168,28 @@ internal sealed partial class LobbyNavigation
                 ? LocalizationManager.Text("combat.reflect_desc", reflect)
                 : LocalizationManager.Text("combat.block_desc");
         }
+        BindRangeGrid(area, _rangeGrid, _rangeCells, new Rect(0f, 0f, 1f, 1f));
+    }
+
+    /// <summary><paramref name="parent"/>의 상대 영역 <paramref name="bounds"/>에 <paramref name="cells"/>를 재사용해 <paramref name="area"/>의 실제 공격 칸과 배치 칸을 표시한다.</summary>
+    private void BindRangeGrid(AttackArea area, RectTransform parent, List<Image> cells, Rect bounds)
+    {
         int diameter = Mathf.Max(3, area.MaxReach * 2 + 1);
         int center = diameter / 2;
+        float width = bounds.width / diameter;
+        float height = bounds.height / diameter;
         for (int i = 0; i < diameter * diameter; i++)
         {
-            if (i == _rangeCells.Count)
+            if (i == cells.Count)
             {
-                _rangeCells.Add(Instantiate(_rangePrefab, _rangeGrid));
+                cells.Add(Instantiate(_rangePrefab, parent));
             }
             int x = i % diameter;
             int y = i / diameter;
-            Image tile = _rangeCells[i];
+            Image tile = cells[i];
             tile.gameObject.SetActive(true);
-            tile.rectTransform.SetAnchors((x + .07f) / diameter, (y + .07f) / diameter, (x + .93f) / diameter, (y + .93f) / diameter);
+            tile.rectTransform.SetAnchors(bounds.x + (x + .07f) * width, bounds.y + (y + .07f) * height,
+                bounds.x + (x + .93f) * width, bounds.y + (y + .93f) * height);
             int distance = Mathf.Abs(x - center) + Mathf.Abs(y - center);
             // 격자는 아래에서 위로 쌓이므로 행 차이를 뒤집어 화면 위쪽을 위 방향으로 맞춘다.
             tile.color = area.Contains(x - center, center - y) ? Lagoon : PageBackground;
@@ -189,9 +198,9 @@ internal sealed partial class LobbyNavigation
                 tile.color = Lemon;
             }
         }
-        for (int i = diameter * diameter; i < _rangeCells.Count; i++)
+        for (int i = diameter * diameter; i < cells.Count; i++)
         {
-            _rangeCells[i].gameObject.SetActive(false);
+            cells[i].gameObject.SetActive(false);
         }
     }
 
@@ -223,6 +232,10 @@ internal sealed partial class LobbyNavigation
         int growth = _detailCard.GrowthPoints(stat);
         int total = _detailCard.TotalStat(stat);
         int remaining = Mathf.Max(0, _detailCard.GrowthLimit - growth);
+        if (stat == LobbyCard.Stat.Attack && !_field.Board.UsesAttack(_detailCard.Unit))
+        {
+            remaining = 0;
+        }
         row.Total.text = total.ToString();
         row.Breakdown.text = LocalizationManager.Text("detail.breakdown", baseValue, bonus, growth, total) + "\n" +
             LocalizationManager.Text("detail.grade_line", LocalizationManager.Text(_detailCard.Grade), GradeBand(_detailCard), _detailCard.BonusTotal, remaining);
@@ -261,10 +274,13 @@ internal sealed partial class LobbyNavigation
     /// <summary>상세 카드와 보유 상태를 동기화하고 확대·축소가 끝난 시점에 입력 또는 배치 동작을 연결한다.</summary>
     private void UpdateCardDetail()
     {
-        bool canChangePlacement = _detailCard.Cell < 0 || _field.Board.Finished;
-        if (_detailCard.Cell != _detailCell || _detailPlace.interactable != canChangePlacement)
+        if (_detailCard.Cell != _detailCell)
         {
             BindDetailState();
+        }
+        else if (_detailCell >= 0 && _detailPlace.interactable != (_field.Board.Finished && ServerProgress.CanAct))
+        {
+            RefreshDetailPlacement();
         }
         if (_attackPreview.gameObject.activeSelf && !_detailClosing && Time.unscaledTime >= _nextPreviewAttack)
         {
@@ -345,16 +361,27 @@ internal sealed partial class LobbyNavigation
         BindDetailStat(LobbyCard.Stat.Attack, unit.BaseAttack, _detailCard.Attack);
         BindDetailStat(LobbyCard.Stat.Defense, unit.BaseDefense, _detailCard.Defense);
         BindDetailStat(LobbyCard.Stat.Health, unit.BaseHealth, _detailCard.Health);
-        _detailPlace.interactable = _detailCell < 0 || _field.Board.Finished;
-        _detailPlaceText.text = LocalizationManager.Text("common.place");
-        if (_detailCell >= 0)
-        {
-            _detailPlaceText.text = _field.Board.Finished ? LocalizationManager.Text("inv.recall") : LocalizationManager.Text("inv.recall_after");
-        }
+        RefreshDetailPlacement();
         if (_growthOverlay.gameObject.activeSelf)
         {
             RefreshGrowthPreview();
         }
+    }
+
+    /// <summary>미배치 카드 선택은 허용하고 서버에 회수 요청을 보낼 수 있을 때만 회수를 활성화한다.</summary>
+    private void RefreshDetailPlacement()
+    {
+        _detailPlace.interactable = _detailCell < 0 || (_field.Board.Finished && ServerProgress.CanAct);
+        string label = "common.place";
+        if (_detailCell >= 0)
+        {
+            label = _field.Board.Finished ? "inv.recall" : "inv.recall_after";
+            if (_field.Board.Finished && !ServerProgress.CanAct)
+            {
+                label = "card.syncing";
+            }
+        }
+        _detailPlaceText.text = LocalizationManager.Text(label);
     }
 
     /// <summary>상세에서 미배치 카드는 전장 배치로 연결하고 배치된 카드는 회수 후 같은 장의 상세를 갱신한다.</summary>

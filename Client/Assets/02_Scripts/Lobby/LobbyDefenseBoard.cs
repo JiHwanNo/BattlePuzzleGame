@@ -619,6 +619,11 @@ internal sealed class LobbyDefenseBoard
         return result;
     }
 
+    /// <summary><paramref name="unit"/>이 기본 공격, 트랩 또는 반사 피해에 공격력을 쓰는지 확인한다.</summary>
+    internal bool UsesAttack(LobbyUnit unit) =>
+        unit.AttackIntervalFrames > 0 || unit.Role == Piece.Trap ||
+        (unit.Role == Piece.Wall && _rules.ReflectPercent > 0);
+
     /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 강화할 때 <paramref name="useAllCardPoint"/> 선택에 따른 카드별 재료와 공용 재료의 비용을
     /// <paramref name="normalCost"/>·<paramref name="allCardPointCost"/>로 전달하고, 확정할 수 없으면 사유를 반환한다.</summary>
     internal string QuoteUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useAllCardPoint, out int normalCost, out int allCardPointCost)
@@ -628,6 +633,10 @@ internal sealed class LobbyDefenseBoard
         if (card == null || !Save.Cards.Contains(card))
         {
             return "board.not_owned";
+        }
+        if (stat == LobbyCard.Stat.Attack && !UsesAttack(card.Unit))
+        {
+            return "board.no_attack";
         }
         if (card.GrowthPoints(stat) >= card.GrowthLimit)
         {

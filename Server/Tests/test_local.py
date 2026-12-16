@@ -212,6 +212,41 @@ class LocalApiTests(unittest.TestCase):
                 self.assertEqual((defense["Result"], defense["Spawned"], defense["IdleWaves"]), (result, spawned, waves))
                 self.assertEqual(self.get("identity")["freeGold"], 123 + gold)
 
+    def test_blocker_upgrade_keeps_sand(self):
+        key = "Prefab/LobbyRoster/ArmadilloAmber"
+        board = dict(Cards=[dict(UnitKey=key, Attack=4, AttackGrowth=1), dict(UnitKey="Trap")],
+                     CardPoints=[dict(UnitKey=key, Amount=2)], AllCardPoint=2, HasWaveProgress=True)
+        self.action("open", legacyBoard=json.dumps(board))
+        before = self.get("cards")
+        self.action("upgrade", 422, first=0, second=0)
+        self.assertEqual(self.get("cards"), before)
+        self.action("upgrade", first=0, second=1)
+        before = self.get("cards")
+        self.action("upgrade", 422, first=0, second=0, option=True)
+        self.assertEqual(self.get("cards"), before)
+        self.action("upgrade", first=1, second=0, option=True)
+        inventory = self.get("cards")["inventory"]
+        self.assertEqual(inventory["Cards"][0]["DefenseGrowth"], 1)
+        self.assertEqual(inventory["Cards"][0]["AttackGrowth"], 1)
+        self.assertEqual(inventory["Cards"][1]["AttackGrowth"], 1)
+        self.assertEqual(inventory["AllCardPoint"], 0)
+
+    def test_existing_spawn_card_recovered_before_placement(self):
+        self.action("open")
+        self.action("place", first=0, second=64)
+        path = self.root / "App_Data/progress.json"
+        self.stop_server()
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        card = saved["Board"]["Cards"][0]
+        card.update(Cell=62, AttackGrowth=1)
+        path.write_text(json.dumps(saved), encoding="utf-8")
+        self.start_server()
+        self.action("open")
+        self.assertEqual(self.get("cards")["inventory"]["Cards"][0], dict(card, Cell=-1))
+        self.action("place", first=0, second=64)
+        self.action("lobby")
+        self.assertEqual(self.get("cards")["inventory"]["Cards"][0]["Cell"], 64)
+
     def test_growth_and_paid_gold(self):
         self.player.update(freeGold=10, paidGold=7)
         self.write(self.player)

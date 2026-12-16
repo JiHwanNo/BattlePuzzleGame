@@ -140,6 +140,11 @@ internal sealed class ProgressActions
             return true;
         }
         LobbyDefenseBoard.Progress state = account.Board;
+        // 기기 이관을 거치지 않는 기존 계정도 클라이언트와 같은 좌표로 복원한 뒤 전장을 만든다.
+        if ((cmd.Kind == "open" || cmd.Kind == "lobby") && !state.TryRestoreLayout())
+        {
+            return false;
+        }
         LobbyDefenseBoard board = new LobbyDefenseBoard(_rules.Stages, account.Seed, state);
         int oldGold = state.Gold;
         string? unit = (uint)cmd.First < state.Cards.Count && cmd.Kind is "upgrade" or "place" or "recall" or "salvage"

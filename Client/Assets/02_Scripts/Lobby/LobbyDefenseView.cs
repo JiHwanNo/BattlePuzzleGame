@@ -768,7 +768,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="confirm"/>이면 확인 중인 칸에 배치하고, 취소하면 카드나 이동할 유닛의 선택을 유지한다.</summary>
     internal void ResolveSiegePlacement(bool confirm)
     {
-        if (!AwaitingSiegeConfirmation)
+        if (!AwaitingSiegeConfirmation || (confirm && !ServerProgress.CanAct))
         {
             return;
         }
@@ -874,6 +874,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>선택한 카드와 후보 칸에 맞는 하단 배치 안내를 반환한다.</summary>
     internal string GetPlacementHint()
     {
+        if (!ServerProgress.CanAct)
+        {
+            return LocalizationManager.Text("card.syncing");
+        }
         if (_selected >= 0)
         {
             if (_previewLength == LobbyDefenseBoard.InvalidPlacement)

@@ -39,6 +39,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private Button _fusionNext;
     [SerializeField] private Button _fusionCancel;
     [SerializeField] private Button _fusionConfirm;
+    [SerializeField] private TMP_Text _fusionConfirmText;
     [SerializeField] private TMP_Text _fusionCancelText;
     private readonly List<LobbyCard> _fusionPartners = new List<LobbyCard>();
     private int _fusionIndex;
@@ -144,7 +145,7 @@ internal sealed partial class LobbyNavigation
         _fusionOdds.text = LocalizationManager.Text("fusion.odds", LocalizationManager.Text(preview.LowestGrade), LocalizationManager.Text(preview.HighestGrade));
         _fusionNote.text = LocalizationManager.Text("fusion.loss", preview.MaxAttackLoss, preview.MaxDefenseLoss, preview.MaxHealthLoss);
         string restriction = board.FusionRestriction(_detailCard, partner);
-        _fusionConfirm.interactable = restriction == null;
+        _fusionConfirm.interactable = restriction == null && ServerProgress.CanAct;
         if (restriction != null)
         {
             _fusionCost.text += "\n" + LocalizationManager.Text(restriction);
@@ -232,7 +233,7 @@ internal sealed partial class LobbyNavigation
         _salvageMaterials.gameObject.SetActive(salvage);
         _upgradeMaterials.gameObject.SetActive(!salvage);
         _useAllCardPoint = false;
-        _growthStat = LobbyCard.Stat.Attack;
+        _growthStat = _field.Board.UsesAttack(_detailCard.Unit) ? LobbyCard.Stat.Attack : LobbyCard.Stat.Defense;
         _detailControls.interactable = false;
         _detailControls.blocksRaycasts = false;
         _growthOverlay.gameObject.SetActive(true);
@@ -245,6 +246,10 @@ internal sealed partial class LobbyNavigation
     public void ChooseGrowthStat(string stat)
     {
         if (!int.TryParse(stat, out int index) || index < 0 || index >= _statChoices.Length)
+        {
+            return;
+        }
+        if (!_statChoices[index].interactable)
         {
             return;
         }
@@ -271,6 +276,7 @@ internal sealed partial class LobbyNavigation
         for (int i = 0; i < _statChoices.Length; i++)
         {
             _statChoices[i].gameObject.SetActive(!_salvaging);
+            _statChoices[i].interactable = i != (int)LobbyCard.Stat.Attack || board.UsesAttack(card.Unit);
             LagoonUI.Surface((Image)_statChoices[i].targetGraphic, i == (int)_growthStat ? Lemon : Mint);
         }
         _allCardPointOption.gameObject.SetActive(!_salvaging && normal < SpendingCosts.Current.CardUpgradePoint);
@@ -285,8 +291,8 @@ internal sealed partial class LobbyNavigation
                 _growthPreview.text = LocalizationManager.Text("growth.cannot_salvage");
                 _growthMaterials.text = LocalizationManager.Text("growth.salvage_blocked", normal, board.Cards.Count);
             }
-            _growthConfirmText.text = LocalizationManager.Text("growth.salvage_confirm");
-            _growthConfirm.interactable = restriction == null;
+            _growthConfirmText.text = LocalizationManager.Text(ServerProgress.CanAct ? "growth.salvage_confirm" : "card.syncing");
+            _growthConfirm.interactable = restriction == null && ServerProgress.CanAct;
             return;
         }
         int total = card.TotalStat(_growthStat);
@@ -308,8 +314,16 @@ internal sealed partial class LobbyNavigation
         _allCardPointText.text = LocalizationManager.Text(_useAllCardPoint ? "growth.all_card_point_off" : "growth.all_card_point_on", allCardPointName);
         _allCardPointOption.interactable = remaining > 0 && allCardPoint > 0;
         _growthNote.text = LocalizationManager.Text("growth.note");
+        if (!board.UsesAttack(card.Unit))
+        {
+            _growthNote.text = LocalizationManager.Text("board.no_attack") + "\n" + _growthNote.text;
+        }
         _growthConfirmText.text = blocked == null ? LocalizationManager.Text("growth.upgrade_confirm") : LocalizationManager.Text(blocked, allCardPointName).TrimEnd('.');
-        _growthConfirm.interactable = blocked == null;
+        _growthConfirm.interactable = blocked == null && ServerProgress.CanAct;
+        if (blocked == null && !ServerProgress.CanAct)
+        {
+            _growthConfirmText.text = LocalizationManager.Text("card.syncing");
+        }
     }
 
     /// <summary>성장 화면을 닫고 원래 카드 상세에 입력을 돌려준다.</summary>
