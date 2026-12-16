@@ -42,6 +42,8 @@
 | [ART-STYLE.md](ART-STYLE.md) | 화면별 색·글자, 버튼·게이지·팝업 원본, 로비 유닛·퍼즐 블록의 기준 원화와 임포트 규격 | UI를 구성하거나 게임 이미지를 만들 때 |
 | [SCENE.md](SCENE.md) | 씬 전환, SharedScene, 매니저, AssetManager, PoolManager | 인프라 작업 시 |
 | [서버 실행과 플레이 테스트](../../Server/README.md#플레이-테스트) · [클라이언트 연동](SERVER.md) | 서버 계정 확인·재시도, 기본 정보, 공유 DLL, API 연동 | 서버 API 작업 시 |
+| [초기 서버 배포와 운영 비용](../../Server/DEPLOYMENT.md) | ECS와 EC2 한 대로 운영하는 구성, 비용 추정과 동시 접속 시험 | 외부 테스트·출시 준비 시 |
+| [HTTPS JSON 요청과 응답](../../Server/JSON-API.md) · [저장 필드 사전](../../Server/STORAGE.md) | 행동별 인자, 응답 예시와 파일별 필드·자료형 | 통신과 저장 데이터 대조 시 |
 | [SERVER-API-GUIDE.md](SERVER-API-GUIDE.md) | 공유 DTO·데이터 레이어·POST 요청 추가 절차 | 새 서버 API를 붙일 때 |
 | [RULES-AND-STAGES.md](RULES-AND-STAGES.md) | 규칙·스테이지 JSON과 피벗 설정 | 게임 데이터 추가 시 |
 | [INGAME-VIEW-AND-BATTLE.md](INGAME-VIEW-AND-BATTLE.md) | 뷰 동기화·리플레이·대전 | 연출과 대전 처리 확인 시 |

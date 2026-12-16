@@ -1,0 +1,169 @@
+# HTTPS JSON 요청과 응답
+
+[서버 구현 현황](README.md) · [계정 확인 사양](../Client/docs/GAME-FLOW.md#서버-계정-확인) · [저장 필드 사전](STORAGE.md) · [진행과 정산](PROGRESS.md) · [Unity 연동](../Client/docs/SERVER.md)
+
+서비스에서는 **HTTPS로 UTF-8 JSON**을 주고받는다. 아래 예시는 `https://api.example.com`을 가상의 기본 주소로 쓴다. 실제 도메인과 인증 방식은 미정이다. [현재 서버](Program.cs)와 [Unity 기본 주소](../Client/Assets/02_Scripts/Manager/NetworkManager.cs)는 `http://localhost:7777`이다. HTTPS 배포 설정은 아직 없다.
+
+## 통신 규칙
+
+- GET은 본문 없이 호출한다. POST는 `Content-Type: application/json`을 사용한다. 성공 시 HTTP 200과 JSON 객체를 받는다. [Unity 요청 제한](../Client/Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs)은 10초다.
+- 경로와 필드의 대소문자를 그대로 사용한다. 응답 최상위는 주로 camelCase이며 `inventory`와 `defense` 안에는 PascalCase 필드가 있다. 공통 응답 래퍼는 없다.
+- 시각은 별도 표시가 없으면 Unix UTC 초다. 변경 번호 `revision`은 64비트 정수다. [리플레이](STORAGE.md#리플레이)의 64비트 검증값도 정밀도를 보존한다.
+- 아래 값은 가상 계정 예시다. 같은 계정에서 최초 연결 후 카드 한 장을 86번 셀에 배치한 시점을 변경 번호 2로 표시한다. 요청마다 실제 계정과 로컬 게임 데이터에 맞는 값을 쓴다.
+
+| 순서 | 메서드와 경로 | 용도 |
+|---|---|---|
+| 선택 | `GET /health` | 서버 상태와 XML 버전 확인 |
+| 1 | `GET /user/identity` | 계정과 현재 변경 번호 확인. 진행도 생성 전에는 0 |
+| 2 | `POST /user/actions` | 첫 연결 시 `open`, 그 뒤 한 번에 행동 하나씩 요청 |
+| 3 | `GET /user/cards`, `GET /user/progress`, `GET /user/replays` | 최초 연결과 로비 복귀 시 세 응답의 변경 번호가 마지막 성공 응답과 모두 같을 때 적용 |
+| 필요 시 | `GET /user/history` | 행동·보상·경기 점수 확인. 현재 Unity 로비의 시즌 이력 화면은 미구현 |
+
+## 서버 상태와 계정
+
+`GET https://api.example.com/health` 응답 예시다. `dataVersion`은 [네 개 XML](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)의 SHA-256을 소문자 16진수로 표시한다. 퍼즐 규칙과 맵 JSON은 계산에서 제외한다.
+
+```json
+{"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+```
+
+`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 초기 계정 파일에서 읽는다. 라이프가 가득 찼으면 `nextLifeAtUtc`는 0이다.
+
+```json
+{
+  "uid":"sample","nickname":"샘플","freeGold":100,"paidGold":5,
+  "freeDia":1,"paidDia":0,"lives":5,"fullAtUtc":0,"nextLifeAtUtc":0,
+  "serverUtc":1800000000,"revision":2
+}
+```
+
+## 행동 요청과 결과
+
+`POST /user/actions`로 카드 배치를 요청하는 예시다. [Command](Account.cs)의 필드 중 이 행동에 필요한 값만 표시했다.
+
+```json
+{
+  "uid":"sample","revision":1,"requestId":"10101010101010101010101010101010",
+  "kind":"place","first":0,"second":86,
+  "data":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}
+```
+
+| 요청 필드 | JSON 형식 | 의미 |
+|---|---|---|
+| `uid`, `kind` | 문자열 | 조회한 계정 ID와 행동 이름 |
+| `revision` | 정수 | 요청 직전 변경 번호. 최초 생성은 0 |
+| `requestId` | 문자열 | 행동마다 새 GUID의 N 형식 32자리. 통신 재시도 시 같은 값 사용 |
+| `data` | 문자열 | 기기가 읽은 XML로 계산한 버전. 서버와 다르면 412 |
+| `first`, `second`, `option` | 정수, 정수, 불리언 | 행동별 인자. 생략하면 0, 0, false |
+| `opponent`, `replay` | 문자열 또는 null | 입장 시 상대 입력 해시, 완주 시 내 기록을 JSON으로 직렬화한 문자열 |
+| `legacyBoard`, `legacyClock`, `legacyFullAt`, `legacyRecords` | 문자열, 문자열, 정수, 문자열 배열 | 계정 생성 시에만 사용하는 기기 이관 자료. 보드·비활성 시계·라이프 완충 시각·이전 기록 |
+
+[행동 처리기](ProgressActions.cs)가 해석하는 값은 다음과 같다. 카드 인덱스는 마지막으로 동기화한 `inventory.Cards`의 0부터 시작하는 위치다.
+
+| kind | 인자와 처리 |
+|---|---|
+| `open` | 첫 생성 시 `option`은 탭 효과 설정. 기존 계정은 기록 호환성을 확인하고 미정산분을 반영 |
+| `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 합성은 `first`, `second`가 재료 카드 인덱스 |
+| `salvage`, `recall` | `first` 카드 분해 또는 회수 |
+| `upgrade` | `first` 카드, `second`는 공격 0·방어 1·체력 2, `option`은 공용 모래 보충 허용 |
+| `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
+| `tick`, `next`, `motion` | `first`초 진행(1~60), 다음 도전 시작, `option`으로 탭 효과 설정 |
+| `enter`, `retry` | `enter`는 라이프 차감과 상대 지정. `opponent`가 비면 단독 경기. `retry`는 직전 상대 유지 |
+| `finish`, `lobby` | `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
+| `pause`, `resume`, `heartbeat`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 수령 |
+
+배치 승인 응답 예시다. [Unity](../Client/Assets/02_Scripts/Manager/UserData/ServerProgress.cs)는 `lastRequest`, `user.uid`, `user.revision`을 요청과 대조한다.
+
+```json
+{
+  "user":{
+    "uid":"sample","nickname":"샘플","freeGold":100,"paidGold":5,
+    "freeDia":1,"paidDia":0,"lives":5,"fullAtUtc":0,"nextLifeAtUtc":0,
+    "serverUtc":1800000000,"revision":2
+  },
+  "seed":17,"lastRequest":"10101010101010101010101010101010",
+  "rewards":[],"puzzleGold":0,"allCardPoint":0,"idleWaves":0
+}
+```
+
+`seed`는 로비 뽑기·합성용이다. `puzzleGold`는 이번에 지급한 완주 골드다. `rewards`는 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 현재 응답에는 경기 점수·승패, `user.leagueRank`, `leagueEndsAtUtc`가 없다.
+
+## 카드와 진행도
+
+`GET /user/cards` 응답 예시다. 가독성을 위해 보유 카드 중 한 장만 표시했다. [카드별 필드](STORAGE.md#카드와-성장-재료)를 참조한다.
+
+```json
+{
+  "revision":2,
+  "inventory":{
+    "Cards":[{
+      "Kind":0,"UnitKey":"Rabbit","Attack":9,"Defense":9,"Health":5,
+      "AttackGrowth":0,"DefenseGrowth":0,"HealthGrowth":0,
+      "Cell":86,"RemainingHealth":17,"ReadyAt":0
+    }],
+    "CardPoints":[],"AllCardPoint":0
+  }
+}
+```
+
+`GET /user/progress` 응답 예시다. 서버가 [저장된 보드](STORAGE.md#방어-진행도)에서 카드·재료·골드·이관 및 정산 전용 값을 제외한 뒤 반환한다.
+
+```json
+{
+  "revision":2,"motion":false,
+  "defense":{
+    "Version":2,"IdleWaves":0,"IdleWaveSeconds":0,"Stage":1,
+    "Spawned":1,"Escaped":0,"StageTime":0,"HasWaveProgress":true,
+    "LastSpawnTime":0,"HighestClearedStage":0,"AwardedGold":0,
+    "Result":0,"Seconds":0,"Started":true,
+    "Monsters":[{
+      "Cell":80,"Health":11,"MaxHealth":11,"Kind":0,"Ghost":false,
+      "PreviousCell":80,"FacingCell":81,"SpawnSecond":0,"AwaitingSpawnAttack":true,
+      "StrikeSecond":-1,"Stun":0,"HitSecond":0,"HealthBeforeHit":0
+    }]
+  }
+}
+```
+
+## 리플레이와 이력
+
+`GET /user/replays`는 첫 `open` 이후 퍼즐별 최신 기록을 최신순으로 최대 세 건 반환한다. 처음 연결할 때 호환되는 기기 기록을 이관했다면 서버에서 아직 완주한 적이 없어도 해당 기록이 보인다. 이관한 기록도 완주한 기록도 없으면 아래처럼 빈 배열을 받는다.
+
+```json
+{"revision":2,"records":[]}
+```
+
+`records[]`의 각 원소와 `finish`의 `replay`는 **JSON 문자열**이다. 바깥 응답을 읽은 뒤 각 문자열을 [ReplayData](STORAGE.md#리플레이)로 한 번 더 파싱한다. 아래는 문자열 이스케이프를 보여 주려고 내부 필드를 생략한 예시이며 완주 검증용 입력으로 쓸 수 없다.
+
+```json
+{"revision":4,"records":["{\"recordId\":\"sample-round\",\"frameCount\":4500,\"finalScore\":2400}"]}
+```
+
+`GET /user/history`의 배치 이력 한 건을 발췌했다. `score`와 `opponentScore`는 감점 후 최종 점수다. 경기 외 행동에는 null이며 단독 경기에서는 상대 점수만 null이다.
+
+```json
+{
+  "revision":2,
+  "events":[{
+    "revision":2,"utc":1800000000,"kind":"place","gold":105,"stage":1,
+    "goldChange":0,"paidGold":5,"freeDia":1,"paidDia":0,"unitKey":"Rabbit",
+    "first":0,"second":86,"lives":5,"idleRewards":[],"puzzleGold":0,
+    "recordId":null,"score":null,"opponentScore":null
+  }]
+}
+```
+
+## 실패와 재시도
+
+[AccountStore](AccountStore.cs)는 오류별 고정 JSON 본문을 보장하지 않는다. HTTP 상태를 먼저 확인한다.
+
+| 상태 | 의미와 처리 |
+|---|---|
+| 400 | 요청 형식·UID·요청 ID 또는 이미 생성된 계정의 이관 자료 확인 |
+| 409 | 진행도 생성 전 분리 조회 또는 변경 번호 충돌. 계정과 진행도 재확인 |
+| 412 | 게임 데이터 버전 불일치. 데이터 갱신 후 재시작 |
+| 422 | 현재 상태에서 불가능한 행동 또는 기록 검증 실패. 저장된 상태에서 재개 |
+| 503 | 계정 원본이나 진행도 저장소를 읽거나 쓸 수 없음. 복구 후 재시도 |
+
+응답을 받지 못하면 같은 요청을 재전송한다. 직전 승인 건과 UID·요청 ID·행동 이름이 같고 요청 번호가 현재 변경 번호보다 1 작으면 재적용 없이 현재 영수증을 보낸다. 이때 서버 시각과 라이프는 다시 계산한다.

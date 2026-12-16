@@ -14,10 +14,11 @@
 | UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../../02_Scripts/Manager/Network/HttpNetworkClient.cs) | `CoGet`, `CoPost`, `Send`, `HandleResponse`, `BuildUrl` |
 | 계정 확인·프로필 변경 알림·로그아웃 | [UserDataManager.cs](../../02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `LoadIdentity`, `Login`, `LinkAuthAccount`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../../02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
-| 기본 정보 요청 합류와 서버 응답 확인 | [IdentityLayer.cs](../../02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserProfile`, `TotalDia`, `TotalCoin`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `Fail`, `Clear` |
+| 기본 정보 요청 합류와 서버 응답 확인 | [IdentityLayer.cs](../../02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `Fail`, `Clear` |
+| 카드·진행도·리플레이 조회와 행동 요청 | [ServerProgress.cs](../../02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `LoadSnapshot`, `Send`, `Dispatch`, `Complete` |
 | 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../../02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `WaitForLobbyRetry`, `Update` |
 
-공유 DTO의 소스는 이 저장소의 C# 파일에 없습니다. 클라이언트는 [PuzleBattleShared.dll](../../Plugins/PuzleBattleShared.dll)을 참조하며, DTO 수정은 서버의 공유 프로젝트에서 진행합니다.
+로그인·계정 연동 DTO는 [PuzleBattleShared.dll](../../Plugins/PuzleBattleShared.dll)을 참조한다. 계정 조회와 진행 API는 위의 `IdentityLayer.cs`와 `ServerProgress.cs`에 정의된 응답 필드를 [로컬 서버](../../../../Server/AccountStore.cs)와 대조한다.
 
 ---
 
@@ -85,19 +86,13 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ### IdentityLayer
 
-- `UserProfile`은 서버의 유저 ID·닉네임·무료 및 유료 잔액을 복사한다. 코인과 다이아 합계는 각각 64비트로 계산한다. 서버 코인은 방어 골드와 분리한다.
+- `UserProfile`은 서버의 유저 ID·닉네임·재화·라이프·시각·변경 번호를 복사한다. 골드와 다이아 합계는 각각 64비트로 계산한다.
 - `Request`는 동시 조회를 묶는다. 실패하면 `IsVerified`를 해제하고 실패 콜백을 호출한다. 마지막 프로필이 남아 있어도 진행 조건을 만족하지 않는다.
 - 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
 ## API 엔드포인트 목록
 
-[로컬 서버](../../../../Server/README.md#서버-동작)는 아래 표의 계정 조회만 제공한다. 로그인·계정 연결은 클라이언트 호출 규격이다.
-
-| 메서드 | 경로 | 요청 DTO | 응답 DTO | 사용처 |
-|---|---|---|---|---|
-| GET | `user/identity` | — | `UserData` | `IdentityLayer.Request()` |
-| POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |
-| POST | `auth/link` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Link()` |
+[로컬 서버](../../../../Server/README.md#서버-동작)는 상태·계정·카드·진행도·리플레이·이력 조회와 행동 요청을 제공한다. 로그인·계정 연결은 클라이언트 호출 규격이다. [경로별 DTO와 호출부](../../../docs/SERVER.md#api-엔드포인트-목록) · [HTTPS JSON 요청과 응답](../../../../Server/JSON-API.md) · [저장 필드 사전](../../../../Server/STORAGE.md)
 
 ---
 
@@ -147,10 +142,8 @@ NetworkManager.Instance.Post<RequestDto, ResponseDto>(
 ## 주의사항
 
 ### JsonUtility 호환
-- `JsonUtility`는 **public 필드**만 직렬화/역직렬화. 프로퍼티(`{ get; set; }`)는 무시됨.
-- 공유 DLL의 DTO 클래스는 반드시 public 필드로 선언해야 함.
-- 서버 측 `System.Text.Json`의 네이밍 정책(camelCase)과 클라이언트 필드명이 일치해야 함.
-- 서버에서 `PascalCase`로 직렬화하면 클라이언트에서 파싱 실패 → 서버 직렬화 설정 확인 필수.
+- 이 프로젝트의 통신 DTO는 `JsonUtility`가 읽고 쓸 수 있도록 프로퍼티 대신 public 필드를 사용한다.
+- `JsonUtility`는 대소문자를 포함해 필드 이름을 그대로 사용한다. [응답 예시](../../../../Server/JSON-API.md#카드와-진행도)처럼 최상위 필드는 주로 camelCase이고 `inventory`와 `defense` 내부 필드는 PascalCase다.
 
 ### 네트워크 초기화 순서
 
