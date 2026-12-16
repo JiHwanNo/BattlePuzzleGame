@@ -198,8 +198,16 @@ internal sealed class ProgressActions
                 }
                 break;
         }
-        // 소비 시 무료 골드를 먼저 쓰며 처치·클리어·복귀 지급분은 모두 무료 잔액에 쌓는다.
-        account.PaidGold = Math.Min(account.PaidGold, state.Gold);
+        // 뽑기·합성 비용은 보드에서 이미 뺐으므로 유료 잔액만 갱신한다.
+        if (state.Gold < oldGold)
+        {
+            int freeGold = oldGold - account.PaidGold;
+            if (!CurrencyBalance.TrySpend(freeGold, account.PaidGold, oldGold - state.Gold, out _, out int paidLeft))
+            {
+                return false;
+            }
+            account.PaidGold = paidLeft;
+        }
         account.Revision++;
         account.LastRequest = cmd.RequestId;
         account.LastKind = cmd.Kind;

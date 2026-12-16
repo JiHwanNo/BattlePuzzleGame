@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Puzzle.Core;
 using TMPro;
 using UnityEngine;
@@ -487,7 +488,7 @@ internal sealed partial class LobbyNavigation
         float offset = 0f;
         foreach (string selected in _selectedTags)
         {
-            if (term.Length == 0 || selected.IndexOf(term, System.StringComparison.OrdinalIgnoreCase) >= 0)
+            if (term.Length == 0 || selected.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 ShowFilterChip(selected, true, count++, ref offset);
             }
@@ -495,7 +496,7 @@ internal sealed partial class LobbyNavigation
         foreach (string tag in _availableTags)
         {
             bool recommended = tag == LocalizationManager.Text("tag.unplaced") || tag == LocalizationManager.Text("tag.placed") || tag == LocalizationManager.Text("tag.unit") || tag == LocalizationManager.Text("tag.facility");
-            bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, System.StringComparison.OrdinalIgnoreCase) >= 0;
+            bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
             if (matches && !_selectedTags.Contains(tag))
             {
                 ShowFilterChip(tag, false, count++, ref offset);

@@ -31,6 +31,7 @@ internal static class DefenseRegression
         CheckRandomSequence();
         CheckReturnReward();
         CheckRewardAssets();
+        CheckCurrencySpending();
         CheckLegacyRandom(opponent);
         CheckSameReplay(opponent);
         CheckTampering(record, opponent);
@@ -38,6 +39,30 @@ internal static class DefenseRegression
         CheckDefenseReplay(record, opponent);
         CheckCardOrder(record, opponent);
         CheckAttackArea();
+    }
+
+    /// <summary>골드와 다이아의 무료 우선 차감과 잔액 부족 시 원자성을 검사한다.</summary>
+    private static void CheckCurrencySpending()
+    {
+        (int free, int paid, int cost, bool success, int freeLeft, int paidLeft)[] cases =
+        {
+            (10, 7, 0, true, 10, 7),
+            (10, 7, 3, true, 7, 7),
+            (10, 7, 10, true, 0, 7),
+            (10, 7, 15, true, 0, 2),
+            (0, 7, 7, true, 0, 0),
+            (10, 7, 18, false, 10, 7),
+            (10, 7, -1, false, 10, 7),
+            (1, int.MaxValue, int.MaxValue, true, 0, 1)
+        };
+        foreach ((int free, int paid, int cost, bool success, int freeLeft, int paidLeft) in cases)
+        {
+            bool spent = CurrencyBalance.TrySpend(free, paid, cost, out int remainingFree, out int remainingPaid);
+            if (spent != success || remainingFree != freeLeft || remainingPaid != paidLeft)
+            {
+                throw new InvalidOperationException($"무료 {free}, 유료 {paid}, 비용 {cost}의 차감 결과 불일치");
+            }
+        }
     }
 
     /// <summary>보상 번호와 보유 재화의 대응, 개별 포인트의 대상 카드와 잘못된 키 거부를 검사한다.</summary>

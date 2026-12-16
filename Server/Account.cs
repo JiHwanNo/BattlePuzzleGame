@@ -122,6 +122,18 @@ internal sealed class Account
     public int PuzzleGold { get; set; }
     public List<History> Events { get; set; } = [];
 
+    /// <summary>서버에서 정한 다이아 비용 <paramref name="cost"/>을 무료 잔액부터 차감한다.</summary>
+    internal bool TrySpendDia(int cost)
+    {
+        if (!CurrencyBalance.TrySpend(FreeDia, PaidDia, cost, out int freeLeft, out int paidLeft))
+        {
+            return false;
+        }
+        FreeDia = freeLeft;
+        PaidDia = paidLeft;
+        return true;
+    }
+
     /// <summary>콘텐츠 공통으로 서버 시각 <paramref name="now"/>에 <paramref name="asset"/>를 <paramref name="amount"/>만큼 지급한다.
     /// 카드 재료에는 <paramref name="unitKey"/>를 지정하고 실제 증가량만 반환한다.</summary>
     internal int Credit(AssetType asset, long amount, long now, string? unitKey = null)

@@ -679,7 +679,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             {
                 card.Value.text = LocalizationManager.Text("catalog.role_trap");
             }
-            else if (unit.Role == LobbyDefenseBoard.Piece.Trap)
+            else if (unit.AttackIntervalFrames > 0)
             {
                 card.Value.text = LocalizationManager.Text("common.pair", LocalizationManager.Text(unit.DistanceTag), AreaLabel(unit));
             }

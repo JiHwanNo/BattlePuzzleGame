@@ -167,6 +167,21 @@ class LocalApiTests(unittest.TestCase):
         self.action("draw", 422)
         self.assertEqual(self.get("history")["events"][-1]["goldChange"], -15)
 
+    def test_free_first_fusion_and_draw(self):
+        self.player.update(freeGold=30, paidGold=20)
+        self.write(self.player)
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1) for _ in range(2)], HasWaveProgress=True)
+        self.action("open", legacyBoard=json.dumps(board))
+        fused = self.action("fuse", first=0, second=1)["user"]
+        self.assertEqual((fused["freeGold"], fused["paidGold"]), (0, 20))
+        drawn = self.action("draw")["user"]
+        self.assertEqual((drawn["freeGold"], drawn["paidGold"]), (0, 5))
+        self.action("draw", 422)
+        user = self.get("identity")
+        for key in ("revision", "freeGold", "paidGold", "freeDia", "paidDia"):
+            self.assertEqual(user[key], drawn[key])
+        self.assertEqual((user["freeDia"], user["paidDia"]), (56, 7))
+
     def test_life_and_records(self):
         self.action("open")
         user = self.action("enter")["user"]
