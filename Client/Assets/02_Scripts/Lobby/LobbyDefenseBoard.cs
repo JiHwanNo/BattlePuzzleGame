@@ -779,8 +779,12 @@ internal sealed class LobbyDefenseBoard
     /// <summary><paramref name="cell"/>이 몬스터 전용 스폰 칸인지 확인한다.</summary>
     internal static bool IsSpawnCell(int cell) => cell >= 0 && cell < Count && cell % Width < SpawnColumnCount;
 
-    /// <summary><paramref name="cell"/>에서 <paramref name="range"/> 사거리로 공격할 수 있는 스폰 칸 수를 구한다.</summary>
-    internal static int GetSpawnCoverage(int cell, int range)
+    /// <summary><paramref name="from"/>에 선 유닛의 <paramref name="area"/>가 <paramref name="target"/> 칸에 닿는지 확인한다.</summary>
+    internal static bool InArea(AttackArea area, int from, int target) =>
+        area.Contains(target % Width - from % Width, target / Width - from / Width);
+
+    /// <summary><paramref name="cell"/>에서 <paramref name="area"/> 범위로 공격할 수 있는 스폰 칸 수를 구한다.</summary>
+    internal static int GetSpawnCoverage(int cell, AttackArea area)
     {
         if (cell < 0 || cell >= Count)
         {
@@ -791,7 +795,7 @@ internal sealed class LobbyDefenseBoard
         {
             for (int column = 0; column < SpawnColumnCount; column++)
             {
-                if (Separation(cell, row * Width + column) <= range)
+                if (InArea(area, cell, row * Width + column))
                 {
                     coverage++;
                 }
@@ -832,12 +836,12 @@ internal sealed class LobbyDefenseBoard
     }
 
     /// <summary><paramref name="cell"/>에 놓을 <paramref name="card"/>의 예상 경로 길이를 반환하고,
-    /// 첫 사수 배치에서 쏠 수 있는 경로 칸 수를 <paramref name="attackCells"/>에 기록한다. 안내 대상 밖이면 -1이다.</summary>
+    /// 공격하는 카드의 첫 배치에서 공격할 수 있는 경로 칸 수를 <paramref name="attackCells"/>에 기록한다. 안내 대상 밖이면 -1이다.</summary>
     internal int PreviewCard(int cell, LobbyCard card, out int attackCells)
     {
         int length = Preview(cell, card.Unit.Role);
         attackCells = -1;
-        if (Started || length < 0 || card.Unit.Role != Piece.Archer)
+        if (Started || length < 0 || card.Unit.AttackIntervalFrames == 0)
         {
             return length;
         }
@@ -846,7 +850,7 @@ internal sealed class LobbyDefenseBoard
         int target = Entrance;
         for (int step = 0; step < length; step++)
         {
-            if (Separation(cell, target) <= card.Unit.AttackRange)
+            if (InArea(card.Unit.Area, cell, target))
             {
                 attackCells++;
             }
@@ -960,12 +964,15 @@ internal sealed class LobbyDefenseBoard
                 Defense = card.TotalDefense,
                 MaxHealth = card.TotalHealth,
                 RemainingHealth = card.RemainingHealth,
-                Range = card.Unit.AttackRange
+                // 사거리는 가장 멀리 닿는 칸 수로 남기고 실제 판정은 셀 모양과 네 방향 도달 칸 수를 쓴다.
+                Range = card.Unit.Area.MaxReach,
+                AttackShape = (int)card.Unit.Area.Shape,
+                ReachLeft = card.Unit.Area.Left,
+                ReachRight = card.Unit.Area.Right,
+                ReachUp = card.Unit.Area.Up,
+                ReachDown = card.Unit.Area.Down,
+                AttackIntervalFrames = card.Unit.AttackIntervalFrames
             };
-            if (card.Unit.Role == Piece.Archer)
-            {
-                placed.AttackIntervalFrames = card.Unit.AttackIntervalSeconds * GameSpec.LogicFramesPerSecond;
-            }
             if (card.Unit.Role == Piece.Trap)
             {
                 placed.StunSeconds = GetStunSeconds(card);
@@ -1013,12 +1020,29 @@ internal sealed class LobbyDefenseBoard
         }
         foreach (LobbyCard card in Save.Cards)
         {
-            if (card.Cell >= 0 && card.Unit.Role == Piece.Archer && Seconds % card.Unit.AttackIntervalSeconds == 0)
+            if (card.Cell < 0)
+            {
+                continue;
+            }
+            // 1초보다 짧은 주기는 같은 초 안에서 여러 번 공격하고 매번 표적을 다시 고른다.
+            int attacks = AttackCount(card.Unit.AttackIntervalFrames);
+            for (int attack = 0; attack < attacks; attack++)
             {
                 Attack(card.Cell);
             }
         }
         ResolveWave();
+    }
+
+    /// <summary>이번 논리 초에 <paramref name="intervalFrames"/>틱 주기가 몇 번 돌아오는지 센다. 대전의 틱 단위 공격 횟수와 같고 주기가 0이면 공격하지 않는다.</summary>
+    private int AttackCount(int intervalFrames)
+    {
+        if (intervalFrames <= 0)
+        {
+            return 0;
+        }
+        long elapsedFrames = (long)Seconds * GameSpec.LogicFramesPerSecond;
+        return (int)(elapsedFrames / intervalFrames - (elapsedFrames - GameSpec.LogicFramesPerSecond) / intervalFrames);
     }
 
     /// <summary>마지막 초의 처치를 반영한 뒤 제한 시간과 다음 웨이브의 첫 소환을 판정한다.</summary>
@@ -1142,7 +1166,7 @@ internal sealed class LobbyDefenseBoard
             {
                 distance = int.MaxValue;
             }
-            if (Separation(unit, monster.Cell) <= attacker.Unit.AttackRange && (target == null || distance < bestDistance))
+            if (InArea(attacker.Unit.Area, unit, monster.Cell) && (target == null || distance < bestDistance))
             {
                 target = monster;
                 bestDistance = distance;

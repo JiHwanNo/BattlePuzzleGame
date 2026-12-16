@@ -37,7 +37,7 @@ namespace Puzzle.Core
             record.defenseRuleVersion == CurrentVersion && record.ScoutStepFrames == ScoutStepFrames && record.ScoutHealth == ScoutHealth;
     }
 
-    /// <summary>상대 매칭으로 정찰병을 소환하고 시작 배치의 경로, 트랩과 원거리 카드로 전투를 진행한다.
+    /// <summary>상대 매칭으로 정찰병을 소환하고 시작 배치의 경로, 트랩과 카드별 기본 공격으로 전투를 진행한다.
     /// 정수 논리 틱만 사용하므로 같은 배치와 같은 매칭 집계에서는 기기와 서버가 같은 결과를 낸다.</summary>
     internal sealed class BattleSummonField
     {
@@ -101,17 +101,17 @@ namespace Puzzle.Core
         {
             public readonly int Cell;
             public readonly int Attack;
-            public readonly int Range;
+            public readonly AttackArea Area;
             public readonly ulong ShotInterval;
             public readonly ulong RechargeFrames;
             public readonly ulong StunFrames;
 
-            /// <summary><paramref name="card"/>의 배치 능력치와 <paramref name="shotInterval"/> 발사 주기를 논리 틱 단위로 고정한다.</summary>
-            public FieldCard(BattleDefenseSnapshot.PlacedCard card, int shotInterval)
+            /// <summary><paramref name="card"/>의 배치 능력치와 공격 범위 <paramref name="area"/>, <paramref name="shotInterval"/> 공격 주기를 논리 틱 단위로 고정한다.</summary>
+            public FieldCard(BattleDefenseSnapshot.PlacedCard card, AttackArea area, int shotInterval)
             {
                 Cell = card.Cell;
                 Attack = card.Attack;
-                Range = card.Range;
+                Area = area;
                 ShotInterval = (ulong)shotInterval;
                 RechargeFrames = (ulong)card.RechargeSeconds * GameSpec.LogicFramesPerSecond;
                 StunFrames = (ulong)card.StunSeconds * GameSpec.LogicFramesPerSecond;
@@ -180,7 +180,7 @@ namespace Puzzle.Core
             _lastHits = new CombatHit[_nextCells.Length];
             foreach (BattleDefenseSnapshot.PlacedCard card in defense.Cards)
             {
-                _cardsByCell[card.Cell] = new FieldCard(card, defense.GetAttackIntervalFrames(card));
+                _cardsByCell[card.Cell] = new FieldCard(card, defense.GetAttackArea(card), defense.GetAttackIntervalFrames(card));
                 if (card.RemainingRechargeSeconds > 0)
                 {
                     // 0번 틱이 첫 경과 틱이므로 처음 1초의 재충전은 49번 틱에 끝난다.
@@ -296,7 +296,7 @@ namespace Puzzle.Core
             }
         }
 
-        /// <summary><paramref name="frame"/>에 공격 주기가 찬 원거리 카드가 각각 사거리 안의 정찰병 한 마리를 공격한다.</summary>
+        /// <summary><paramref name="frame"/>에 공격 주기가 찬 카드가 각각 공격 범위 안의 정찰병 한 마리를 공격한다.</summary>
         private void FireShots(ulong frame)
         {
             foreach (FieldCard shooter in _shooters)
@@ -313,7 +313,7 @@ namespace Puzzle.Core
             }
         }
 
-        /// <summary><paramref name="shooter"/>의 사거리에서 출구까지 가장 가깝고 동률이면 먼저 소환된 정찰병의 인덱스를 고른다.</summary>
+        /// <summary><paramref name="shooter"/>의 공격 범위에서 출구까지 가장 가깝고 동률이면 먼저 소환된 정찰병의 인덱스를 고른다.</summary>
         private int FindTarget(FieldCard shooter)
         {
             int width = Defense.Width;
@@ -324,8 +324,7 @@ namespace Puzzle.Core
             for (int index = 0; index < _monsters.Count; index++)
             {
                 int cell = _monsters[index].Cell;
-                int separation = Math.Abs(x - cell % width) + Math.Abs(y - cell / width);
-                if (separation > shooter.Range)
+                if (!shooter.Area.Contains(cell % width - x, cell / width - y))
                 {
                     continue;
                 }

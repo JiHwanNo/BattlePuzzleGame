@@ -941,7 +941,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             _previewLength = _session.PreviewCard(_selected, _selectedCard, out _previewAttackCells);
             if (_previewAttackCells >= 0)
             {
-                _previewSpawnCells = LobbyDefenseBoard.GetSpawnCoverage(_selected, _selectedCard.Unit.AttackRange);
+                _previewSpawnCells = LobbyDefenseBoard.GetSpawnCoverage(_selected, _selectedCard.Unit.Area);
             }
         }
         if (!PreviewNeedsSiegeConfirmation)
@@ -1072,21 +1072,21 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             return;
         }
         LobbyCard previewCard = _moving >= 0 ? _session.CardAt(_moving) : _selectedCard;
-        int range = 0;
-        if (previewCard != null && previewCard.Unit.Role == LobbyDefenseBoard.Piece.Archer)
+        Puzzle.Core.AttackArea area = default;
+        if (previewCard != null)
         {
-            range = previewCard.Unit.AttackRange;
+            area = previewCard.Unit.Area;
         }
         for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
         {
             Color tint = Color.white;
-            if (_selected >= 0 && range > 0 && LobbyDefenseBoard.Separation(cell, _selected) <= range)
+            if (_selected >= 0 && LobbyDefenseBoard.InArea(area, _selected, cell))
             {
                 tint = new Color32(174, 243, 236, 255);
             }
             Tile(mesh, cell, 0.036f, tint, GroundUV(cell, _session.HasUnit(cell)));
         }
-        DrawSpawnCells(mesh, range);
+        DrawSpawnCells(mesh, area);
         DrawRoute(mesh, false, new Color32(29, 169, 185, 255));
         if (_previewLength >= 0)
         {

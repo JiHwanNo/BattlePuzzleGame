@@ -24,6 +24,6 @@ internal static class Program
         app.Run();
     }
 
-    /// <summary>서버 프로세스의 응답 여부를 확인한다.</summary>
-    private static IResult Health() => Results.Ok(new { status = "ok" });
+    /// <summary>서버 프로세스의 응답 여부와 <paramref name="rules"/>가 읽은 게임 데이터 버전을 알린다.</summary>
+    private static IResult Health(GameRules rules) => Results.Ok(new { status = "ok", dataVersion = rules.DataVersion });
 }

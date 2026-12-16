@@ -28,6 +28,12 @@ public class Main : MonoBehaviour
     private bool _isMovingScene;
     private bool _lobbyDataReady;
     private const double IdentityCheckSeconds = 30d;
+    private const string GameDataPack = "GameData";
+    private ServiceSettings _serviceSettings;
+    private bool _serverMissing;
+    private const string GameDataBuildKey = "GameData.BuildGuid";
+    // 서버 주소가 없는 환경이 로컬 서버로 새지 않도록 넘기는, 어디로도 연결되지 않는 주소다.
+    private const string UnconfiguredServerUrl = "http://server-not-configured.invalid";
     private double _nextIdentityCheck;
     private bool _resumeCheck;
     private bool _checkingAccount;
@@ -323,13 +329,14 @@ public class Main : MonoBehaviour
         }
         loading.SetProgress(1f / totalSteps);
 
-        if (next == SceneEnum.LobbyScene || next == SceneEnum.GameScene)
-        {
-            yield return RequireAccount(loading.Caption, next == SceneEnum.LobbyScene);
-        }
+        // 서버가 요청마다 게임 데이터 버전을 대조하므로 계정 확인보다 먼저 데이터를 읽는다.
         if (prepareLobby)
         {
             yield return EnsureLobbyData(loading.Caption, completed => loading.SetProgress((1f + completed) / totalSteps));
+        }
+        if (next == SceneEnum.LobbyScene || next == SceneEnum.GameScene)
+        {
+            yield return RequireAccount(loading.Caption, next == SceneEnum.LobbyScene);
         }
         if (next == SceneEnum.LobbyScene)
         {
@@ -404,7 +411,7 @@ public class Main : MonoBehaviour
                     yield break;
                 }
             }
-            yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "account.check_failed"));
+            yield return WaitForLobbyRetry(status, GetAccountFailureText());
             if (ServerProgress.NeedsReload)
             {
                 if (_checkingAccount)
@@ -465,12 +472,19 @@ public class Main : MonoBehaviour
         LoadingScreen loading = FindAnyObjectByType<LoadingScreen>();
         if (failed)
         {
-            string message = ServerProgress.NeedsReload ? LocalizationManager.Text(TextLanguage.English, "startup.progress_reload") :
-                LocalizationManager.Text(TextLanguage.English, "account.check_failed");
+            if (ServerProgress.DataMismatch)
+            {
+                // 이번 세션에 읽은 데이터는 바꿀 수 없으므로 새 팩은 받아만 두고 다시 시작하도록 안내한다.
+                yield return SyncGameData(loading.Caption);
+            }
+            string message = ServerProgress.NeedsReload && !ServerProgress.DataMismatch ?
+                LocalizationManager.Text(TextLanguage.English, "startup.progress_reload") : GetAccountFailureText();
             yield return WaitForLobbyRetry(loading.Caption, message);
         }
         if (!ServerProgress.NeedsReload)
         {
+            // 씬을 직접 열어 아직 게임 데이터를 읽지 않았으면 서버에 보낼 버전부터 준비한다.
+            yield return EnsureLobbyData(loading.Caption);
             yield return RequireAccount(loading.Caption);
         }
         loading.Close();
@@ -480,6 +494,62 @@ public class Main : MonoBehaviour
             yield return ReloadLobby();
         }
         _checkingAccount = false;
+    }
+
+    /// <summary>계정 확인 실패가 게임 데이터 불일치 때문인지에 따라 재시도 화면의 안내 문구를 고른다.</summary>
+    private string GetAccountFailureText()
+    {
+        string key = ServerProgress.DataMismatch ? "startup.data_mismatch" : "account.check_failed";
+        return LocalizationManager.Text(TextLanguage.English, _serverMissing ? "startup.server_missing" : key);
+    }
+
+    /// <summary>타이틀이 읽은 접속 <paramref name="settings"/>의 환경별 CDN·서버 주소를 이번 세션에 쓴다.
+    /// 타이틀을 거치지 않거나 서버 주소가 비어 있으면 CDN 없이 기본 로컬 서버를 쓴다.</summary>
+    internal void Apply(ServiceSettings settings)
+    {
+        _serviceSettings = settings;
+        if (settings == null)
+        {
+            return;
+        }
+        string server = settings.ServerBaseUrl;
+        Debug.Log($"[시작 환경] 서비스 {settings.Environment} / CDN {settings.CdnBaseUrl} / 서버 {server}");
+        // Dev만 주소가 비어 있을 때 기본 로컬 서버를 쓴다. 다른 환경은 로컬 서버로 새지 않게 막고 안내한다.
+        _serverMissing = server.Length == 0 && settings.Environment != ServiceEnvironment.Dev;
+        if (_serverMissing)
+        {
+            Debug.LogError($"[시작 환경] {settings.Environment} 환경의 서버 주소가 없습니다. 서비스 설정 에셋을 확인하세요.");
+            server = UnconfiguredServerUrl;
+        }
+        if (server.Length > 0)
+        {
+            // 첫 서버 요청 전에 이 환경의 주소로 통신을 준비한다.
+            NetworkManager.Instance.Initialize(server);
+        }
+    }
+
+    /// <summary>서비스 설정에 CDN 주소가 있으면 게임 데이터 팩 최신본을 받고, <paramref name="status"/>가 있으면 진행을 표시한다.
+    /// 아직 읽지 않은 팩은 바로 교체하고, 이미 읽은 팩은 다음 시작 때 교체한다. 받지 못하면 설치된 팩이나 앱에 포함한 데이터를 쓴다.</summary>
+    internal IEnumerator SyncGameData(TMP_Text status)
+    {
+        string baseUrl = _serviceSettings == null ? string.Empty : _serviceSettings.CdnBaseUrl;
+        if (ContentPackDownloader.Platform == null || baseUrl.Length == 0)
+        {
+            yield break;
+        }
+        System.Action<float> onProgress = null;
+        if (status != null)
+        {
+            onProgress = progress => status.text = LocalizationManager.Text(TextLanguage.English, "startup.data_download", Mathf.FloorToInt(progress * 100f));
+        }
+        bool applyNow = !AssetManager.Instance.HasPack(GameDataPack);
+        if (applyNow && PlayerPrefs.GetString(GameDataBuildKey, string.Empty) != Application.buildGUID)
+        {
+            // 앱을 새로 깔면 이전 앱이 받아 둔 팩이 새 앱에 포함한 데이터를 가리지 않도록 지우고 CDN 최신본만 다시 받는다.
+            ContentPackDownloader.Remove(GameDataPack);
+            PlayerPrefs.SetString(GameDataBuildKey, Application.buildGUID);
+        }
+        yield return ContentPackDownloader.Install(baseUrl, GameDataPack, applyNow, onProgress, null);
     }
 
     /// <summary>목적 씬 <paramref name="scene"/>에 맞는 안내 이름을 반환한다.</summary>
@@ -565,6 +635,7 @@ public class Main : MonoBehaviour
             costs.Apply();
             GameDataManager.Instance.Apply(battleScore);
             GameDataManager.Instance.Apply(lobbyStages);
+            GameDataManager.Instance.Apply(GameDataVersion.Compute(new[] { battleScoreXml, lobbyStageXml, cardXml, costXml }));
             _lobbyDataReady = true;
             if (onProgress != null)
             {

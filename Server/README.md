@@ -21,7 +21,7 @@
 | `GET /user/history` | [행동·보상·경기 이력](AccountStore.cs) |
 | `POST /user/actions` | [진행 요청](ProgressActions.cs) · [경기 검증](GameRules.cs) |
 
-[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 테스트 계정 하나를 사용한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/LobbyStageRules.xml). 로그인·연동과 AWS는 후속 작업이다.
+[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 테스트 계정 하나를 사용한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 로그인·연동과 AWS는 후속 작업이다.
 
 [API 추가 안내](../Client/docs/SERVER-API-GUIDE.md) · [모의 응답 검사](../Client/Tests/UserData/ProfileRegression.cs)
 

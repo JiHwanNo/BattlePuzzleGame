@@ -1360,13 +1360,13 @@ internal sealed partial class LobbyNavigation
     private void BindCombatDetails(LobbyCard card)
     {
         LobbyUnit unit = card.Unit;
-        int radius = unit.Role == LobbyDefenseBoard.Piece.Archer ? unit.AttackRange : 0;
+        Puzzle.Core.AttackArea area = unit.Area;
         if (unit.Role == LobbyDefenseBoard.Piece.Trap)
         {
             _combatTitle.text = LocalizationManager.Text("combat.trap_title");
             _combatDescription.text = LocalizationManager.Text("combat.trap_desc", card.TotalAttack, LobbyDefenseBoard.GetStunSeconds(card), LobbyDefenseBoard.GetRechargeSeconds(card));
         }
-        else if (unit.Role == LobbyDefenseBoard.Piece.Archer)
+        else if (unit.AttackIntervalFrames > 0)
         {
             _combatTitle.text = LocalizationManager.Text("combat.attack_title", AreaLabel(unit));
             _combatDescription.text = LocalizationManager.Text("combat.attack_desc", unit.AttackIntervalSeconds, card.TotalAttack);
@@ -1379,7 +1379,7 @@ internal sealed partial class LobbyNavigation
                 ? LocalizationManager.Text("combat.reflect_desc", reflect)
                 : LocalizationManager.Text("combat.block_desc");
         }
-        int diameter = Mathf.Max(3, radius * 2 + 1);
+        int diameter = Mathf.Max(3, area.MaxReach * 2 + 1);
         int center = diameter / 2;
         for (int i = 0; i < diameter * diameter; i++)
         {
@@ -1396,7 +1396,8 @@ internal sealed partial class LobbyNavigation
             tile.rectTransform.anchorMin = new Vector2((x + .07f) / diameter, (y + .07f) / diameter);
             tile.rectTransform.anchorMax = new Vector2((x + .93f) / diameter, (y + .93f) / diameter);
             int distance = Mathf.Abs(x - center) + Mathf.Abs(y - center);
-            tile.color = distance <= radius ? Lagoon : PageBackground;
+            // 격자는 아래에서 위로 쌓이므로 행 차이를 뒤집어 화면 위쪽을 위 방향으로 맞춘다.
+            tile.color = area.Contains(x - center, center - y) ? Lagoon : PageBackground;
             if (distance == 0)
             {
                 tile.color = Lemon;
@@ -1626,8 +1627,16 @@ internal sealed partial class LobbyNavigation
     /// <summary>도감과 카드 상세에 표시할 <paramref name="unit"/>의 공격 범위 모양과 가로×세로 칸 수를 만든다.</summary>
     private static string AreaLabel(LobbyUnit unit)
     {
-        int diameter = unit.AttackRange * 2 + 1;
-        return LocalizationManager.Text("unit.area", LocalizationManager.Text("unit.shape_diamond"), diameter, diameter);
+        string shape = "unit.shape_diamond";
+        if (unit.Area.Shape == Puzzle.Core.AttackShape.Cross)
+        {
+            shape = "unit.shape_cross";
+        }
+        else if (unit.Area.Shape == Puzzle.Core.AttackShape.Rect)
+        {
+            shape = unit.Area.Columns == unit.Area.Rows ? "unit.shape_square" : "unit.shape_rect";
+        }
+        return LocalizationManager.Text("unit.area", LocalizationManager.Text(shape), unit.Area.Columns, unit.Area.Rows);
     }
 
     /// <summary><paramref name="card"/>의 등급이 차지하는 뽑기 보너스 범위를 만든다. 현재 뽑기 상한을 넘은 카드는 시작점만 표시한다.</summary>

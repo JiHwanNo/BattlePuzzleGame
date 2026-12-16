@@ -27,6 +27,22 @@ class MobileTests(unittest.TestCase):
             with self.subTest(app=value), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 mobile.parse_args(["iOS", "--app-id", value])
 
+    def test_environment_is_selected_only_in_snapshot(self):
+        self.assertEqual(mobile.parse_args(["Android"]).env, "dev")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            mobile.parse_args(["Android", "--env", "qa"])
+        source = (mobile.ROOT / mobile.SETTINGS).read_text(encoding="utf-8")
+        asset = self.root / mobile.SETTINGS
+        asset.parent.mkdir(parents=True)
+        for index, name in enumerate(mobile.ENVIRONMENTS):
+            asset.write_text(source, encoding="utf-8")
+            mobile.select_environment(self.root, name)
+            self.assertIn(f"\n  _environment: {index}\n", asset.read_text(encoding="utf-8"))
+        asset.write_text("m_Name: ServiceSettings\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "_environment"):
+            mobile.select_environment(self.root, "live")
+        self.assertEqual((mobile.ROOT / mobile.SETTINGS).read_text(encoding="utf-8"), source)
+
     def test_source_hash_uses_relative_names_and_content(self):
         first = self.root / "Android"
         second = self.root / "iOS"

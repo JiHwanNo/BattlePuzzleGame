@@ -70,26 +70,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 1228d82dd1964494b50ee0bf586fecb9
-    m_Address: SpendingCosts
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: b266912965b84653bd4e5d61c22108a5
-    m_Address: LobbyUnitCatalog
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 5ee523029aff41258d22c74a9e49f872
-    m_Address: BattleScoreRules
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: a460f5d700644d20bec6dc0204c69b17
-    m_Address: LobbyStageRules
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 507b79eb844c4dc39231fb3813cc8ec9
     m_Address: LobbyNavigation
     m_ReadOnly: 0

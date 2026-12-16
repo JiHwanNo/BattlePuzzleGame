@@ -9,6 +9,12 @@ on:
         options: [Both, Android, iOS]
         default: Both
         required: true
+      environment:
+        description: 접속 환경 (CDN 폴더와 서버 주소)
+        type: choice
+        options: [dev, alpha, live]
+        default: dev
+        required: true
       pack:
         description: 독립 팩으로 빌드할 Addressables 그룹명 (비우면 앱 빌드)
         type: string
@@ -23,7 +29,8 @@ jobs:
     defaults:
       run:
         working-directory: Client
-    if: github.ref == 'refs/heads/Develop' || github.ref == 'refs/heads/main'
+    # live 환경은 main에서만 빌드한다.
+    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/Develop' && inputs.environment != 'live')
     strategy:
       fail-fast: false
       matrix:
@@ -45,18 +52,19 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
           APP_ID: ${{ vars.MOBILE_APP_ID || 'com.puzlebattle.game' }}
           PACK: ${{ inputs.pack }}
+          ENVIRONMENT: ${{ inputs.environment }}
         run: |
           mode=()
           if [[ -n "$PACK" ]]; then
             mode=(--pack "$PACK")
           fi
-          python3 -B Tools/Build/mobile.py "$PLATFORM" "${mode[@]}" --app-id "$APP_ID" \
+          python3 -B Tools/Build/mobile.py "$PLATFORM" "${mode[@]}" --env "$ENVIRONMENT" --app-id "$APP_ID" \
             --number "$GITHUB_RUN_NUMBER" --output "Builds/$PLATFORM"
 
       - name: 검증된 빌드 보관
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: PuzleBattleGame-${{ matrix.platform }}-${{ inputs.pack || 'app' }}-${{ github.run_number }}-${{ github.run_attempt }}
+          name: PuzleBattleGame-${{ matrix.platform }}-${{ inputs.environment }}-${{ inputs.pack || 'app' }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: |
             Client/Builds/${{ matrix.platform }}/*.apk
             Client/Builds/${{ matrix.platform }}/*.zip

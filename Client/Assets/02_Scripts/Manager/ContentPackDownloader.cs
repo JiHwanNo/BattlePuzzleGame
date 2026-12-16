@@ -69,6 +69,31 @@ internal static class ContentPackDownloader
         }
     }
 
+    /// <summary>기기에 설치했거나 받아 둔 <paramref name="pack"/>을 지운다. 이번 세션에 아직 읽지 않은 팩에만 쓴다.</summary>
+    internal static void Remove(string pack)
+    {
+        string platform = Platform;
+        if (platform == null)
+        {
+            return;
+        }
+        foreach (string root in new[] { "ContentPacks", "ContentPackStaging" })
+        {
+            string folder = Path.Combine(Application.persistentDataPath, root, platform, pack);
+            try
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"[콘텐츠 팩] 이전 팩을 지우지 못했습니다. {pack}: {error.Message}");
+            }
+        }
+    }
+
     /// <summary><paramref name="url"/>의 목록 정보를 읽어 <paramref name="platform"/>의 <paramref name="pack"/>이 맞으면 <paramref name="completed"/>에 전달하고 아니면 null을 전달한다.</summary>
     private static IEnumerator ReadManifest(string url, string platform, string pack, Action<Manifest> completed)
     {

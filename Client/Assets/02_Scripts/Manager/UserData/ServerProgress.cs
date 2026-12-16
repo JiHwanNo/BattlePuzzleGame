@@ -14,6 +14,7 @@ internal static class ServerProgress
         public long revision;
         public string requestId;
         public string kind;
+        public string data;
         public int first;
         public int second;
         public bool option;
@@ -86,6 +87,7 @@ internal static class ServerProgress
     private static long _serverUtc;
     private static int _puzzleGold;
     private static readonly List<Grant> _awards = new List<Grant>();
+    private static int _verifiedAwards;
     internal static LobbyDefenseBoard.Progress Board { get; private set; }
     internal static string[] Replays { get; private set; }
     internal static bool Motion { get; private set; }
@@ -94,6 +96,8 @@ internal static class ServerProgress
     internal static bool Busy { get; private set; }
     internal static bool Failed { get; private set; }
     internal static bool NeedsReload { get; private set; }
+    /// <summary>서버가 게임 데이터 버전을 거절했거나 받은 보상이 이 기기의 게임 데이터와 맞지 않는지 나타낸다.</summary>
+    internal static bool DataMismatch { get; private set; }
     internal static bool CanAct => Board != null && !Busy && !Failed && !_paused &&
         Main.Instance != null && !Main.Instance.IsMovingScene && !Main.Instance.IsAppInactive;
     internal static int Seed { get; private set; }
@@ -109,7 +113,8 @@ internal static class ServerProgress
         _version = 0;
         FullAt = 0;
         _serverUtc = 0;
-        _paused = _pauseRequested = Busy = Failed = NeedsReload = RoundActive = CanRetry = false;
+        _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
+        _verifiedAwards = 0;
         Board = null;
         Replays = null;
         _puzzleGold = 0;
@@ -166,6 +171,8 @@ internal static class ServerProgress
     {
         Busy = true;
         Command sent = _pending;
+        // 다시 보낼 때도 지금 읽은 게임 데이터 버전을 실어 서버가 자기 데이터와 대조하게 한다.
+        sent.data = GameDataManager.Instance.DataVersion;
         NetworkManager.Instance.Post<Command, Receipt>("user/actions", sent,
             result => Complete(sent, result), error => Reject(sent, error));
     }
@@ -173,6 +180,11 @@ internal static class ServerProgress
     /// <summary>요청 <paramref name="sent"/>의 오류 <paramref name="error"/>가 서버의 명시적 거절이면 잘못된 예측을 다시 제출하지 않는다.</summary>
     private static void Reject(Command sent, string error)
     {
+        if (sent == _pending && error != null && error.StartsWith("HTTP 412 ", StringComparison.Ordinal))
+        {
+            // 서버와 다른 게임 데이터로 보낸 요청이다. 진행 기록은 그대로 두고 데이터부터 맞추게 한다.
+            DataMismatch = true;
+        }
         if (sent == _pending && error != null &&
             (error.StartsWith("HTTP 409 ", StringComparison.Ordinal) || error.StartsWith("HTTP 422 ", StringComparison.Ordinal)))
         {
@@ -221,7 +233,7 @@ internal static class ServerProgress
                 if (asset == AssetType.None || grant.amount <= 0 ||
                     (asset == AssetType.CardPoint && string.IsNullOrWhiteSpace(grant.unitKey)))
                 {
-                    Failed = NeedsReload = true;
+                    Failed = DataMismatch = true;
                     return;
                 }
                 if (Board != null && asset == AssetType.CardPoint)
@@ -243,7 +255,8 @@ internal static class ServerProgress
             case "lobby": RoundActive = CanRetry = false; break;
         }
         UserDataManager.Instance.Identity.SetData(result.user);
-        if (_pauseRequested)
+        VerifyAwards();
+        if (_pauseRequested && !Failed)
         {
             Send("pause");
         }
@@ -253,7 +266,7 @@ internal static class ServerProgress
     internal static IEnumerator Connect(bool lobby)
     {
         UserProfile user = UserDataManager.Instance.Profile;
-        Failed = false;
+        Failed = DataMismatch = false;
         if (_uid == null)
         {
             _uid = user.Uid;
@@ -330,6 +343,7 @@ internal static class ServerProgress
         Motion = stage.motion;
         Replays = replay.records;
         LobbyDefenseView.ResetSession();
+        VerifyAwards();
     }
 
     /// <summary>서버가 확인한 계정과 카드 정보에서 <paramref name="asset"/>의 잔액을 조회한다.
@@ -357,6 +371,34 @@ internal static class ServerProgress
         }
     }
 
+    /// <summary>서버가 지급했다고 알린 방치형 보상을 이 기기의 게임 데이터로 한 번씩 다시 계산해, 나올 수 없는 값이면 불일치로 표시한다.
+    /// 진행도를 받기 전이면 받은 뒤로 미룬다.</summary>
+    private static void VerifyAwards()
+    {
+        LobbyStageRules rules = GameDataManager.Instance.LobbyStageRules;
+        if (Board == null || rules == null)
+        {
+            return;
+        }
+        for (; _verifiedAwards < _awards.Count; _verifiedAwards++)
+        {
+            Grant grant = _awards[_verifiedAwards];
+            AssetType asset = grant.currency.ToAssetType();
+            // 무료·유료 골드는 합계에 한도를 적용한다.
+            bool capped = asset switch
+            {
+                AssetType.FreeGold or AssetType.PaidGold => Board.Gold == int.MaxValue,
+                AssetType.Life => GetBalance(asset) == PlayerLives.Capacity,
+                _ => GetBalance(asset, grant.unitKey) == int.MaxValue
+            };
+            if (!rules.IsValidIdleGrant(Board.HighestClearedStage, grant.currency, grant.amount, grant.unitKey, capped))
+            {
+                Debug.LogError($"[게임 데이터] 서버 방치형 보상 불일치. 단계 {Board.HighestClearedStage}: {grant.currency} {grant.amount}");
+                Failed = DataMismatch = true;
+            }
+        }
+    }
+
     /// <summary>표시할 퍼즐 보상 <paramref name="gold"/>와 방치형 보상 <paramref name="grants"/>를 한 번만 전달한다.</summary>
     internal static bool TakeRewards(out int gold, out Grant[] grants)
     {
@@ -370,6 +412,7 @@ internal static class ServerProgress
         grants = _awards.ToArray();
         _puzzleGold = 0;
         _awards.Clear();
+        _verifiedAwards = 0;
         return true;
     }
 }

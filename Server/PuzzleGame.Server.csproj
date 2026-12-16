@@ -8,7 +8,7 @@
     <Compile Remove="Engine/**/*.cs" />
     <Content Remove="Engine/**/*;App_Data/**/*" />
     <ProjectReference Include="Engine/PuzzleGame.Engine.csproj" />
-    <Content Include="../Client/Assets/04_Resources/*.xml;../Client/Assets/05_Table/Rule/*.json;../Client/Assets/05_Table/Stage/Stage.json"
+    <Content Include="../Client/Assets/04_Resources/GameData/*.xml;../Client/Assets/05_Table/Rule/*.json;../Client/Assets/05_Table/Stage/Stage.json"
              Link="Rules/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

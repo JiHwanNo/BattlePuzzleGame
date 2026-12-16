@@ -31,8 +31,12 @@ internal sealed class LobbyUnit
     internal readonly int BaseAttack;
     internal readonly int BaseDefense;
     internal readonly int BaseHealth;
-    internal readonly int AttackRange;
-    internal readonly int AttackIntervalSeconds;
+    /// <summary>배치 칸을 기준으로 기본 공격의 표적을 고를 수 있는 칸이다. 공격하지 않는 카드는 비어 있다.</summary>
+    internal readonly AttackArea Area;
+    /// <summary>기본 공격 주기(논리 틱)다. 공격하지 않는 카드는 0이다.</summary>
+    internal readonly int AttackIntervalFrames;
+    /// <summary>화면에 표시할 초 단위 공격 주기다.</summary>
+    internal float AttackIntervalSeconds => (float)AttackIntervalFrames / GameSpec.LogicFramesPerSecond;
     internal readonly int StunSeconds;
     internal readonly int RechargeSeconds;
     internal readonly int BonusPointsPerSecond;
@@ -84,7 +88,7 @@ internal sealed class LobbyUnit
             }
         }
 
-        /// <summary><paramref name="end"/>를 포함하는 등급 범위를 카드 상세용 문구로 만든다.</summary>
+        /// <summary>카드 상세에 표시할 등급 범위의 끝을 <paramref name="end"/>로 정한다.</summary>
         internal void SetBand(int end)
         {
             BandEnd = end;
@@ -203,12 +207,20 @@ internal sealed class LobbyUnit
         BaseAttack = Number(row, "attack", 0, maxBase);
         BaseDefense = Number(row, "defense", 0, maxBase);
         BaseHealth = Number(row, "health", 1, maxBase);
-        AttackRange = Number(row, "range", 0, LobbyDefenseBoard.Width + LobbyDefenseBoard.Height - 2);
-        AttackIntervalSeconds = Number(row, "attackIntervalSeconds", 0, MaxDurationSeconds);
-        if ((Role == LobbyDefenseBoard.Piece.Archer) != (AttackIntervalSeconds > 0) ||
-            Role == LobbyDefenseBoard.Piece.Archer && AttackRange == 0)
+        int maxReach = Math.Max(LobbyDefenseBoard.Width, LobbyDefenseBoard.Height) - 1;
+        Area = new AttackArea(ReadEnum<AttackShape>(row, "attackShape"), Number(row, "reachLeft", 0, maxReach),
+            Number(row, "reachRight", 0, maxReach), Number(row, "reachUp", 0, maxReach), Number(row, "reachDown", 0, maxReach));
+        if (!Area.IsValid(maxReach))
         {
-            throw new FormatException($"카드 '{Key}'의 역할에 맞는 공격 간격과 사거리를 확인하세요.");
+            throw new FormatException($"카드 '{Key}'의 Diamond 범위는 네 방향 도달 칸 수가 같아야 합니다.");
+        }
+        AttackIntervalFrames = Number(row, "attackIntervalTicks", 0, int.MaxValue);
+        bool attacks = AttackIntervalFrames > 0;
+        // 공격하는 카드만 범위를 갖고, 사수는 반드시 공격하며 트랩은 밟을 때만 발동한다.
+        if (attacks == Area.IsEmpty || (Role == LobbyDefenseBoard.Piece.Archer && !attacks) ||
+            (Role == LobbyDefenseBoard.Piece.Trap && attacks))
+        {
+            throw new FormatException($"카드 '{Key}'의 역할에 맞는 공격 간격과 공격 범위를 확인하세요.");
         }
         if (Role == LobbyDefenseBoard.Piece.Trap)
         {

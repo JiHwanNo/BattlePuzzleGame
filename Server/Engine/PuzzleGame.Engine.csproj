@@ -10,6 +10,6 @@
     <Compile Include="$(Scripts)/Battle/Pivot/*.cs" Exclude="$(Scripts)/Battle/Pivot/PivotGaugeView.cs" />
     <Compile Include="$(Scripts)/Battle/BattleSummonField.cs;$(Scripts)/Battle/BattleSimulation.cs;$(Scripts)/Battle/BattleDefenseReplay.cs" />
     <Compile Include="$(Scripts)/Lobby/LobbyDefenseBoard.cs;$(Scripts)/Lobby/LobbyUnit.cs;$(Scripts)/Lobby/PlayerLives.cs" />
-    <Compile Include="$(Scripts)/Manager/LobbyStageRules.cs;$(Scripts)/Manager/SpendingCosts.cs;$(Scripts)/Manager/BattleScoreRules.cs" />
+    <Compile Include="$(Scripts)/Manager/LobbyStageRules.cs;$(Scripts)/Manager/SpendingCosts.cs;$(Scripts)/Manager/BattleScoreRules.cs;$(Scripts)/Manager/GameDataVersion.cs" />
   </ItemGroup>
 </Project>

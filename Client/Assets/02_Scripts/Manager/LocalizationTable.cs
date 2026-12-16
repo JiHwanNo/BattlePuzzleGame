@@ -43,24 +43,8 @@ internal sealed class LocalizationTable
     internal string DefaultCode { get; }
     /// <summary>폰트 팩을 내려받을 CDN 기준 주소다. 비어 있으면 내려받지 않고 설치된 팩만 쓴다.</summary>
     internal string FontBaseUrl { get; }
-    /// <summary>게임 데이터 팩을 내려받을 CDN 기준 주소다. 비어 있으면 내려받지 않고 설치된 팩이나 앱에 포함한 데이터를 쓴다.</summary>
-    internal string DataBaseUrl { get; }
     /// <summary>등록한 로컬 키 수다.</summary>
     internal int KeyCount => _texts.Count;
-
-    /// <summary><paramref name="root"/>의 <paramref name="name"/> 속성에서 CDN 기준 주소를 읽는다. 없거나 비어 있으면 빈 문자열이다.</summary>
-    private static string ReadBaseUrl(XElement root, string name)
-    {
-        string value = (string)root.Attribute(name);
-        string url = value == null ? string.Empty : value.Trim();
-        bool valid = Uri.TryCreate(url, UriKind.Absolute, out Uri address) &&
-            (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp);
-        if (url.Length > 0 && !valid)
-        {
-            throw new FormatException($"{name}은 비우거나 http(s) 절대 주소여야 합니다.");
-        }
-        return url;
-    }
 
     /// <summary><paramref name="root"/>의 언어 목록과 문구를 읽고 규칙에 어긋나면 FormatException을 던진다.</summary>
     private LocalizationTable(XElement root)
@@ -79,8 +63,14 @@ internal sealed class LocalizationTable
         {
             throw new FormatException("default는 폰트 팩이 없는 등록 언어여야 합니다.");
         }
-        FontBaseUrl = ReadBaseUrl(root, "fontBaseUrl");
-        DataBaseUrl = ReadBaseUrl(root, "dataBaseUrl");
+        string baseUrl = (string)root.Attribute("fontBaseUrl");
+        FontBaseUrl = baseUrl == null ? string.Empty : baseUrl.Trim();
+        bool validUrl = Uri.TryCreate(FontBaseUrl, UriKind.Absolute, out Uri address) &&
+            (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp);
+        if (FontBaseUrl.Length > 0 && !validUrl)
+        {
+            throw new FormatException("fontBaseUrl은 비우거나 http(s) 절대 주소여야 합니다.");
+        }
         foreach (XElement element in root.Elements("Text"))
         {
             AddText(element);

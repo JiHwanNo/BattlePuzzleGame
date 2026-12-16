@@ -159,9 +159,11 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | `DefenseMismatch` | 방어선이 있어야 하는 기록(첫 기록 포함)에 방어선이 없거나, 전투가 없는 기록에 소환 기록이 있거나, 소환 기록 도입 전에 저장한 방어 대전 기록이거나, 퍼즐에서 다시 센 소환 기록 또는 재계산한 전장별 소환·처치·생존 수·진행 검증값이 기록과 다르다. |
 | `OpponentReplayFailed` | 제출 기록은 재현됐지만 상대 기록이 서버 사양에서 재현되지 않았다. 부정이 아닌 무효 경기로 처리한다. |
 
-`Verify`가 돌려주는 생존 수로 서버가 [최종 점수](INGAME-BATTLE.md#피벗과-점수)와 승패를 직접 계산하고, 이후 보상과 시즌 집계도 이 결과를 기준으로 한다. 엔진은 받은 방어선의 능력치와 공격 셀(스냅샷 버전 3의 모양·도달 칸 수, 버전 2 이하는 사거리 마름모)을 그대로 쓰므로, 제출된 `playerDefense`가 유저의 보유 카드와 배치에서 나올 수 있는 값인지는 서버가 계정 데이터로 따로 확인한다. 정찰병 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml)에서 바꾸고 서버 데이터도 함께 배포한다. 판정 코드를 바꿀 때는 `BattleDefenseRules.CurrentVersion`을 올리고 지난 버전의 판정을 보존한다. 난수는 [PuzzleRandom](../Assets/02_Scripts/PuzzleCore/Module/PuzzleRandom.cs)의 정수 난수열이라 서버 런타임과 무관하게 같고, 테스트의 기준값으로 이식본을 확인할 수 있다.
+`Verify`가 돌려주는 생존 수로 서버가 [최종 점수](INGAME-BATTLE.md#피벗과-점수)와 승패를 직접 계산하고, 이후 보상과 시즌 집계도 이 결과를 기준으로 한다. 엔진은 받은 방어선의 능력치와 공격 셀(스냅샷 버전 3의 모양·도달 칸 수, 버전 2 이하는 사거리 마름모)을 그대로 쓰므로, 제출된 `playerDefense`가 유저의 보유 카드와 배치에서 나올 수 있는 값인지는 서버가 계정 데이터로 따로 확인한다. 정찰병 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml)에서 바꾸고 서버 데이터도 함께 배포한다. 판정 코드를 바꿀 때는 `BattleDefenseRules.CurrentVersion`을 올리고 지난 버전의 판정을 보존한다. 난수는 [PuzzleRandom](../Assets/02_Scripts/PuzzleCore/Module/PuzzleRandom.cs)의 정수 난수열이라 서버 런타임과 무관하게 같고, 테스트의 기준값으로 이식본을 확인할 수 있다.
 
-**복귀 보상.** 지급 항목은 [공용 재화 번호](../../Server/PROGRESS.md#공용-보상-번호)와 실제 수량을 담는다. [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 완주 틱과 서버 기준 비활성 구간으로 퍼즐 골드와 방치형 보상 단위를 계산한다. [서버 처리기](../../Server/ProgressActions.cs)가 [로비 스테이지 규칙](../Assets/04_Resources/LobbyStageRules.xml)에서 최고 클리어 단계의 시간당 지급량을 읽어 적용하고 이월값과 이력을 저장한다.
+**복귀 보상.** 지급 항목은 [공용 재화 번호](../../Server/PROGRESS.md#공용-보상-번호)와 실제 수량을 담는다. [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 완주 틱과 서버 기준 비활성 구간으로 퍼즐 골드와 방치형 보상 단위를 계산한다. [서버 처리기](../../Server/ProgressActions.cs)가 [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)에서 최고 클리어 단계의 시간당 지급량을 읽어 적용하고 이월값과 이력을 저장한다. 클라이언트는 받은 방치형 보상을 `LobbyStageRules.IsValidIdleGrant`로 자기 게임 데이터와 다시 대조한다.
+
+**게임 데이터 이중 확인.** 서버와 클라이언트는 같은 [게임 데이터 XML](../Assets/04_Resources/GameData)을 각자 읽는다. 클라이언트는 모든 행동 요청에 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 싣고, 서버는 자기 버전과 다르면 판정 없이 HTTP 412로 거절한다. 판정과 보상은 항상 서버 데이터로 계산한다. 거절되거나 받은 보상이 맞지 않으면 클라이언트는 새 `GameData` 팩을 받아 두고 재시작을 안내한다.
 
 ---
 

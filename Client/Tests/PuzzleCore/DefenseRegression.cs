@@ -37,6 +37,7 @@ internal static class DefenseRegression
         CheckServerRules(record, opponent);
         CheckDefenseReplay(record, opponent);
         CheckCardOrder(record, opponent);
+        CheckAttackArea();
     }
 
     /// <summary>보상 번호와 보유 재화의 대응, 개별 포인트의 대상 카드와 잘못된 키 거부를 검사한다.</summary>
@@ -57,6 +58,42 @@ internal static class DefenseRegression
             ((RewardType)999).ToAssetType() != AssetType.None)
         {
             throw new InvalidOperationException("보상 종류 또는 대상 카드 식별 오류");
+        }
+    }
+
+    /// <summary>마름모·직사각형·십자의 판정 칸과 방어선 버전별 공격 범위 복원·검증을 확인한다.</summary>
+    private static void CheckAttackArea()
+    {
+        AttackArea diamond = AttackArea.Diamond(2);
+        AttackArea upLeft = new AttackArea(AttackShape.Rect, 1, 0, 1, 0);
+        AttackArea wide = new AttackArea(AttackShape.Rect, 2, 2, 1, 1);
+        AttackArea cross = new AttackArea(AttackShape.Cross, 1, 1, 1, 1);
+        bool shapes = !diamond.Contains(0, 0) && diamond.Contains(1, -1) && diamond.Contains(-2, 0) && !diamond.Contains(2, 1) &&
+            upLeft.Contains(-1, -1) && upLeft.Contains(-1, 0) && upLeft.Contains(0, -1) && !upLeft.Contains(1, 0) && !upLeft.Contains(0, 1) &&
+            wide.Contains(2, 1) && wide.Contains(-2, -1) && !wide.Contains(3, 0) && !wide.Contains(0, 2) &&
+            cross.Contains(1, 0) && cross.Contains(0, -1) && !cross.Contains(1, 1) && wide.Columns == 5 && wide.Rows == 3;
+        if (!shapes || !diamond.IsValid(19) || new AttackArea(AttackShape.Diamond, 2, 1, 2, 2).IsValid(19) || wide.IsValid(1))
+        {
+            throw new InvalidOperationException("공격 범위의 셀 판정 또는 검증 오류");
+        }
+        BattleDefenseSnapshot field = CreateDefense(5);
+        BattleDefenseSnapshot.PlacedCard archer = field.Cards[0];
+        AttackArea current = field.GetAttackArea(archer);
+        field.Version = 2;
+        // 셀 모양이 없던 버전 2는 사거리 반경의 마름모로 읽는다.
+        AttackArea legacy = field.GetAttackArea(archer);
+        bool legacyValid = field.IsValid();
+        field.Version = BattleDefenseSnapshot.CurrentVersion;
+        archer.ReachLeft = 0;
+        bool brokenDiamond = field.IsValid();
+        archer.AttackShape = (int)AttackShape.Rect;
+        archer.ReachRight = 0;
+        archer.ReachUp = 0;
+        archer.ReachDown = 0;
+        bool emptyAttacker = field.IsValid();
+        if (!current.Contains(3, 0) || !legacy.Contains(0, 3) || legacy.Contains(2, 2) || !legacyValid || brokenDiamond || emptyAttacker)
+        {
+            throw new InvalidOperationException("방어선 버전별 공격 범위 복원 또는 검증 오류");
         }
     }
 
@@ -92,6 +129,13 @@ internal static class DefenseRegression
             new ReturnReward(long.MaxValue, 0, 59, 0).IdleUnits != 0 || new ReturnReward(long.MaxValue, 1, 3599, 0).IdleUnits < 1)
         {
             throw new InvalidOperationException("복귀 정산의 이월 또는 분할 합계 오류");
+        }
+        // 게임 데이터 버전은 BOM과 줄바꿈 방식에 흔들리지 않고 내용이 바뀌면 달라진다.
+        string version = GameDataVersion.Compute(new[] { "a\nb", "c", "d", "e" });
+        if (version.Length != 64 || version != GameDataVersion.Compute(new[] { "\uFEFFa\r\nb", "c", "d", "e" }) ||
+            version == GameDataVersion.Compute(new[] { "a\nb", "c", "d", "f" }) || version == GameDataVersion.Compute(new[] { "a\nbc", "", "d", "e" }))
+        {
+            throw new InvalidOperationException("게임 데이터 버전 계산 오류");
         }
     }
 
@@ -436,7 +480,8 @@ internal static class DefenseRegression
                 new BattleDefenseSnapshot.PlacedCard
                 {
                     UnitKey = "archer", Cell = entrance - width + 6, Attack = archerAttack, MaxHealth = 10, RemainingHealth = 10,
-                    Range = 3, AttackIntervalFrames = GameSpec.LogicFramesPerSecond
+                    Range = 3, ReachLeft = 3, ReachRight = 3, ReachUp = 3, ReachDown = 3,
+                    AttackIntervalFrames = GameSpec.LogicFramesPerSecond
                 },
                 new BattleDefenseSnapshot.PlacedCard
                 {

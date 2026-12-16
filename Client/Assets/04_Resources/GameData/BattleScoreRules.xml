@@ -2,7 +2,7 @@
 <!-- 90초 대전이 끝났을 때 최종 점수와 승패를 정하는 규칙 -->
 <BattleScoreRules>
   <!-- survivorPenalty: 종료 시 내 전장에 살아남은 정찰병 한 마리당 깎는 점수 -->
-  <Score survivorPenalty="300" />
+  <Score survivorPenalty="30" />
   <!-- health: 새로 소환한 정찰병의 체력, stepFrames: 한 칸 이동에 걸리는 논리 틱(50틱 = 1초) -->
-  <Scout health="12" stepFrames="50" />
+  <Scout health="40" stepFrames="50" />
 </BattleScoreRules>

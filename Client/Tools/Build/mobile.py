@@ -16,6 +16,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCT = "PuzleBattleGame"
 MODULES = {"Android": "AndroidPlayer", "iOS": "iOSSupport"}
+# ServiceSettings.cs의 ServiceEnvironment 순서와 같다.
+ENVIRONMENTS = ("dev", "alpha", "live")
+SETTINGS = "Assets/04_Resources/ServiceSettings.asset"
 
 
 def editor_version():
@@ -41,7 +44,20 @@ def find_editor(platform, skip_native):
     return editor
 
 
-def snapshot(project):
+def select_environment(project, name):
+    """프로젝트 사본의 서비스 설정에서 접속 환경만 바꾼다. 저장소의 에셋은 건드리지 않는다."""
+    asset = project / SETTINGS
+    text = asset.read_text(encoding="utf-8")
+    changed, count = re.subn(r"^(  _environment: )\d+$", rf"\g<1>{ENVIRONMENTS.index(name)}", text, flags=re.M)
+    if count != 1:
+        raise ValueError(f"서비스 설정에서 _environment를 찾지 못했습니다. {SETTINGS}")
+    asset.write_text(changed, encoding="utf-8")
+    section = re.search(rf"^  _{name}:\n((?:    .*\n)+)", changed, flags=re.M)
+    if name != "dev" and (not section or not re.search(r"^    ServerBaseUrl: \S", section[1], flags=re.M)):
+        print(f"경고  {name} 환경의 서버 주소가 비어 있어 이 빌드는 서버에 접속하지 못합니다.", flush=True)
+
+
+def snapshot(project, environment):
     # 작업 트리의 변경 사항을 반영하되 사용자 설정, 캐시, 로컬 리플레이는 제외한다.
     files = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
@@ -62,6 +78,7 @@ def snapshot(project):
     editor = project / "Assets/Editor"
     editor.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(__file__).with_name("MobileBuild.cs"), editor / "MobileBuild.cs")
+    select_environment(project, environment)
 
 
 def source_hash(project):
@@ -177,7 +194,7 @@ def build(args, output):
     unity = find_editor(args.platform, args.compile_only or bool(args.pack))
     with tempfile.TemporaryDirectory(prefix="puzzle-mobile-") as folder:
         project = Path(folder) / "Project"
-        snapshot(project)
+        snapshot(project, args.env)
         android = args.platform == "Android"
         if args.compile_only:
             method = "MobileBuild.Compile"
@@ -193,7 +210,7 @@ def build(args, output):
             fingerprint = source_hash(project)
             print(f"Unity 입력 SHA-256  {fingerprint}", flush=True)
         log = output / "unity.log"
-        print(f"Unity {editor_version()} / {args.platform} / {log}", flush=True)
+        print(f"Unity {editor_version()} / {args.platform} / {args.env} / {log}", flush=True)
         command = [
             str(unity), "-batchmode", "-nographics", "-quit", "-projectPath", str(project),
             "-buildTarget", args.platform, "-executeMethod", method,
@@ -212,7 +229,7 @@ def build(args, output):
             if not (target / "Assembly-CSharp.dll").is_file():
                 raise ValueError("플레이어 C# 컴파일 결과가 없습니다.")
             return
-        metadata = {"platform": args.platform, "appId": args.app_id, "buildNumber": args.number,
+        metadata = {"platform": args.platform, "environment": args.env, "appId": args.app_id, "buildNumber": args.number,
                     "unityVersion": editor_version(), "sourceSha256": fingerprint}
         if args.pack:
             metadata["pack"] = args.pack
@@ -231,6 +248,7 @@ def parse_args(argv):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compile-only", action="store_true", help="에디터와 플레이어 C# 컴파일만 확인")
     mode.add_argument("--pack", help="앱 없이 빌드할 Addressables 그룹 이름")
+    parser.add_argument("--env", choices=ENVIRONMENTS, default="dev", help="앱이 접속할 서비스 환경 (CDN 폴더와 서버 주소)")
     parser.add_argument("--number", type=int, default=1, help="두 플랫폼의 정수 빌드 번호")
     parser.add_argument("--app-id", default="com.puzlebattle.game")
     parser.add_argument("--output", type=Path, help="새로 만들 결과 폴더")
@@ -252,7 +270,7 @@ def main():
     else:
         builds = ROOT / "Builds"
         builds.mkdir(exist_ok=True)
-        output = Path(tempfile.mkdtemp(prefix=f"{args.platform}-{args.number}-", dir=builds))
+        output = Path(tempfile.mkdtemp(prefix=f"{args.platform}-{args.env}-{args.number}-", dir=builds))
     print(f"결과 및 로그 폴더 {output}", flush=True)
     build(args, output)
     action = "C# 컴파일 확인" if args.compile_only else "빌드"

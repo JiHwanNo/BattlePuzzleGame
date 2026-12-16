@@ -249,7 +249,8 @@ namespace Puzzle.Core
     [Serializable]
     public sealed class BattleDefenseSnapshot
     {
-        public const int CurrentVersion = 2;
+        /// <summary>버전 3부터 카드마다 기본 공격의 셀 모양과 네 방향 도달 칸 수를 기록한다.</summary>
+        public const int CurrentVersion = 3;
         public int Version;
         public int Width;
         public int Height;
@@ -269,8 +270,15 @@ namespace Puzzle.Core
             public int MaxHealth;
             public int RemainingHealth;
             public int Range;
-            /// <summary>원거리 카드의 사격 주기다. 사격하지 않는 카드는 0이다.</summary>
+            /// <summary>기본 공격 주기다. 공격하지 않는 카드는 0이다.</summary>
             public int AttackIntervalFrames;
+            /// <summary>버전 3부터 기록하는 기본 공격 셀 모양(<see cref="Puzzle.Core.AttackShape"/> 값)이다.</summary>
+            public int AttackShape;
+            /// <summary>버전 3부터 기록하는 왼쪽·오른쪽·위·아래 도달 칸 수다.</summary>
+            public int ReachLeft;
+            public int ReachRight;
+            public int ReachUp;
+            public int ReachDown;
             public int StunSeconds;
             public int RechargeSeconds;
             public int RemainingRechargeSeconds;
@@ -286,6 +294,16 @@ namespace Puzzle.Core
                 return ranged ? GameSpec.LogicFramesPerSecond : 0;
             }
             return card.AttackIntervalFrames;
+        }
+
+        /// <summary><paramref name="card"/>의 기본 공격 범위를 읽고, 셀 모양을 기록하지 않던 버전 2 이하는 사거리 반경의 마름모로 복원한다.</summary>
+        internal AttackArea GetAttackArea(PlacedCard card)
+        {
+            if (Version < 3)
+            {
+                return AttackArea.Diamond(card.Range);
+            }
+            return new AttackArea((AttackShape)card.AttackShape, card.ReachLeft, card.ReachRight, card.ReachUp, card.ReachDown);
         }
 
         /// <summary>전투에 쓸 수 있는 <paramref name="snapshot"/>인지 확인한다. JSON이 빈 객체로 복원한 버전 0은 배치 없음으로 본다.</summary>
@@ -342,6 +360,15 @@ namespace Puzzle.Core
                 CanonicalText.Append(text, card.StunSeconds);
                 CanonicalText.Append(text, card.RechargeSeconds);
                 CanonicalText.Append(text, card.RemainingRechargeSeconds);
+                // 지난 버전의 내용 해시는 그대로 두고 버전 3의 공격 범위만 뒤에 잇는다.
+                if (snapshot.Version >= 3)
+                {
+                    CanonicalText.Append(text, card.AttackShape);
+                    CanonicalText.Append(text, card.ReachLeft);
+                    CanonicalText.Append(text, card.ReachRight);
+                    CanonicalText.Append(text, card.ReachUp);
+                    CanonicalText.Append(text, card.ReachDown);
+                }
             }
         }
 
@@ -365,10 +392,20 @@ namespace Puzzle.Core
                 {
                     return false;
                 }
-                if (Version == CurrentVersion && (card.AttackIntervalFrames < 0 ||
+                if (Version == 2 && (card.AttackIntervalFrames < 0 ||
                     (card.AttackIntervalFrames > 0 && (card.Range == 0 || card.RechargeSeconds > 0))))
                 {
                     return false;
+                }
+                if (Version >= 3)
+                {
+                    AttackArea area = GetAttackArea(card);
+                    // 공격하는 카드는 닿는 칸이 있어야 하고 트랩은 기본 공격을 하지 않는다.
+                    if (!area.IsValid(Math.Max(Width, Height) - 1) || card.AttackIntervalFrames < 0 ||
+                        (card.AttackIntervalFrames > 0 && (area.IsEmpty || card.RechargeSeconds > 0)))
+                    {
+                        return false;
+                    }
                 }
             }
             return true;

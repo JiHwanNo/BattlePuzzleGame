@@ -116,6 +116,24 @@ internal sealed class LobbyStageRules
     internal int GhostSpawnSeconds { get; }
     /// <summary>방치형 보상으로 한 번에 인정하는 최대 비활성 시간(초)이다.</summary>
     internal int IdleMaxSeconds { get; }
+    /// <summary>서버가 최고 클리어 <paramref name="stage"/>의 방치형 보상으로 알린 <paramref name="currency"/> <paramref name="amount"/>개가
+    /// 카드 ID <paramref name="unitKey"/>와 한도 도달 여부 <paramref name="capped"/>에 맞는지 확인한다.</summary>
+    internal bool IsValidIdleGrant(int stage, RewardType currency, int amount, string unitKey, bool capped)
+    {
+        if (stage < 1 || amount < 1)
+        {
+            return false;
+        }
+        foreach (IdleReward reward in GetStage(stage).IdleRewards)
+        {
+            if (reward.Currency == currency && reward.UnitKey == unitKey)
+            {
+                return (capped || amount % reward.PerHour == 0) && amount <= (long)reward.PerHour * (IdleMaxSeconds / 3600);
+            }
+        }
+        return false;
+    }
+
     /// <summary>스테이지 적 한 기를 처치할 때 주는 골드다.</summary>
     internal int KillGold { get; }
     /// <summary>직접 편성한 스테이지 수이며 그 뒤 단계는 반복 구간의 편성을 되풀이한다.</summary>

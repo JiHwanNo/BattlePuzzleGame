@@ -695,6 +695,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   _logo: {fileID: 944513514}
   _background: {fileID: 759902474}
+  _settings: {fileID: 11400000, guid: 2ea27c66084b432fb1a05b0214a24251, type: 2}
 --- !u!4 &1875680570
 Transform:
   m_ObjectHideFlags: 0

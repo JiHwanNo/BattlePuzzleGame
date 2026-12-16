@@ -4,11 +4,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-/// <summary>씬에 포함된 배경과 글자로 타이틀을 연출하고 공용 초기화가 끝나면 로비로 이동한다.</summary>
+/// <summary>씬에 포함된 배경과 글자로 타이틀을 연출하고, 공용 초기화가 끝나면 서비스 설정으로 CDN 콘텐츠를 받은 뒤 로비로 이동한다.</summary>
 public class TitleMain : MonoBehaviour
 {
     [SerializeField] private TMP_Text _logo;
     [SerializeField] private Image _background;
+    [SerializeField] private ServiceSettings _settings;
     private const float RevealSeconds = 1f;
     private const float HoldSeconds = 1f;
     private Camera _sharedCamera;
@@ -54,7 +55,7 @@ public class TitleMain : MonoBehaviour
         }
     }
 
-    /// <summary>배경색을 밝히며 로고의 자간을 좁히고 연출과 공용 씬 준비가 끝나면 이동한다.</summary>
+    /// <summary>배경색을 밝히며 로고의 자간을 좁히고 연출과 공용 씬 준비, CDN 게임 데이터 받기가 끝나면 이동한다.</summary>
     private IEnumerator Start()
     {
         Color openingColor = _background.color;
@@ -78,6 +79,9 @@ public class TitleMain : MonoBehaviour
         {
             yield return null;
         }
+        // 접속 설정을 넘기고, 카탈로그를 열기 전에 CDN의 최신 게임 데이터를 받아 이번 세션부터 쓰게 한다.
+        Main.Instance.Apply(_settings);
+        yield return Main.Instance.SyncGameData(null);
         Main.Instance.MoveScene(SceneEnum.TitleScene, SceneEnum.LobbyScene);
     }
 }

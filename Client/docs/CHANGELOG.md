@@ -11,11 +11,29 @@
 - **플레이 변화.** 한국어 폰트는 어드레서블 그룹 `Font_Ko`의 콘텐츠 팩으로만 배포하고, 로딩에서 CDN의 팩을 받아 설치한다. 로딩 화면 문구는 언어 설정과 관계없이 영어로 나온다. 팩이 없으면 받을 때까지 로딩에서 기다리고 실패하면 다시 시도를 안내한다. CDN 주소(`fontBaseUrl`)는 아직 비어 있어, 팩을 직접 설치하지 않은 기기는 영어로 표시된다.
 - **상세.** [언어와 폰트](LOCALIZATION.md)
 
+## 2026-12-16 — 유닛·스테이지·대전 밸런스 재설계
+
+유닛 19종이 모두 공격하게 된 뒤 적 체력이 그대로여서 로비와 대전의 방어가 지나치게 쉬웠다. 기준과 검증 결과는 [밸런스 기준서](BALANCE.md)에 있다.
+
+- **스테이지 데이터.** 코드와 `LobbyMain` 인스펙터에 있던 적 체력·봉쇄 피해·유령 간격·처치 골드·단계 편성을 [로비 스테이지 규칙 XML](../Assets/04_Resources/GameData/LobbyStageRules.xml)로 옮기고 [LobbyStageRules](../Assets/02_Scripts/Manager/LobbyStageRules.cs)가 검증해 `GameDataManager`에서 읽는다.
+- **플레이 변화.** 편성표가 3단계에서 10단계로 늘고 적 체력이 단계에 비례해 오른다. 10단계 뒤에는 6~10단계 편성을 되풀이한다. 제한 시간은 웨이브당 60초 여유로 늘렸고 처치 골드는 5에서 3으로 줄였다. 근접 유닛이 맞을 때의 반사 피해는 껐다.
+- **유닛.** 한 장의 값어치가 비슷하도록 공격력을 다시 잡았다. 십자는 5×5로 넓히고 가장 짧은 공격 간격은 0.8초로 올렸다. 토끼 사수는 공격 6 · 방어 1 · 체력 12가 됐다.
+- **대전.** 정찰병 체력을 12에서 40으로, 생존 한 마리당 감점을 300점에서 30점으로 바꿨다. 이전 정찰병 수치로 남긴 완주 기록은 현재 규칙과 맞지 않는 기록으로 처리된다.
+- **방치형 보상.** 서버의 별도 보상표를 없애고 [로비 스테이지 규칙 XML](../Assets/04_Resources/GameData/LobbyStageRules.xml)의 단계별 `idlePerHour`로 옮겼다. 서버가 같은 XML로 정산하며, 정산 단위는 `최고 단계 × 분`에서 비운 한 시간으로 바뀌었다. 초깃값은 골드 대신 황금 별의 모래다.
+- **게임 데이터 동기화와 이중 확인.** 게임 데이터 XML 4종을 [GameData 폴더](../Assets/04_Resources/GameData)와 같은 이름의 Addressables 그룹으로 분리했다. CDN 폴더와 서버 주소는 타이틀 씬이 참조하는 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)에 Dev·Alpha·Live 환경별로 두며, 클라이언트는 타이틀에서 CDN의 `GameData` 팩을 받아 동기화하고, 서버는 같은 XML로 판정하면서 요청마다 데이터 버전을 대조해 다르면 HTTP 412로 거절한다. 클라이언트는 서버가 알린 방치형 보상을 자기 데이터로 다시 확인한다. 빌드 도구와 CD는 `--env`와 `environment` 입력으로 환경을 골라 빌드한다.
+- **검증.** 실제 보드 코드를 Unity 없이 돌린 자동 배치로 20단계까지 확인했다. 에디터에서는 시작 카드 세 장으로 1단계를 클리어하는 것만 확인했다. 봉쇄 전략은 확인하지 않았고, 방치형 보상은 골드 수입에 넣지 않았다.
+
+## 2026-12-16 — 유닛 19종의 기본 공격을 카드 데이터로 연결
+
+- **공격 셀과 간격.** [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)에 종류별 공격 셀 모양과 네 방향 도달 칸 수, 틱 단위 공격 간격, [사양 초깃값](LOBBY-CARDS.md#유닛-카드-후보-20종과-시설-카드)의 능력치를 넣었다. 길만 막던 14종 중 13종도 열린 길의 적을 공격하고, 호박아르마딜로는 공격 없이 남는다.
+- **같은 판정.** 로비와 배틀이 [AttackArea](../Assets/02_Scripts/PuzzleCore/Module/AttackArea.cs)로 표적 칸을 판정한다. 방어선 스냅샷은 버전 3에서 셀 모양을 기록하며, 버전 2 이하 기록은 사거리 마름모로 읽어 결과가 달라지지 않으므로 방어 규칙 버전은 1을 유지한다. 서버는 스냅샷 버전 3을 읽는 같은 엔진으로 올려야 한다.
+- **남은 작업.** 카드별 고유 특성, 근접 전용 타격 연출, 출시 명단 19종 확정.
+
 ## 2026-12-16 — 방어 판정을 서버가 재계산할 수 있는 공용 엔진으로 분리
 
 두 보드, 피벗과 양쪽 전장의 틱 진행을 Unity 없이 도는 [BattleSimulation](../Assets/02_Scripts/Battle/BattleSimulation.cs)과 [ReplayRunner](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs)로 옮겼다. 게임 화면과 상대 미리보기는 이 엔진의 결과를 읽어 그리기만 한다. 완주 기록에는 방어 규칙 버전, 상대 기록의 내용 해시와 전장별 소환·처치·생존 수, 진행 검증값을 남기며 `BattleSimulation.Verify`가 조작된 기록을 사유별로 거부한다. [검증 절차](SERVER.md#대전-기록-검증) · [기록 필드](DATA.md#replaydata-json-구조)
 
-- **플레이 변화.** 정찰병의 체력 12와 이동 간격 50틱은 인스펙터와 상대 기록 대신 [대전 점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml)의 `Scout` 값을 `GameDataManager`에서 읽는다. 대전의 트랩은 로비의 재충전 진행과 관계없이 충전된 상태로 시작한다.
+- **플레이 변화.** 정찰병의 체력 12와 이동 간격 50틱은 인스펙터와 상대 기록 대신 [대전 점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml)의 `Scout` 값을 `GameDataManager`에서 읽는다. 대전의 트랩은 로비의 재충전 진행과 관계없이 충전된 상태로 시작한다.
 - **난수와 복귀 보상.** 새 경기의 `PuzzleRandom`은 `System.Random` 대신 정수 연산만 쓰는 난수열(버전 1)을 사용하고 기록에 `randomVersion`을 남긴다. 버전이 없는 기록은 당시 난수열로 재생한다. 복귀 골드 계산식은 [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)로 옮겨 서버가 같은 식을 쓴다.
 - **퍼즐과 방어 재생 분리.** 전장은 보드 대신 틱별 소환 수만 받는다. 기록에 전장별 소환 기록(`playerFieldSummons`, `opponentFieldSummons`)을 남기고, [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs)가 방어선과 이 기록만으로 전장을 재생한다. `Verify`도 퍼즐 재생 뒤 방어 재생을 따로 돌린다.
 - **서버 대조 강화.** `Verify`는 새 제출의 득점·콤보·난수열 버전이 최신인지, 피벗 설정과 퍼즐 종류가 서버 Rule과 같은지, 방어선이 있어야 하는 계정의 기록에 방어선이 있는지 확인한다. 상대 기록만 재현되지 않으면 `OpponentReplayFailed`로 구분하고, 화면 없는 재계산은 연출 목록을 틱마다 비운다.
@@ -23,7 +41,7 @@
 
 ## 2026-12-16 — 배틀 최종 점수에 생존 정찰병 감점 반영
 
-양쪽 방어선이 있는 90초 대전은 `퍼즐 점수 − 생존 정찰병 수 × 300`(하한 0점)으로 승패를 정한다. 최종 점수가 같으면 적게 남긴 쪽, 다음으로 퍼즐 점수가 높은 쪽이 이긴다. 결과 화면은 양쪽의 최종 점수와 퍼즐 점수·남은 정찰병 수·감점을 표시한다. 감점 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/BattleScoreRules.xml)에 두고 첫 로비 로딩에서 `GameDataManager`에 적용한다. 감점은 종료 판정에만 쓰여 기존 완주 기록을 그대로 상대로 쓸 수 있다. [점수 규칙](INGAME-BATTLE.md#피벗과-점수) · [BattleScore](../Assets/02_Scripts/PuzzleCore/Module/BattleScore.cs)
+양쪽 방어선이 있는 90초 대전은 `퍼즐 점수 − 생존 정찰병 수 × 300`(하한 0점)으로 승패를 정한다. 최종 점수가 같으면 적게 남긴 쪽, 다음으로 퍼즐 점수가 높은 쪽이 이긴다. 결과 화면은 양쪽의 최종 점수와 퍼즐 점수·남은 정찰병 수·감점을 표시한다. 감점 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml)에 두고 첫 로비 로딩에서 `GameDataManager`에 적용한다. 감점은 종료 판정에만 쓰여 기존 완주 기록을 그대로 상대로 쓸 수 있다. [점수 규칙](INGAME-BATTLE.md#피벗과-점수) · [BattleScore](../Assets/02_Scripts/PuzzleCore/Module/BattleScore.cs)
 
 ## 2026-12-05 — 타이틀에서 첫 로비까지
 

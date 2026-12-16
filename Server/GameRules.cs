@@ -14,6 +14,8 @@ internal sealed class GameRules
     };
 
     internal LobbyStageRules Stages { get; }
+    /// <summary>서버가 읽은 게임 데이터 XML의 버전 값이며 클라이언트가 보낸 값과 대조한다.</summary>
+    internal string DataVersion { get; }
     private readonly BattleScoreRules _scoring;
     private readonly Dictionary<string, string> _rules = new Dictionary<string, string>();
     private readonly string _stage;
@@ -40,6 +42,7 @@ internal sealed class GameRules
             }
         }
         Stages = stages;
+        DataVersion = GameDataVersion.Compute(GameDataVersion.Names.Select(name => Read(name + ".xml")).ToArray());
         _scoring = scoring;
         costs.Apply();
         _stage = Read("Stage.json");

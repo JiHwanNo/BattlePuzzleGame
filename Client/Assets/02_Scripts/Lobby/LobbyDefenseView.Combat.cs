@@ -324,13 +324,13 @@ internal sealed partial class LobbyDefenseView
             }
         }
         Rect white = new Rect(0.01f, 0.02f, 0f, 0f);
-        DrawSpawnCells(mesh, 0);
+        DrawSpawnCells(mesh, default);
         GroundDisc(mesh, LobbyDefenseBoard.Exit, 0.47f, 0.17f, new Color32(205, 177, 241, 215), white);
         DrawTraps(mesh);
     }
 
-    /// <summary><paramref name="mesh"/>에 몬스터가 출현하는 칸을 표시하고 후보 사수의 <paramref name="range"/>가 닿으면 금색으로 강조한다.</summary>
-    private void DrawSpawnCells(VertexHelper mesh, int range)
+    /// <summary><paramref name="mesh"/>에 몬스터가 출현하는 칸을 표시하고 후보 카드의 <paramref name="area"/>가 닿으면 금색으로 강조한다.</summary>
+    private void DrawSpawnCells(VertexHelper mesh, Puzzle.Core.AttackArea area)
     {
         Rect board = rectTransform.rect;
         float cellWidth = board.width / LobbyDefenseBoard.Width;
@@ -338,7 +338,7 @@ internal sealed partial class LobbyDefenseView
         DrawRect(mesh, Rect.MinMaxRect(board.xMin, board.yMin, edge, board.yMax), new Color32(40, 146, 109, 95));
         DrawRect(mesh, Rect.MinMaxRect(edge - cellWidth * 0.045f, board.yMin, edge, board.yMax), DeepTeal);
         Rect white = new Rect(0.01f, 0.02f, 0f, 0f);
-        bool showRange = range > 0 && _previewLength != LobbyDefenseBoard.InvalidPlacement;
+        bool showRange = !area.IsEmpty && _previewLength != LobbyDefenseBoard.InvalidPlacement;
         for (int row = 0; row < LobbyDefenseBoard.Height; row++)
         {
             int first = row * LobbyDefenseBoard.Width;
@@ -347,7 +347,7 @@ internal sealed partial class LobbyDefenseView
             {
                 for (int cell = first; cell <= last; cell++)
                 {
-                    if (LobbyDefenseBoard.Separation(_selected, cell) <= range)
+                    if (LobbyDefenseBoard.InArea(area, _selected, cell))
                     {
                         Tile(mesh, cell, 0.065f, new Color32(255, 220, 85, 205));
                     }

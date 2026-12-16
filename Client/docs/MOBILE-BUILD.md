@@ -28,7 +28,7 @@ python3 -B Tools/Build/mobile.py iOS
 
 현재 전달 범위는 빌드 파일까지다. 스토어 서명, IPA 내보내기와 스토어 업로드는 포함하지 않는다.
 
-각 결과 폴더의 `build.json`에 플랫폼, 앱 식별자, 빌드 번호, Unity 버전과 `sourceSha256`을 기록한다. 두 플랫폼의 해시가 같으면 임포트 전 임시 프로젝트의 파일 경로와 내용이 같다. 플랫폼별 빌드 옵션이나 설치된 SDK는 해시에 포함하지 않는다.
+각 결과 폴더의 `build.json`에 플랫폼, 접속 환경, 앱 식별자, 빌드 번호, Unity 버전과 `sourceSha256`을 기록한다. 두 플랫폼의 해시가 같으면 임포트 전 임시 프로젝트의 파일 경로와 내용이 같다. 플랫폼별 빌드 옵션이나 설치된 SDK는 해시에 포함하지 않는다.
 
 ## Mac 준비
 
@@ -53,7 +53,7 @@ CI는 플레이어에서만 활성화되는 코드까지 검사한다. Addressab
 
 ```sh
 python3 -B Tools/Build/mobile.py Android --pack BuildIn_Document
-python3 -B Tools/Build/mobile.py iOS --pack BuildIn_Resource
+python3 -B Tools/Build/mobile.py iOS --pack GameData
 ```
 
 - `--pack`은 영문자·숫자로 시작하고 영문자·숫자·밑줄·하이픈으로 구성한 1~80자 그룹명을 받는다. 빈 그룹이나 번들 스키마가 없는 그룹은 실패한다.
@@ -61,10 +61,11 @@ python3 -B Tools/Build/mobile.py iOS --pack BuildIn_Resource
 - `<플랫폼>-<그룹>.zip` 안에 `ContentPacks/<플랫폼>/<그룹>/catalog.bin`, `catalog.hash`, `*.bundle`이 있다. 함께 제공하는 `build.json`의 `pack`과 `catalogHash`로 팩을 구분한다.
 - 팩 로더를 포함한 앱을 종료한 상태에서 일치하는 플랫폼의 ZIP을 `Application.persistentDataPath` 기준으로 풀면 다음 시작 시 읽는다. 그룹 폴더명은 유지한다. 이전 앱에는 로더가 없으므로 최초 한 번은 새 앱이 필요하다.
 - 첫 로비 진입 전 설치된 그룹별 카탈로그를 연다. 같은 주소와 타입은 팩을 우선하고 나머지는 기존 조회 경로를 쓴다. 팩 사이에 같은 주소를 등록하지 않는다.
-- 설치 도중 앱을 실행하거나 세션 중 파일을 교체하지 않는다. 카탈로그나 해시가 비어 있거나 참조 번들이 누락된 팩은 경고 후 건너뛰고 기존 주소 조회를 유지한다. 언어 폰트 팩은 [CDN에서 받아 설치](LOCALIZATION.md#폰트-팩-배포와-설치)하고, 게임 데이터 XML을 담은 `GameData` 팩은 [문구 표](../Assets/04_Resources/Localization.xml)의 `dataBaseUrl` 아래 같은 경로 규칙으로 올리면 [시작할 때 받아 동기화](DATA.md)한다. 그 밖의 팩의 서버 목록 수신과 자동 설치는 이번 범위에 포함하지 않는다.
+- 설치 도중 앱을 실행하거나 세션 중 파일을 교체하지 않는다. 카탈로그나 해시가 비어 있거나 참조 번들이 누락된 팩은 경고 후 건너뛰고 기존 주소 조회를 유지한다. 언어 폰트 팩은 [CDN에서 받아 설치](LOCALIZATION.md#폰트-팩-배포와-설치)하고, 게임 데이터 XML을 담은 `GameData` 팩은 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)에서 고른 환경의 CDN 폴더(`dev`·`alpha`·`live`) 아래 같은 경로 규칙으로 올리면 [타이틀에서 받아 동기화](DATA.md)한다. 그 밖의 팩의 서버 목록 수신과 자동 설치는 이번 범위에 포함하지 않는다.
 
 ## 앱 정보와 접속 환경
 
+- 접속 환경은 `--env dev|alpha|live`로 고르며 기본은 `dev`다. 임시 프로젝트의 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)에서 환경만 바꾸므로 저장소의 에셋 값과 무관하고, 선택한 환경은 `build.json`의 `environment`와 결과 폴더 이름에 남는다. CD는 **Run workflow**의 `environment`로 고른다. 팩 내용은 환경과 무관하므로 같은 팩을 CDN의 `dev`·`alpha`·`live` 폴더 중 배포할 곳에 올린다. Dev가 아닌 환경에 서버 주소가 없으면 빌드 때 경고하고, 앱은 로컬 서버로 넘어가지 않고 안내 문구에서 멈춘다. CD의 `live`는 `main`에서만 빌드한다. 데이터를 바꿀 때는 CDN 팩과 서버를 먼저 맞춘 뒤 앱을 배포하며, 새로 설치한 앱은 이전 앱이 받아 둔 `GameData` 팩을 지우고 다시 받는다.
 - 앱 버전은 [PlayerSettings](../ProjectSettings/ProjectSettings.asset)의 `bundleVersion`을 유지한다. 빌드 번호는 로컬에서 기본 1이며 `--number 42`처럼 지정할 수 있다. CD는 두 플랫폼에 동일한 `GITHUB_RUN_NUMBER`를 사용한다. 같은 실행을 재시도하면 번호가 유지된다.
 - 모바일 식별자 기본값은 테스트용 `com.puzlebattle.game`이다. 로컬 `--app-id` 또는 GitHub 저장소 변수 `MOBILE_APP_ID`로 바꾼다. 모바일 앱 이름은 `PuzleBattleGame`이다.
 - 두 플랫폼 모두 서버 주소나 접속 환경을 빌드 옵션으로 주입하지 않는다. [Main.ReadBuildEnvironment](../Assets/02_Scripts/Manager/Main.cs)가 플랫폼·앱 버전·빌드 종류를 읽는다. [서버·CDN 주소 수신](GAME-FLOW.md#스플래시)은 별도 연동 항목이다.

@@ -11,6 +11,7 @@ internal sealed class Command
     public required string Kind { get; init; }
     public required string RequestId { get; init; }
     public required long Revision { get; init; }
+    public string? Data { get; init; }
     public int First { get; init; }
     public int Second { get; init; }
     public bool Option { get; init; }

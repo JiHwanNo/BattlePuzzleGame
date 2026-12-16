@@ -1,0 +1,64 @@
+﻿using System;
+using UnityEngine;
+
+/// <summary>빌드가 접속하는 서비스 환경이다.</summary>
+internal enum ServiceEnvironment
+{
+    Dev,
+    Alpha,
+    Live
+}
+
+/// <summary>환경별 CDN·서버 주소와 이 빌드가 쓸 환경을 담는 설정 에셋이다. 타이틀 씬이 참조해 시작할 때 <see cref="Main"/>에 전달한다.</summary>
+[CreateAssetMenu(fileName = "ServiceSettings", menuName = "PuzzleGame/Service Settings")]
+internal sealed class ServiceSettings : ScriptableObject
+{
+    /// <summary>한 환경의 접속 주소다.</summary>
+    [Serializable]
+    private sealed class Endpoint
+    {
+        [Tooltip("이 환경의 콘텐츠 팩 CDN 폴더 주소. <주소>/<플랫폼>/<팩 이름>/ 아래에서 받는다. 비우면 내려받지 않는다.")]
+        public string CdnBaseUrl;
+        [Tooltip("이 환경의 게임 서버 주소. 비우면 기본 로컬 서버를 쓴다.")]
+        public string ServerBaseUrl;
+    }
+
+    [Tooltip("이 빌드가 접속할 환경")]
+    [SerializeField] private ServiceEnvironment _environment;
+    [SerializeField] private Endpoint _dev = new Endpoint();
+    [SerializeField] private Endpoint _alpha = new Endpoint();
+    [SerializeField] private Endpoint _live = new Endpoint();
+
+    /// <summary>이 빌드가 접속할 환경이다.</summary>
+    internal ServiceEnvironment Environment => _environment;
+    /// <summary>선택한 환경에서 콘텐츠 팩을 내려받을 CDN 폴더 주소다. 비어 있거나 http(s) 절대 주소가 아니면 빈 문자열이다.</summary>
+    internal string CdnBaseUrl => Read(Current.CdnBaseUrl, "CDN");
+    /// <summary>선택한 환경의 게임 서버 주소다. 비어 있거나 http(s) 절대 주소가 아니면 빈 문자열이다.</summary>
+    internal string ServerBaseUrl => Read(Current.ServerBaseUrl, "서버");
+
+    private Endpoint Current
+    {
+        get
+        {
+            switch (_environment)
+            {
+                case ServiceEnvironment.Alpha: return _alpha;
+                case ServiceEnvironment.Live: return _live;
+                default: return _dev;
+            }
+        }
+    }
+
+    /// <summary><paramref name="value"/>를 다듬어 http(s) 절대 주소일 때만 반환하고, 잘못된 값이면 <paramref name="label"/>과 함께 경고한 뒤 빈 문자열을 반환한다.</summary>
+    private string Read(string value, string label)
+    {
+        string url = value == null ? string.Empty : value.Trim().TrimEnd('/');
+        bool valid = Uri.TryCreate(url, UriKind.Absolute, out Uri address) &&
+            (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp);
+        if (url.Length > 0 && !valid)
+        {
+            Debug.LogWarning($"[서비스 설정] {_environment} {label} 주소는 비우거나 http(s) 절대 주소여야 합니다. {url}");
+        }
+        return valid ? url : string.Empty;
+    }
+}

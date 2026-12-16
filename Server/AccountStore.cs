@@ -10,15 +10,17 @@ internal sealed class AccountStore
     private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
     private readonly LocalProfileStore _profiles;
     private readonly ProgressActions _actions;
+    private readonly GameRules _rules;
     private readonly string _path;
     private readonly ILogger<AccountStore> _log;
 
-    /// <summary><paramref name="environment"/>의 저장 경로와 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기, <paramref name="log"/>를 연결한다.</summary>
-    public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, ILogger<AccountStore> log)
+    /// <summary><paramref name="environment"/>의 저장 경로와 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기, 데이터 버전을 대조할 <paramref name="rules"/>, <paramref name="log"/>를 연결한다.</summary>
+    public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules, ILogger<AccountStore> log)
     {
         _path = Path.Combine(environment.ContentRootPath, "App_Data", "progress.json");
         _profiles = profiles;
         _actions = actions;
+        _rules = rules;
         _log = log;
     }
 
@@ -115,6 +117,11 @@ internal sealed class AccountStore
         if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
         {
             return Receipt(account, profile, now);
+        }
+        // 클라이언트가 다른 게임 데이터로 예측한 행동은 판정하지 않고 데이터부터 맞추게 한다. 이미 확정한 요청의 재전송은 위에서 그대로 답한다.
+        if (cmd.Data != _rules.DataVersion)
+        {
+            return Results.StatusCode(412);
         }
         if (cmd.Revision != (account?.Revision ?? 0) || (account == null && cmd.Kind != "open"))
         {
