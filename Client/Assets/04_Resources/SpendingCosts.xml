@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- 구매·성장·퍼즐 입장에서 차감하는 재화 수량 -->
+<SpendingCosts>
+  <!-- 카드 한 장 뽑기에 쓰는 골드 -->
+  <CardDraw gold="15" />
+  <!-- 같은 종류 카드 두 장 합성에 쓰는 골드 -->
+  <CardFusion gold="30" />
+  <!-- 능력치 1점 강화에 쓰는 별의 모래 -->
+  <CardUpgrade sand="2" />
+  <!-- 로비에서 퍼즐 한 판에 입장할 때 쓰는 라이프 -->
+  <PuzzleEntry lives="1" />
+</SpendingCosts>

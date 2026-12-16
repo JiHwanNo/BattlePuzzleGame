@@ -1,39 +1,7 @@
-# Unity standard ignore
-/[Ll]ibrary/
-/[Tt]emp/
-/[Oo]bj/
-/[Bb]uild/
-/[Bb]uilds/
-/[Ll]ogs/
-/[Uu]ser[Ss]ettings/
-/[Mm]emory[Cc]aptures/
-
-# Visual Studio
-.vs/
-.vscode/
-*.csproj
-*.unityproj
-*.sln
-*.slnx
-*.suo
-*.user
-*.userprefs
-*.pidb
-*.rsuser
-*.booproj
-*.svd
-*.pdb
-*.mdb
-*.opendb
-*.VC.db
-
-# Unity generated metadata
-/Assets/05_Table/Replay/replay_*.json
-/Assets/05_Table/Replay/replay_*.json.meta
-sysinfo.txt
-*.apk
-*.unitypackage
-
-# OS generated files
+# Workspace and editor files
 .DS_Store
 Thumbs.db
+.vscode/
+.vs/
+__pycache__/
+*.pyc

@@ -1,0 +1,207 @@
+"""탐색·본문 경계·진단 요약의 회귀 테스트."""
+import io
+import os
+import subprocess
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import context
+import measure
+import methods
+import verify_docs
+import unity_log
+
+HERE = Path(__file__).resolve().parent
+
+
+def run_tool(name, *args):
+    return subprocess.run([sys.executable, "-B", str(HERE / name), *args],
+                          capture_output=True, encoding="utf-8", cwd=HERE)
+
+
+class ContextTests(unittest.TestCase):
+    def test_feature_routes(self):
+        for query, expected in (
+            ("inventory", ("LOBBY-TABS.md:", "UI.md:", "FilterOwnedCards")),
+            ("swap", ("INGAME.md:", "ProcessSwapInput", "퍼즐 조작과 득점")),
+            ("loading", ("GAME-FLOW.md:", "LoadingScreen.cs")),
+            ("ExecuteBatchMovement", ("PuzzleBoardView.cs", "INGAME.md:")),
+        ):
+            with self.subTest(query=query):
+                result = run_tool("context.py", query)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for value in expected:
+                    self.assertIn(value, result.stdout)
+
+    def test_limit_and_no_matches(self):
+        result = run_tool("context.py", "로비", "--limit", "1")
+        self.assertIn("건 더 있음", result.stdout)
+        self.assertNotEqual(run_tool("context.py", "missing_symbol_xyz").returncode, 0)
+        result = run_tool("context.py", "ExecuteBatchMovement", "--related")
+        self.assertIn("MAP.md:", result.stdout)
+
+
+    def test_related_and_fallback(self):
+        tags = run_tool("context.py", "태그")
+        for symbol in ("FilterOwnedCards", "GetTags", "SelectTag"):
+            self.assertIn(symbol, tags.stdout)
+        self.assertIn("STAGE_MAP_TOOL.md", run_tool("context.py", "StageMapValidator").stdout)
+        self.assertIn("재검색", run_tool("context.py", "ApplyInventoryFilter").stdout)
+
+    def test_terminal_encoding(self):
+        command = [sys.executable, "-B", str(HERE / "context.py"), "OnClickLoad"]
+        outputs = [subprocess.check_output(command, env=dict(os.environ, PYTHONIOENCODING=codec))
+                   for codec in ("utf-8", "cp949")]
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertIn("기술 문서", outputs[1].decode("utf-8"))
+        self.assertNotIn(b"\r\n", outputs[1])
+
+    def test_adjust_output(self):
+        small = run_tool("context.py", "로비", "--limit", "100")
+        full = run_tool("context.py", "로비", "--limit", "100", "--budget", "0")
+        self.assertIn("출력 축소", small.stdout)
+        self.assertIn("직접 일치", small.stdout)
+        self.assertLessEqual(len(small.stdout.encode()), 4096)
+        self.assertGreater(len(full.stdout), len(small.stdout))
+
+
+class MethodTests(unittest.TestCase):
+    def test_repository_and_unity_paths(self):
+        unity = "Assets/02_Scripts/UI/UIButton.cs"
+        expected = context.ROOT / "Client" / unity
+        for argument in ("Client/" + unity, unity, "UI/UIButton.cs"):
+            self.assertEqual(methods.source_path(argument), expected)
+
+    def test_method_and_overloads(self):
+        lines = """private int Read(int x) => x;
+private int Read(
+    int x, int y)
+{
+    if (x > 0)
+    {
+        return y;
+    }
+    return x;
+}
+private int _value = Read(1);""".splitlines()
+        hits = list(methods.declarations(lines))
+        self.assertEqual([name for _, name, _ in hits], ["Read", "Read"])
+        self.assertEqual([methods.end_line(lines, i, indent) for i, _, indent in hits], [1, 10])
+
+    def test_generic_field_is_not_method(self):
+        lines = ["/// 목록", "private readonly List<int> _ids = new List<int>();",
+                 "public T Read<T>(int index) => default;"]
+        self.assertEqual(list(methods.declarations(lines)), [(2, "Read", "")])
+
+    def test_filter_and_body(self):
+        file = "LobbyNavigation.Inventory.cs"
+        result = run_tool("methods.py", file, "--filter", "tag")
+        self.assertIn("SelectTag", result.stdout)
+        self.assertNotIn("FilterOwnedCards", result.stdout)
+        result = run_tool("methods.py", file, "SelectTag")
+        self.assertIn("_selectedTags.Remove", result.stdout)
+        self.assertNotIn("private void ApplyInventoryFilter", result.stdout)
+        self.assertNotEqual(run_tool("methods.py", file, "MissingMethod").returncode, 0)
+
+    def test_invalid_path_and_ambiguous_body(self):
+        for argument in ("../outside.cs", "docs/UI.md", "/tmp/Example.cs"):
+            with self.assertRaises(ValueError):
+                methods.source_path(argument)
+        with self.assertRaises(ValueError):
+            methods.end_line(["public void Broken()", "{"], 0, "")
+
+
+class LogTests(unittest.TestCase):
+    def summary(self, data, context=0):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            unity_log.summarize(io.StringIO(data), 1, context)
+        return out.getvalue()
+
+    def test_diagnostics(self):
+        data = """12:30:00 Assets/X.cs(1,2): warning CS0001: example
+12:30:01 Assets/X.cs(1,2): warning CS0001: example
+Assets/X.cs(5,6): error CS0002: example
+  at Example.Run()
+NullReferenceException: example
+"""
+        result = self.summary(data, 1)
+        self.assertIn("경고 2행 / 1종", result)
+        self.assertIn("오류 2행 / 2종", result)
+        self.assertIn("L3 ×1", result)
+        self.assertIn("L4   at Example.Run()", result)
+        self.assertIn("1종 더 있음", result)
+
+    def test_unity_failures(self):
+        data = """[StageInjection] 스테이지 JSON 로드 실패: example
+UnityEngine.Debug:LogError (object)
+Aborting batchmode due to failure:
+Test Run Failed.
+"""
+        self.assertIn("오류 3행 / 3종", self.summary(data))
+        for text in ("Build failed with errors.", "Crash!!!", "Failed to load scene",
+                     "Error building Player because scripts had compiler errors"):
+            self.assertIn("오류 1행", self.summary(text))
+        self.assertIn("문제 발생", self.summary("문제 발생\nUnityEngine.Debug:LogError (object)"))
+        self.assertIn("경고 1행", self.summary("UnityEngine.Debug:LogWarning (object)"))
+        self.assertIn("오류 0행", self.summary("오류: 0\nTests failed: 0"))
+
+    def test_explicit_unity_severity(self):
+        message = "[ReplayStorage] 이전 기록 조회 실패: demo"
+        for prefix in ("", "UnityEngine.StackTraceUtility:ExtractStackTrace ()\n"):
+            result = self.summary(f"{message}\n{prefix}UnityEngine.Debug:LogWarning (object)")
+            self.assertIn("오류 0행", result)
+            self.assertIn("경고 1행", result)
+            self.assertIn(f"L1 ×1 {message}", result)
+            result = self.summary(f"{message}\n{prefix}UnityEngine.Debug:LogError (object)")
+            self.assertIn("오류 1행", result)
+            self.assertIn(f"L1 ×1 {message}", result)
+        self.assertIn("오류 0행", self.summary("warning: 조회 실패: demo\n실패: 0건"))
+
+    def test_results_and_incomplete_log(self):
+        self.assertIn("오류 0행", self.summary("Test Count: 1, Errors: 0, Failed: 0"))
+        self.assertIn("오류 1행", self.summary("Test Count: 1, Failed: 1"))
+        self.assertNotIn("결과 원문", self.summary("Starting build"))
+        self.assertIn("생략", self.summary("[Error] password field unavailable"))
+
+
+class AuditTests(unittest.TestCase):
+    def test_workspace_documents(self):
+        documents = {p.relative_to(context.ROOT).as_posix() for p in verify_docs.documents()}
+        for name in ("README.md", "AI/AGENTS.md", "AI/Agents/AGENT_TEAM.md",
+                     "Client/docs/MAP.md", "Client/Assets/06_Markdown/MAP.md", "Server/README.md"):
+            self.assertIn(name, documents)
+
+    def test_all_sources_mapped(self):
+        sources = {p: verify_docs.symbols(p.read_text(encoding="utf-8-sig").splitlines())
+                   for p in methods.SCRIPTS.rglob("*.cs") if p.resolve() == p}
+        self.assertEqual(list(verify_docs.check_mapping(context.mapping_rows(), sources)), [])
+
+    def test_missing_source_and_method(self):
+        path = methods.SCRIPTS / "UI/UIButton.cs"
+        row = "| 예시 | [버튼](../Assets/02_Scripts/UI/UIButton.cs) | `Removed` |"
+        symbols = verify_docs.symbols(["public void Other() => Removed();"])
+        issues = list(verify_docs.check_mapping([("UI.md:1", row, set())], {path: symbols}))
+        self.assertIn("Removed", issues[0])
+        self.assertIn("매핑 누락", next(verify_docs.check_mapping([], {path: symbols})))
+
+    def test_links_and_anchor(self):
+        path = context.DOCS / "UI.md"
+        lines = ["## 한글 제목", "[정상](#한글-제목)", "[오류](#없는-절)",
+                 "[삭제](MissingFile.md)", "```", "[무시](MissingFile.md)", "```"]
+        problems = list(verify_docs.check_links(path, lines, {path: verify_docs.anchors(lines)}))
+        self.assertEqual(len(problems), 2)
+
+    def test_measure_growth(self):
+        row = dict(selected=50, full=100, context=20, docs=20, methods=10)
+        self.assertFalse(measure.diagnose(row, row, 10))
+        self.assertIn("--direct", measure.diagnose(dict(row, context=23), row, 10))
+        self.assertIn("절감 없음", measure.diagnose(dict(row, selected=110), row, 10))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+    sys.stderr.reconfigure(encoding="utf-8", newline="\n")
+    unittest.main()

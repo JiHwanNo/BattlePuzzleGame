@@ -1,0 +1,856 @@
+﻿using Puzzle.Core;
+using System;
+using Battle.Pivot;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// 유저의 입력을 감지하고 퍼즐 보드 모델 및 뷰와 통신하여 전체 게임 루프를 제어하는 컨트롤러 클래스입니다.
+/// </summary>
+public class PuzzleGameController : MonoBehaviour
+{
+    private static readonly System.Random _roundSeeds = new System.Random();
+
+    [Header("View References")]
+    /// <summary> 화면에 보드를 그리는 뷰 객체 </summary>
+    public PuzzleBoardView boardView;
+
+    /// <summary> 상대방 리플레이를 재생하는 컨트롤러 </summary>
+    public ReplayController replayController;
+
+    [Header("UI References")]
+    /// <summary> 남은 시간을 표시하는 텍스트 (인스펙터에서 연결) </summary>
+    [SerializeField]
+    private TMP_Text _timerText;
+
+    /// <summary> 현재 점수를 표시하는 텍스트 (인스펙터에서 연결) </summary>
+    [SerializeField]
+    private TMP_Text _scoreText;
+
+    /// <summary> 대전 진행 안내와 최종 점수 비교를 표시합니다. </summary>
+    [SerializeField] private TMP_Text _resultText;
+    [SerializeField] private GameObject _hud;
+    /// <summary> 이번 플레이의 종료 규칙입니다. </summary>
+    private GameMode _mode;
+    /// <summary> 두 보드를 함께 진행한 총 논리 틱 수입니다. </summary>
+    private ulong _elapsedFrames;
+    /// <summary> 상대 기록이 있는 대전인지 여부입니다. </summary>
+    private ReplayData _opponent;
+    [SerializeField] private GameObject _resultPanel;
+    [SerializeField] private TMP_Text _summaryText;
+    /// <summary>게임 데이터에서 읽어 이번 경기의 양쪽 전장과 완주 기록에 적용하는 정찰병 수치입니다.</summary>
+    private BattleDefenseRules _defenseRules;
+    /// <summary>이번 경기에 적용할 게임 데이터의 생존 정찰병 한 마리당 감점이다.</summary>
+    private int _scoutSurvivorPenalty;
+    private string _playHint;
+    private List<ObjectiveData> _objectives;
+    private int _lastDestroyed = -1;
+
+    /// <summary> 퍼즐 보드의 핵심 로직을 처리하는 모델 인터페이스 </summary>
+    private IPuzzleBoard _board;
+
+    /// <summary> Rule JSON에서 읽어 검증한 대전 피벗 규칙의 실행용 복사본입니다. </summary>
+    private PivotSettings _pivotSettings;
+    /// <summary> 보드 파괴 통계를 독립 피벗 모듈로 전달합니다. </summary>
+    private BattlePivotSession _pivotSession;
+    /// <summary> 대전 중 플레이어의 피벗 게이지를 표시합니다. </summary>
+    private PivotGaugeView _pivotGaugeView;
+    /// <summary>두 보드와 양쪽 전장을 같은 틱 순서로 진행하는 판정 엔진이며 화면은 그 결과만 읽습니다.</summary>
+    private BattleSimulation _simulation;
+    /// <summary>판정 엔진이 진행하는 내 전장이며 화면 표시와 결과 집계에만 읽습니다.</summary>
+    private BattleSummonField _playerField;
+    /// <summary>판정 엔진이 진행하는 상대 전장이며 결과 집계에만 읽습니다.</summary>
+    private BattleSummonField _opponentField;
+    private BattleSummonFieldView _playerFieldView;
+    private BattleHudLayout _battleHud;
+
+    /// <summary> 현재 드래그 중 마지막으로 머문 좌표 (되돌리기 등 경로 재진입 허용을 위해) </summary>
+    private GridPos? _lastHoveredPos = null;
+
+    /// <summary> 보드가 정상적으로 초기화되었는지 여부 </summary>
+    private bool _isInitialized = false;
+    private bool _discardCountdownDelta;
+    /// <summary>필수 보드 표시가 준비됐거나 시작 오류를 안내할 수 있으면 공통 로딩을 닫는다.</summary>
+    internal bool CanDismissLoadingScreen { get; private set; }
+
+    /// <summary> 캐싱된 메인 카메라 참조 </summary>
+    private Camera _mainCamera;
+
+    /// <summary> Physics2D.OverlapPoint 결과를 재사용하기 위한 버퍼 </summary>
+    private readonly List<Collider2D> _hitBuffer = new List<Collider2D>(16);
+
+    /// <summary> Physics2D.OverlapPoint에 사용할 캐싱된 필터 (매 프레임 할당 방지) </summary>
+    private static readonly ContactFilter2D _noFilter = new ContactFilter2D().NoFilter();
+
+    /// <summary> 타이머 텍스트 갱신 빈도 제어용 (이전 표시된 초 값) </summary>
+    private int _lastDisplayedSeconds = -1;
+
+    /// <summary> 점수 텍스트 갱신 빈도 제어용 (이전 표시된 점수 값) </summary>
+    private int _lastDisplayedScore = -1;
+
+    /// <summary>게임 진입 시 스테이지를 준비하고 새 시드로 플레이어 보드를 초기화한다.</summary>
+    private IEnumerator Start()
+    {
+        while (Main.Instance == null)
+        {
+            yield return null;
+        }
+        yield return Main.Instance.VerifyDirectEntry(SceneEnum.GameScene);
+        GameSpec spec = StageInjection.Instance.GetGameSpec();
+        if (spec != null && spec.mode == GameMode.Battle)
+        {
+            // 원화 준비 단계에서 실패하더라도 재시도에 같은 상대를 전달한다.
+            _opponent = StageInjection.Instance.GetReplayData();
+            AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
+            art.Add<Sprite>("PivotGaugeFrame", "PivotGaugeFill");
+            art.Add<Texture2D>("LobbyResourceBar");
+            if (_opponent != null)
+            {
+                art.Add<Shader>("BattleReplayInk");
+                if (spec.PlayerDefense != null && spec.OpponentDefense != null)
+                {
+                    art.Add<Texture2D>("LobbyBattleMeadow", "LobbyRaiders", "LobbyArcher8Way", "LobbyCardIcons", "LobbyTerrain");
+                }
+            }
+            else
+            {
+                art.Add<Sprite>(TutorialBackdrop.Address);
+            }
+            yield return art;
+            if (art.Failed)
+            {
+                ShowStartError("대전 원화를 불러올 수 없습니다.");
+                yield break;
+            }
+        }
+        try
+        {
+            PrepareRound();
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            ShowStartError("게임 준비에 실패했습니다. 다시 시도하거나 로비로 돌아가 주세요.");
+        }
+    }
+
+    /// <summary>두 보드의 논리 모델과 화면을 준비하고 카운트다운이 끝날 때까지 입력을 막는다.</summary>
+    private void PrepareRound()
+    {
+        GameSpec gameSpec = StageInjection.Instance.GetGameSpec();
+
+        if (gameSpec == null || gameSpec.stageData == null)
+        {
+            // 게임 씬을 직접 실행한 경우에도 로비와 같은 데이터 로드 경로를 사용합니다.
+            if (!StageInjection.Instance.MakeGameSpec("ThreeMatchRule", "Stage"))
+            {
+                ShowStartError("스테이지를 불러올 수 없습니다.");
+                return;
+            }
+            gameSpec = StageInjection.Instance.GetGameSpec();
+        }
+
+        _opponent = StageInjection.Instance.GetReplayData();
+        if (boardView == null || _timerText == null || _scoreText == null || _resultText == null || Camera.main == null)
+        {
+            ShowStartError("퍼즐 화면을 준비할 수 없습니다.");
+            return;
+        }
+        boardView.InputEnabled = false;
+        boardView.gameObject.SetActive(false);
+        if (_opponent != null)
+        {
+            if (replayController == null || replayController.replayBoardView == null)
+            {
+                ShowStartError("상대 퍼즐 화면을 준비할 수 없습니다.");
+                return;
+            }
+            replayController.replayBoardView.gameObject.SetActive(false);
+        }
+
+        // 게임 타입에 따라 적절한 보드 구현체 생성
+        switch (gameSpec.rule.puzzleType)
+        {
+            case PuzzleType.ThreeMatch:
+                _board = new ThreeMatchPuzzleBoard();
+                break;
+            case PuzzleType.Link:
+                _board = new LinkPuzzleBoard(); // 링크 전용 보드로 연결
+                break;
+            case PuzzleType.TapMatch:
+                _board = new TapMatchPuzzleBoard();
+                break;
+            default:
+                _board = new ThreeMatchPuzzleBoard();
+                break;
+        }
+
+        _mode = gameSpec.mode;
+        _elapsedFrames = 0;
+        gameSpec.randomSeed = _roundSeeds.Next();
+        _board.Initialize(gameSpec);
+
+        if (_mode == GameMode.Battle)
+        {
+            if (gameSpec.pivotSettings == null)
+            {
+                ShowStartError("대전 피벗 설정이 없습니다.");
+                return;
+            }
+            if (GameDataManager.Instance == null || GameDataManager.Instance.BattleScoreRules == null)
+            {
+                ShowStartError("대전 점수 규칙 데이터가 없습니다.");
+                return;
+            }
+            _scoutSurvivorPenalty = GameDataManager.Instance.BattleScoreRules.SurvivorPenalty;
+            _defenseRules = GameDataManager.Instance.BattleScoreRules.Defense;
+            try
+            {
+                _pivotSettings = gameSpec.pivotSettings.CopyValidated();
+            }
+            catch (ArgumentOutOfRangeException exception)
+            {
+                ShowStartError($"대전 피벗 설정 오류: {exception.Message}");
+                return;
+            }
+            _pivotSession = new BattlePivotSession(_board, _mode, _pivotSettings);
+        }
+
+        boardView.DrawBoard(_board);
+        _mainCamera = Camera.main;
+
+        _objectives = gameSpec.rule.objectives;
+        _playHint = gameSpec.rule.puzzleType switch
+        {
+            PuzzleType.Link => "같은 색 블록을\n3개 이상 이어 보세요",
+            PuzzleType.TapMatch => "같은 색 블록이 2개 이상\n붙은 곳을 누르세요",
+            _ => "이웃한 블록을 바꿔\n같은 색 3개를 한 줄로 맞추세요"
+        };
+        if (_opponent != null)
+        {
+            GameSpec prepared = gameSpec.PlayerDefense != null ? gameSpec : null;
+            replayController.Initialize(_opponent, prepared, _mode == GameMode.Battle);
+            if (!replayController.IsInitialized)
+            {
+                ShowStartError("상대 퍼즐 기록을 준비할 수 없습니다.");
+                return;
+            }
+            StageInjection.Instance.SetReplayData(null); // 사용 후 초기화
+        }
+        // 방어선은 배틀에서만 전장을 연다. 상대 기록이나 양쪽 배치가 없으면 엔진이 전장 없이 보드만 진행한다.
+        ReplayRunner opponentRunner = _opponent != null ? replayController.Runner : null;
+        BattleDefenseSnapshot playerDefense = _mode == GameMode.Battle ? gameSpec.PlayerDefense : null;
+        BattleDefenseSnapshot opponentDefense = _mode == GameMode.Battle ? gameSpec.OpponentDefense : null;
+        _simulation = new BattleSimulation(_board, _pivotSession, opponentRunner, playerDefense, opponentDefense, _defenseRules);
+        _playerField = _simulation.PlayerField;
+        _opponentField = _simulation.OpponentField;
+        BuildHudSurfaces();
+        UpdateTimerUI();
+        UpdateScoreUI();
+        _resultText.gameObject.SetActive(false);
+        StartCoroutine(WaitForRoundStart());
+    }
+
+    /// <summary>양쪽 원화와 공통 로딩이 끝나면 입장을 확정하고 화면에 표시되는 3·2·1이 끝난 뒤 첫 틱을 허용한다.</summary>
+    private IEnumerator WaitForRoundStart()
+    {
+        yield return boardView.WaitForBoardArt();
+        if (boardView.PreparationError != null)
+        {
+            ShowStartError(boardView.PreparationError);
+            yield break;
+        }
+        if (_opponent != null)
+        {
+            PuzzleBoardView other = replayController.replayBoardView;
+            yield return other.WaitForBoardArt();
+            if (other.PreparationError != null)
+            {
+                ShowStartError(other.PreparationError);
+                yield break;
+            }
+            other.gameObject.SetActive(true);
+        }
+        boardView.gameObject.SetActive(true);
+        CanDismissLoadingScreen = true;
+        while (Main.Instance != null && (Main.Instance.IsMovingScene || Main.Instance.IsAppInactive))
+        {
+            yield return null;
+        }
+        if (!StageInjection.Instance.TryConfirmBattleEntry())
+        {
+            ShowStartError("라이프가 부족해 게임을 시작할 수 없습니다.");
+            yield break;
+        }
+        TMP_Text countdown = Instantiate(_resultText, _resultText.transform.parent, false);
+        countdown.name = "BattleStartCountdown";
+        RectTransform rect = countdown.rectTransform;
+        Vector2 center = new Vector2(0.5f, _playerField == null ? 0.5f : 0.3f);
+        rect.anchorMin = rect.anchorMax = center;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(158f, 148f);
+        countdown.alignment = TextAlignmentOptions.Center;
+        countdown.margin = Vector4.zero;
+        countdown.fontStyle = FontStyles.Bold;
+        countdown.enableAutoSizing = false;
+        countdown.fontSize = 94f;
+        countdown.color = Color.white;
+        countdown.raycastTarget = false;
+        GameObject plate = LagoonUI.Backplate(rect, "CountdownPlate", new Color32(12, 83, 92, 235), Vector2.zero).gameObject;
+        countdown.gameObject.SetActive(true);
+        for (int digit = 3; digit >= 1; digit--)
+        {
+            countdown.SetText("{0}", digit);
+            float remaining = 1f;
+            while (remaining > 0f)
+            {
+                yield return null;
+                if (!_discardCountdownDelta && (Main.Instance == null || !Main.Instance.IsAppInactive))
+                {
+                    remaining -= Time.unscaledDeltaTime;
+                }
+                _discardCountdownDelta = false;
+                if (_battleHud != null)
+                {
+                    _battleHud.RefreshLayout();
+                }
+            }
+        }
+        countdown.gameObject.SetActive(false);
+        plate.SetActive(false);
+        Destroy(countdown.gameObject);
+        Destroy(plate);
+        if (_mode == GameMode.Stage)
+        {
+            _resultText.gameObject.SetActive(true);
+        }
+        UpdatePlayHint();
+        _isInitialized = true;
+
+        // 뷰가 이번 틱의 연출을 수집한 뒤에 확인한다. 카운트다운이나 연쇄 중 누른 손은 떼고 다시 눌러야 한다.
+        while (_board.State != BoardState.Finish)
+        {
+            yield return null;
+            if (_board.State == BoardState.Waiting && !boardView.IsAnimating && !IsPointerHeld() &&
+                (Main.Instance == null || !Main.Instance.IsAppInactive))
+            {
+                boardView.InputEnabled = true;
+                yield break;
+            }
+        }
+    }
+
+    /// <summary><paramref name="paused"/>가 바뀐 경계 프레임의 실제 경과 시간을 카운트에서 제외한다.</summary>
+    private void OnApplicationPause(bool paused) => _discardCountdownDelta = true;
+
+    /// <summary><paramref name="focused"/>가 바뀐 데스크톱 프레임에서 백그라운드 시간을 제외한다.</summary>
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!Application.isMobilePlatform)
+        {
+            _discardCountdownDelta = true;
+        }
+    }
+
+    /// <summary>배틀에는 방어 전장과 보드 위 시간·피벗·점수 줄을 배치하고 개별 스테이지에는 목표 배지를 표시한다.</summary>
+    private void BuildHudSurfaces()
+    {
+        if (_mode == GameMode.Battle && boardView != null && _mainCamera != null &&
+            _timerText != null && _scoreText != null && _resultText != null)
+        {
+            _battleHud = new BattleHudLayout(_timerText, _scoreText, _resultText, boardView, _mainCamera, _opponent != null, _playerField != null);
+            _pivotGaugeView = new PivotGaugeView(_battleHud.PivotHost, _pivotSession.Mode);
+            if (_playerField != null)
+            {
+                _playerFieldView = new BattleSummonFieldView(_battleHud.FieldHost, _timerText, _playerField, true);
+                replayController.AttachBattlePreview(_playerFieldView.PreviewHost);
+            }
+            return;
+        }
+        if (_resultText != null)
+        {
+            LagoonUI.Backplate(_resultText.rectTransform, "HintPlate", new Color32(12, 94, 108, 255), Vector2.zero);
+        }
+        if (_timerText != null)
+        {
+            LagoonUI.Backplate(_timerText.rectTransform, "TimePlate", new Color32(166, 247, 237, 255), Vector2.zero);
+        }
+        if (_scoreText != null)
+        {
+            LagoonUI.Backplate(_scoreText.rectTransform, "ScorePlate", new Color32(255, 221, 113, 255), Vector2.zero);
+        }
+    }
+
+    /// <summary>
+    /// 매 프레임 입력 신호를 감지하고 보드 상태를 업데이트합니다.
+    /// </summary>
+    private void Update()
+    {
+        if (!_isInitialized || _board == null || (Main.Instance != null && Main.Instance.IsAppInactive))
+        {
+            return;
+        }
+
+        if (_battleHud != null)
+        {
+            _battleHud.RefreshLayout();
+        }
+        // 1. 마우스/터치를 누르고 있는 중인가?
+        bool allowPointer = boardView.InputEnabled;
+        if (allowPointer && _board.State != BoardState.Finish && IsPointerHeld())
+        {
+            // 뷰가 애니메이션 연출 중일 때는 어떠한 입력도 받지 않도록 차단합니다!
+            if (boardView == null || !boardView.IsAnimating)
+            {
+                if (_mainCamera == null)
+                {
+                    _mainCamera = Camera.main;
+                    if (_mainCamera == null)
+                    {
+                        return;
+                    }
+                }
+
+                Vector2 screenPosition = GetPointerPosition();
+                Vector2 worldPosition = _mainCamera.ScreenToWorldPoint(screenPosition);
+
+                // 현재 위치 아래의 콜라이더 감지 (사전 할당 버퍼 사용으로 GC 방지)
+                int hitCount = Physics2D.OverlapPoint(worldPosition, _noFilter, _hitBuffer);
+
+                // 모든 충돌체를 순회하며 PuzzleBlockCollider를 찾습니다.
+                for (int i = 0; i < hitCount; i++)
+                {
+                    Collider2D hitCollider = _hitBuffer[i];
+                    if (hitCollider.TryGetComponent<PuzzleBlockCollider>(out PuzzleBlockCollider blockCollider))
+                    {
+                        GridPos? pos = GetGridPosFromCollider(hitCollider);
+                        // 이전에 머물렀던 블럭과 다른 블럭으로 마우스가 이동했을 때만 입력 처리
+                        if (pos.HasValue && pos.Value != _lastHoveredPos)
+                        {
+                            _lastHoveredPos = pos.Value;
+                            blockCollider.OnClickBlock();
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. 마우스/터치를 뗐는가? -> 입력 종료 및 경로 초기화
+        if (allowPointer && _board.State != BoardState.Finish && IsPointerReleased())
+        {
+            _board.InputEnd();
+            _lastHoveredPos = null; // 포인터를 떼면 초기화
+        }
+
+        // 4. UI 갱신
+        UpdateTimerUI();
+        UpdateScoreUI();
+        bool pivotActive = _pivotSession != null && _pivotSession.Mode.IsActive;
+        if (_pivotSession != null && boardView != null)
+        {
+            boardView.SetPivotBorderVisible(pivotActive);
+        }
+        if (_battleHud != null)
+        {
+            _battleHud.RefreshEffects(pivotActive);
+        }
+        if (_pivotGaugeView != null)
+        {
+            _pivotGaugeView.Refresh(boardView.PivotPulse);
+        }
+        if (_playerFieldView != null)
+        {
+            _playerFieldView.Refresh();
+        }
+
+        if (_board.State == BoardState.Finish)
+        {
+            _isInitialized = false;
+            if (_board is ThreeMatchPuzzleBoard threeMatch && threeMatch.HasUnresolvableCascade)
+            {
+                ShowStartError("자동 매칭이 반복되어 스테이지를 진행할 수 없습니다.");
+                return;
+            }
+            StartCoroutine(ConfirmRoundResult());
+            return;
+        }
+        UpdatePlayHint();
+    }
+
+    /// <summary>완주 시 계정을 다시 확인한 뒤에만 정산 시간과 기록을 저장하고 결과를 표시한다.</summary>
+    private IEnumerator ConfirmRoundResult()
+    {
+        _resultText.text = "서버에서 유저 정보를 확인하는 중…";
+        _resultText.gameObject.SetActive(true);
+        yield return UserDataManager.Instance.VerifyIdentity();
+        // 조회 실패와 앱 복귀 처리는 공용 로딩의 재시도 경로가 담당한다.
+        while (Main.Instance.IsAppInactive)
+        {
+            yield return null;
+        }
+        LobbyDefenseView.RecordPuzzleRound(_elapsedFrames);
+        string summary = _mode == GameMode.Battle ? GetBattleResult() :
+            $"{(_board.Objective.IsAllObjectivesCleared() ? "스테이지 클리어" : "시간 종료")}\n최종 점수 {_board.Objective.CurrentScore}점";
+        if (_mode == GameMode.Battle && !SaveReplay())
+        {
+            summary += "\n리플레이를 저장하지 못했습니다";
+        }
+        ShowRoundResult(summary);
+    }
+
+    /// <summary>
+    /// 고정 프레임 간격으로 논리 프레임을 업데이트합니다.
+    /// </summary>
+    private void FixedUpdate()
+    {
+        if (!_isInitialized || _board == null || _simulation == null || (Main.Instance != null && Main.Instance.IsAppInactive))
+        {
+            return;
+        }
+
+        // 입력 주입, 두 보드, 피벗과 양쪽 전장의 틱 순서는 서버 검증과 같은 엔진이 정한다.
+        _simulation.Advance();
+        _elapsedFrames = _simulation.Frame;
+        if (_opponent != null && replayController != null)
+        {
+            replayController.OnFrameAdvanced();
+        }
+    }
+
+    /// <summary> 공통 제한 시간이 끝난 뒤 점수와 승패를 표시합니다. </summary>
+    private string GetBattleResult()
+    {
+        int score = _board.Objective.CurrentScore;
+        string result;
+        if (_opponent == null)
+        {
+            result = $"튜토리얼 종료 · {score}점";
+        }
+        else if (replayController == null || !replayController.HasValidResult ||
+            !replayController.HasCompatibleBattleRules(_pivotSettings))
+        {
+            result = $"대전 종료 · 내 점수 {score}\n상대 기록 확인 실패 · 승패 비교 제외";
+        }
+        else if (_playerField == null)
+        {
+            // 방어선 기록이 없는 대전은 감점 없이 퍼즐 점수만 비교한다.
+            int opponentScore = replayController.CurrentScore;
+            string verdict = score > opponentScore ? "승리" : (score < opponentScore ? "패배" : "무승부");
+            result = $"{verdict}\n내 점수 {score} : 상대 점수 {opponentScore}";
+        }
+        else
+        {
+            BattleScore mine = new BattleScore(score, _playerField.SurvivorCount, _scoutSurvivorPenalty);
+            BattleScore theirs = new BattleScore(replayController.CurrentScore, _opponentField.SurvivorCount, _scoutSurvivorPenalty);
+            int outcome = mine.CompareTo(theirs);
+            string verdict = outcome > 0 ? "승리" : (outcome < 0 ? "패배" : "무승부");
+            result = $"{verdict}\n내 최종 {mine.FinalScore} : 상대 최종 {theirs.FinalScore}\n{DescribeBattleScore("나", mine)}\n{DescribeBattleScore("상대", theirs)}";
+        }
+        return result;
+    }
+
+    /// <summary><paramref name="owner"/>의 <paramref name="score"/>를 퍼즐 점수, 남은 정찰병 수와 감점으로 풀어 한 줄로 적는다.</summary>
+    private static string DescribeBattleScore(string owner, BattleScore score) =>
+        $"{owner} · 퍼즐 {score.PuzzleScore} · 남은 정찰병 {score.Survivors}마리 · 감점 {score.Penalty}";
+
+    /// <summary>같은 맵과 상대 기록으로 게임 씬에 다시 진입해 새 판을 시작한다.</summary>
+    private void OnClickRetry()
+    {
+        if (Main.Instance.IsMovingScene)
+        {
+            return;
+        }
+        StageInjection.Instance.SetReplayData(_opponent);
+        Main.Instance.MoveScene(SceneEnum.GameScene, SceneEnum.GameScene);
+    }
+
+    /// <summary> 결과 확인을 끝내고 로비로 돌아갑니다. </summary>
+    private void OnClickLobby()
+    {
+        Main.Instance.MoveScene(SceneEnum.GameScene, SceneEnum.LobbyScene);
+    }
+
+    /// <summary> 초기화에 실패하면 다시 시도하거나 로비로 돌아갈 수 있도록 안내합니다. </summary>
+    /// <param name="message">실패한 항목을 설명하는 메시지</param>
+    private void ShowStartError(string message)
+    {
+        CanDismissLoadingScreen = true;
+        Debug.LogError($"[PuzzleGameController] {message}");
+        ShowRoundResult(message);
+    }
+
+    /// <summary>플레이 안내와 배지를 함께 숨기고 <paramref name="message"/>와 재도전·복귀 버튼을 결과 카드에 표시합니다.</summary>
+    private void ShowRoundResult(string message)
+    {
+        if (replayController != null)
+        {
+            replayController.HideRoundPreview();
+        }
+        if (_hud != null)
+        {
+            _hud.SetActive(false);
+        }
+        RectTransform resultCard = LagoonUI.Backplate(_summaryText.rectTransform, "ResultCard",
+            new Color32(188, 252, 235, 255), new Vector2(38f, 130f)).rectTransform;
+        resultCard.anchoredPosition = Vector2.zero;
+        _summaryText.text = message;
+        _resultPanel.SetActive(true);
+    }
+
+    /// <summary> 조작법과 현재 목표 진행도를 보드에 맞춰 표시합니다. </summary>
+    private void UpdatePlayHint()
+    {
+        ObjectiveManager objective = _board.Objective;
+        if (_resultText == null)
+        {
+            return;
+        }
+        if (_mode == GameMode.Battle)
+        {
+            bool showTutorial = _opponent == null && objective.TotalPlayerMatches == 0;
+            if (_resultText.gameObject.activeSelf != showTutorial)
+            {
+                _resultText.gameObject.SetActive(showTutorial);
+            }
+            if (showTutorial && _lastDestroyed < 0)
+            {
+                _resultText.text = _playHint.Replace('\n', ' ');
+                _lastDestroyed = 0;
+            }
+            return;
+        }
+        if (_lastDestroyed == objective.TotalDestroyedBlocks)
+        {
+            return;
+        }
+        _lastDestroyed = objective.TotalDestroyedBlocks;
+        StringBuilder hint = new StringBuilder(_playHint);
+        if (_objectives != null)
+        {
+            foreach (ObjectiveData target in _objectives)
+            {
+                if (target.type == ObjectiveType.Score)
+                {
+                    hint.Append($"\n점수 {Math.Min(objective.CurrentScore, target.count)} / {target.count}");
+                }
+                else if (target.type == ObjectiveType.CollectBlock)
+                {
+                    string name = target.targetId == "100-1" ? "빨간 블록" : $"블록 {target.targetId}";
+                    hint.Append($"\n{name} {Math.Min(objective.GetCollectedCount(target.targetId), target.count)} / {target.count}");
+                }
+            }
+        }
+        _resultText.text = hint.ToString();
+    }
+
+    /// <summary>배틀 시간 게이지에는 남은 틱 비율을 적용하고 숫자는 표시할 초가 바뀔 때 갱신한다.</summary>
+    private void UpdateTimerUI()
+    {
+        if (_timerText == null || _board.Objective == null)
+        {
+            return;
+        }
+
+        int seconds = _board.Objective.RemainingSeconds;
+        if (seconds < 0)
+        {
+            seconds = 0;
+        }
+
+        bool ending = _playerField != null && _elapsedFrames >= BattleSummonField.StopFrame;
+        if (_battleHud != null)
+        {
+            _battleHud.SetTime(_board.Objective.RemainingTime / _board.Objective.TotalLimitTime, ending);
+        }
+        if (seconds != _lastDisplayedSeconds)
+        {
+            _lastDisplayedSeconds = seconds;
+            int min = seconds / 60;
+            int sec = seconds % 60;
+            if (_battleHud == null)
+            {
+                _timerText.SetText("<size=17>남은 시간</size>\n{0}:{1:00}", min, sec);
+            }
+            else if (ending)
+            {
+                _timerText.SetText("<color=#FFDB85>소환 종료   {0}초</color>", seconds);
+            }
+            else
+            {
+                _timerText.SetText("{0}:{1:00}", min, sec);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 현재 점수를 UI 텍스트에 반영합니다. 값이 변경될 때만 갱신합니다.
+    /// </summary>
+    private void UpdateScoreUI()
+    {
+        if (_scoreText == null || _board.Objective == null)
+        {
+            return;
+        }
+
+        int score = _board.Objective.CurrentScore;
+        if (score != _lastDisplayedScore)
+        {
+            if (_battleHud != null && _lastDisplayedScore >= 0 && score > _lastDisplayedScore)
+            {
+                _battleHud.PlayScorePulse();
+            }
+            _lastDisplayedScore = score;
+            string format = _battleHud == null ? "<size=17>점수</size>\n{0}" : "{0}";
+            _scoreText.SetText(format, score);
+        }
+    }
+
+    /// <summary>
+    /// 충돌한 콜라이더로부터 그리드 좌표를 가져옵니다.
+    /// </summary>
+    /// <param name="col">충돌한 콜라이더</param>
+    /// <returns>블럭 뷰가 가진 그리드 좌표 혹은 null</returns>
+    private GridPos? GetGridPosFromCollider(Collider2D col)
+    {
+        PuzzleBlockView view = col.GetComponentInParent<PuzzleBlockView>();
+        if (view != null && view.BoardView == boardView && boardView != null && boardView.InputEnabled)
+        {
+            return view.GridPos;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 현재 화면 클릭 또는 터치가 유지되고 있는지 확인합니다.
+    /// </summary>
+    private bool IsPointerHeld()
+    {
+        if (Mouse.current != null && Mouse.current.leftButton.isPressed)
+        {
+            return true;
+        }
+
+        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 현재 화면 클릭 또는 터치가 종료되었는지 확인합니다.
+    /// </summary>
+    private bool IsPointerReleased()
+    {
+        if (Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame)
+        {
+            return true;
+        }
+
+        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasReleasedThisFrame)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>완주한 대전의 입력과 실제 보드 시드를 해당 퍼즐의 최신 기록에 저장한다.</summary>
+    private bool SaveReplay()
+    {
+        if (_mode != GameMode.Battle || _board.State != BoardState.Finish)
+        {
+            return false;
+        }
+        GameSpec spec = StageInjection.Instance.GetGameSpec();
+        if (spec == null)
+        {
+            Debug.LogError("[PuzzleGameController] GameSpec이 null이므로 리플레이를 저장할 수 없습니다.");
+            return false;
+        }
+
+        ReplayData replayData = new ReplayData
+        {
+            formatVersion = ReplayData.CurrentFormatVersion,
+            comboRuleVersion = ReplayData.CurrentComboRuleVersion,
+            restoresBlockedLinks = spec.rule.puzzleType == PuzzleType.Link && !spec.UseLegacyLinkLayout,
+            numericRuleVersion = ReplayData.CurrentNumericRuleVersion,
+            mode = _mode,
+            timeLimit = _board.Objective.TotalLimitTime,
+            frameCount = _elapsedFrames,
+            finalScore = _board.Objective.CurrentScore,
+            puzzleType = spec.rule.puzzleType,
+            ruleAddress = StageInjection.Instance.GetRuleAddress(),
+            stageAddress = StageInjection.Instance.GetStageAddress(),
+            stageJson = JsonUtility.ToJson(spec.stageData),
+            ruleFingerprint = spec.RuleFingerprint,
+            playerDefense = spec.PlayerDefense,
+            opponentDefense = spec.OpponentDefense,
+            recordId = Guid.NewGuid().ToString("N"),
+            defenseRuleVersion = BattleDefenseRules.CurrentVersion,
+            ScoutStepFrames = _defenseRules.ScoutStepFrames,
+            ScoutHealth = _defenseRules.ScoutHealth,
+            randomSeed = _board.Random.Seed,
+            randomVersion = PuzzleRandom.CurrentVersion,
+            inputs = _board.GetRecordedInputs(),
+            inputEnds = _board.GetRecordedInputEnds(),
+            recordedAt = DateTime.Now.ToString("o")
+        };
+
+        if (_pivotSettings != null)
+        {
+            replayData.pivotSettings = _pivotSettings.CopyValidated();
+        }
+        if (_opponent != null)
+        {
+            // 서버가 같은 상대 기록으로 내 전장을 다시 계산할 수 있도록 상대를 내용 해시로 지정한다.
+            replayData.opponentRecordId = _opponent.recordId;
+            replayData.opponentInputHash = _opponent.ComputeInputHash();
+        }
+        if (_playerField != null)
+        {
+            replayData.hasDefenseResult = true;
+            replayData.playerFieldResult = _playerField.Result;
+            replayData.opponentFieldResult = _opponentField.Result;
+        }
+        return ReplayStorage.Save(replayData) != null;
+    }
+
+    /// <summary> 컨트롤러가 생성한 피벗 표시를 정리합니다. </summary>
+    private void OnDestroy()
+    {
+        if (_pivotSession != null)
+        {
+            _pivotSession.Dispose();
+        }
+        if (_pivotGaugeView != null)
+        {
+            _pivotGaugeView.Dispose();
+        }
+        if (_playerFieldView != null)
+        {
+            _playerFieldView.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// 현재 포인터의 스크린 좌표를 가져옵니다.
+    /// </summary>
+    private Vector2 GetPointerPosition()
+    {
+        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+        {
+            return Touchscreen.current.primaryTouch.position.ReadValue();
+        }
+        if (Mouse.current != null)
+        {
+            return Mouse.current.position.ReadValue();
+        }
+        return Vector2.zero;
+    }
+}

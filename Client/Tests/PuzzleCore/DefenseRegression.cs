@@ -1,0 +1,358 @@
+﻿using System;
+using System.Collections.Generic;
+using Battle.Pivot;
+using Puzzle.Core;
+
+/// <summary>실시간 진행과 기록 재계산이 같은 방어 결과를 내는지, 조작한 기록을 서버 검증이 걸러내는지 확인한다.</summary>
+internal static class DefenseRegression
+{
+    private const int BoardSize = 6;
+    private static readonly string[] _colors = { "A", "B", "C" };
+    // 게임 데이터의 정찰병 수치를 대신하는 검증용 값이다.
+    private static readonly BattleDefenseRules _rules = new BattleDefenseRules(GameSpec.LogicFramesPerSecond, 12);
+
+    /// <summary>한 판을 실시간 방식으로 진행해 기록을 만들고 재계산·변조·배치 순서 검증을 차례로 수행한다.</summary>
+    internal static void Run()
+    {
+        ReplayData opponent = PlaySolo(11, 5);
+        ReplayData record = PlayMatch(29, 7, opponent, out BattleDefenseResult livePlayer, out BattleDefenseResult liveOpponent);
+        if (livePlayer.Spawned == 0 || liveOpponent.Spawned == 0 || livePlayer.Defeated == 0 || livePlayer.Survivors == 0)
+        {
+            throw new InvalidOperationException("검증용 경기에서 소환·처치·생존이 모두 일어나지 않아 판정을 확인할 수 없음");
+        }
+        Expect(BattleVerdict.Valid, record, opponent, "정상 기록");
+        Expect(BattleVerdict.Valid, record, opponent, "같은 기록의 두 번째 재계산");
+        BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), _rules, out BattleDefenseResult player, out BattleDefenseResult rival);
+        if (!player.Matches(livePlayer) || !rival.Matches(liveOpponent))
+        {
+            throw new InvalidOperationException("실시간 진행과 기록 재계산의 방어 결과 불일치");
+        }
+        Expect(BattleVerdict.Valid, PlaySolo(11, 5), null, "첫 기록 도전");
+        CheckRandomSequence();
+        CheckReturnReward();
+        CheckLegacyRandom(opponent);
+        CheckSameReplay(opponent);
+        CheckTampering(record, opponent);
+        CheckCardOrder(record, opponent);
+    }
+
+    /// <summary>현재 난수열이 다른 언어로 계산해 둔 기준값과 같은지 확인한다. 서버 이식본도 같은 값을 내야 한다.</summary>
+    private static void CheckRandomSequence()
+    {
+        CheckSequence(42, 0, 1000, 741, 159, 278, 344, 38, 868);
+        CheckSequence(-7, -50, 50, -8, -3, 40, -35, 6, 30);
+        CheckSequence(0, int.MinValue, int.MaxValue, 1646307384, -294085015, -2033951465);
+        PuzzleRandom random = new PuzzleRandom(5);
+        int first = random.Next(0, 1000);
+        random.SetSeed(5);
+        if (random.Next(0, 1000) != first || random.Next(3, 3) != 3)
+        {
+            throw new InvalidOperationException("시드 재설정 또는 빈 범위의 난수 오류");
+        }
+    }
+
+    /// <summary>복귀 정산이 사양의 예시 금액을 내고, 나눠서 정산해도 한 번에 정산한 것과 같은 합계와 이월값이 되는지 확인한다.</summary>
+    private static void CheckReturnReward()
+    {
+        // 3단계 클리어 후 1시간 비우면 180골드, 90초 대전 한 판은 15골드다.
+        ReturnReward hour = new ReturnReward(3600, 3, 0, GameSpec.BattleFrameCount);
+        if (hour.IdleGold != 180 || hour.PuzzleGold != 15 || hour.IdleGoldRemainder != 0 || hour.PendingPuzzleFrames != 0)
+        {
+            throw new InvalidOperationException("복귀 정산의 기준 금액 오류");
+        }
+        ReturnReward whole = new ReturnReward(1000, 7, 0, 1000);
+        ReturnReward first = new ReturnReward(333, 7, 0, 450);
+        ReturnReward second = new ReturnReward(667, 7, first.IdleGoldRemainder, first.PendingPuzzleFrames + 550);
+        if (first.IdleGold + second.IdleGold != whole.IdleGold || second.IdleGoldRemainder != whole.IdleGoldRemainder ||
+            first.PuzzleGold + second.PuzzleGold != whole.PuzzleGold || second.PendingPuzzleFrames != whole.PendingPuzzleFrames ||
+            new ReturnReward(long.MaxValue, 0, 0, 0).IdleGold != 0)
+        {
+            throw new InvalidOperationException("복귀 정산의 이월 또는 분할 합계 오류");
+        }
+    }
+
+    /// <summary><paramref name="seed"/>의 난수열이 <paramref name="min"/> 이상 <paramref name="max"/> 미만에서 <paramref name="expected"/> 순서로 나오는지 확인한다.</summary>
+    private static void CheckSequence(int seed, int min, int max, params int[] expected)
+    {
+        PuzzleRandom random = new PuzzleRandom(seed);
+        foreach (int value in expected)
+        {
+            int actual = random.Next(min, max);
+            if (actual != value)
+            {
+                throw new InvalidOperationException($"시드 {seed} 난수열 불일치: 기대 {value}, 실제 {actual}");
+            }
+        }
+    }
+
+    /// <summary>난수열 버전이 없는 구형 기록이 당시 난수열로 재생되고, 현재 기록 <paramref name="current"/>와는 다른 보드가 되는지 확인한다.</summary>
+    private static void CheckLegacyRandom(ReplayData current)
+    {
+        ReplayData legacy = PlaySolo(11, 5, true);
+        Expect(BattleVerdict.Valid, legacy, null, "구형 난수열 기록");
+        if (legacy.randomVersion != 0 || legacy.ComputeInputHash() == current.ComputeInputHash())
+        {
+            throw new InvalidOperationException("구형 난수열 기록이 현재 기록과 구분되지 않음");
+        }
+        legacy.randomVersion = PuzzleRandom.CurrentVersion;
+        Expect(BattleVerdict.ReplayMismatch, legacy, null, "난수열 버전 조작");
+    }
+
+    /// <summary>같은 시드와 입력으로 다시 플레이한 기록이 <paramref name="first"/>와 같은 입력 해시와 점수를 내는지 확인한다.</summary>
+    private static void CheckSameReplay(ReplayData first)
+    {
+        ReplayData second = PlaySolo(11, 5);
+        if (second.finalScore != first.finalScore || second.ComputeInputHash() != first.ComputeInputHash() ||
+            PlaySolo(12, 5).ComputeInputHash() == first.ComputeInputHash())
+        {
+            throw new InvalidOperationException("입력 해시가 같은 플레이를 식별하지 못함");
+        }
+    }
+
+    /// <summary><paramref name="record"/>와 <paramref name="opponent"/>의 결과·규칙·상대·입력을 하나씩 바꿔 각각의 거부 사유를 확인한다.</summary>
+    private static void CheckTampering(ReplayData record, ReplayData opponent)
+    {
+        record.playerFieldResult.Survivors--;
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "생존 수 조작");
+        record.playerFieldResult.Survivors++;
+
+        record.opponentFieldResult.Checksum++;
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "진행 검증값 조작");
+        record.opponentFieldResult.Checksum--;
+
+        record.ScoutHealth++;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "정찰병 체력 조작");
+        record.ScoutHealth--;
+
+        // 게임 데이터의 체력을 바꾸면 같은 입력에서도 전투 결과가 달라져야 한다.
+        BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3);
+        record.ScoutHealth = tougher.ScoutHealth;
+        if (BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), tougher, out _, out _) != BattleVerdict.DefenseMismatch)
+        {
+            throw new InvalidOperationException("정찰병 체력 데이터가 전투 결과에 반영되지 않음");
+        }
+        record.ScoutHealth = _rules.ScoutHealth;
+
+        record.playerDefense.Cards[0].Attack += 100;
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "내 카드 공격력 조작");
+        record.playerDefense.Cards[0].Attack -= 100;
+
+        // 기록의 상대 방어선은 상대 기록과 별개의 복사본이므로 한쪽만 약화시킬 수 있다.
+        record.opponentDefense.Cards[0].Attack = 0;
+        Expect(BattleVerdict.OpponentMismatch, record, opponent, "상대 방어선 약화");
+        record.opponentDefense.Cards[0].Attack = opponent.playerDefense.Cards[0].Attack;
+
+        Expect(BattleVerdict.OpponentMismatch, record, PlaySolo(12, 5), "다른 상대 기록으로 바꿔치기");
+
+        int removedIndex = record.inputs.Count / 2;
+        InputRecord removed = record.inputs[removedIndex];
+        record.inputs.RemoveAt(removedIndex);
+        Expect(BattleVerdict.ReplayMismatch, record, opponent, "입력 삭제");
+        record.inputs.Insert(removedIndex, removed);
+        Expect(BattleVerdict.Valid, record, opponent, "원래 값으로 복구한 기록");
+    }
+
+    /// <summary>카드 목록의 나열 순서만 뒤집은 <paramref name="record"/>가 같은 배치로 인정되고 같은 결과를 내는지 확인한다.</summary>
+    private static void CheckCardOrder(ReplayData record, ReplayData opponent)
+    {
+        record.playerDefense.Cards.Reverse();
+        record.opponentDefense.Cards.Reverse();
+        Expect(BattleVerdict.Valid, record, opponent, "카드 나열 순서 변경");
+    }
+
+    /// <summary><paramref name="record"/>를 <paramref name="opponent"/>와 재계산한 판정이 <paramref name="expected"/>가 아니면 <paramref name="label"/>과 함께 알린다.</summary>
+    private static void Expect(BattleVerdict expected, ReplayData record, ReplayData opponent, string label)
+    {
+        GameSpec opponentSpec = opponent == null ? null : Spec(opponent);
+        BattleVerdict verdict = BattleSimulation.Verify(record, Spec(record), opponent, opponentSpec, _rules, out _, out _);
+        if (verdict != expected)
+        {
+            throw new InvalidOperationException($"{label}: 기대 {expected}, 실제 {verdict}");
+        }
+    }
+
+    /// <summary><paramref name="seed"/> 보드를 <paramref name="inputGap"/>틱마다 눌러 혼자 완주한 첫 기록을 만든다. <paramref name="legacyRandom"/>이면 구형 난수열로 플레이한다.</summary>
+    private static ReplayData PlaySolo(int seed, int inputGap, bool legacyRandom = false)
+    {
+        IPuzzleBoard board = StartBoard(seed, out BattlePivotSession pivot, legacyRandom);
+        BattleSimulation simulation = new BattleSimulation(board, pivot, null, CreateDefense(4), null, _rules);
+        Play(board, simulation, inputGap);
+        pivot.Dispose();
+        ReplayData record = CreateRecord(board, seed, CreateDefense(4));
+        if (legacyRandom)
+        {
+            record.randomVersion = 0;
+        }
+        return record;
+    }
+
+    /// <summary><paramref name="seed"/> 보드를 실시간 방식으로 진행하며 <paramref name="opponent"/> 기록과 겨루고 양쪽 전장 결과를 기록에 담는다.</summary>
+    private static ReplayData PlayMatch(int seed, int inputGap, ReplayData opponent, out BattleDefenseResult playerField, out BattleDefenseResult opponentField)
+    {
+        IPuzzleBoard board = StartBoard(seed, out BattlePivotSession pivot);
+        ReplayRunner runner = ReplayRunner.TryCreate(opponent, Spec(opponent), out string error);
+        if (runner == null)
+        {
+            throw new InvalidOperationException($"상대 기록 재생 준비 실패: {error}");
+        }
+        BattleDefenseSnapshot defense = CreateDefense(6);
+        BattleSimulation simulation = new BattleSimulation(board, pivot, runner, defense, opponent.playerDefense, _rules);
+        Play(board, simulation, inputGap);
+        pivot.Dispose();
+        if (!runner.IsComplete || !runner.ResultValid)
+        {
+            throw new InvalidOperationException("실시간 경기에서 상대 기록의 종료 틱 또는 점수 불일치");
+        }
+        runner.Dispose();
+        playerField = simulation.PlayerField.Result;
+        opponentField = simulation.OpponentField.Result;
+        ReplayData record = CreateRecord(board, seed, defense);
+        record.opponentDefense = CreateDefense(opponent.playerDefense.Cards[0].Attack);
+        record.opponentRecordId = opponent.recordId;
+        record.opponentInputHash = opponent.ComputeInputHash();
+        record.hasDefenseResult = true;
+        record.playerFieldResult = playerField;
+        record.opponentFieldResult = opponentField;
+        return record;
+    }
+
+    /// <summary>플레이 화면처럼 틱 사이에 <paramref name="inputGap"/>틱마다 칸을 차례로 누르며 <paramref name="simulation"/>을 종료까지 진행한다.</summary>
+    private static void Play(IPuzzleBoard board, BattleSimulation simulation, int inputGap)
+    {
+        for (int tick = 0; tick < GameSpec.BattleFrameCount; tick++)
+        {
+            if (tick % inputGap == 0)
+            {
+                int step = tick / inputGap;
+                board.Input(new GridPos(step % BoardSize, step / BoardSize % BoardSize));
+                board.InputEnd();
+            }
+            simulation.Advance();
+        }
+        if (board.State != BoardState.Finish || simulation.Frame != GameSpec.BattleFrameCount)
+        {
+            throw new InvalidOperationException("검증용 경기가 총 틱 수에 끝나지 않음");
+        }
+    }
+
+    /// <summary><paramref name="seed"/>로 탭 매치 대전 보드를 열고 현재 피벗 규칙의 <paramref name="pivot"/>을 연결한다. <paramref name="legacyRandom"/>이면 구형 난수열을 쓴다.</summary>
+    private static IPuzzleBoard StartBoard(int seed, out BattlePivotSession pivot, bool legacyRandom = false)
+    {
+        GameSpec spec = new GameSpec
+        {
+            mode = GameMode.Battle,
+            randomSeed = seed,
+            UseLegacyRandom = legacyRandom,
+            rule = CreateRule(),
+            blocks = CreateBlocks(),
+            stageData = CreateStage()
+        };
+        spec.rule.timeLimit = GameSpec.BattleDurationSeconds;
+        IPuzzleBoard board = new TapMatchPuzzleBoard();
+        board.Initialize(spec);
+        pivot = new BattlePivotSession(board, spec.mode, CreatePivot());
+        return board;
+    }
+
+    /// <summary><paramref name="record"/>를 서버와 같은 방법으로 재생할 사양을 만든다.</summary>
+    private static GameSpec Spec(ReplayData record) => ReplayRunner.BuildSpec(record, CreateRule(), CreateBlocks(), CreateStage());
+
+    /// <summary>검증용 탭 매치 규칙을 만든다.</summary>
+    private static RuleData CreateRule() => new RuleData { puzzleType = PuzzleType.TapMatch, boardShape = BoardShape.Quadrangle };
+
+    /// <summary>주변 한 겹 파괴까지 켠 검증용 피벗 규칙을 만든다.</summary>
+    private static PivotSettings CreatePivot() => new PivotSettings { SquareNeighborClear = true, RefillPercentPerRapidCombo = 15 };
+
+    /// <summary>세 가지 색 블럭의 정의를 만든다.</summary>
+    private static List<BlockData> CreateBlocks()
+    {
+        List<BlockData> blocks = new List<BlockData>();
+        foreach (string id in _colors)
+        {
+            blocks.Add(new BlockData { blockId = id, inputType = new List<string> { "Swap", "Touch", "Link" } });
+        }
+        return blocks;
+    }
+
+    /// <summary>모든 칸이 세 색 중 하나를 시드 난수로 보충하는 6×6 스테이지를 만든다.</summary>
+    private static StageData CreateStage()
+    {
+        StageData stage = new StageData { stage_width = BoardSize, stage_height = BoardSize, cells = new List<CellData>() };
+        for (int y = 0; y < BoardSize; y++)
+        {
+            for (int x = 0; x < BoardSize; x++)
+            {
+                stage.cells.Add(new CellData
+                {
+                    x = x,
+                    y = y,
+                    block_id = _colors[(x / 2 + y) % _colors.Length],
+                    cell_type = (int)CellType.Generator,
+                    generator_block_ids = new List<string>(_colors)
+                });
+            }
+        }
+        return stage;
+    }
+
+    /// <summary>길을 우회시키는 길막 유닛, 트랩과 공격력 <paramref name="archerAttack"/>의 사수를 둔 20×10 방어선을 만든다.</summary>
+    private static BattleDefenseSnapshot CreateDefense(int archerAttack)
+    {
+        const int width = 20;
+        const int entrance = width * 4;
+        return new BattleDefenseSnapshot
+        {
+            Version = BattleDefenseSnapshot.CurrentVersion,
+            Width = width,
+            Height = 10,
+            Entrance = entrance,
+            Exit = entrance + width - 1,
+            RouteLength = 21,
+            Cards = new List<BattleDefenseSnapshot.PlacedCard>
+            {
+                new BattleDefenseSnapshot.PlacedCard
+                {
+                    UnitKey = "archer", Cell = entrance - width + 6, Attack = archerAttack, MaxHealth = 10, RemainingHealth = 10,
+                    Range = 3, AttackIntervalFrames = GameSpec.LogicFramesPerSecond
+                },
+                new BattleDefenseSnapshot.PlacedCard
+                {
+                    UnitKey = "trap", Cell = entrance + 10, Attack = 4, MaxHealth = 10, RemainingHealth = 10,
+                    StunSeconds = 2, RechargeSeconds = 3
+                },
+                new BattleDefenseSnapshot.PlacedCard
+                {
+                    UnitKey = "wall", Cell = entrance + 15, Attack = 1, MaxHealth = 10, RemainingHealth = 10, Range = 1
+                }
+            }
+        };
+    }
+
+    /// <summary>종료한 <paramref name="board"/>의 입력과 점수, 시작 <paramref name="seed"/>, 내 <paramref name="defense"/>를 현재 형식의 완주 기록으로 묶는다.</summary>
+    private static ReplayData CreateRecord(IPuzzleBoard board, int seed, BattleDefenseSnapshot defense)
+    {
+        return new ReplayData
+        {
+            formatVersion = ReplayData.CurrentFormatVersion,
+            comboRuleVersion = ReplayData.CurrentComboRuleVersion,
+            numericRuleVersion = ReplayData.CurrentNumericRuleVersion,
+            mode = GameMode.Battle,
+            timeLimit = GameSpec.BattleDurationSeconds,
+            frameCount = GameSpec.BattleFrameCount,
+            finalScore = board.Objective.CurrentScore,
+            puzzleType = PuzzleType.TapMatch,
+            ruleAddress = "TapMatchRule",
+            stageAddress = "Stage",
+            randomSeed = seed,
+            randomVersion = PuzzleRandom.CurrentVersion,
+            inputs = board.GetRecordedInputs(),
+            inputEnds = board.GetRecordedInputEnds(),
+            pivotSettings = CreatePivot(),
+            playerDefense = defense,
+            recordId = $"record-{seed}",
+            defenseRuleVersion = BattleDefenseRules.CurrentVersion,
+            ScoutStepFrames = _rules.ScoutStepFrames,
+            ScoutHealth = _rules.ScoutHealth
+        };
+    }
+}

@@ -4,10 +4,10 @@ on:
   push:
     branches: [Develop, main]
     paths:
-      - 'Assets/**'
-      - 'Packages/**'
-      - 'ProjectSettings/**'
-      - 'Tools/Build/**'
+      - 'Client/Assets/**'
+      - 'Client/Packages/**'
+      - 'Client/ProjectSettings/**'
+      - 'Client/Tools/Build/**'
       - '.github/workflows/mobile-ci.yml'
   workflow_dispatch:
 
@@ -20,6 +20,9 @@ concurrency:
 
 jobs:
   compile:
+    defaults:
+      run:
+        working-directory: Client
     if: github.ref == 'refs/heads/Develop' || github.ref == 'refs/heads/main'
     name: Compile ${{ matrix.platform }}
     runs-on: [self-hosted, macOS, unity-mobile]

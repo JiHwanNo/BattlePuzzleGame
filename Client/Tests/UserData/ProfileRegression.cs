@@ -1,0 +1,108 @@
+﻿using System;
+using PuzleBattleShared.Models;
+
+/// <summary>실제 서버에 접속하지 않고 응답 순서와 실패를 제어한다.</summary>
+internal sealed class NetworkManager
+{
+    public static NetworkManager Instance { get; set; }
+    public bool IsInitialized { get; private set; }
+    public int Requests { get; private set; }
+    public Action<UserData> Respond;
+    public Action<string> Fail;
+    public Action<AuthLoginResponse> Authorize;
+
+    /// <summary>네트워크 준비 상태를 기록한다.</summary>
+    public void Initialize() => IsInitialized = true;
+
+    /// <summary>기본 정보 요청의 경로를 검증하고 성공·실패 콜백을 보관한다.</summary>
+    public void Get<T>(string endpoint, Action<T> success, Action<string> failure)
+    {
+        if (!IsInitialized || endpoint != "user/identity")
+        {
+            throw new InvalidOperationException("잘못된 기본 정보 요청");
+        }
+        Requests++;
+        Respond = data => success((T)(object)data);
+        Fail = failure;
+    }
+
+    /// <summary>계정 요청의 경로와 본문을 확인하고 응답 전달 시점을 테스트에서 정한다.</summary>
+    public void Post<T, R>(string endpoint, T body, Action<R> success, Action<string> failure)
+    {
+        if (!IsInitialized || body is not AuthLoginRequest || (endpoint != "auth/login" && endpoint != "auth/link"))
+        {
+            failure("잘못된 계정 요청");
+            return;
+        }
+        Authorize = data => success((R)(object)data);
+    }
+}
+
+/// <summary>서버에서 확인한 프로필만 사용하고 오래된 응답을 거르는지 검사한다.</summary>
+internal static class ProfileRegression
+{
+    /// <summary>검사 결과가 거짓이면 실패한 동작을 알린다.</summary>
+    private static void Check(bool valid, string message)
+    {
+        if (!valid)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    /// <summary>기본 정보 조회·재시도와 계정 전환 순서를 검증한다.</summary>
+    private static void Main()
+    {
+        IdentityLayer identity = new IdentityLayer();
+        int success = 0;
+        int failure = 0;
+        int changes = 0;
+        identity.Changed += profile => changes++;
+        Action loaded = () => success++;
+        Action<string> failed = error => failure++;
+
+        identity.Request(loaded, failed);
+        Check(!identity.IsVerified && !identity.IsLoading && failure == 1, "네트워크 미준비");
+        NetworkManager network = new NetworkManager();
+        NetworkManager.Instance = network;
+        identity.Request(loaded, failed);
+        identity.Request(loaded, failed);
+        Check(network.Requests == 1 && identity.IsLoading, "중복 요청 합류");
+        network.Fail("연결 실패");
+        Check(failure == 3 && success == 0 && identity.Profile == null, "더미 계정 금지");
+        identity.Request(loaded, failed);
+        network.Respond(new UserData { uid = "  " });
+        Check(!identity.IsVerified && failure == 4, "빈 ID 차단");
+
+        UserData data = new UserData { uid = "a", nickname = "첫째", freeDia = int.MaxValue, paidDia = 1, freeCoin = 3, paidCoin = 4 };
+        identity.Request(loaded, failed);
+        identity.Request(loaded, failed);
+        network.Respond(data);
+        data.freeDia = 0;
+        Check(identity.IsVerified && changes == 1 && success == 2, "합류한 요청 완료");
+        Check(identity.Profile.TotalDia == 2147483648L && identity.Profile.TotalCoin == 7, "응답 복사와 합계");
+
+        identity.Request(loaded, failed);
+        network.Fail("갱신 실패");
+        Check(!identity.IsVerified && identity.Profile.Uid == "a" && changes == 1, "이전 프로필로 진행 금지");
+        identity.Request(loaded, failed);
+        network.Respond(new UserData { uid = "b" });
+        Check(!identity.IsVerified && identity.Profile.Uid == "a", "다른 계정 응답 차단");
+
+        identity.Request(loaded, failed);
+        Action<UserData> late = network.Respond;
+        AuthLayer auth = new AuthLayer();
+        auth.Login(default, "", "", "", "", result => identity.SetData(result.user), failed);
+        network.Authorize(new AuthLoginResponse { user = new UserData { uid = "b" } });
+        late(data);
+        Check(identity.IsVerified && identity.Profile.Uid == "b" && changes == 2, "계정 전환 후 이전 조회 무시");
+        auth.Link("b", default, "", "", result => identity.SetData(result.user), failed);
+        identity.Request(loaded, failed);
+        auth.Clear();
+        identity.Clear();
+        network.Respond(data);
+        network.Authorize(new AuthLoginResponse { user = data });
+        Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
+        Console.WriteLine("서버 기본 정보와 계정 변경 회귀 검사 통과");
+    }
+}

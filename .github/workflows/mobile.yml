@@ -20,6 +20,9 @@ permissions:
 
 jobs:
   mobile:
+    defaults:
+      run:
+        working-directory: Client
     if: github.ref == 'refs/heads/Develop' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
@@ -55,9 +58,9 @@ jobs:
         with:
           name: PuzleBattleGame-${{ matrix.platform }}-${{ inputs.pack || 'app' }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: |
-            Builds/${{ matrix.platform }}/*.apk
-            Builds/${{ matrix.platform }}/*.zip
-            Builds/${{ matrix.platform }}/build.json
+            Client/Builds/${{ matrix.platform }}/*.apk
+            Client/Builds/${{ matrix.platform }}/*.zip
+            Client/Builds/${{ matrix.platform }}/build.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

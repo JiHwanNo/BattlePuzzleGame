@@ -1,7 +1,0 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<SpendingCosts>
-  <CardDraw gold="15" />
-  <CardFusion gold="30" />
-  <CardUpgrade sand="2" />
-  <PuzzleEntry lives="1" />
-</SpendingCosts>

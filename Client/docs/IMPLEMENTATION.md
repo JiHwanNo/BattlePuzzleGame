@@ -1,0 +1,62 @@
+# 구현 현황
+
+[프로젝트 문서](README.md) / 구현 현황 · [대응하는 게임 사양서](SPEC.md)
+
+아래 상태는 현재 클라이언트 작업본의 실행 경로를 기준으로 한다. **구현**은 해당 동작이 게임 코드에 연결된 경우, **부분 구현**은 항목 중 일부만 연결된 경우, **기획**은 사양이나 제안이 있는 단계다.
+
+## 게임 플로우
+
+타이틀 첫 프레임, 폴더블 해상도별 원화 표시, 로비·퍼즐 전환의 검증 결과는 [타이틀에서 첫 로비까지](CHANGELOG.md#2026-12-05--타이틀에서-첫-로비까지)에 기록했다.
+
+| 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
+|---|---|---|
+| 타이틀·로딩·로비 전환 | 구현 | 타이틀 로고가 나타난 뒤 모든 씬 전환이 같은 로딩에서 번호 원화 한 장을 무작위로 표시하고 종료 시 언로드한다. 하단 게이지 아래에 작업을 표시하고 첫 로비에서는 카탈로그와 카드·비용 XML을 확인한다. 로비와 대전의 공통 원화는 화면 구성 전에 비동기로 준비한다. 로비에서 읽기 실패 시 같은 화면에서 다시 시도한다. 로비를 떠날 때는 사용하지 않는 프리팹과 원화를 회수한다. [TitleMain](../Assets/02_Scripts/Title/TitleMain.cs) · [LoadingScreen](../Assets/02_Scripts/Title/LoadingScreen.cs) · [Main](../Assets/02_Scripts/Manager/Main.cs) |
+| 서버 기본 정보와 진행 조건 | 구현 | [씬 전환과 재확인](../Assets/02_Scripts/Manager/Main.cs)은 [계정 확인 사양](GAME-FLOW.md#서버-계정-확인)에 따라 실패 시 진행을 막고 재시도를 표시한다. [유저 매니저](../Assets/02_Scripts/Manager/UserDataManager.cs)는 [프로필](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) 변경을 로비에 알린다. [완주 처리](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs)도 확인 후 진행한다. 로컬 진행도 업로드와 온라인 결과 검증은 연결되지 않았다. |
+| 실행 환경과 로비 진입 준비 | 부분 구현 | 공용 씬이 실행 플랫폼·앱 버전·빌드 종류를 보관한다. 서버·CDN 주소와 일정 수신, 콘텐츠 다운로드·운영 제한 확인은 후속 작업이다. [게임 플로우 사양서](GAME-FLOW.md) · [서버 연동](SERVER.md) · [씬과 리소스](SCENE.md) |
+| 모바일 CI/CD | 구현 | [Mobile CI](../../.github/workflows/mobile-ci.yml)는 관련 변경을 푸시하면 [MobileBuild.Compile](../Tools/Build/MobileBuild.cs)로 Android와 iOS의 C# 컴파일을 검사한다. [Mobile CD](../../.github/workflows/mobile.yml)는 수동 실행 시 [빌드 도구](../Tools/Build/mobile.py)로 Android APK 또는 iOS Xcode 프로젝트와 미서명 앱을 만들고 결과를 보관한다. [실행 방법과 서명 범위](MOBILE-BUILD.md) |
+| 독립 콘텐츠 팩 | 구현 | [MobileBuild.Pack](../Tools/Build/MobileBuild.cs)이 기존 그룹 하나를 독립 빌드한다. [AssetManager](../Assets/02_Scripts/Manager/AssetManager.cs)가 설치된 팩의 카탈로그를 첫 로비에서 읽는다. 기본 그룹 구성은 유지하며 서버 배포·자동 설치는 후속 작업이다. [팩 빌드와 설치 경로](MOBILE-BUILD.md#독립-콘텐츠-팩) |
+
+## 로비
+
+| 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
+|---|---|---|
+| 로비 탭·재화·프로필 | 부분 구현 | 상점·인벤토리·메인·옵션, 라이프·골드·다이아(UI 표기 ‘잼’) 표시와 닉네임 프로필이 연결돼 있다. 현재 4·5번 탭은 미확정(예비 화면)·옵션이다. 4번 소셜, 5번 클랜으로 바꾸고 옵션을 상단 아이콘으로 옮기는 것과 리그 티어는 기획 단계다. [탭 사양](LOBBY-TABS.md) · [LobbyNavigation](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) |
+| 시즌 대전 이력 | 기획 | 프로필 아래 [이력에서 상대별 플레이를 보는 기능](LOBBY-TABS.md#시즌-대전-이력)은 시즌 연동 후 제공한다. 현재 로비에서 개인 기록을 골라 재생하는 화면은 없다. [로비 화면 구성](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) |
+| 방어 전투와 배치 | 구현 | 전장 아래에는 [플레이와 배치 방패](ART-STYLE.md#버튼닫기-아이콘슬라이더)만 표시한다. 방패 또는 인벤토리 상세에서 배치를 열면 하단 탭이 전체 너비 카드 스크롤로 바뀌고 전장은 정사각형 셀 10행이 보이도록 확대된다. 전장을 좌우로 밀어 20열을 탐색하고 탭으로 배치할 수 있다. 배치와 일반 전투가 공유하는 [버들 울타리 배경](../Assets/04_Resources/Images/LobbyWillowMeadow.png)은 전장 위아래를 감싸고 좌우를 열어 둔다. 가로로 넓은 화면에서는 전장 바깥 여백만 늘어나 흙길과 잔디가 같은 열에 표시된다. 몬스터는 왼쪽 흙길 1~3열의 30칸에서 출현하고 유닛과 트랩은 잔디가 시작되는 4열부터 배치한다. 첫 사수 배치 시 공격 가능한 경로 칸 수와 사거리가 닿는 스폰 칸 수를 표시하고, 첫 경로와 스폰 구역이 모두 사거리 밖인 자리는 같은 칸을 다시 누르면 확정한다. 완료하면 탭이 돌아온다. 배치한 유닛은 이동하는 적을 공격한다. 스테이지 처치 보상·다음 스테이지 판정·저장 복구 경로가 있다. [방어 보드](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [전장 표시와 저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) |
+| 라이프와 퍼즐 진입 | 구현 | 라이프 회복 시각을 저장하고 로비에서 시작한 판은 게임 씬의 보드·스프라이트가 준비된 뒤 한 개를 차감한다. 3·2·1이 끝나면 경기 시간이 흐르고, 내 보드의 초기 연출이 끝난 뒤부터 새 입력을 받는다. 결과 화면에서 재도전할 때는 추가 차감 없이 게임 씬을 다시 연다. [PlayerLives](../Assets/02_Scripts/Lobby/PlayerLives.cs) · [LobbyMain](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [경기 재도전](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) |
+| 웨이브·실패·최초 클리어 | 구현 | 웨이브를 전멸시키면 다음 편성을 소환한다. 일반 적의 첫 돌파나 제한 시간 초과로 실패해도 처치 골드는 남는다. 마지막 웨이브 방어 시 최초 보상을 한 번 지급하고 버튼으로 다음 단계에 진입한다. 구 저장본은 진행·골드를 복원하고, 현재 단계에 이미 돌파 기록이 있으면 실패로 표시한다. [방어 보드](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [스테이지 표시](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) |
+| 봉쇄·치료 | 부분 구현 | 카드 배치·이동으로 새로 통로를 끊으면 확인창에서 배치하거나 취소한다. 봉쇄된 적과 유령은 주변 유닛을 공격한다. 봉쇄 피해 가중, 파괴·회수 카드의 체력 회복 조건과 치료 아이템은 후속 작업이다. [봉쇄의 대가](LOBBY-DEFENSE.md#봉쇄의-대가) |
+| 퍼즐 완주·자리 비움 골드 | 구현 | 완주한 퍼즐의 논리 틱과 앱 비활성 시간을 별도로 기록한다. 로비에서 두 금액을 한 번 지급하고 상단에 내역을 표시한다. [복귀 사양](LOBBY-DEFENSE.md#5-자리-비움과-복귀) · [비활성 시간](../Assets/02_Scripts/Manager/Main.cs) · [골드 정산](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) |
+| 사이드 스테이지 해금 보상 | 기획 | 사이드 퍼즐의 해금 조건과 별의 지급·사용 방식은 미정이다. [해금과 재화 초기안](LOBBY-DEFENSE.md#사이드-퍼즐-해금과-재화에-관한-초기안) |
+
+## 인게임
+
+| 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
+|---|---|---|
+| 첫 기록 튜토리얼 배치와 배경 | 구현 | [경기 화면](../Assets/02_Scripts/Battle/BattleHudLayout.cs)은 안전 영역 하단에 보드를 맞추고 그 위에 경기 정보와 조작 안내를 표시한다. [게임 컨트롤러](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs)가 상대 기록이 없는 배틀에서만 원화를 미리 불러온다. [배경](../Assets/02_Scripts/Battle/TutorialBackdrop.cs)은 진입 시 원화를 축소해 부드럽게 표시하고 안전 영역과 안내 위치에 맞춰 음영을 조절한다. |
+| 퍼즐과 대전 시간 | 구현 | [한 판을 시작할 때](GAME-FLOW.md#인게임과-결과) 세 모드 모두 내 보드의 초기 빈칸을 카운트 전에 보충한다. 구형 링크·탭 매치 상대 미리보기는 기록 당시처럼 첫 틱에 보충한다. 세 모드 모두 개별 스테이지와 90초 배틀에서 마지막 틱의 매칭까지 득점한다. 개별 3매치 스테이지의 반복 연쇄는 [재배치 규칙](INGAME-BATTLE.md#퍼즐-조작과-득점)을 따른다. [보드별 C# 매핑](INGAME.md#콘텐츠와-c-매핑) · [GameSpec](../Assets/02_Scripts/PuzzleCore/Module/GameSpec.cs) |
+| 배틀 표시 | 구현 | [경기 정보](../Assets/02_Scripts/Battle/BattleHudLayout.cs)는 보드 윗변에 시계와 시간 막대, 피벗, 점수 숫자를 한 줄로 배치한다. 득점 시 숫자가 0.25초 동안 최대 12% 커졌다 돌아온다. [피벗](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs)은 별과 막대로만 나타내고 발동 시 한 번 확대한다. 활성 중에는 [보드 테두리](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs)의 밝기 주기에 두 게이지와 점수의 금빛을 맞춘다. |
+| 득점·피버·피벗 | 구현 | 3매치 초기 연쇄는 점수·콤보·피벗에서 제외한다. 배틀에서는 보드마다 300점 충전 시 피벗이 발동한다. 활성 중 빠른 연속 매칭으로 게이지의 15%p를 회복한다. [ObjectiveManager](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) · [피벗 구현](INGAME-VIEW-AND-BATTLE.md#대전-전용-피벗-모드) |
+| 리플레이 상대·승패 | 구현 | 퍼즐별 최신 기록 중 호환되는 상대를 골라 기록된 시드로 재생한다. 상대가 없으면 첫 기록에 도전한다. 내 보드는 재도전을 포함해 매번 새 시드로 시작한다. 4,499번 틱까지 득점하고 90초 완주 시 해당 퍼즐 기록 한 개를 교체한다. 로비는 기존 날짜별 파일을 퍼즐별로 이전한다. [기록 저장](../Assets/02_Scripts/PuzzleCore/Module/ReplayStorage.cs) · [LobbyMain](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [경기 종료 처리](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [상대 재생](../Assets/02_Scripts/PuzzleCore/Controller/ReplayController.cs) |
+| 배틀 방어선 | 부분 구현 | 진입 시 양쪽 배치·카드 능력치를 복원하고 트랩은 충전된 상태로 시작하며, 통로가 막혀 있어도 보드 준비를 마친 뒤 입장 라이프를 차감한다. 매칭·콤보·낙하 연쇄로 소환된 정찰병에게 원거리 카드와 트랩이 피해를 준다. 생존한 정찰병은 남은 체력으로 출구에서 입구로 순환한다. 경기 중에는 최상단에 내 전장을 크게 띄운다. 우상단의 어두운 프레임에 상대의 컬러 퍼즐과 점수를 맨 앞에 표시한다. 가장자리 카드까지 잔디 안에서 방어하며, 로비와 같은 화살·마법탄의 비행과 정찰병의 피격·체력·처치를 보여준다. 85초부터 신규 소환을 멈추고 90초까지 방어와 퍼즐 득점을 계속한다. 90초 종료 시 [BattleScore](../Assets/02_Scripts/PuzzleCore/Module/BattleScore.cs)가 [게임 데이터](../Assets/04_Resources/BattleScoreRules.xml)의 생존 정찰병 한 마리당 감점(300점)을 빼 최종 점수와 승패를 정하고 결과 화면에 내역을 표시한다. 두 보드와 양쪽 전장은 Unity 없이 도는 [판정 엔진](../Assets/02_Scripts/Battle/BattleSimulation.cs)이 한 틱 순서로 진행하고, 완주 기록에 남긴 전투 결과를 같은 엔진의 `Verify`가 재계산해 대조한다. 봉쇄 유닛 파괴·카드별 피벗과 서버 제출은 후속 작업이다. [전장 모델](../Assets/02_Scripts/Battle/BattleSummonField.cs) · [방어선 사양](INGAME-BATTLE.md#방어선-연동안) |
+| 배틀 리그·시즌 정산 | 기획 | 현재는 로컬 한 판의 승패를 표시한다. 3개월 시즌 집계·등급별 정산·이전 성적 기반 재배치는 후속 기능이다. 카드 전용 의상은 시즌 보상 확장 후보다. [리그 규칙](INGAME-BATTLE.md#배틀-리그) · [등급 정산](ITEMS-AND-CURRENCIES.md#시즌-등급-정산) |
+
+## 카드
+
+| 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
+|---|---|---|
+| 기존 골드 단일 뽑기·개별 능력치·별 | 구현 | XML의 종류 목록에서 무작위 한 장을 지급한다. 저장한 카드 ID로 최신 기본 능력치를 찾고 세 보너스의 합으로 은별 1~3성과 금별 3성을 표시하며 전투는 배치한 장의 합산 능력치를 읽는다. 현재는 보너스 점수를 그대로 더하며, 캐릭터별 반영 비율은 기획 단계다. [카드 모델](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [뽑기와 전투](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) |
+| 유닛·시설 분류와 카드별 전투 | 기획 | 현재는 토끼 사수(3칸)와 다른 원거리 캐릭터 5종(2칸)이 사거리 내 적을 먼저 공격한다. 열린 길에서는 나머지 14종 옆을 적이 지나도 이들의 기본 공격이 실행되지 않는다. 이 14종의 접촉 피해는 출구까지 길이 끊겨 일반 적이 길을 막은 유닛을 칠 때만 처리한다. 마비 트랩은 밟을 때 발동한다. 토끼 사수의 미리보기와 전투는 상하좌우 거리 합 3칸을 쓴다. 사수의 공격 주기와 트랩의 마비·재충전은 카드 XML에 지정한다. 유닛 후보 전체의 자동 공격, 다양한 셀 모양·소수 초 간격·고유 특성은 후속 사양이다. [후보별 사거리와 특성](LOBBY-CARDS.md#유닛-카드-후보-20종과-시설-카드) · [현재 전투 판정](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) |
+| 상점 도감·인벤토리·카드 상세 | 구현 | 상점 도감은 배치한 장까지 포함한 종류별 보유 수량과 기본 능력치를 표시한다. 0장이면 회색 실루엣과 ‘미보유’를 표시한다. 보유·배치 목록에서는 낱장의 합산 능력치와 별을 확인한다. 인벤토리는 여러 태그로 검색한다. 상세에서 큰 전신 초상 아래 세 능력치 행을 눌러 기본값·뽑기·강화·남은 성장량과 합계를 확인한다. 돋보기를 열면 같은 캐릭터의 공격 또는 트랩 발동 동작과 해당 장의 범위·조건을 함께 보여주며 태그로 목록을 좁힐 수 있다. [탭 사양](LOBBY-TABS.md#인벤토리) · [상점](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [카드 상세](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) |
+| 상점 1·5·10팩 개봉 | 기획 | 뒷면 후보 다섯 장 중 한 장 선택과 미선택 네 장 공개, 묶음 자동 선택과 결과 모음, 3성 반짝이·4성 강조 연출은 후속 구현 대상이다. [상점 개봉 사양](LOBBY-CARDS.md#상점-카드-팩-개봉) |
+| 분해·모래 강화 | 구현 | 클리어·실패 후 상세에서 배치 카드를 회수하면 경로와 저장본을 갱신한다. 미배치 카드를 분해해 종류별 모래를 얻으며 마지막 한 장은 보존한다. 선택한 능력치를 등급별 상한까지 올릴 수 있고 황금 모래 보충은 직접 선택한다. 보유 카드·강화량·잔액을 함께 저장한다. [수치와 예외](LOBBY-CARDS.md#별의-모래와-능력치-강화) · [모래 거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) |
+| 합성 | 구현 | 미배치 상태인 같은 종류 두 장의 능력치·가능 등급·강화 손실·골드 비용을 미리 본다. 확정하면 능력치별로 재료를 추첨해 결과 한 장과 골드 잔액을 저장한다. [합성 사양](LOBBY-CARDS.md#합성으로-능력치-섞기) · [거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [소비 비용표](../Assets/04_Resources/SpendingCosts.xml) |
+
+## 구현 참고 문서
+
+| 확인할 내용 | 문서 |
+|---|---|
+| 코드 구조와 실행 진입점 | [작업별 코드 지도](MAP.md#작업별-빠른-경로) · [아키텍처](ARCHITECTURE.md) · [씬과 리소스](SCENE.md) |
+| 보드·연출·저장 | [인게임 모델](INGAME.md) · [뷰와 리플레이](INGAME-VIEW-AND-BATTLE.md) · [데이터 구조](DATA.md) · [규칙·스테이지 JSON](RULES-AND-STAGES.md) |
+| 화면·스타일·서버 | [UI](UI.md) · [스타일 가이드와 PNG 원본](ART-STYLE.md) · [서버 연동](SERVER.md) |
+| 개발 도구와 기록 | [Unity 프로젝트 기술 문서](../Assets/06_Markdown/README.md) · [변경 이력](CHANGELOG.md) |
