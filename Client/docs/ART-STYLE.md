@@ -132,6 +132,7 @@ Unity에서 프리팹을 Canvas 아래에 두고 Animator에서 `Walk_SE`나 `Sp
 | 요소 | 새 UI에 적용할 때 |
 |---|---|
 | 공용 버튼 | 레몬색 상판의 왼쪽 위에 흰 반사광을 두고, 아래를 진한 노랑으로 마무리한다. 기본 프리팹의 라벨은 30pt 고동색(#5B3816)이며 실제 화면에서 크기를 조정한다. [Button 프리팹](../Assets/Resources/Prefab/UI/Module/Button.prefab) · [노란 버튼](../Assets/04_Resources/Images/Btn_MainButton_Yellow.Png) |
+| 퍼즐 일시정지 | 대전의 정찰병 수 아래에 일시정지 버튼을 둔다. 창을 열면 전장과 퍼즐 위에 검정색(알파 0.9)을 한 겹 깐다. [책을 펼친 토끼](../Assets/Resources/Texture/UI/PauseGuide.png)는 [민트색 패널](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab) 왼쪽 위에 둔다. 흰색 카드에는 제목과 상세 설명용 책 아이콘, 실제 블록 또는 수치 예시, 두 줄 요약, 좌우 화살표와 쪽수를 둔다. 일시정지와 도움말 상세의 닫기 버튼은 준비·대전 팝업과 같은 [공용 원형 아이콘](../Assets/04_Resources/Images/Icon_PictoIcon_Close01.png)을 쓴다. 나가기는 흰색, 계속하기는 청록색 직사각형으로 만들고 모서리만 살짝 둥글린다. |
 | 준비 팝업 조작 | START에는 하늘색 젤리 버튼을 쓰고, 닫기는 산호색 원 안에 흰색 ×를 표시한다. [하늘색 버튼](../Assets/04_Resources/Images/Btn_MainButton_Sky.Png) · [닫기 아이콘](../Assets/04_Resources/Images/Icon_PictoIcon_Close01.png) |
 
 [로비 씬](../Assets/01_Scenes/LobbyScene.unity)은 800 × 1422 기준으로 [참여하기](../Assets/Resources/Texture/UI/button_Image/LobbyJoinMandarin.png)를 520 × 175로 놓고 크림색 띠에 리그 일정을 표시한다. [배치 버튼](../Assets/Resources/Prefab/UI/Lobby/PlacementButton.prefab)은 128 × 167이며 화면 오른쪽에 맞춘다.

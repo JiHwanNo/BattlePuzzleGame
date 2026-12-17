@@ -459,6 +459,32 @@ class LocalApiTests(unittest.TestCase):
         self.action("place", first=0, second=86)
         self.action("retry", 422)
 
+    def test_leave_unfinished_round(self):
+        """도움말에서 나가면 직전 완주만 보존하고 현재 판의 보상과 무료 재도전을 막는다."""
+        self.action("open")
+        self.action("enter")
+        self.shift_clock(RoundStart=90)
+        self.action("finish", replay=json.dumps(self.solo("completed")))
+        records = self.get("replays")["records"]
+        self.assertEqual(len(records), 1)
+        self.assertEqual(self.action("retry")["user"]["lives"], 4)
+        # 재도전 도중 나가도 앞서 완주한 판의 미정산 보상은 한 번 지급한다.
+        self.assertEqual(self.action("lobby")["puzzleGold"], 15)
+        entry = self.action("enter")["user"]
+        self.assertEqual(entry["lives"], 3)
+        # 도움말을 오래 읽어 실제 시간이 제한 시간을 넘어도 완주 요청 없이는 정산하지 않는다.
+        self.shift_clock(RoundStart=210)
+        self.action("heartbeat")
+        result = self.action("lobby")
+        self.assertEqual(result["puzzleGold"], 0)
+        self.assertEqual(result["user"]["fullAtUtc"], entry["fullAtUtc"])
+        self.action("finish", 422, replay=json.dumps(self.solo("abandoned")))
+        self.action("retry", 422)
+        self.assertEqual(self.get("replays")["records"], records)
+        events = self.get("history")["events"]
+        self.assertEqual([e["recordId"] for e in events if e["kind"] == "finish"], ["completed"])
+        self.assertEqual(self.action("enter")["user"]["lives"], 2)
+
     def test_replay_migration(self):
         record = self.solo("old")
         self.action("open", legacyRecords=[json.dumps(dict(record, ruleFingerprint="a" * 32))])

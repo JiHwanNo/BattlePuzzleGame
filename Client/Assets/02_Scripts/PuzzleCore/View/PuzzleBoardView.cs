@@ -121,6 +121,26 @@ public class PuzzleBoardView : MonoBehaviour
     /// <summary> 현재 보드가 애니메이션 연출 중인지 여부를 반환합니다. </summary>
     public bool IsAnimating => _isAnimating;
 
+    private bool _presentationPaused;
+
+    /// <summary><paramref name="paused"/>에 따라 이 보드의 액션 처리와 트윈만 정지하거나 재개한다.</summary>
+    internal void SetPresentationPaused(bool paused)
+    {
+        if (_presentationPaused == paused)
+        {
+            return;
+        }
+        _presentationPaused = paused;
+        if (paused)
+        {
+            DOTween.Pause(this);
+        }
+        else
+        {
+            DOTween.Play(this);
+        }
+    }
+
 #if UNITY_EDITOR
     /// <summary> 디버그 기즈모용 캐싱된 GUIStyle (매 프레임 할당 방지) </summary>
     private static GUIStyle _debugStyle;
@@ -211,6 +231,7 @@ public class PuzzleBoardView : MonoBehaviour
     private void OnDestroy()
     {
         StopAllCoroutines();
+        DOTween.Kill(this);
         _isAnimating = false;
 
         if (_lineMaterial != null)
@@ -661,7 +682,7 @@ public class PuzzleBoardView : MonoBehaviour
     /// <summary> 블럭 상태와 링크 경로를 갱신하고 모델의 연출 액션을 수집합니다. </summary>
     private void Update()
     {
-        if (_board == null)
+        if (_presentationPaused || _board == null)
         {
             return;
         }
@@ -808,7 +829,7 @@ public class PuzzleBoardView : MonoBehaviour
         _linkRing.transform.localPosition = GetLocalPos(pos);
         _linkRing.transform.localScale = Vector3.one * 0.3f;
         _linkRing.widthMultiplier = cellSize * 0.035f;
-        _linkRing.transform.DOScale(1f, 0.18f).SetEase(Ease.OutQuad)
+        _linkRing.transform.DOScale(1f, 0.18f).SetId(this).SetEase(Ease.OutQuad)
             .OnComplete(() => _linkRing.gameObject.SetActive(false));
     }
 
@@ -971,7 +992,7 @@ public class PuzzleBoardView : MonoBehaviour
                 wave.transform.localPosition = GetLocalPos(action.position);
                 wave.transform.localScale = Vector3.one * 0.12f;
                 wave.widthMultiplier = cellSize * 0.045f / bomb.Radius;
-                wave.transform.DOScale((float)bomb.Radius, 0.24f).SetEase(Ease.OutQuad)
+                wave.transform.DOScale((float)bomb.Radius, 0.24f).SetId(this).SetEase(Ease.OutQuad)
                     .OnComplete(() => wave.gameObject.SetActive(false));
             }
         }
@@ -1018,8 +1039,8 @@ public class PuzzleBoardView : MonoBehaviour
             float scale = cellSize * 0.17f / source.sprite.bounds.size.x;
             fragment.transform.localPosition = origin;
             fragment.transform.localScale = Vector3.one * scale;
-            fragment.transform.DOScale(0f, 0.19f).SetEase(Ease.InQuad);
-            fragment.transform.DOLocalMove(origin + direction * cellSize * 0.48f, 0.19f)
+            fragment.transform.DOScale(0f, 0.19f).SetId(this).SetEase(Ease.InQuad);
+            fragment.transform.DOLocalMove(origin + direction * cellSize * 0.48f, 0.19f).SetId(this)
                 .SetEase(Ease.OutQuad).OnComplete(() => fragment.gameObject.SetActive(false));
         }
     }
@@ -1140,9 +1161,9 @@ public class PuzzleBoardView : MonoBehaviour
         Vector3 destination = tip.localPosition;
         tip.localPosition = _linkPointMarkers[last - 1].transform.localPosition;
         UpdateTipLine();
-        _linkTipTravel = tip.DOLocalMove(destination, 0.07f).SetRecyclable(false).SetEase(Ease.OutQuad).OnUpdate(UpdateTipLine);
+        _linkTipTravel = tip.DOLocalMove(destination, 0.07f).SetId(this).SetRecyclable(false).SetEase(Ease.OutQuad).OnUpdate(UpdateTipLine);
         tip.localScale = Vector3.one * GetLinkMarkerScale(0.43f);
-        _linkTipPulse = tip.DOScale(restingScale, 0.14f).SetRecyclable(false).SetEase(Ease.OutQuad);
+        _linkTipPulse = tip.DOScale(restingScale, 0.14f).SetId(this).SetRecyclable(false).SetEase(Ease.OutQuad);
 
         /// <summary> 마지막 선분이 이동 중인 끝점 마커에 닿도록 갱신합니다. </summary>
         void UpdateTipLine()
@@ -1250,6 +1271,11 @@ public class PuzzleBoardView : MonoBehaviour
 
         while (_actionQueue.Count > 0)
         {
+            // 이전 그룹의 대기 시간이 정지 중에 끝나도 다음 그룹을 꺼내지 않는다.
+            while (_presentationPaused)
+            {
+                yield return null;
+            }
             List<BoardViewAction> actionGroup = _actionQueue.Dequeue();
 
             // LINQ 대신 수동 분류로 GC 할당 방지
@@ -1271,6 +1297,10 @@ public class PuzzleBoardView : MonoBehaviour
             if (_tempMovementActions.Count > 0)
             {
                 yield return StartCoroutine(ExecuteBatchMovement(_tempMovementActions));
+                while (_presentationPaused)
+                {
+                    yield return null;
+                }
             }
 
             if (_tempOtherActions.Count > 0)

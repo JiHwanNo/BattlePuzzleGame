@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Xml.Linq;
 
@@ -16,6 +17,7 @@ internal static class LocalizationRegression
             throw new InvalidOperationException($"실제 문구 표를 읽지 못함: {error}");
         }
         LocalizationTable.Language korean = table.Find("ko");
+        CheckPauseGuide(table);
         if (table.DefaultCode != "en" || table.Languages.Count != 2 || korean == null || korean.FontPack != "Font_Ko" ||
             table.Find("en").FontPack != null || table.KeyCount == 0)
         {
@@ -95,6 +97,91 @@ internal static class LocalizationRegression
         Reject("<Localization default=\"ko\"><Language code=\"ko\" fontPack=\"Font_Ko\" fontAddress=\"Font_Ko\" /></Localization>", "폰트 팩이 필요한 기본 언어");
         Reject("<Localization default=\"en\"><Language code=\"en\" /><Language code=\"ko\" fontPack=\"Font_Ko\" /></Localization>", "폰트 주소 누락");
         Reject("<Localization default=\"en\"><Language code=\"en\" />", "닫히지 않은 XML");
+    }
+
+    /// <summary>일시정지 버튼과 도움말 원본에 등록한 모든 키가 <paramref name="table"/>에서 번역되고 현재 감점이 표시되는지 확인한다.</summary>
+    private static void CheckPauseGuide(LocalizationTable table)
+    {
+        string[] controls =
+        {
+            "pause.title", "pause.resume", "pause.leave", "pause.question", "pause.paid", "pause.warning",
+            "common.cancel", "pause.back", "game.checking_account"
+        };
+        foreach (string key in controls)
+        {
+            CheckTranslation(table, key);
+        }
+        HashSet<string> topics = new HashSet<string>(StringComparer.Ordinal);
+        string title = null;
+        bool hasBody = false;
+        foreach (string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "PopupPause.prefab")))
+        {
+            string field = line.Trim();
+            if (field.StartsWith("TitleKey:", StringComparison.Ordinal))
+            {
+                if (title != null)
+                {
+                    throw new InvalidOperationException($"일시정지 상세 설명 누락 {title}");
+                }
+                title = field.Substring("TitleKey:".Length).Trim();
+                CheckTranslation(table, title);
+                hasBody = false;
+            }
+            else if (field.StartsWith("BodyKey:", StringComparison.Ordinal))
+            {
+                string key = field.Substring("BodyKey:".Length).Trim();
+                if (title == null || hasBody || key != title + "_body")
+                {
+                    throw new InvalidOperationException($"일시정지 요약 연결 오류 {key}");
+                }
+                CheckTranslation(table, key);
+                hasBody = true;
+            }
+            else if (field.StartsWith("DetailKey:", StringComparison.Ordinal))
+            {
+                string key = field.Substring("DetailKey:".Length).Trim();
+                if (title == null || !hasBody || key != title + "_detail" || !topics.Add(title))
+                {
+                    throw new InvalidOperationException($"일시정지 상세 설명 연결 오류 {key}");
+                }
+                CheckTranslation(table, key);
+                title = null;
+            }
+        }
+        string[] required = { "swap", "link", "tap", "pivot", "score", "combo", "defense", "goal" };
+        foreach (string topic in required)
+        {
+            if (!topics.Contains("pause." + topic))
+            {
+                throw new InvalidOperationException($"일시정지 페이지 누락 {topic}");
+            }
+        }
+        if (title != null)
+        {
+            throw new InvalidOperationException($"일시정지 상세 설명 누락 {title}");
+        }
+        foreach (string language in new[] { "ko", "en" })
+        {
+            foreach (string key in new[] { "pause.defense_body", "pause.defense_detail" })
+            {
+                string template = table.Get(language, key);
+                if (!string.Format(template, 37).Contains("37") || !string.Format(template, 81).Contains("81"))
+                {
+                    throw new InvalidOperationException($"정찰병 감점 치환 실패 {language} {key}");
+                }
+            }
+        }
+    }
+
+    /// <summary><paramref name="table"/>에서 <paramref name="key"/>가 누락되거나 번역 없이 그대로 표시되면 알린다.</summary>
+    private static void CheckTranslation(LocalizationTable table, string key)
+    {
+        string korean = table.Get("ko", key);
+        string english = table.Get("en", key);
+        if (string.IsNullOrWhiteSpace(key) || korean == key || english == key || korean == english)
+        {
+            throw new InvalidOperationException($"일시정지 문구의 한국어 또는 영어 번역 누락 {key}");
+        }
     }
 
     /// <summary><paramref name="xml"/>이 유효한 표로 읽히지 않으면 <paramref name="label"/>과 함께 알린다.</summary>

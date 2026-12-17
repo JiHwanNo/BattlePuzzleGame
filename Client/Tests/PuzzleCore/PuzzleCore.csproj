@@ -13,6 +13,7 @@
     <Compile Include="$(Scripts)/Manager/LocalizationTable.cs" />
     <Compile Include="$(Scripts)/Manager/GameDataVersion.cs" />
     <Content Include="../../Assets/04_Resources/Localization.xml" Link="Localization.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab" Link="PopupPause.prefab" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../Assets/04_Resources/GameData/LobbyUnitCatalog.xml" Link="LobbyUnitCatalog.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

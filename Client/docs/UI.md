@@ -22,6 +22,7 @@
 | 씬·프리팹 필수 참조 검사 | [UIPrefabValidation.cs](../Assets/02_Scripts/UI/UIPrefabValidation.cs) | `Run`, `CheckFieldSkins`, `CheckButtons`, `CheckDetailStars`, `CheckSandBalance`, `CheckResourceTooltip` · Tools → UI → 씬과 프리팹 참조 검사 |
 | 로비 하단 탭·페이지 배색·공통 상단 자산 바 | [로비 프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `OnClickTab`, `ShowSelectedTab`, `UpdateMotionIndicator`, `BindArtwork`, `LayoutResourceBar`, `RefreshResources` |
 | 보드 위 시계·피벗·점수, 내 전장·상대 퍼즐 | [경기 정보 줄](../Assets/Resources/Prefab/UI/BattleHud.prefab) · [그래픽 연결](../Assets/02_Scripts/Battle/BattleHudView.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `BattleHudView.Bind`, `RefreshSurfaceDensity`, `SetTime`, `PlayScorePulse`, `RefreshEffects`, `BuildHudSurfaces`, `FitField`, `BindRaiders`, `AnimateRaiders`, `ShowRoundResult` |
+| [일시정지와 도움말](INGAME-BATTLE.md#일시정지와-도움말) | [PopupPause.cs](../Assets/02_Scripts/UI/Popup/PopupPause.cs) · [프리팹](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab) · [패널·강조선·재개 아이콘](../Assets/02_Scripts/UI/Popup/PausePanelGraphic.cs) | `Bind`, `BindExamples`, `BindTopics`, `OpenPause`, `ShowPage`, `PreviousPage`, `NextPage`, `OpenDetails`, `CloseDetails`, `Resume`, `AskLeave`, `CancelLeave`, `Leave`, `PausePanelGraphic.OnPopulateMesh` |
 | 배틀 매칭·상대 프로필·모드 공개 | [PopupBattle.cs](../Assets/02_Scripts/UI/Popup/PopupBattle.cs) · [매칭 팝업](../Assets/Resources/Prefab/UI/Popup/PopupBattle.prefab) | `Start`, `InitializeView`, `Highlight`, `Reveal`, `ShowFailure`, `OnClickClose` |
 | 스테이지 준비·슬롯 연출·게임 진입 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | `OnClickStart`, `SpinAndStart`, `OnClickClose` |
 | 로비 참여하기·배치 방패·튜토리얼·대전 진입 | [메인 조작부](../Assets/02_Scripts/Lobby/LobbyMainControls.cs) · [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `LobbyMainControls.Bind`, `FieldScale`, `StartStage`, `RefreshLeagueTime`, `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `TryRestoreBattleSpec` |
@@ -51,7 +52,6 @@ DomainManager (SharedScene 싱글톤)
 ```
 
 ## DomainManager API
-
 ### 열기
 | 메서드 | 동작 |
 |--------|------|

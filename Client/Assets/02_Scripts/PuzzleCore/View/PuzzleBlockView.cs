@@ -176,7 +176,7 @@ public class PuzzleBlockView : MonoBehaviour
     /// <summary>선택한 블럭을 잠깐 확대한다.</summary>
     private void PlayClickAnimation()
     {
-        transform.DOScale(1.1f, 0.038f).SetLoops(2, LoopType.Yoyo);
+        transform.DOScale(1.1f, 0.038f).SetId(_boardView).SetLoops(2, LoopType.Yoyo);
     }
 
     /// <summary><paramref name="type"/>에 따라 <paramref name="targetLocalPos"/>까지 이동 또는 낙하하고
@@ -186,7 +186,7 @@ public class PuzzleBlockView : MonoBehaviour
         _destination = destination;
         _groupCompleted = onComplete;
         Ease ease = type == ViewType.Move ? Ease.OutBack : Ease.OutQuad;
-        transform.DOLocalMove(targetLocalPos, 0.075f).SetEase(ease).OnComplete(_movementCompleted);
+        transform.DOLocalMove(targetLocalPos, 0.075f).SetId(_boardView).SetEase(ease).OnComplete(_movementCompleted);
     }
 
     /// <summary>도착한 블럭의 좌표를 갱신하고 이동 그룹에 완료를 알린다.</summary>
@@ -202,7 +202,7 @@ public class PuzzleBlockView : MonoBehaviour
     internal void PlayDestroyAnimation(TweenCallback onComplete)
     {
         _groupCompleted = onComplete;
-        transform.DOScale(0f, 0.075f).SetEase(Ease.InBack).OnComplete(_destroyCompleted);
+        transform.DOScale(0f, 0.075f).SetId(_boardView).SetEase(Ease.InBack).OnComplete(_destroyCompleted);
     }
 
     /// <summary>풀에 반환하기 전에 이번 그룹의 콜백을 분리한다.</summary>
@@ -218,7 +218,7 @@ public class PuzzleBlockView : MonoBehaviour
     internal void PlayCreateAnimation(TweenCallback onComplete)
     {
         transform.localScale = Vector3.zero;
-        transform.DOScale(1.0f, 0.075f).SetEase(Ease.OutBack).OnComplete(onComplete);
+        transform.DOScale(1.0f, 0.075f).SetId(_boardView).SetEase(Ease.OutBack).OnComplete(onComplete);
     }
 
     /// <summary>

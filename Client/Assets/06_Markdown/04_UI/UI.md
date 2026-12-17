@@ -20,6 +20,7 @@
 | 화면별 안전 영역·가장자리와 동적 배치 | [UILayout.cs](../../02_Scripts/UI/UILayout.cs) · [CanvasEdgeAnchor.cs](../../02_Scripts/UI/CanvasEdgeAnchor.cs) | `Viewport`, `TryUpdate`, `SetAnchors`, `SetFrame`, `FitBottom`, `SetEdge`, `Apply` |
 | 씬·프리팹 필수 참조 검사 | [UIPrefabValidation.cs](../../02_Scripts/UI/UIPrefabValidation.cs) | `Run`, `CheckFieldSkins`, `CheckButtons`, `CheckDetailStars`, `CheckSandBalance`, `CheckResourceTooltip` · Tools → UI → 씬과 프리팹 참조 검사 |
 | 보드 위 시계·피벗·점수와 최상단 내 전장 | [경기 정보 줄](../../Resources/Prefab/UI/BattleHud.prefab) · [그래픽 연결](../../02_Scripts/Battle/BattleHudView.cs) · [BattleHudLayout.cs](../../02_Scripts/Battle/BattleHudLayout.cs) · [BattleSummonFieldView.cs](../../02_Scripts/Battle/BattleSummonFieldView.cs) | `BattleHudView.Bind`, `RefreshSurfaceDensity`, `RefreshLayout`, `PlayScorePulse`, `RefreshEffects`, `FitField`, `BindRaiders`, `AnimateRaiders` |
+| [일시정지와 도움말](../../../docs/INGAME-BATTLE.md#일시정지와-도움말) | [PopupPause.cs](../../02_Scripts/UI/Popup/PopupPause.cs) · [프리팹](../../Resources/Prefab/UI/Popup/PopupPause.prefab) · [패널·강조선·재개 아이콘](../../02_Scripts/UI/Popup/PausePanelGraphic.cs) | `Bind`, `BindExamples`, `BindTopics`, `OpenPause`, `ShowPage`, `PreviousPage`, `NextPage`, `OpenDetails`, `CloseDetails`, `Resume`, `AskLeave`, `CancelLeave`, `Leave`, `PausePanelGraphic.OnPopulateMesh` |
 | 배틀 매칭·상대 프로필·모드 공개 | [PopupBattle.cs](../../02_Scripts/UI/Popup/PopupBattle.cs) · [매칭 팝업](../../Resources/Prefab/UI/Popup/PopupBattle.prefab) | `Start`, `InitializeView`, `Highlight`, `Reveal`, `ShowFailure`, `OnClickClose` |
 | 스테이지 준비·슬롯 연출·게임 진입 | [PopupReady.cs](../../02_Scripts/UI/Popup/PopupReady.cs) | `OnClickStart`, `SpinAndStart`, `OnClickClose` |
 | 로비 튜토리얼·대전 진입 | [메인 조작부](../../02_Scripts/Lobby/LobbyMainControls.cs) · [LobbyMain.cs](../../02_Scripts/Lobby/LobbyMain.cs) | `OnClickPlay`, `PrepareBattle`, `TryRestoreBattleSpec` |
@@ -47,7 +48,6 @@ DomainManager (SharedScene 싱글톤)
 ```
 
 ## DomainManager API
-
 ### 열기
 | 메서드 | 동작 |
 |--------|------|

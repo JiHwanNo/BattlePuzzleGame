@@ -10,7 +10,7 @@
 | 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
 | CDN의 콘텐츠 팩 수신·검증·설치와 다음 시작 때의 교체 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `Install`, `ApplyStaged`, `Platform`, `AssetManager.HasPack`, `RefreshCatalogs` |
 | 시작 로딩에서 문구 표 적용과 언어 폰트 준비 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `LoadTexts`, `EnsureLanguageFont`, `EnsureLobbyData` |
-| 문구 표 회귀 검사 | [LocalizationRegression.cs](../Tests/PuzzleCore/LocalizationRegression.cs) | `Run` |
+| 문구 표와 [일시정지 도움말](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 제목·요약·상세 한영 키 연결과 정찰병 감점 치환 검사 | [LocalizationRegression.cs](../Tests/PuzzleCore/LocalizationRegression.cs) | `Run`, `CheckPauseGuide`, `CheckTranslation` |
 
 ## 문구 표
 

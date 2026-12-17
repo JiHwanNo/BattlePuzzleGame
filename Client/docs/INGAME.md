@@ -11,7 +11,7 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| 매 판 시드 생성, 입력·게임 루프·HUD·결과와 대전 완주 기록 | [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `Start`, `PrepareRound`, `WaitForRoundStart`, `CanDismissLoadingScreen`, `Update`, `UpdatePointer`, `SelectBlock`, `EndPointer`, `FixedUpdate`, `ConfirmRoundResult`, `SaveReplay`, `GetBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
+| 매 판 시드 생성, 입력·게임 루프·HUD·결과와 대전 완주 기록 | [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `Start`, `PrepareRound`, `WaitForRoundStart`, `TryPause`, `SetBoardsPaused`, `HasReleasedPointer`, `ResumePlay`, `CanDismissLoadingScreen`, `Update`, `UpdatePointer`, `SelectBlock`, `EndPointer`, `FixedUpdate`, `ConfirmRoundResult`, `SaveReplay`, `GetBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
 | 보드 공통 계약 | [IPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/IPuzzleBoard.cs) | `IPuzzleBoard`, `SwapActions`, `BoardViewAction.SwapSorted`, `BoardViewAction.FetchSorted` |
 | 초기 보충·득점·피벗·기록 호환·마지막 틱·연쇄 복구 회귀 검사 | [BoardRegression.cs](../Tests/PuzzleCore/BoardRegression.cs) | 저장소 루트에서 .NET 10으로 `dotnet run --project Client/Tests/PuzzleCore` 실행 |
 | 3매치 스왑·매칭·동시 파괴 연출 순서·낙하·셔플 | [ThreeMatchPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/ThreeMatchPuzzleBoard.cs) | `ProcessSwapInput`, `FindMatches`, `HasPossibleMoves`, `WouldMatch`, `ProcessMatching`, `AddView`, `ProcessFallingAndFilling`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `HasUnresolvableCascade`, `MatchTargetsExpanding` |
@@ -26,7 +26,7 @@
 | 셀 상태와 블럭 보관 | [PuzzleCell.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzleCell.cs) | `PuzzleCell` |
 | 바닥 패널 기본 타입 | [PuzzlePanel.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzlePanel.cs) | `PuzzlePanel`, `NormalPanel` |
 | 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `IsResolvingOpening`, `OnMatchEvent`, `OnBlockDestroyed`, `UpdateTimer`, `ShouldFinish`, `TryFinishWithoutMoves`, `HasNoMoves`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
-| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
+| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `SetPresentationPaused`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
 | 블럭 스프라이트·3매치 파괴 전 원색 유지·클릭/이동/낙하/파괴 연출 | [PuzzleBlockView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBlockView.cs) | `UpdateVisual`, `CompleteMovement`, `UpdateStateVisual`, `PlayMovement`, `OnMovementCompleted`, `OnDestroyCompleted`, `PlayDestroyAnimation` |
 | 사각·육각 보드 타일과 셀 상태 표시 | [PuzzleCellView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleCellView.cs) | `Initialize`, `UpdateVisual` |
 | 입력 충돌체와 블럭 뷰 연결 | [PuzzleBlockCollider.cs](../Assets/02_Scripts/PuzzleCore/PuzzleBlockCollider.cs) | `PuzzleBlockCollider` |
@@ -51,7 +51,7 @@
 ### Controller (PuzzleGameController)
 - `ConfirmRoundResult`는 [서버 계정 재확인](GAME-FLOW.md#서버-계정-확인)이 끝난 뒤에만 정산 시간·리플레이를 저장하고 결과를 표시한다.
 - `Update()`: 마우스/터치 입력 → `Physics2D.OverlapPoint` → `PuzzleBlockCollider` → `board.Input(gridPos)`
-- 카운트다운이나 초기 연출 중 누른 손은 뗄 때까지 무시하고 해제도 기록하지 않는다. 한 프레임 안에 눌렀다 떼면 좌표를 먼저 보낸다. 좌표를 보낸 조작만 `InputEnd()`를 한 번 등록하며, 계정 확인 중 떼면 재개 후 첫 논리 틱에 처리한다.
+- 카운트다운이나 초기 연출 중 누른 손은 뗄 때까지 무시하고 해제도 기록하지 않는다. 한 프레임 안에 눌렀다 떼면 좌표를 먼저 보낸다. 좌표를 보낸 조작만 `InputEnd()`를 한 번 등록하며, 계정 확인이나 일시정지 중 손을 떼면 재개 후 첫 논리 틱에 한 번 처리한다. 팝업을 열 때는 진행 중인 경로를 끝내지 않는다.
 - 배틀은 `DefenseWorld`의 로비 진행과 입력을 끄고 `BindBattle`로 경기 배치와 논리 틱을 연결한다. `FixedUpdate()`: `BattleSimulation.Advance()`만 호출한다. 엔진이 내 보드 → 상대 재생 → 내 전장 → 상대 전장 순서로 한 틱을 진행하고, 컨트롤러와 뷰는 그 결과를 읽어 그린다. 전장은 `BattleSummonCounter`가 센 틱별 소환 수만 받으므로, [서버 검증](SERVER.md#대전-기록-검증)과 방어 리플레이는 소환 기록만으로 전장을 따로 재생한다.
 - `boardView.IsAnimating` 동안에는 포인터 아래 블럭을 새로 선택하지 않는다. 포인터 해제는 별도로 감지해 `InputEnd()`를 전달한다.
 
@@ -78,7 +78,7 @@ Finish
 | `Input(GridPos)` | 유저 입력 큐에 추가 |
 | `InputEnd()` | 입력 종료를 큐에 등록. 반환값은 등록 성공 여부 |
 | `FixedUpdate()` | 입력 큐 소비 + 타이머/상태 머신 판정 + 논리 프레임 전진 |
-| `Pause(bool)` | 일시정지 |
+| `Pause(bool)` | 보드별 빈 구현. [일시정지](INGAME-BATTLE.md#일시정지와-도움말)는 컨트롤러에서 입력과 `BattleSimulation.Advance`를 멈춘다. 두 보드는 화면 갱신과 액션 처리를 쉬고 보드별 트윈 ID로 블럭과 효과를 정지·재개한다. |
 | `AddView(BoardViewAction)` | 뷰 액션 기록 |
 | `SwapActions(ref buffer)` / `FetchActions()` | 정렬된 뷰 액션을 재사용 버퍼와 교환하거나 호출자가 보관할 목록으로 반환한다. |
 | `GetRecordedInputs()` | 리플레이용 입력 기록 반환 |

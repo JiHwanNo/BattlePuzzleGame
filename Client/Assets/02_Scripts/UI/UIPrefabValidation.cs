@@ -57,6 +57,20 @@ internal static class UIPrefabValidation
                         {
                             throw new InvalidOperationException("게임 화면에 공용 패널 프리팹이 없습니다.");
                         }
+                        PopupPause pause = (PopupPause)scene.FindProperty("_pause").objectReferenceValue;
+                        Check(pause);
+                        using SerializedObject pauseView = new SerializedObject(pause);
+                        RectTransform trigger = (RectTransform)pauseView.FindProperty("_trigger").objectReferenceValue;
+                        ScrollRect scroll = (ScrollRect)pauseView.FindProperty("_scroll").objectReferenceValue;
+                        if (!scroll.vertical || scroll.horizontal || scroll.viewport == null || scroll.content == null ||
+                            !scroll.content.IsChildOf(scroll.viewport) || scroll.verticalScrollbar == null)
+                        {
+                            throw new InvalidOperationException("일시정지 도움말의 세로 스크롤 영역과 스크롤바를 확인하세요.");
+                        }
+                        if (pause.IsOpen || trigger.gameObject.activeSelf)
+                        {
+                            throw new InvalidOperationException("카운트다운 전에는 일시정지 버튼과 팝업을 숨겨야 합니다.");
+                        }
                         Check((BattleHudView)scene.FindProperty("_hudPrefab").objectReferenceValue);
                         BattleSummonFieldView battle = (BattleSummonFieldView)scene.FindProperty("_fieldPrefab").objectReferenceValue;
                         Check(battle);

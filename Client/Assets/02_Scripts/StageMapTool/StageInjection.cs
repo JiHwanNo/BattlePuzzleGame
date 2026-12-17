@@ -52,9 +52,10 @@ public class StageInjection
         return true;
     }
 
-    /// <summary>로비에서 예약한 판의 상대 <paramref name="opponent"/>를 서버에 보내고 무료 재도전을 구분한다.</summary>
-    internal bool TryConfirmBattleEntry(ReplayData opponent)
+    /// <summary>로비에서 예약한 판의 상대 <paramref name="opponent"/>를 서버에 보내고 <paramref name="paid"/>로 입장 비용 차감 여부를 전달한다.</summary>
+    internal bool TryConfirmBattleEntry(ReplayData opponent, out bool paid)
     {
+        paid = false;
         if (_pendingEntry == null || _pendingEntry != _gameSpec)
         {
             _pendingEntry = null;
@@ -68,6 +69,7 @@ public class StageInjection
         {
             return false;
         }
+        paid = true;
         ServerProgress.Send("enter", opponent: opponent == null ? null : opponent.ComputeInputHash());
         _pendingEntry = null;
         return true;

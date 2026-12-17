@@ -46,6 +46,7 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary> 상대 기록이 있는 대전인지 여부입니다. </summary>
     private ReplayData _opponent;
     [SerializeField] private GameObject _resultPanel;
+    [SerializeField] private PopupPause _pause;
     [SerializeField] private TMP_Text _summaryText;
     /// <summary>게임 데이터에서 읽어 이번 경기의 양쪽 전장과 완주 기록에 적용하는 정찰병 수치입니다.</summary>
     private BattleDefenseRules _defenseRules;
@@ -76,6 +77,7 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary> 현재 드래그 중 마지막으로 머문 좌표 (되돌리기 등 경로 재진입 허용을 위해) </summary>
     private GridPos? _lastHoveredPos = null;
     private ButtonControl _activePress;
+    private bool _releasedWhilePaused;
 
     /// <summary> 보드가 정상적으로 초기화되었는지 여부 </summary>
     private bool _isInitialized = false;
@@ -287,7 +289,7 @@ public class PuzzleGameController : MonoBehaviour
         {
             yield return null;
         }
-        if (!StageInjection.Instance.TryConfirmBattleEntry(_opponent))
+        if (!StageInjection.Instance.TryConfirmBattleEntry(_opponent, out bool paid))
         {
             ShowStartError(LocalizationManager.Text("game.err_lives"));
             yield break;
@@ -350,9 +352,44 @@ public class PuzzleGameController : MonoBehaviour
             if (_board.State == BoardState.Waiting && !boardView.IsAnimating && !IsPointerHeld() &&
                 (Main.Instance == null || !Main.Instance.IsAppInactive))
             {
+                _pause.Bind(this, StageInjection.Instance.GetGameSpec(), _playerField == null ? null : _scoutSurvivorPenalty, paid);
                 boardView.InputEnabled = true;
                 yield break;
             }
+        }
+    }
+
+    /// <summary>진행 중인 조작 경로를 유지한 채 새 보드 입력을 차단한다.</summary>
+    internal bool TryPause()
+    {
+        if (!_isInitialized || _board.State == BoardState.Finish || Main.Instance.IsMovingScene)
+        {
+            return false;
+        }
+        _releasedWhilePaused = false;
+        SetBoardsPaused(true);
+        return true;
+    }
+
+    /// <summary>정지 중 실제로 손을 뗀 경우에만 다음 논리 틱에 해제를 전달한다. 계속 누른 손은 이전 경로를 이어 간다.</summary>
+    internal void ResumePlay()
+    {
+        if (_releasedWhilePaused || HasReleasedPointer())
+        {
+            EndPointer();
+        }
+        _releasedWhilePaused = false;
+        SetBoardsPaused(false);
+    }
+
+    /// <summary><paramref name="paused"/>에 맞춰 두 보드의 연출을 함께 멈추거나 재개한다. 입력은 내 보드만 받는다.</summary>
+    private void SetBoardsPaused(bool paused)
+    {
+        boardView.InputEnabled = !paused;
+        boardView.SetPresentationPaused(paused);
+        if (_opponent != null && replayController != null && replayController.replayBoardView != null)
+        {
+            replayController.replayBoardView.SetPresentationPaused(paused);
         }
     }
 
@@ -407,6 +444,15 @@ public class PuzzleGameController : MonoBehaviour
         {
             return;
         }
+        if (_pause.BlocksInput)
+        {
+            // 스크롤이나 계속하기를 누르기 전 원래 손을 뗐는지만 기억하고 보드에는 아무것도 전달하지 않는다.
+            if (_pause.IsOpen && HasReleasedPointer())
+            {
+                _releasedWhilePaused = true;
+            }
+            return;
+        }
 
         bool inactive = Main.Instance != null && Main.Instance.IsAppInactive;
         if (_board.State != BoardState.Finish)
@@ -447,6 +493,7 @@ public class PuzzleGameController : MonoBehaviour
 
         if (_board.State == BoardState.Finish)
         {
+            _pause.HideTrigger();
             _isInitialized = false;
             if (_board is ThreeMatchPuzzleBoard threeMatch && threeMatch.HasUnresolvableCascade)
             {
@@ -493,7 +540,7 @@ public class PuzzleGameController : MonoBehaviour
     /// </summary>
     private void FixedUpdate()
     {
-        if (!_isInitialized || _board == null || _simulation == null || (Main.Instance != null && Main.Instance.IsAppInactive))
+        if (!_isInitialized || _board == null || _simulation == null || _pause.IsOpen || (Main.Instance != null && Main.Instance.IsAppInactive))
         {
             return;
         }
@@ -729,6 +776,10 @@ public class PuzzleGameController : MonoBehaviour
         return false;
     }
 
+    /// <summary>처음 조작한 장치가 분리됐거나 그 장치에서 손을 뗀 시점을 확인한다.</summary>
+    private bool HasReleasedPointer() =>
+        _activePress != null && (!_activePress.device.added || !_activePress.isPressed || _activePress.wasReleasedThisFrame);
+
     /// <summary><paramref name="inactive"/> 동안 새 조작을 막되 이미 받은 좌표의 해제는 다음 논리 틱에 전달한다.</summary>
     private void UpdatePointer(bool inactive)
     {
@@ -738,7 +789,7 @@ public class PuzzleGameController : MonoBehaviour
         bool mouseDown = mouse != null && mouse.leftButton.wasPressedThisFrame;
 
         // 앱이 멈춘 동안 해제 프레임 자체를 놓친 경우도 이전 조작을 먼저 끝낸다.
-        if (_activePress != null && (!_activePress.device.added || !_activePress.isPressed || _activePress.wasReleasedThisFrame))
+        if (HasReleasedPointer())
         {
             EndPointer();
         }
@@ -748,11 +799,11 @@ public class PuzzleGameController : MonoBehaviour
         }
         if (_activePress == null)
         {
-            if (touchDown)
+            if (touchDown && !_pause.ContainsTrigger(touch.position.ReadValue()))
             {
                 _activePress = touch.press;
             }
-            else if (mouseDown)
+            else if (!touchDown && mouseDown && !_pause.ContainsTrigger(mouse.position.ReadValue()))
             {
                 _activePress = mouse.leftButton;
             }

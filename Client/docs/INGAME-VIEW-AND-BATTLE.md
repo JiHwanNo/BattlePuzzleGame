@@ -144,6 +144,7 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 - 개별 스테이지에서는 조작법·목표 진행도와 남은 시간·점수 배지를 표시한다. 배틀 중에는 상시 안내를 숨기고 마지막 5초를 시간 게이지에서 알린다. 시간이 소환 종료 문구로 바뀌면 숫자용 자간을 해제하고 문장 양쪽에 여백을 둔다.
 - 대전 종료 시 승리/패배/무승부와 양쪽 점수를 표시한다. 첫 기록 도전이면 본인 점수를 표시한다. 서버가 검증한 90초 완주 기록을 해당 퍼즐의 최신 기록으로 저장한다. 통신이 끊기면 재시도를 기다린다. 재도전은 같은 규칙·맵·상대로 내 보드를 새 시드에서 시작한다.
 - 기록의 종료 틱·최종 점수가 재생 결과와 다르면 오류 상태를 표시하고 승패 비교에서 제외한다.
+- [일시정지](INGAME-BATTLE.md#일시정지와-도움말) 창은 [PopupPause 프리팹](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 `Popup` 정렬 레이어(순서 1)에 그린다. 자체 `GraphicRaycaster`로 버튼과 스크롤 입력을 받는다. `_topics`에서 대상(`Audience`)을 걸러 현재 조작법(`Mode`)을 첫 장으로 옮긴다. 각 장에 예시(`Illustration`)와 [번역 표](../Assets/04_Resources/Localization.xml)의 제목(`TitleKey`), 요약(`BodyKey`), 상세(`DetailKey`)를 연결한다. 상세 창만 번역 길이에 맞춰 세로로 스크롤한다. 방어선 요약과 상세의 `{0}`은 현재 정찰병 한 마리의 감점이다.
 - `PuzzleGameController.ShowRoundResult`는 판 종료 또는 시작 실패 시 `GameUI`를 숨긴다. `RoundResult`의 청록 딤 위 민트색 카드에 결과와 노란 **다시 도전**, 하늘색 **로비로** 버튼을 표시한다.
 
 ## 대전 전용 피벗 모드
