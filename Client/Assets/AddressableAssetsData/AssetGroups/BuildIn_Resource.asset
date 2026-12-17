@@ -30,6 +30,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6c6a1771f8a148088fa2693be53c9b8d
+    m_Address: LobbyFieldSkin/brook
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e15f41ab5fd34152bd614e4c6e539965
+    m_Address: LobbyBrookMeadow
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 451f370cf8dc84082b9a3a4dde13af6b
     m_Address: TutorialWillowPath
     m_ReadOnly: 0

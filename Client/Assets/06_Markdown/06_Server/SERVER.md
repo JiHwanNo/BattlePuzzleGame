@@ -12,7 +12,7 @@
 |---|---|---|
 | 서버 URL·HTTP 초기화·GET/POST 진입점 | [NetworkManager.cs](../../02_Scripts/Manager/NetworkManager.cs) | `Initialize`, `Get`, `Post` |
 | UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../../02_Scripts/Manager/Network/HttpNetworkClient.cs) | `CoGet`, `CoPost`, `Send`, `HandleResponse`, `BuildUrl` |
-| 계정 확인·프로필 변경 알림·로그아웃 | [UserDataManager.cs](../../02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `LoadIdentity`, `Login`, `LinkAuthAccount`, `ClearAll` |
+| 계정 확인·프로필 변경 알림·로그아웃 | [UserDataManager.cs](../../02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `LoadIdentity`, `ApplyAccount`, `Login`, `LinkAuthAccount`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../../02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
 | 기본 정보 요청 합류와 서버 응답 확인 | [IdentityLayer.cs](../../02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `Fail`, `Clear` |
 | 카드·진행도·리플레이 조회와 행동 요청 | [ServerProgress.cs](../../02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `LoadSnapshot`, `Send`, `Dispatch`, `Complete` |
@@ -88,7 +88,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 - `UserProfile`은 서버의 유저 ID·닉네임·재화·라이프·시각·변경 번호를 복사한다. 골드와 다이아 합계는 각각 64비트로 계산한다.
 - `Request`는 동시 조회를 묶는다. 실패하면 `IsVerified`를 해제하고 실패 콜백을 호출한다. 마지막 프로필이 남아 있어도 진행 조건을 만족하지 않는다.
-- 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
+- 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시하고 전장 스킨을 초기화한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
 ## API 엔드포인트 목록
 

@@ -120,7 +120,7 @@
 {
   "revision":2,"motion":false,
   "defense":{
-    "Version":2,"IdleWaves":0,"IdleWaveSeconds":0,"Stage":1,
+    "Version":3,"BoardWidth":20,"BoardHeight":10,"IdleWaves":0,"IdleWaveSeconds":0,"Stage":1,
     "Spawned":1,"Escaped":0,"StageTime":0,"HasWaveProgress":true,
     "LastSpawnTime":0,"HighestClearedStage":0,"AwardedGold":0,
     "Result":0,"Seconds":0,"Started":true,

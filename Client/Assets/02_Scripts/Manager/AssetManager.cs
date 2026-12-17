@@ -59,6 +59,35 @@ public class AssetManager
             }
         }
 
+        /// <summary><paramref name="address"/>의 에셋을 읽고 <paramref name="accept"/>로 참조까지 검사한다.
+        /// 실패 시 null을 전달해 같은 묶음에 대체 요청을 추가할 수 있게 하되 씬이 바뀌면 검사를 취소한다.</summary>
+        internal void AddChecked<T>(string address, Func<T, bool> accept) where T : UnityEngine.Object
+        {
+            ulong version = Instance._sceneVersion;
+            _pending++;
+            Instance.LoadAssetAsync(new AssetArguments<T>
+            {
+                address = address,
+                successCallback = Finish,
+                failedCallback = () => Finish(null)
+            });
+
+            /// <summary>검사할 <paramref name="asset"/>의 대체 요청이 등록된 뒤 대기 수를 줄인다.</summary>
+            void Finish(T asset)
+            {
+                bool accepted = false;
+                try
+                {
+                    accepted = version == Instance._sceneVersion && accept(asset);
+                }
+                finally
+                {
+                    Failed |= !accepted;
+                    _pending--;
+                }
+            }
+        }
+
         /// <summary>준비된 <paramref name="asset"/>이 유효한지 확인하고 대기 수를 줄인다.</summary>
         private void OnLoaded(UnityEngine.Object asset)
         {

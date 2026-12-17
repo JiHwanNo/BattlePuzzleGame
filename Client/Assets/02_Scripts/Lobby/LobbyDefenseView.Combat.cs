@@ -9,8 +9,8 @@ internal sealed partial class LobbyDefenseView
     private const float ReleaseTime = 0.12f;
     internal const float ImpactTime = 0.48f;
     internal const float ImpactEnd = 0.78f;
-    internal const float CellWidth = FieldWidth / (float)LobbyDefenseBoard.Width;
-    [SerializeField] private RectTransform[] _rows = new RectTransform[LobbyDefenseBoard.Height];
+    internal const float CellWidth = 37.2f;
+    [SerializeField] private RectTransform[] _rows;
     private readonly List<LobbyRaiderView> _raiderActors = new List<LobbyRaiderView>();
     private readonly List<Shot> _shots = new List<Shot>();
     [SerializeField] private RectTransform _effects;
@@ -21,7 +21,7 @@ internal sealed partial class LobbyDefenseView
     private readonly List<RechargeView> _badges = new List<RechargeView>();
     [SerializeField] private Image _rim;
     [SerializeField] private RectMask2D _fieldMask;
-    [SerializeField] private ScrollRect _fieldScroll;
+    [SerializeField] private RectTransform _viewport;
     private Texture2D _raiders;
     private int _shotCount;
     private const float NormalHeight = 510f;
@@ -53,7 +53,7 @@ internal sealed partial class LobbyDefenseView
         _previewActor.gameObject.SetActive(false);
         _battle = field;
         BindFieldArt();
-        _battleUnits = new LobbyUnit[_rows.Length * LobbyDefenseBoard.Width];
+        _battleUnits = new LobbyUnit[Rows * Columns];
         _recharge = new int[_battleUnits.Length];
         foreach (BattleDefenseSnapshot.PlacedCard card in field.Defense.Cards)
         {
@@ -64,7 +64,7 @@ internal sealed partial class LobbyDefenseView
                 _recharge[card.Cell] = field.RechargeSecondsLeft(card.Cell);
             }
         }
-        SetBoardFrame(FieldWidth, NormalHeight, 1f, Vector2.zero);
+        FitOverview(Vector2.zero);
         RefreshGround();
         RefreshUnitIcons();
     }
@@ -75,13 +75,13 @@ internal sealed partial class LobbyDefenseView
         float scale = Mathf.Min(size.x / 800f, (size.y - header) / (NormalHeight + 124f));
         _world.transform.localScale = Vector3.one * scale;
         Vector2 center = Vector2.down * (header * 0.5f / scale - 12f);
-        _fieldScroll.viewport.anchoredPosition = center;
+        _viewport.anchoredPosition = center;
         // 로비 전장 위아래의 울타리를 같은 높이로 남기고 바깥 원화는 배틀 마스크로 자른다.
         RectTransform background = _background.rectTransform;
-        background.anchoredPosition = center - Vector2.up * NormalCenterY;
+        background.anchoredPosition = Vector2.zero;
         float height = Mathf.Max(1422f, size.y / scale + 2f * Mathf.Abs(background.anchoredPosition.y));
         background.sizeDelta = new Vector2(size.x / scale, height);
-        _background.SetVerticesDirty();
+        SyncLandscape();
     }
 
     /// <summary>배틀의 <paramref name="combatChanged"/>와 대기 복귀 틱, 트랩 재충전 초가 바뀔 때만 배치를 다시 표시한다.</summary>
@@ -136,7 +136,7 @@ internal sealed partial class LobbyDefenseView
         {
             _nextIdle = idle;
         }
-        int width = LobbyDefenseBoard.Width;
+        int width = Columns;
         return new AttackPose
         {
             Aim = new Vector2(hit.TargetCell % width - cell % width, cell / width - hit.TargetCell / width),
@@ -156,7 +156,7 @@ internal sealed partial class LobbyDefenseView
     internal Vector2 BattlePosition(int cell, bool defender = false) => ActorCenter(cell, CellWidth, defender);
 
     /// <summary><paramref name="cell"/>의 발밑을 기준으로 행별 표시 순서를 결정한다.</summary>
-    internal RectTransform ActorRow(int cell) => _rows[cell / LobbyDefenseBoard.Width];
+    internal RectTransform ActorRow(int cell) => _rows[cell / Columns];
 
     /// <summary><paramref name="parent"/> 아래에 로비와 배틀이 공유하는 몬스터 프리팹을 연결한다.</summary>
     internal LobbyRaiderView CreateRaider(Transform parent)
@@ -190,71 +190,21 @@ internal sealed partial class LobbyDefenseView
         }
     }
 
-    /// <summary>배치 시 열 개 행을 남은 높이에 맞추고, 화면 너비를 넘는 열은 가로로 스크롤한다.</summary>
-    private void FitBattlefield()
+    /// <summary>프리팹의 기존 행을 유지하고 추가 행은 배우가 들어오기 전에 빈 행을 복제해 이펙트 아래에 둔다.</summary>
+    private void PrepareRows()
     {
-        const float headerSpace = 136f;
-        float height = _placing ? FieldHeight : NormalHeight;
-        float visibleWidth = FieldWidth;
-        float scale = 1f;
-        Vector2 center = new Vector2(0f, NormalCenterY);
-        Vector2 headerCenter = new Vector2(0f, 410f);
-        float headerScale = 1f;
-        if (!_placing && _placementBounds.width > 0f)
+        int original = _rows.Length;
+        if (Rows <= original)
         {
-            float tabScale = _mainTab.localScale.x;
-            headerScale = Mathf.Min(_placementBounds.width / FieldWidth, tabScale) / tabScale;
-            // 스테이지 패널의 왼쪽 끝은 전장 축소와 관계없이 화면 가장자리에 붙인다.
-            headerCenter = new Vector2(400f * headerScale - _canvasSize.x * .5f / tabScale,
-                _placementBounds.yMax / tabScale - 65f * headerScale);
+            return;
         }
-        if (_placing && _placementBounds.width > 0f && _placementBounds.height > 0f)
+        System.Array.Resize(ref _rows, Rows);
+        for (int row = original; row < Rows; row++)
         {
-            float tabScale = _mainTab.localScale.x;
-            float titleScale = Mathf.Min(_placementBounds.width / FieldWidth, _placementBounds.height / (FieldHeight + headerSpace));
-            float titleHeight = headerSpace * titleScale;
-            // 제목은 화면에 고정하고 전장의 두 축에 같은 배율을 적용해 셀을 정사각형으로 유지한다.
-            float gridScale = (_placementBounds.height - titleHeight) / FieldHeight;
-            visibleWidth = Mathf.Min(FieldWidth, _placementBounds.width / gridScale);
-            scale = gridScale / tabScale;
-            center = (_placementBounds.center - Vector2.up * (titleHeight * .5f)) / tabScale;
-            headerScale = titleScale / tabScale;
-            headerCenter = new Vector2(_placementBounds.center.x, _placementBounds.yMax - titleHeight * .5f) / tabScale;
-        }
-        SetBoardFrame(visibleWidth, height, scale, center);
-        _stageHeader.localScale = Vector3.one * headerScale;
-        _stageHeader.anchoredPosition = headerCenter;
-    }
-
-    /// <summary>전장 너비 <paramref name="visibleWidth"/>와 높이 <paramref name="height"/>에 맞춰 표시 영역의
-    /// <paramref name="scale"/>과 중심 <paramref name="center"/>을 적용한다.</summary>
-    private void SetBoardFrame(float visibleWidth, float height, float scale, Vector2 center)
-    {
-        RectTransform viewport = _fieldScroll.viewport;
-        viewport.sizeDelta = new Vector2(visibleWidth, height);
-        viewport.localScale = Vector3.one * scale;
-        viewport.anchoredPosition = center;
-        rectTransform.sizeDelta = new Vector2(FieldWidth, height);
-        // 카드 선택과 전투 갱신 중에는 현재 열을 유지하고, 화면이 넓어질 때만 끝 위치를 당긴다.
-        float halfWidth = FieldWidth * .5f;
-        float boardX = Mathf.Clamp(rectTransform.anchoredPosition.x, visibleWidth - halfWidth, halfWidth);
-        rectTransform.anchoredPosition = new Vector2(boardX, 0f);
-        _actorsRoot.sizeDelta = rectTransform.sizeDelta;
-        _fieldMask.enabled = _placing;
-        _fieldScroll.enabled = _placing;
-        _rim.rectTransform.sizeDelta = viewport.sizeDelta + Vector2.one * 10f;
-        _rim.rectTransform.localScale = viewport.localScale;
-        _rim.rectTransform.anchoredPosition = center;
-        _rim.enabled = _placing;
-        _background.SetPlacementMode(_placing);
-    }
-
-    /// <summary>전장이 <paramref name="position"/>으로 스크롤되면 이동 전의 셀 미리보기를 지운다.</summary>
-    private void OnFieldScrolled(Vector2 position)
-    {
-        if (_placing)
-        {
-            PreviewCell(-1);
+            RectTransform layer = Instantiate(_rows[0], _actorsRoot, false);
+            layer.name = "ActorRow" + row;
+            layer.SetSiblingIndex(_effects.GetSiblingIndex());
+            _rows[row] = layer;
         }
     }
 
@@ -305,7 +255,7 @@ internal sealed partial class LobbyDefenseView
             }
         }
         _shotCount = 0;
-        for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
+        for (int cell = 0; cell < Columns * Rows; cell++)
         {
             LobbyCard card = _session.CardAt(cell);
             if (card == null || card.Unit.Role != LobbyDefenseBoard.Piece.Archer)
@@ -362,12 +312,12 @@ internal sealed partial class LobbyDefenseView
         }
         actor.Monster = monster;
         actor.Seen = true;
-        int dx = monster.FacingCell % LobbyDefenseBoard.Width - monster.PreviousCell % LobbyDefenseBoard.Width;
+        int dx = monster.FacingCell % Columns - monster.PreviousCell % Columns;
         if (dx != 0)
         {
             actor.FacesLeft = dx < 0;
         }
-        actor.Root.SetParent(_rows[monster.Cell / LobbyDefenseBoard.Width], false);
+        actor.Root.SetParent(_rows[monster.Cell / Columns], false);
         actor.SetAppearance(AtlasRegion((int)monster.Kind, true), size, _placing, monster.Stun > 0);
     }
 
@@ -453,14 +403,14 @@ internal sealed partial class LobbyDefenseView
         rect.sizeDelta = Vector2.one * size * (0.65f + 0.95f * f);
     }
 
-    /// <summary>실제 점유 칸에만 흙이 남고, 트랩은 재충전 중에 흐려진다. 배치 격자는 기존 흙 타일을 쓴다.</summary>
+    /// <summary>점유 칸에는 현재 스킨의 지면을 놓는다. 배치 중에는 격자가 지면을 그리고 트랩은 재충전 중에 흐려진다.</summary>
     private void RefreshGround()
     {
         int soil = 0;
         int seals = 0;
         int timers = 0;
         Vector2 tile = Vector2.one * CellWidth;
-        for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
+        for (int cell = 0; cell < Columns * Rows; cell++)
         {
             bool occupied = _battle == null ? _session.HasUnit(cell) : _battleUnits[cell] != null;
             if (!occupied)
@@ -470,7 +420,7 @@ internal sealed partial class LobbyDefenseView
             Vector2 center = CellCenter(cell, CellWidth);
             if (!_placing)
             {
-                GroundImage(_soil, soil++, _groundPrefab, center, tile);
+                GroundImage(_soil, soil++, _groundPrefab, center, tile).sprite = _skin.Ground;
             }
             LobbyDefenseBoard.Piece role = _battle == null ? _session.PieceAt(cell) : _battleUnits[cell].Role;
             if (role == LobbyDefenseBoard.Piece.Trap)
@@ -532,21 +482,21 @@ internal sealed partial class LobbyDefenseView
     private void DrawSpawnCells(VertexHelper mesh, Puzzle.Core.AttackArea area)
     {
         Rect board = rectTransform.rect;
-        float cellWidth = board.width / LobbyDefenseBoard.Width;
+        float cellWidth = board.width / Columns;
         float edge = board.xMin + cellWidth * LobbyDefenseBoard.SpawnColumnCount;
         DrawRect(mesh, Rect.MinMaxRect(board.xMin, board.yMin, edge, board.yMax), new Color32(40, 146, 109, 95));
         DrawRect(mesh, Rect.MinMaxRect(edge - cellWidth * 0.045f, board.yMin, edge, board.yMax), DeepTeal);
         Rect white = new Rect(0.01f, 0.02f, 0f, 0f);
         bool showRange = !area.IsEmpty && _previewLength != LobbyDefenseBoard.InvalidPlacement;
-        for (int row = 0; row < LobbyDefenseBoard.Height; row++)
+        for (int row = 0; row < Rows; row++)
         {
-            int first = row * LobbyDefenseBoard.Width;
+            int first = row * Columns;
             int last = first + LobbyDefenseBoard.SpawnColumnCount - 1;
             if (showRange)
             {
                 for (int cell = first; cell <= last; cell++)
                 {
-                    if (LobbyDefenseBoard.InArea(area, _selected, cell))
+                    if (_session.InArea(area, _selected, cell))
                     {
                         Tile(mesh, cell, 0.065f, new Color32(255, 220, 85, 205));
                     }

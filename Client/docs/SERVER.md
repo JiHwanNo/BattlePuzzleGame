@@ -12,7 +12,7 @@
 |---|---|---|
 | 서버 URL·HTTP 초기화·GET/POST 진입점 | [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | `Initialize`, `Get`, `Post` |
 | UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs) | `CoGet`, `CoPost`, `Send`, `HandleResponse`, `BuildUrl` |
-| 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ClearAll` |
+| 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ApplyAccount`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
 | 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsVerified`, `SetData`, `SetLoginData` |
 | 카드·배치, 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `GetBalance`, `TakeRewards`, `Clear` |
@@ -121,7 +121,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 - `UserProfile`은 UID·닉네임·리그 등급, 무료·유료 골드와 다이아, 라이프·충전 시각, 서버 시각과 변경 번호를 보관한다. `ServerProgress`는 같은 변경 번호의 카드와 진행도를 확인한 뒤 전장을 연다.
 - `Request`는 동시 조회를 묶는다. 실패하면 `IsVerified`를 해제하고 실패 콜백을 호출한다. 마지막 프로필이 남아 있어도 진행 조건을 만족하지 않는다.
-- 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
+- 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시하고 전장 스킨을 초기화한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
 [계정 회귀 검사](../Tests/UserData/ProfileRegression.cs)는 저장소 루트에서 `dotnet run --project Client/Tests/UserData`로 실행한다. 모의 응답으로 조회 합류, UID 검사, 갱신 실패, 계정 전환과 늦은 응답을 확인한다.
 

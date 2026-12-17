@@ -64,7 +64,7 @@ internal sealed class ProgressActions
             {
                 legacy.IdleRemainder = remainder.GetInt32();
             }
-            if (legacy == null || !legacy.TryRestoreLayout())
+            if (legacy == null || !legacy.TryRestoreLayout(_rules.Stages))
             {
                 throw new InvalidDataException("기존 방어 데이터를 확인하세요.");
             }
@@ -149,7 +149,8 @@ internal sealed class ProgressActions
             return CardPack.Apply(account, cmd) && RecordAction(account, cmd, now, balance, true);
         }
         // 기기 이관을 거치지 않는 기존 계정도 클라이언트와 같은 좌표로 복원한 뒤 전장을 만든다.
-        if ((cmd.Kind == "open" || cmd.Kind == "lobby") && !state.TryRestoreLayout())
+        if ((cmd.Kind == "open" || cmd.Kind == "lobby" || !state.MatchesLayout(_rules.Stages)) &&
+            !state.TryRestoreLayout(_rules.Stages))
         {
             return false;
         }
@@ -312,11 +313,11 @@ internal sealed class ProgressActions
                 return first != null && Enum.IsDefined((LobbyCard.Stat)cmd.Second) &&
                     board.TryUpgrade(first, (LobbyCard.Stat)cmd.Second, cmd.Option);
             case "place":
-                return first != null && (uint)cmd.Second < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height &&
+                return first != null && (uint)cmd.Second < board.Width * board.Height &&
                     board.PlaceCard(cmd.Second, first);
             case "move":
-                return (uint)cmd.First < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height &&
-                    (uint)cmd.Second < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height && board.MoveUnit(cmd.First, cmd.Second);
+                return (uint)cmd.First < board.Width * board.Height &&
+                    (uint)cmd.Second < board.Width * board.Height && board.MoveUnit(cmd.First, cmd.Second);
             case "recall":
                 return first != null && board.TryRecall(first);
             case "next":

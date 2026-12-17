@@ -15,7 +15,7 @@ internal static class DefenseRegression
     internal static void Run()
     {
         ReplayData opponent = PlaySolo(11, 5);
-        ReplayData record = PlayMatch(29, 7, opponent, out BattleDefenseResult livePlayer, out BattleDefenseResult liveOpponent);
+        ReplayData record = PlayMatch(29, 7, opponent, CreateDefense(6), out BattleDefenseResult livePlayer, out BattleDefenseResult liveOpponent);
         if (livePlayer.Spawned == 0 || liveOpponent.Spawned == 0 || livePlayer.Defeated == 0 || livePlayer.Survivors == 0)
         {
             throw new InvalidOperationException("검증용 경기에서 소환·처치·생존이 모두 일어나지 않아 판정을 확인할 수 없음");
@@ -29,6 +29,7 @@ internal static class DefenseRegression
             throw new InvalidOperationException("실시간 진행과 기록 재계산의 방어 결과 불일치");
         }
         Expect(BattleVerdict.Valid, PlaySolo(11, 5), null, "첫 기록 도전");
+        CheckExpandedDefense(opponent);
         CheckTrapClock();
         CheckRandomSequence();
         CheckReturnReward();
@@ -207,7 +208,7 @@ internal static class DefenseRegression
     {
         ReplayData legacy = PlaySolo(11, 5, true);
         Expect(BattleVerdict.UnsupportedRules, legacy, null, "구형 난수열로 새로 제출한 기록");
-        Expect(BattleVerdict.Valid, PlayMatch(29, 7, legacy, out _, out _), legacy, "구형 난수열 기록을 상대로 한 경기");
+        Expect(BattleVerdict.Valid, PlayMatch(29, 7, legacy, CreateDefense(6), out _, out _), legacy, "구형 난수열 기록을 상대로 한 경기");
         if (legacy.randomVersion != 0 || legacy.ComputeInputHash() == current.ComputeInputHash())
         {
             throw new InvalidOperationException("구형 난수열 기록이 현재 기록과 구분되지 않음");
@@ -395,8 +396,10 @@ internal static class DefenseRegression
         return record;
     }
 
-    /// <summary><paramref name="seed"/> 보드를 실시간 방식으로 진행하며 <paramref name="opponent"/> 기록과 겨루고 양쪽 전장 결과를 기록에 담는다.</summary>
-    private static ReplayData PlayMatch(int seed, int inputGap, ReplayData opponent, out BattleDefenseResult playerField, out BattleDefenseResult opponentField)
+    /// <summary><paramref name="seed"/> 보드에서 <paramref name="inputGap"/>틱마다 입력해 <paramref name="defense"/>로 <paramref name="opponent"/>와 겨룬다.
+    /// 내 결과 <paramref name="playerField"/>와 상대 결과 <paramref name="opponentField"/>를 기록에도 담는다.</summary>
+    private static ReplayData PlayMatch(int seed, int inputGap, ReplayData opponent, BattleDefenseSnapshot defense,
+        out BattleDefenseResult playerField, out BattleDefenseResult opponentField)
     {
         IPuzzleBoard board = StartBoard(seed, out BattlePivotSession pivot);
         ReplayRunner runner = ReplayRunner.TryCreate(opponent, Spec(opponent), out string error);
@@ -404,7 +407,6 @@ internal static class DefenseRegression
         {
             throw new InvalidOperationException($"상대 기록 재생 준비 실패: {error}");
         }
-        BattleDefenseSnapshot defense = CreateDefense(6);
         BattleSimulation simulation = new BattleSimulation(board, pivot, runner, defense, opponent.playerDefense, _rules);
         Play(board, simulation, inputGap);
         pivot.Dispose();
@@ -539,19 +541,52 @@ internal static class DefenseRegression
         }
     }
 
-    /// <summary>길을 우회시키는 길막 유닛, 트랩과 공격력 <paramref name="archerAttack"/>의 사수를 둔 20×10 방어선을 만든다.</summary>
-    private static BattleDefenseSnapshot CreateDefense(int archerAttack)
+    /// <summary>확장 전의 <paramref name="opponent"/>와 30×15 방어선의 대전을 재현하고 범위 밖 좌표와 크기를 거부한다.</summary>
+    private static void CheckExpandedDefense(ReplayData opponent)
     {
-        const int width = 20;
-        const int entrance = width * 4;
+        BattleDefenseSnapshot defense = CreateDefense(5, 30, 15);
+        defense.Cards[0].Cell = 449;
+        if (!defense.IsValid() || defense.Entrance != 210 || defense.Exit != 239)
+        {
+            throw new InvalidOperationException("확장된 방어선의 마지막 칸 복원 실패");
+        }
+        ReplayData match = PlayMatch(29, 7, opponent, defense, out BattleDefenseResult player, out BattleDefenseResult rival);
+        if (player.Spawned == 0 || rival.Spawned == 0)
+        {
+            throw new InvalidOperationException("크기가 다른 두 전장에 정찰병이 소환되지 않음");
+        }
+        Expect(BattleVerdict.Valid, match, opponent, "30×15 전장과 20×10 상대 기록의 양쪽 방어 결과");
+        defense.Version = 2;
+        if (defense.IsValid())
+        {
+            throw new InvalidOperationException("고정 크기 기록에서 확장 전장이 허용됨");
+        }
+        defense.Version = BattleDefenseSnapshot.CurrentVersion;
+        defense.Cards[0].Cell = 450;
+        if (defense.IsValid())
+        {
+            throw new InvalidOperationException("전장을 벗어난 카드가 허용됨");
+        }
+        defense.Cards[0].Cell = 449;
+        defense.Height = int.MaxValue;
+        if (defense.IsValid())
+        {
+            throw new InvalidOperationException("전장 크기 상한 검사 실패");
+        }
+    }
+
+    /// <summary><paramref name="width"/>열 <paramref name="height"/>행 전장에 길막 유닛, 트랩과 공격력 <paramref name="archerAttack"/>의 사수를 둔다.</summary>
+    private static BattleDefenseSnapshot CreateDefense(int archerAttack, int width = 20, int height = 10)
+    {
+        int entrance = width * ((height - 1) / 2);
         return new BattleDefenseSnapshot
         {
             Version = BattleDefenseSnapshot.CurrentVersion,
             Width = width,
-            Height = 10,
+            Height = height,
             Entrance = entrance,
             Exit = entrance + width - 1,
-            RouteLength = 21,
+            RouteLength = width + 1,
             Cards = new List<BattleDefenseSnapshot.PlacedCard>
             {
                 new BattleDefenseSnapshot.PlacedCard

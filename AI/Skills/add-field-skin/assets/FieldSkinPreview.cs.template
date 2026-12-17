@@ -1,0 +1,239 @@
+﻿#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Xml.Linq;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>검증용 프로젝트 사본에서만 로비 씬과 고정한 배치를 이용해 각 시안의 같은 구도를 캡처한다.</summary>
+internal sealed partial class LobbyNavigation
+{
+    /// <summary>이번 회차의 시안 순서와 공용 스킨 ID를 읽는다.</summary>
+    [Serializable]
+    private sealed class SkinRound
+    {
+        public string Id;
+        public SkinOption[] Options;
+    }
+
+    /// <summary>시안의 위아래 여백 색을 읽는다.</summary>
+    [Serializable]
+    private sealed class SkinOption
+    {
+        public string Upper;
+        public string Lower;
+    }
+
+    /// <summary>배치 모드에서 지정한 회차의 일반 로비와 다리, 성문을 렌더링한다.</summary>
+    public static void RenderFieldSkins()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        int index = Array.IndexOf(args, "-fieldSkinRound");
+        if (!Application.isBatchMode || index < 0 || index + 1 >= args.Length)
+        {
+            throw new InvalidOperationException("검증 사본에서 -fieldSkinRound 절대 경로를 지정하세요.");
+        }
+        string root = args[index + 1];
+        if (!Path.IsPathRooted(root) || !File.Exists(Path.Combine(root, "prepared.json")))
+        {
+            throw new InvalidOperationException("준비를 마친 회차의 절대 경로가 필요합니다.");
+        }
+        SkinRound round = JsonUtility.FromJson<SkinRound>(File.ReadAllText(Path.Combine(root, "round.json")));
+        if (File.Exists(Path.Combine(root, "reviewed.json")))
+        {
+            UIPrefabValidation.Run();
+            LobbyFieldSkin installed = AssetManager.Instance.LoadAsset<LobbyFieldSkin>(LobbyFieldSkin.Address(round.Id));
+            if (installed == null || !installed.Matches(round.Id))
+            {
+                throw new InvalidDataException("등록된 스킨을 주소로 불러오지 못했습니다.");
+            }
+            Debug.Log($"FIELD_SKIN_INSTALLED_OK {installed.Id} {installed.Background.name} {installed.Terrain.name} {installed.Ground.name}");
+            return;
+        }
+        const string data = "Assets/04_Resources/GameData/";
+        if (!LobbyUnit.TryInitialize(File.ReadAllText(data + "LobbyUnitCatalog.xml"), out string error) ||
+            !SpendingCosts.TryParse(File.ReadAllText(data + "SpendingCosts.xml"), out SpendingCosts costs, out error))
+        {
+            throw new InvalidOperationException(error);
+        }
+        costs.Apply();
+        RenderBoard(root, round, 20, 10);
+        RenderBoard(root, round, 30, 15);
+        Debug.Log($"FIELD_SKIN_PREVIEWS_OK {round.Id} {round.Options.Length}");
+    }
+
+    /// <summary><paramref name="root"/>의 <paramref name="round"/>에 있는 시안을 <paramref name="width"/>열 <paramref name="height"/>행에서 비교한다.</summary>
+    private static void RenderBoard(string root, SkinRound round, int width, int height)
+    {
+        EditorSceneManager.OpenScene("Assets/01_Scenes/LobbyScene.unity");
+        if (!LocalizationTable.TryParse(File.ReadAllText("Assets/04_Resources/Localization.xml"), out LocalizationTable table, out string error))
+        {
+            throw new InvalidOperationException(error);
+        }
+        LocalizationManager locale = new GameObject("PreviewLocale", typeof(LocalizationManager)).GetComponent<LocalizationManager>();
+        typeof(LocalizationManager).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, locale);
+        locale.Apply(table);
+        // 플레이어의 저장 언어는 건드리지 않고 사본에서만 한국어를 사용한다.
+        typeof(LocalizationManager).GetField("_requestedCode", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(locale, "ko");
+        locale.AttachFont(AssetManager.Instance.LoadAsset<TMP_FontAsset>("Font_Ko"));
+        LobbyDefenseView.SetPreviewBoard(width, height);
+        using SerializedObject main = new SerializedObject(FindFirstObjectByType<LobbyMain>(FindObjectsInactive.Include));
+        LobbyNavigation nav = (LobbyNavigation)main.FindProperty("_navigation").objectReferenceValue;
+        LobbyDefenseView field = (LobbyDefenseView)main.FindProperty("_field").objectReferenceValue;
+        TMP_Text status = (TMP_Text)main.FindProperty("_statusText").objectReferenceValue;
+        LobbyMainControls controls = (LobbyMainControls)main.FindProperty("_controls").objectReferenceValue;
+        Camera camera = new GameObject("PreviewCamera", typeof(Camera)).GetComponent<Camera>();
+        camera.orthographic = true;
+        camera.orthographicSize = 711f;
+        camera.transform.position = new Vector3(0f, 0f, -100f);
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.targetTexture = new RenderTexture(800, 1422, 24);
+        // 헤드리스 카메라에 보이도록 사본의 오버레이만 월드 캔버스로 바꾼다.
+        Canvas canvas = nav.GetComponentInParent<Canvas>(true).rootCanvas;
+        canvas.GetComponent<CanvasScaler>().enabled = false;
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = camera;
+        canvas.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        canvas.transform.localScale = Vector3.one;
+        ((RectTransform)canvas.transform).sizeDelta = new Vector2(800f, 1422f);
+        canvas.sortingLayerName = "Popup";
+        canvas.sortingOrder = 100;
+        nav.gameObject.SetActive(false);
+        status.text = string.Empty;
+        Canvas.ForceUpdateCanvases();
+        if (!field.Initialize(status, camera, controls))
+        {
+            throw new InvalidOperationException("로비 전장 초기화 실패");
+        }
+        nav.Bind(field);
+        nav.RefreshProfile(new UserProfile(new UserIdentity { nickname = "새싹이", freeDia = 320 }));
+        nav.Update();
+        if (width == 30)
+        {
+            controls.BeginPlacement();
+            nav.RefreshBottomBar();
+            nav._placementHint.text = LocalizationManager.Text("defense.hint_swipe");
+        }
+        Canvas.ForceUpdateCanvases();
+        foreach (Animator animator in nav.GetComponentsInChildren<Animator>())
+        {
+            animator.Update(.14f);
+        }
+        for (int i = 0; i < round.Options.Length; i++)
+        {
+            string number = (i + 1).ToString("D2");
+            string dir = Path.Combine(root, "source", number);
+            LobbyFieldSkin skin = PreviewSkin(dir, round.Options[i], round.Id);
+            field.ApplyFieldSkin(skin);
+            if (width == 20)
+            {
+                SavePreview(camera, Path.Combine(root, "Lobby"), number);
+            }
+            else
+            {
+                field.FocusPreview(false);
+                SavePreview(camera, Path.Combine(root, "Bridge"), number);
+                field.FocusPreview(true);
+                SavePreview(camera, Path.Combine(root, "Gate"), number);
+            }
+            DestroyImmediate(skin.Background);
+            DestroyImmediate(skin.Terrain);
+            DestroyImmediate(skin.Ground.texture);
+            DestroyImmediate(skin.Ground);
+            DestroyImmediate(skin);
+        }
+        RenderTexture target = camera.targetTexture;
+        camera.targetTexture = null;
+        DestroyImmediate(target);
+    }
+
+    /// <summary>프로젝트 밖의 시안 원본 <paramref name="path"/>를 미리보기 전용 텍스처로 읽는다.</summary>
+    private static Texture2D DraftTexture(string path)
+    {
+        Texture2D image = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        image.wrapMode = TextureWrapMode.Clamp;
+        if (!image.LoadImage(File.ReadAllBytes(path)))
+        {
+            throw new InvalidDataException(path);
+        }
+        return image;
+    }
+
+    /// <summary><paramref name="dir"/>의 원화와 <paramref name="option"/>의 색상으로 미리보기용 스킨 <paramref name="id"/>를 만든다.</summary>
+    private static LobbyFieldSkin PreviewSkin(string dir, SkinOption option, string id)
+    {
+        if (!ColorUtility.TryParseHtmlString(option.Upper, out Color upper) ||
+            !ColorUtility.TryParseHtmlString(option.Lower, out Color lower))
+        {
+            throw new InvalidDataException(dir);
+        }
+        LobbyFieldSkin skin = ScriptableObject.CreateInstance<LobbyFieldSkin>();
+        using SerializedObject entry = new SerializedObject(skin);
+        entry.FindProperty("_id").stringValue = id;
+        entry.FindProperty("_background").objectReferenceValue = DraftTexture(Path.Combine(dir, "Background.png"));
+        entry.FindProperty("_terrain").objectReferenceValue = DraftTexture(Path.Combine(dir, "Terrain.png"));
+        Texture2D ground = DraftTexture(Path.Combine(dir, "Ground.png"));
+        Rect area = new Rect(0f, 0f, ground.width, ground.height);
+        entry.FindProperty("_ground").objectReferenceValue = Sprite.Create(ground, area, Vector2.one * .5f);
+        entry.FindProperty("_upperTint").colorValue = upper;
+        entry.FindProperty("_lowerTint").colorValue = lower;
+        entry.ApplyModifiedPropertiesWithoutUndo();
+        if (!skin.Matches(id))
+        {
+            throw new InvalidDataException(dir);
+        }
+        return skin;
+    }
+
+    /// <summary><paramref name="camera"/>의 렌더 결과를 <paramref name="folder"/>에 <paramref name="number"/>번으로 저장한다.</summary>
+    private static void SavePreview(Camera camera, string folder, string number)
+    {
+        Directory.CreateDirectory(folder);
+        Canvas.ForceUpdateCanvases();
+        camera.Render();
+        RenderTexture.active = camera.targetTexture;
+        Texture2D image = new Texture2D(800, 1422, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, 800, 1422), 0, 0);
+        image.Apply();
+        RenderTexture.active = null;
+        File.WriteAllBytes(Path.Combine(folder, number + ".png"), image.EncodeToPNG());
+        DestroyImmediate(image);
+    }
+}
+
+/// <summary>계정 전송 없이 임시 전장의 크기와 확대 위치만 지정한다.</summary>
+internal sealed partial class LobbyDefenseView
+{
+    /// <summary><paramref name="width"/>열 <paramref name="height"/>행 검증 보드에서 같은 자리에 사수를 둔다.</summary>
+    internal static void SetPreviewBoard(int width, int height)
+    {
+        XElement xml = XElement.Load("Assets/04_Resources/GameData/LobbyStageRules.xml");
+        XElement board = xml.Element("DefenseBoard");
+        board.SetAttributeValue("width", width);
+        board.SetAttributeValue("height", height);
+        board.SetAttributeValue("visibleRows", 10);
+        if (!LobbyStageRules.TryParse(xml.ToString(), out LobbyStageRules rules, out string error))
+        {
+            throw new InvalidOperationException(error);
+        }
+        _session = new LobbyDefenseBoard(rules, 11, null);
+        LobbyCard rabbit = _session.Cards.First(card => card.Unit.Visual == LobbyUnit.VisualStyle.RabbitAtlas);
+        if (!_session.PlaceCard(_session.Exit + width - 1, rabbit))
+        {
+            throw new InvalidOperationException("검증 카드 배치 실패");
+        }
+    }
+
+    /// <summary><paramref name="gate"/>에 따라 성문 쪽 최대 확대 또는 다리 쪽 진입 위치를 보여준다.</summary>
+    internal void FocusPreview(bool gate)
+    {
+        float scale = gate ? EntryScale * 2f : EntryScale;
+        SetCamera(scale, new Vector2(gate ? FieldWidth : -FieldWidth, 0f));
+    }
+}
+#endif

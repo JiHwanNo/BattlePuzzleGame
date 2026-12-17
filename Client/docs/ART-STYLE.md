@@ -34,15 +34,25 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 로비 | 하단 탭은 청록 바탕과 크림색 글자, 선택한 탭은 민트 받침과 짙은 글자를 쓴다. 전장 아래에는 만다린색 참여하기 버튼과 배치 방패를 나란히 놓고 상점·인벤토리·옵션에서는 연한 민트 바탕으로 전환한다. | [LobbyScene](../Assets/01_Scenes/LobbyScene.unity) · [다섯 탭 아이콘](../Assets/04_Resources/Images/LobbyNavigation.png) |
 | 준비 팝업 | 버터색 패널 안에서 진청록 제목(52), 안내(29), 민트 라이프 배지(26)를 읽는다. START는 하늘색, 닫기는 산호색이다. | [PopupReady](../Assets/Resources/Prefab/UI/Popup/PopupReady.prefab) · [한글 TMP 폰트](../Assets/04_Resources/Font/font_Ko.asset) |
 | 인게임 HUD·결과 | 보드 위에 민트 테두리의 시계와 시간 막대, 별 장식 피벗, 금색 테두리 안에 가운데 정렬한 크림색 점수를 한 줄로 맞춘다. 점수에는 재화 아이콘을 붙이지 않는다. 시간과 점수의 바탕은 [로비 재화 캡슐](../Assets/04_Resources/Images/LobbyResourceBar.png)을 쓴다. 결과 카드도 민트색이며 재도전은 노랑, 로비 복귀는 하늘색이다. | [GameScene](../Assets/01_Scenes/GameScene.unity) · [피벗 게이지](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) |
-| 로비 디펜스 | 배치 모드의 20×10 격자는 빈 셀을 잔디, 배치된 셀을 흙으로 그린다. 일반 전투에서는 버들 울타리 사이의 발자국 흙길과 잔디 위에 유닛을 표시한다. 현재 경로는 청록색 `#1DA9B9`, 배치 미리보기는 금색 `#FFDC55`으로 구별한다. 적은 정찰 여우·병사 멧돼지·호위 오소리로 구분하며, 왼쪽 세 열 전체에 녹색 띠를 깔고 4열과 맞닿는 경계에 방향 화살표를 둔다. 배치 후보 사수의 사거리가 닿는 스폰 칸은 금색으로 표시한다. 출구는 연보라색이다. | [로비 디펜스 기획](LOBBY-DEFENSE.md) |
+| 로비 디펜스 | 배치 모드의 격자는 빈 셀을 잔디, 배치된 셀을 흙으로 그린다. 일반 전투에서는 격자를 숨기고 같은 칸의 흙 발판에 유닛을 표시한다. 현재 경로는 청록색 `#1DA9B9`, 배치 미리보기는 금색 `#FFDC55`으로 구별한다. 적은 정찰 여우·병사 멧돼지·호위 오소리로 구분하며, 왼쪽 세 열 전체에 녹색 띠를 깔고 4열과 맞닿는 경계에 방향 화살표를 둔다. 배치 후보 사수의 사거리가 닿는 스폰 칸은 금색으로 표시한다. 출구는 연보라색이다. | [로비 디펜스 기획](LOBBY-DEFENSE.md) |
 
 로비 아이콘은 [라군 젤리 A안](art/LobbyUI-LagoonJelly.png)의 둥근 모서리와 반사광을 따른다. [하단 탭](../Assets/Resources/Prefab/UI/Lobby/BottomNavigation.prefab)은 선택한 아이콘과 받침을 강조한다. [상단 바](../Assets/Resources/Prefab/UI/Lobby/ResourceBar.prefab) 한 줄에 프로필과 세 재화를 놓고 각 메달 아래에 잔량을 표시한다. [재화 바 아틀라스](../Assets/04_Resources/Images/LobbyResourceBar.png)
 
-배치 화면은 일반 전투와 같은 버들 울타리 원화를 화면 비율에 맞춰 가운데부터 잘라 표시한다. 격자에는 잔디와 황갈색 흙을 쓰고 배치 버튼에는 크림색 방패와 청록 더하기 표식을 쓴다. [지면 아틀라스](../Assets/04_Resources/Images/LobbyTerrain.png) · [배치 아이콘](../Assets/04_Resources/Images/LobbyPlaceIcon.png)
+### 전장 스킨 추가
 
-로비 일반 전투에는 [버들 울타리 배경](../Assets/04_Resources/Images/LobbyWillowMeadow.png)을 쓴다. 왼쪽 세 열은 발자국이 찍힌 황토색 스폰 구역이고 4열부터 잔디다. 엮은 버들 울타리와 수풀은 전장 위아래 바깥에만 두어 몬스터가 드나드는 좌우를 열어 둔다. [습격대와 투사체 아틀라스](../Assets/04_Resources/Images/LobbyRaiders.png)는 위쪽에 정찰·병사·호위 세 캐릭터를, 아래쪽에 화살·마법탄·착탄 빛을 둔다. 유닛은 발밑의 행을 기준으로 겹치고 미리보기보다 크게 표시한다.
+[전장 스킨 추가 스킬](../../AI/Skills/add-field-skin/SKILL.md)을 쓰면 5개 이상의 시안을 일반 로비와 양쪽 확대 화면에서 비교하고, 확정한 번호의 원본과 여백 색으로 묶음을 등록할 수 있다.
 
-새 전장 배경 시안은 세로 **800 × 1422**에서 비교한다. [하단 탭](../Assets/04_Resources/Images/LobbyNavigation.png)과 [배치 방패](../Assets/04_Resources/Images/LobbyPlaceIcon.png)의 둥근 덩어리와 왼쪽 위 광원을 수관·돌에 반영한다. 지면은 명암 차를 줄여 [토끼 사수와 새싹거북](art/lobby-units/Puzzle-unit-scale.png)이 전장 크기에서도 읽히게 한다. 전장 10행이 모두 보이도록 울타리 위치를 확인하고, 화면 비율이 바뀌어도 흙길 끝을 3열과 4열 사이에 맞춘다.
+[전장 배경 스킨](LOBBY-DEFENSE.md#전장-배경-스킨)은 [기본 묶음](../Assets/04_Resources/LobbyFieldBrook.asset)처럼 스킨당 [LobbyFieldSkin](../Assets/02_Scripts/Lobby/LobbyFieldSkin.cs) 에셋 하나로 구성한다. [배치 아이콘](../Assets/04_Resources/Images/LobbyPlaceIcon.png)과 캐릭터, 사거리·경로 색상은 공통으로 둔다.
+
+1. Unity에서 기본 묶음을 복제하거나 `Assets → Create → PuzzleGame → Lobby Field Skin`으로 `Assets/04_Resources` 아래에 만든다. `Id`에는 문자·숫자·밑줄·하이픈으로 구성한 고유한 값을 넣는다. 상품 연결 후에는 ID를 유지한다.
+2. `Background`에는 [시냇물 다리](../Assets/04_Resources/Images/LobbyBrookMeadow.png)와 같은 분할 위치의 3∶2 원화, `Terrain`에는 [512×256 지면 아틀라스](../Assets/04_Resources/Images/LobbyTerrain.png)와 같은 4열×2행 텍스처를 연결한다. 왼쪽 두 열은 빈칸, 오른쪽 두 열은 점유 칸이다. 경로와 테두리가 읽히도록 왼쪽 아래의 흰색 표본 영역을 유지한다.
+3. `Ground`에는 [전투 발판](../Assets/04_Resources/Images/LobbyBrookGround.png)처럼 정사각형 스프라이트를 연결한다. 프리팹은 그대로 두고 `Upper Tint`와 `Lower Tint`로 위아래 여백의 명암을 맞춘다.
+4. 묶음을 Addressables에 `LobbyFieldSkin/<Id>`로 등록한다. 기본 주소는 `LobbyFieldSkin/brook`이다. 원화는 묶음의 참조로 함께 로드하므로 신규 이미지마다 주소를 따로 만들 필요가 없다.
+5. `Tools → UI → 씬과 프리팹 참조 검사`를 실행한다. 로비를 플레이하고 스킨 에셋의 인스펙터 메뉴에서 **플레이 중인 로비에 적용**을 눌러 [교체와 배치](LOBBY-VERIFICATION.md#단계별-통과-기준)를 확인한다.
+
+[전장 배경](../Assets/02_Scripts/Lobby/LobbyMeadowImage.cs)은 1536×1024 원화의 왼쪽 위에서 잰 (174, 230)~(1316, 788)을 잔디 영역으로 쓴다. 위아래는 모서리를 보존하고 울타리 기둥 사이를 반복한다. 양쪽은 물길과 돌길을 위아래로 뒤집지 않고 같은 방향으로 반복한다. 꽃과 징검돌의 그림자가 잘리지 않도록 물과 잔디에서 경계를 잇는다. 원화의 위에서 532픽셀에 있는 다리와 성문 중심을 입구·출구 행에 맞춘다. [습격대와 투사체 아틀라스](../Assets/04_Resources/Images/LobbyRaiders.png)는 위쪽에 정찰·병사·호위 세 캐릭터를, 아래쪽에 화살·마법탄·착탄 빛을 둔다. 유닛은 발밑의 행을 기준으로 겹치고 미리보기보다 크게 표시한다.
+
+새 전장 배경 시안은 세로 **800 × 1422**에서 비교한다. [하단 탭](../Assets/04_Resources/Images/LobbyNavigation.png)과 [배치 방패](../Assets/04_Resources/Images/LobbyPlaceIcon.png)의 둥근 덩어리와 왼쪽 위 광원을 수관·돌에 반영한다. 지면은 명암 차를 줄여 [토끼 사수와 새싹거북](art/lobby-units/Puzzle-unit-scale.png)이 전장 크기에서도 읽히게 한다. 기본 20×10과 확장 30×15에서 모서리·울타리의 연결과 최대 확대 시 흙 칸과 캐릭터의 정렬을 확인한다.
 
 <details>
 <summary>초기 로비 숲·지면·배치 아이콘 제작 프롬프트</summary>
@@ -51,7 +61,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 - **잔디·흙** — A horizontal 2:1 atlas of exactly TWO equal square top-down ground material textures for a hand-painted casual animal game. The left half is only softly textured grassy turf in fresh medium sage / meadow green with a few very small blade clusters and variation; the right half is only rich light chestnut / warm ochre exposed garden soil with small faint grains and a few tiny speckles. Flat overhead view, subtle painterly shapes, deliberately understated, equal lighting, no shadows from large objects. Each texture fills its exact half edge to edge. Crisp straight vertical split exactly halfway. No frames, no grid, no rims, no characters, no writing or logos, no horizon, no isometric sides.
 - **배치 아이콘** — 라군 젤리 원화의 배치 버튼을 정면으로 보이게 한다. 하늘색 둥근 사각형, 크림색 방패, 청록색 더하기 표식 순으로 겹치고 왼쪽 위에 흰 반사광을 둔다. 바깥은 투명하게 내보낸다.
 
-- **일반 전투 버들 울타리** — 세로 800 × 1422. 오른쪽 위에는 파란 성탑을 작게 두고 전장 위아래에는 연한 꿀색 버들가지를 가로로 엮는다. 왼쪽 세 열의 흙길에 옅은 발자국을 남기고 오른쪽은 명암을 낮춘 연두색 잔디로 채운다. 둥근 수관과 돌에 왼쪽 위 광원을 적용한다. 캐릭터·격자·UI는 별도 레이어에서 표시한다.
+- **시냇물 다리** — 가로 1536 × 1024. 중앙은 밝은 잔디로 비우고 위아래에는 연한 꿀색 울타리와 수풀을 둔다. 왼쪽 시냇물의 나무다리와 오른쪽 파란 지붕의 성문을 같은 높이에 한 번씩 둔다. 광원은 왼쪽 위에서 비춘다. 캐릭터·흙·격자·UI는 별도 레이어에서 표시한다.
 - **습격대 세 종류** — A production 2D mobile RPG sprite atlas, horizontal wide layout 3:1, exactly THREE separate isolated full-body enemy creatures in a single row, centered at one-sixth, one-half, five-sixths. On transparent background. Each separated by generous transparent margin; do not overlap. All face screen RIGHT in a side three-quarter walking pose, with face and gear readable. A family of cute chibi mischievous forest raiders with large heads, two short feet and big eyes, clean deep brown outlines: left a russet red fox-like scout with red scarf, pointy nose and sly expression, middle a stocky ochre boar footsoldier with leather cap and round bronze buckler, right a big blue grey badger guard with blue steel helmet and broad shield. Friendly stylized round plush toy-like rendering, soft highlights, limited bold color masses, same scale and shared groundline. Whole figure and ears visible for all 3, no tile, no labels, no text, no scenery, no shadows extending beyond the feet. The characters must be readily distinguishable even at 40 pixels.
 
 </details>

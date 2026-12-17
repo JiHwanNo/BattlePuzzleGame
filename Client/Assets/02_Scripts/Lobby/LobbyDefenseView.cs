@@ -8,8 +8,10 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickHandler, IPointerDownHandler, IPointerMoveHandler, IPointerExitHandler
 {
-    private const int FieldWidth = 744;
-    private const int FieldHeight = FieldWidth * LobbyDefenseBoard.Height / LobbyDefenseBoard.Width;
+    private int Columns => _battle == null ? _session.Width : _battle.Defense.Width;
+    private int Rows => _battle == null ? _session.Height : _battle.Defense.Height;
+    private float FieldWidth => Columns * CellWidth;
+    private float FieldHeight => Rows * CellWidth;
     private const int WestDirection = 6;
     private static LobbyDefenseBoard _session;
     private LobbyMainControls _controls;
@@ -40,8 +42,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private Rect _placementBounds;
     [SerializeField] private LobbyCardPortrait _previewActor;
     [SerializeField] private LobbyMeadowImage _background;
-    private Texture2D _terrain;
-    public override Texture mainTexture => _terrain != null ? _terrain : base.mainTexture;
+    private LobbyFieldSkin _skin;
+    public override Texture mainTexture => _skin != null ? _skin.Terrain : base.mainTexture;
+    internal bool CanChangeSkin => _skin != null && _battle == null && _controls != null &&
+        (Main.Instance == null || !Main.Instance.IsMovingScene);
     private LobbyCard _selectedCard;
     internal LobbyCard SelectedCard => _selectedCard;
     internal event System.Action PlacementChanged;
@@ -95,18 +99,32 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>로비와 배틀이 공유하는 전장 원화를 <paramref name="art"/>에 한 번에 등록한다.</summary>
     internal static void PreloadField(AssetManager.PreloadBatch art)
     {
-        art.Add<Texture2D>("LobbyTerrain", "LobbyArcher8Way", "LobbyCardIcons", "LobbyWillowMeadow", "LobbyRaiders");
+        LobbyFieldSkin.Preload(art);
+        art.Add<Texture2D>("LobbyArcher8Way", "LobbyCardIcons", "LobbyRaiders");
     }
 
     /// <summary>전장 원화와 캐릭터 시트를 공용 프리팹에 연결한다.</summary>
     private void BindFieldArt()
     {
-        _terrain = AssetManager.Instance.LoadAsset<Texture2D>("LobbyTerrain");
+        ApplyFieldSkin(LobbyFieldSkin.Current);
         _archerSheet = AssetManager.Instance.LoadAsset<Texture2D>("LobbyArcher8Way");
         CardIcons = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardIcons");
-        _background.Bind(AssetManager.Instance.LoadAsset<Texture2D>("LobbyWillowMeadow"), _fieldScroll.viewport, _battle != null);
+        PrepareRows();
         _raiders = AssetManager.Instance.LoadAsset<Texture2D>("LobbyRaiders");
-        LagoonUI.Surface(_rim, _rim.color);
+        BindRim();
+    }
+
+    /// <summary>준비된 <paramref name="skin"/>을 배경과 배치 격자, 숨겨진 지면까지 함께 반영한다. 선택과 카메라는 유지한다.</summary>
+    internal void ApplyFieldSkin(LobbyFieldSkin skin)
+    {
+        _skin = skin;
+        _background.SetSkin(skin);
+        foreach (Image tile in _soil)
+        {
+            tile.sprite = skin.Ground;
+        }
+        SetMaterialDirty();
+        SetVerticesDirty();
     }
 
     /// <summary>새 플레이 세션의 로비 전투 상태를 초기화한다.</summary>
@@ -129,7 +147,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
                 return false;
             }
             LobbyDefenseBoard.Progress saved = ServerProgress.Board;
-            if (saved == null || !saved.TryRestoreLayout())
+            if (saved == null || !saved.TryRestoreLayout(rules))
             {
                 status.text = LocalizationManager.Text("defense.server_cards_failed");
                 return false;
@@ -138,7 +156,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         _world.worldCamera = camera;
         _world.transform.SetPositionAndRotation(camera.transform.position + camera.transform.forward * 10f, camera.transform.rotation);
-        _fieldScroll.onValueChanged.AddListener(OnFieldScrolled);
         _mainTab = status.transform.parent;
         _controls = controls;
         _playHint = status.gameObject;
@@ -262,6 +279,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             _rim.gameObject.SetActive(visible);
             _actorsRoot.gameObject.SetActive(visible);
             _raycaster.enabled = visible;
+            if (!visible)
+            {
+                ClearTouches();
+            }
             if (visible)
             {
                 Refresh();
@@ -280,14 +301,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _canvasSize = size;
         float scale = LobbyMainControls.FieldScale(size);
         _background.rectTransform.sizeDelta = size / scale;
-        Texture meadow = _background.texture;
-        if (meadow != null)
-        {
-            float ratio = size.x * meadow.height / (size.y * meadow.width);
-            float u = Mathf.Min(1f, ratio);
-            float v = Mathf.Min(1f, 1f / ratio);
-            _background.uvRect = new Rect((1f - u) / 2f, (1f - v) / 2f, u, v);
-        }
         _mainTab.localScale = new Vector3(scale, scale, 1f);
         float worldScale = 2f * _world.worldCamera.orthographicSize / size.y * scale;
         _world.transform.localScale = Vector3.one * worldScale;
@@ -318,6 +331,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>확정 전 카드와 셀 선택을 취소한다.</summary>
     internal void CancelPlacement()
     {
+        ClearTouches();
         _placing = false;
         AwaitingSiegeConfirmation = false;
         _selectedCard = null;
@@ -402,8 +416,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             art.Used = 0;
         }
-        float size = rectTransform.rect.width / LobbyDefenseBoard.Width;
-        for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
+        float size = rectTransform.rect.width / Columns;
+        for (int cell = 0; cell < Columns * Rows; cell++)
         {
             LobbyUnit unit = _battle == null ? _session.UnitAt(cell) : _battleUnits[cell];
             if (HasUnitArt(unit))
@@ -448,7 +462,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             icon.enabled = true;
             icon.color = cell == _selected ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
             icon.texture = _archerSheet;
-            icon.rectTransform.SetParent(_rows[cell / LobbyDefenseBoard.Width], false);
+            icon.rectTransform.SetParent(_rows[cell / Columns], false);
             icon.rectTransform.sizeDelta = Vector2.one * size * (_placing ? 1.18f : 2.05f);
             return;
         }
@@ -497,8 +511,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         if (_session.GhostExitSecond == _session.Seconds && HasUnitArt(LobbyUnit.Ghost))
         {
-            int direction = MovementDirection(_session.GhostExitFrom, LobbyDefenseBoard.Exit);
-            ShowActor(GetArt(LobbyUnit.Ghost), size, LobbyDefenseBoard.Exit, null, "Special_", direction, _session.Seconds);
+            int direction = MovementDirection(_session.GhostExitFrom, _session.Exit);
+            ShowActor(GetArt(LobbyUnit.Ghost), size, _session.Exit, null, "Special_", direction, _session.Seconds);
         }
     }
 
@@ -514,7 +528,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         FieldActor actor = art.Actors[art.Used++];
         actor.Rect.gameObject.SetActive(true);
-        actor.Rect.SetParent(_rows[cell / LobbyDefenseBoard.Width], false);
+        actor.Rect.SetParent(_rows[cell / Columns], false);
         actor.Rect.localScale = Vector3.one * (size * (_placing ? 1.12f : 1.92f) / actor.Rect.rect.width);
         actor.Rect.anchoredPosition = ActorCenter(cell, size, defender: monster == null && (_battle != null || _session.HasUnit(cell)));
         actor.Group.alpha = cell == _selected && monster == null ? 0.35f : 1f;
@@ -534,16 +548,16 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>셀 너비 <paramref name="size"/>와 전장의 행 높이로 <paramref name="cell"/>의 중심을 구한다.</summary>
     private Vector2 CellCenter(int cell, float size)
     {
-        float x = rectTransform.rect.xMin + (cell % LobbyDefenseBoard.Width + 0.5f) * size;
-        float y = rectTransform.rect.yMax - (cell / LobbyDefenseBoard.Width + 0.5f) * rectTransform.rect.height / LobbyDefenseBoard.Height;
+        float x = rectTransform.rect.xMin + (cell % Columns + 0.5f) * size;
+        float y = rectTransform.rect.yMax - (cell / Columns + 0.5f) * rectTransform.rect.height / Rows;
         return new Vector2(x, y);
     }
 
     /// <summary><paramref name="from"/> 칸에서 <paramref name="to"/> 칸을 바라보는 전장 애니메이션 방향을 구한다.</summary>
-    private static int MovementDirection(int from, int to)
+    private int MovementDirection(int from, int to)
     {
-        int dx = to % LobbyDefenseBoard.Width - from % LobbyDefenseBoard.Width;
-        int dy = from / LobbyDefenseBoard.Width - to / LobbyDefenseBoard.Width;
+        int dx = to % Columns - from % Columns;
+        int dy = from / Columns - to / Columns;
         return DirectionIndex(new Vector2(dx, dy));
     }
 
@@ -576,7 +590,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             AttackPose contact = GetAttackPose(cell);
             float time = _battle == null ? _session.Seconds % 2 + _elapsed : BattleTime;
             float breath = 0.04f * Mathf.Sin(time * Mathf.PI + cell);
-            float size = rectTransform.rect.width / LobbyDefenseBoard.Width;
+            float size = rectTransform.rect.width / Columns;
             AnimateRabbit(icon, ActorCenter(cell, size, defender: true), contact.Aim.normalized, size, contact.Age, breath);
         }
         if (_battle == null)
@@ -613,6 +627,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _moving = -1;
         _selected = -1;
         _awaitingRangeConfirmation = false;
+        if (!_placing)
+        {
+            _zoom = 0f;
+            ClearTouches();
+        }
         _placing = true;
         Refresh();
     }
@@ -657,19 +676,19 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="eventData"/>가 가리키는 전장 셀을 찾고 격자 밖이면 -1을 반환한다.</summary>
     private int PointerCell(PointerEventData eventData)
     {
-        if (!_placing || eventData.dragging || !RectTransformUtility.RectangleContainsScreenPoint(_fieldScroll.viewport, eventData.position, _world.worldCamera) ||
+        if (!_placing || _gesture || eventData.dragging || !RectTransformUtility.RectangleContainsScreenPoint(_viewport, eventData.position, _world.worldCamera) ||
             !RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, eventData.position, _world.worldCamera, out Vector2 point))
         {
             return -1;
         }
         Rect area = rectTransform.rect;
-        int column = Mathf.FloorToInt((point.x - area.xMin) * LobbyDefenseBoard.Width / area.width);
-        int row = Mathf.FloorToInt((area.yMax - point.y) * LobbyDefenseBoard.Height / area.height);
-        if (column < 0 || column >= LobbyDefenseBoard.Width || row < 0 || row >= LobbyDefenseBoard.Height)
+        int column = Mathf.FloorToInt((point.x - area.xMin) * Columns / area.width);
+        int row = Mathf.FloorToInt((area.yMax - point.y) * Rows / area.height);
+        if (column < 0 || column >= Columns || row < 0 || row >= Rows)
         {
             return -1;
         }
-        return row * LobbyDefenseBoard.Width + column;
+        return row * Columns + column;
     }
 
     private bool PreviewNeedsRangeConfirmation => _previewAttackCells == 0 && _previewSpawnCells == 0;
@@ -678,7 +697,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>터치가 시작된 <paramref name="eventData"/> 위치의 후보를 손을 떼기 전에 표시한다.</summary>
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (eventData.button == PointerEventData.InputButton.Left)
+        if (eventData.button == PointerEventData.InputButton.Left && TrackTouch(eventData))
         {
             OnPointerMove(eventData);
             if (_awaitingRangeConfirmation)
@@ -691,7 +710,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>배치 후보가 있으면 <paramref name="eventData"/>가 가리키는 칸의 경로를 미리 표시한다.</summary>
     public void OnPointerMove(PointerEventData eventData)
     {
-        if (AwaitingSiegeConfirmation || !_placing || (_selectedCard == null && _moving < 0))
+        if (_gesture || AwaitingSiegeConfirmation || !_placing || (_selectedCard == null && _moving < 0))
         {
             return;
         }
@@ -722,8 +741,13 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="eventData"/>의 셀에 카드를 놓거나 유닛을 옮기며, 새로 통로를 막는 칸은 확인창에서 확정한다.</summary>
     public void OnPointerClick(PointerEventData eventData)
     {
+        if (_tapPointer != eventData.pointerId)
+        {
+            return;
+        }
+        _tapPointer = null;
         int cell = PointerCell(eventData);
-        if (AwaitingSiegeConfirmation || cell < 0 || eventData.button != PointerEventData.InputButton.Left)
+        if (_gesture || AwaitingSiegeConfirmation || cell < 0 || eventData.button != PointerEventData.InputButton.Left)
         {
             return;
         }
@@ -736,7 +760,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         else if (_selectedCard != null || _moving >= 0)
         {
             PreviewCell(cell);
-            if (LobbyDefenseBoard.IsSpawnCell(cell))
+            if (_session.IsSpawnCell(cell))
             {
                 // 터치 해제 뒤에도 배치 금지 이유를 읽을 수 있도록 선택한 표식을 유지한다.
                 _keepSpawnHint = true;
@@ -829,7 +853,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             _previewLength = _session.PreviewCard(_selected, _selectedCard, out _previewAttackCells);
             if (_previewAttackCells >= 0)
             {
-                _previewSpawnCells = LobbyDefenseBoard.GetSpawnCoverage(_selected, _selectedCard.Unit.Area);
+                _previewSpawnCells = _session.GetSpawnCoverage(_selected, _selectedCard.Unit.Area);
             }
         }
         if (!PreviewNeedsSiegeConfirmation)
@@ -864,7 +888,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
                 card = _session.CardAt(_moving);
             }
             RectTransform actor = (RectTransform)_previewActor.transform;
-            actor.anchoredPosition = CellCenter(_selected, rectTransform.rect.width / LobbyDefenseBoard.Width);
+            actor.anchoredPosition = CellCenter(_selected, rectTransform.rect.width / Columns);
             _previewActor.Bind(card.Unit, this);
         }
         if (PlacementChanged != null)
@@ -884,7 +908,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             if (_previewLength == LobbyDefenseBoard.InvalidPlacement)
             {
-                if (LobbyDefenseBoard.IsSpawnCell(_selected))
+                if (_session.IsSpawnCell(_selected))
                 {
                     return LocalizationManager.Text("defense.hint_spawn_zone");
                 }
@@ -900,7 +924,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             }
             if (_previewAttackCells >= 0)
             {
-                return LocalizationManager.Text("defense.hint_route", _previewLength, _previewAttackCells, _previewSpawnCells, LobbyDefenseBoard.SpawnCellCount);
+                return LocalizationManager.Text("defense.hint_route", _previewLength, _previewAttackCells, _previewSpawnCells, _session.SpawnCellCount);
             }
             return _session.PreviewSiege ? LocalizationManager.Text("defense.hint_siege_wall") : LocalizationManager.Text("defense.hint_route_len", _previewLength);
         }
@@ -912,7 +936,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             return _session.Finished ? LocalizationManager.Text("defense.hint_select_any") : LocalizationManager.Text("defense.hint_select_card");
         }
-        if (_fieldScroll.viewport.rect.width < FieldWidth - .01f)
+        if (_placing)
         {
             return LocalizationManager.Text("defense.hint_swipe");
         }
@@ -937,14 +961,14 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             area = previewCard.Unit.Area;
         }
-        for (int cell = 0; cell < LobbyDefenseBoard.Width * LobbyDefenseBoard.Height; cell++)
+        for (int cell = 0; cell < Columns * Rows; cell++)
         {
-            Color tint = Color.white;
-            if (_selected >= 0 && LobbyDefenseBoard.InArea(area, _selected, cell))
+            Color tint = _session.HasUnit(cell) ? Color.white : new Color32(255, 255, 255, 115);
+            if (_selected >= 0 && _session.InArea(area, _selected, cell))
             {
                 tint = new Color32(174, 243, 236, 255);
             }
-            Tile(mesh, cell, 0.036f, tint, GroundUV(cell, _session.HasUnit(cell)));
+            Tile(mesh, cell, 0.016f, tint, GroundUV(cell, _session.HasUnit(cell)));
         }
         DrawSpawnCells(mesh, area);
         DrawRoute(mesh, false, new Color32(29, 169, 185, 255));
@@ -952,7 +976,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             DrawRoute(mesh, true, Honey);
         }
-        Tile(mesh, LobbyDefenseBoard.Exit, 0.12f, new Color32(202, 159, 239, 255));
+        Tile(mesh, _session.Exit, 0.12f, new Color32(202, 159, 239, 255));
         if (_selected >= 0)
         {
             bool valid = _previewLength != LobbyDefenseBoard.InvalidPlacement;
@@ -963,9 +987,9 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     }
 
     /// <summary><paramref name="cell"/> 위치와 <paramref name="occupied"/>에 맞춰 잔디 또는 흙 아틀라스의 네 무늬 중 하나를 고른다.</summary>
-    private static Rect GroundUV(int cell, bool occupied)
+    private Rect GroundUV(int cell, bool occupied)
     {
-        int variant = (cell / LobbyDefenseBoard.Width * 7 + cell * 13 + cell / 3) % 4;
+        int variant = (cell / Columns * 7 + cell * 13 + cell / 3) % 4;
         float u = (occupied ? 0.5f : 0f) + (variant % 2) * 0.25f;
         float v = (variant / 2) * 0.5f;
         return new Rect(u + 0.025f, v + 0.05f, 0.20f, 0.40f);
@@ -974,7 +998,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="preview"/> 경로를 <paramref name="shade"/> 색으로 <paramref name="mesh"/>에 표시한다.</summary>
     private void DrawRoute(VertexHelper mesh, bool preview, Color32 shade)
     {
-        int cell = LobbyDefenseBoard.Entrance;
+        int cell = _session.Entrance;
         while (cell >= 0)
         {
             Tile(mesh, cell, 0.385f, shade, square: true);
@@ -986,16 +1010,16 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <paramref name="square"/>로 경로 점의 가로세로 비율을 유지한다.</summary>
     private void Tile(VertexHelper mesh, int cell, float inset, Color32 shade, Rect uv = default, bool square = false)
     {
-        int column = cell % LobbyDefenseBoard.Width;
+        int column = cell % Columns;
         Rect area = rectTransform.rect;
-        float width = area.width / LobbyDefenseBoard.Width;
-        float height = area.height / LobbyDefenseBoard.Height;
+        float width = area.width / Columns;
+        float height = area.height / Rows;
         float side = Mathf.Min(width, height);
         float padding = side * inset;
         float halfWidth = (square ? side : width) * .5f - padding;
         float halfHeight = (square ? side : height) * .5f - padding;
         float centerX = area.xMin + (column + .5f) * width;
-        float centerY = area.yMax - (cell / LobbyDefenseBoard.Width + .5f) * height;
+        float centerY = area.yMax - (cell / Columns + .5f) * height;
         Rect tile = Rect.MinMaxRect(centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight);
         DrawRect(mesh, tile, shade, uv);
     }

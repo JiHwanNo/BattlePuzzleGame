@@ -4,6 +4,8 @@ using System.Reflection;
 using UnityEngine.Events;
 using UnityEngine.Scripting;
 using UnityEditor;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -18,6 +20,7 @@ internal static class UIPrefabValidation
     [MenuItem("Tools/UI/씬과 프리팹 참조 검사")]
     public static void Run()
     {
+        CheckFieldSkins();
         int count = 0;
         foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { "Assets/01_Scenes" }))
         {
@@ -106,6 +109,32 @@ internal static class UIPrefabValidation
         GameObject cell = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/01_Scenes/ToolPrefab/MapCell.prefab");
         count += CheckButtons(cell);
         Debug.Log($"[UI] 씬과 프리팹 참조 검사 통과, 버튼 {count}개");
+    }
+
+    /// <summary>기본 전장과 추가 스킨의 고유 ID, 등록 주소, 지면과 원화 규격을 검사한다.</summary>
+    private static void CheckFieldSkins()
+    {
+        AddressableAssetSettings settings = AddressableAssetSettingsDefaultObject.Settings;
+        System.Collections.Generic.HashSet<string> ids = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+        foreach (string guid in AssetDatabase.FindAssets("t:LobbyFieldSkin", new[] { "Assets/04_Resources" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            LobbyFieldSkin skin = AssetDatabase.LoadAssetAtPath<LobbyFieldSkin>(path);
+            if (skin == null || !skin.Matches(skin.Id) || !ids.Add(skin.Id))
+            {
+                throw new InvalidOperationException($"전장 스킨의 고유 ID와 배경·지면 이미지를 확인하세요. {path}");
+            }
+            AddressableAssetEntry entry = settings.FindAssetEntry(guid);
+            string address = LobbyFieldSkin.Address(skin.Id);
+            if (entry == null || entry.address != address)
+            {
+                throw new InvalidOperationException($"{path}의 전장 스킨 주소는 {address}여야 합니다.");
+            }
+        }
+        if (!ids.Contains(LobbyFieldSkin.DefaultId))
+        {
+            throw new InvalidOperationException("기본 전장 스킨이 없습니다.");
+        }
     }
 
     /// <summary><paramref name="root"/> 아래의 클릭은 공용 버튼 한 곳으로 전달한다. <paramref name="dynamicTarget"/>은 생성 후 대상이 정해지는 팔레트다.</summary>

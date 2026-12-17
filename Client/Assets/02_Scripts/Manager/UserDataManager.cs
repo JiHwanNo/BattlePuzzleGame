@@ -133,6 +133,7 @@ public class UserDataManager : MonoBehaviour
         if (Profile != null && Profile.Uid != response.user.uid)
         {
             ServerProgress.Clear();
+            LobbyFieldSkin.ResetSelection();
         }
         Identity.SetLoginData(response.user);
         if (onComplete != null)
@@ -146,6 +147,7 @@ public class UserDataManager : MonoBehaviour
     {
         Auth.Clear();
         ServerProgress.Clear();
+        LobbyFieldSkin.ResetSelection();
         Identity.Clear();
     }
 }

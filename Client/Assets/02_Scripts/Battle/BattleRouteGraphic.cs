@@ -16,7 +16,7 @@ internal sealed class BattleRouteGraphic : MaskableGraphic
     internal void SetPath(List<Vector2> points, BattleDefenseSnapshot defense)
     {
         _defense = defense;
-        _terrain = AssetManager.Instance.LoadAsset<Texture2D>("LobbyTerrain");
+        _terrain = LobbyFieldSkin.Current.Terrain;
         _centers.Clear();
         for (int i = 0; i < points.Count; i++)
         {

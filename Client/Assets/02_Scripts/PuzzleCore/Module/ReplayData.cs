@@ -372,10 +372,21 @@ namespace Puzzle.Core
             }
         }
 
+        /// <summary>로비와 기록 복원에 허용하는 열·행 수다. 격자와 경로 두 개를 그릴 때도 단일 UI 메시 한도 안에 둔다.</summary>
+        public const int MinWidth = 20;
+        public const int MaxWidth = 60;
+        public const int MinHeight = 10;
+        public const int MaxHeight = 30;
+
+        /// <summary>저장된 <paramref name="width"/>열과 <paramref name="height"/>행을 메모리 할당 전에 검사한다.</summary>
+        public static bool SupportsSize(int width, int height) =>
+            width >= MinWidth && width <= MaxWidth && height >= MinHeight && height <= MaxHeight;
+
         /// <summary>기록 버전과 셀 범위, 카드 중복 및 능력치가 재생 가능한지 확인한다.</summary>
         public bool IsValid()
         {
-            if (Version < 1 || Version > CurrentVersion || Width != 20 || Height != 10 || Entrance < 0 || Entrance >= Width * Height ||
+            if (Version < 1 || Version > CurrentVersion || !SupportsSize(Width, Height) ||
+                (Version < 3 && (Width != 20 || Height != 10)) || Entrance < 0 || Entrance >= Width * Height ||
                 Exit < 0 || Exit >= Width * Height || Entrance == Exit || RouteLength < -1 ||
                 RouteLength == 0 || RouteLength >= Width * Height || Cards == null || Cards.Count > Width * Height - 2)
             {

@@ -212,7 +212,8 @@ internal sealed class LobbyUnit
         BaseAttack = Number(row, "attack", 0, maxBase);
         BaseDefense = Number(row, "defense", 0, maxBase);
         BaseHealth = Number(row, "health", 1, maxBase);
-        int maxReach = Math.Max(LobbyDefenseBoard.Width, LobbyDefenseBoard.Height) - 1;
+        // 전장 크기를 줄인 뒤에도 기존 카드와 기록을 복원할 수 있도록 최소 전장을 기준으로 검증한다.
+        int maxReach = Math.Max(Puzzle.Core.BattleDefenseSnapshot.MinWidth, Puzzle.Core.BattleDefenseSnapshot.MinHeight) - 1;
         Area = new AttackArea(ReadEnum<AttackShape>(row, "attackShape"), Number(row, "reachLeft", 0, maxReach),
             Number(row, "reachRight", 0, maxReach), Number(row, "reachUp", 0, maxReach), Number(row, "reachDown", 0, maxReach));
         if (!Area.IsValid(maxReach))

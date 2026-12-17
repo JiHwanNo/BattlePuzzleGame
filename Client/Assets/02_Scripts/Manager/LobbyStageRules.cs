@@ -12,6 +12,9 @@ internal sealed class LobbyStageRules
 {
     internal const string Address = "LobbyStageRules";
     private const int MaxValue = 1000000;
+    internal int BoardWidth { get; }
+    internal int BoardHeight { get; }
+    internal int VisibleRows { get; }
 
     /// <summary>방치형 보상 한 번에 지급하는 재화 한 종류와 수량이다.</summary>
     internal readonly struct IdleReward
@@ -160,6 +163,10 @@ internal sealed class LobbyStageRules
         {
             throw new FormatException("최상위 요소는 LobbyStageRules여야 합니다.");
         }
+        XElement board = Single(root, "DefenseBoard");
+        BoardWidth = Number(board, "width", BattleDefenseSnapshot.MinWidth, BattleDefenseSnapshot.MaxWidth);
+        BoardHeight = Number(board, "height", BattleDefenseSnapshot.MinHeight, BattleDefenseSnapshot.MaxHeight);
+        VisibleRows = Number(board, "visibleRows", 5, BoardHeight);
         int kindCount = Enum.GetValues(typeof(LobbyDefenseBoard.EnemyKind)).Length;
         _health = new int[kindCount];
         _attack = new int[kindCount];

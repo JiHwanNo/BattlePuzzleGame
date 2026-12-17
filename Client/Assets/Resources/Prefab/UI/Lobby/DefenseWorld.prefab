@@ -206,9 +206,9 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 0}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
-  m_FillCenter: 1
+  m_FillCenter: 0
   m_FillMethod: 4
   m_FillAmount: 1
   m_FillClockwise: 1
@@ -553,7 +553,6 @@ GameObject:
   - component: {fileID: 4904231405326815499}
   - component: {fileID: 2619006678360250070}
   - component: {fileID: 1629154254284794232}
-  - component: {fileID: 4822163951547716989}
   m_Layer: 0
   m_Name: FieldViewport
   m_TagString: Untagged
@@ -607,36 +606,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RectMask2D
   m_Padding: {x: 0, y: 0, z: 0, w: 0}
   m_Softness: {x: 0, y: 0}
---- !u!114 &4822163951547716989
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5600918445584956276}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1aa08ab6e0800fa44ae55d278d1423e3, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ScrollRect
-  m_Content: {fileID: 7080992673320486297}
-  m_Horizontal: 1
-  m_Vertical: 0
-  m_MovementType: 2
-  m_Elasticity: 0.1
-  m_Inertia: 0
-  m_DecelerationRate: 0.135
-  m_ScrollSensitivity: 37.2
-  m_Viewport: {fileID: 4904231405326815499}
-  m_HorizontalScrollbar: {fileID: 0}
-  m_VerticalScrollbar: {fileID: 0}
-  m_HorizontalScrollbarVisibility: 0
-  m_VerticalScrollbarVisibility: 0
-  m_HorizontalScrollbarSpacing: 0
-  m_VerticalScrollbarSpacing: 0
-  m_OnValueChanged:
-    m_PersistentCalls:
-      m_Calls: []
 --- !u!1 &6381505620348943255
 GameObject:
   m_ObjectHideFlags: 0
@@ -788,9 +757,9 @@ RectTransform:
   - {fileID: 1963630599357462700}
   m_Father: {fileID: 4904231405326815499}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0.5}
-  m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 372, y: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 744, y: 372}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8103397800692113301
@@ -836,7 +805,7 @@ MonoBehaviour:
   _floor: {fileID: 4582036983739385586}
   _rim: {fileID: 8372675658493085021}
   _fieldMask: {fileID: 1629154254284794232}
-  _fieldScroll: {fileID: 4822163951547716989}
+  _viewport: {fileID: 4904231405326815499}
   _fieldVisibility: {fileID: 2619006678360250070}
   _previewActor: {fileID: 145808681613694281}
   _background: {fileID: 8128097250100843704}

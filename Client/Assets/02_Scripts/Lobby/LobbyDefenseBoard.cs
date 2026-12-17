@@ -5,14 +5,19 @@ using Puzzle.Core;
 /// <summary>로비 방어전의 배치, 보유 카드, 최단 경로와 스테이지 전투를 관리한다.</summary>
 internal sealed class LobbyDefenseBoard
 {
-    public const int Width = 20;
-    public const int Height = 10;
-    public const int Entrance = Width * 4;
-    public const int Exit = Entrance + Width - 1;
+    public int Width => _rules.BoardWidth;
+    public int Height => _rules.BoardHeight;
+    internal int VisibleRows => _rules.VisibleRows;
+    public int Entrance => CentralCell(Width, Height);
+    public int Exit => Entrance + Width - 1;
+
+    /// <summary><paramref name="width"/>열, <paramref name="height"/>행에서 중앙 두 행 중 위쪽을 입구로 삼는다.</summary>
+    private static int CentralCell(int width, int height) => (height - 1) / 2 * width;
+
     public const int SpawnColumnCount = 3;
-    public const int SpawnCellCount = SpawnColumnCount * Height;
+    public int SpawnCellCount => SpawnColumnCount * Height;
     private const int IdleSecondsPerUnit = ReturnReward.IdleSecondsPerUnit;
-    private const int Count = Width * Height;
+    private int Count => Width * Height;
     public const int InvalidPlacement = -2;
 
     /// <summary><paramref name="trap"/>의 방어 보너스를 반영한 마비 지속 시간을 구한다.</summary>
@@ -45,6 +50,12 @@ internal sealed class LobbyDefenseBoard
     {
         private const int LegacyWidth = 100;
         public int Version = 2;
+        public int BoardWidth;
+        public int BoardHeight;
+
+        /// <summary>기존에 저장된 좌표를 <paramref name="rules"/>의 행과 열로 해석할 수 있는지 확인한다.</summary>
+        internal bool MatchesLayout(LobbyStageRules rules) =>
+            Version == 3 && BoardWidth == rules.BoardWidth && BoardHeight == rules.BoardHeight;
         public List<LobbyCard> Cards = new List<LobbyCard>();
         public List<CardPointBalance> CardPoints = new List<CardPointBalance>();
         public int AllCardPoint;
@@ -136,8 +147,8 @@ internal sealed class LobbyDefenseBoard
             return credited;
         }
 
-        /// <summary>저장 좌표를 검증하고 스폰 구역의 카드를 회수한 뒤 100열 저장본을 현재 전장으로 옮긴다.</summary>
-        internal bool TryRestoreLayout()
+        /// <summary>저장 당시 행과 열을 기준으로 배치와 적을 검증하고 <paramref name="rules"/>의 전장에 옮긴다.</summary>
+        internal bool TryRestoreLayout(LobbyStageRules rules)
         {
             // 성장 기능 이전 저장본에는 모래 목록이 없다.
             if (CardPoints == null)
@@ -156,12 +167,25 @@ internal sealed class LobbyDefenseBoard
                     return false;
                 }
             }
-            int savedWidth = Version == 1 ? LegacyWidth : Width;
-            if ((Version != 1 && Version != 2) || !ValidLayout(savedWidth))
+            int savedWidth = Version == 1 ? LegacyWidth : 20;
+            int savedHeight = 10;
+            if (Version == 3)
+            {
+                savedWidth = BoardWidth;
+                savedHeight = BoardHeight;
+                if (!BattleDefenseSnapshot.SupportsSize(savedWidth, savedHeight))
+                {
+                    return false;
+                }
+            }
+            if (Version < 1 || Version > 3 || !ValidLayout(savedWidth, savedHeight))
             {
                 return false;
             }
-            // 이전 전장에서 합법적으로 놓았던 카드는 같은 장과 성장 수치를 유지한 채 배치만 푼다.
+            int width = rules.BoardWidth;
+            int height = rules.BoardHeight;
+            int entrance = CentralCell(width, height);
+            int exit = entrance + width - 1;
             foreach (LobbyCard card in Cards)
             {
                 if (card.Cell >= 0 && card.Cell % savedWidth < SpawnColumnCount)
@@ -169,20 +193,23 @@ internal sealed class LobbyDefenseBoard
                     card.Cell = -1;
                 }
             }
-            if (Version == 2)
+            Version = 3;
+            BoardWidth = width;
+            BoardHeight = height;
+            if (savedWidth == width && savedHeight == height)
             {
                 return true;
             }
-            bool[] blocked = new bool[Count];
+            bool[] blocked = new bool[width * height];
             foreach (LobbyCard card in Cards)
             {
                 if (card.Cell < 0)
                 {
                     continue;
                 }
-                int column = card.Cell % LegacyWidth;
-                int cell = card.Cell / LegacyWidth * Width + column;
-                if (column >= Width || cell == Exit)
+                int column = card.Cell % savedWidth;
+                int cell = card.Cell / savedWidth * width + column;
+                if (column >= width || cell >= blocked.Length || cell == exit)
                 {
                     card.Cell = -1;
                     card.RemainingHealth = 0;
@@ -194,16 +221,17 @@ internal sealed class LobbyDefenseBoard
             }
             foreach (Monster monster in Monsters)
             {
-                int column = Math.Min(monster.Cell % LegacyWidth, Width - 1);
-                int target = monster.Cell / LegacyWidth * Width + column;
+                int column = Math.Min(monster.Cell % savedWidth, width - 1);
+                int row = Math.Min(monster.Cell / savedWidth, height - 1);
+                int target = row * width + column;
                 int current = target;
-                if (blocked[target] || target == Exit)
+                if (blocked[target] || target == exit)
                 {
                     // 새 출구나 방벽과 겹친 적은 가장 가까운 통행 칸에서 진행을 이어간다.
-                    current = Entrance;
-                    for (int cell = 0; cell < Count; cell++)
+                    current = entrance;
+                    for (int cell = 0; cell < blocked.Length; cell++)
                     {
-                        if (cell != Exit && !blocked[cell] && Separation(cell, target) < Separation(current, target))
+                        if (cell != exit && !blocked[cell] && Separation(cell, target, width) < Separation(current, target, width))
                         {
                             current = cell;
                         }
@@ -213,7 +241,6 @@ internal sealed class LobbyDefenseBoard
                 monster.PreviousCell = current;
                 monster.FacingCell = current;
             }
-            Version = 2;
             return true;
         }
 
@@ -239,10 +266,10 @@ internal sealed class LobbyDefenseBoard
             (long)card.Unit.BaseDefense + card.Defense + card.DefenseGrowth <= int.MaxValue &&
             (long)card.Unit.BaseHealth + card.Health + card.HealthGrowth <= int.MaxValue;
 
-        /// <summary>해당 저장본의 <paramref name="width"/>를 기준으로 카드와 적의 좌표 및 진행 수치를 검사한다.</summary>
-        private bool ValidLayout(int width)
+        /// <summary>해당 저장본의 <paramref name="width"/>열과 <paramref name="height"/>행을 기준으로 카드와 적의 좌표 및 진행 수치를 검사한다.</summary>
+        private bool ValidLayout(int width, int height)
         {
-            int entrance = 4 * width;
+            int entrance = CentralCell(width, height);
             int exit = entrance + width - 1;
             if (Cards == null || Cards.Count == 0 || Monsters == null || Stage < 1 || Gold < 0 ||
                 StageTime < 0 || Seconds < 0 || Escaped < 0 || Spawned < Escaped ||
@@ -257,7 +284,7 @@ internal sealed class LobbyDefenseBoard
                     card.Attack < 0 || card.Attack > LobbyUnit.MaxSupportedBonus || card.Defense < 0 || card.Defense > LobbyUnit.MaxSupportedBonus ||
                     card.Health < 0 || card.Health > LobbyUnit.MaxSupportedBonus ||
                     card.AttackGrowth < 0 || card.DefenseGrowth < 0 || card.HealthGrowth < 0 || !CanRepresentStats(card) ||
-                    card.Cell < -1 || card.Cell >= width * Height || card.Cell == entrance || card.Cell == exit)
+                    card.Cell < -1 || card.Cell >= width * height || card.Cell == entrance || card.Cell == exit)
                 {
                     return false;
                 }
@@ -269,7 +296,7 @@ internal sealed class LobbyDefenseBoard
             int regular = 0;
             foreach (Monster monster in Monsters)
             {
-                if (monster == null || monster.Cell < 0 || monster.Cell >= width * Height || monster.Cell == exit)
+                if (monster == null || monster.Cell < 0 || monster.Cell >= width * height || monster.Cell == exit)
                 {
                     return false;
                 }
@@ -324,7 +351,7 @@ internal sealed class LobbyDefenseBoard
 
     /// <summary>같은 거래를 서버와 화면에서 동일하게 예측하도록 서버의 <paramref name="seed"/>를 사용한다.</summary>
     internal void SetDrawSeed(int seed) => _random.SetSeed(seed);
-    private readonly LobbyCard[] _lineup = new LobbyCard[Count];
+    private readonly LobbyCard[] _lineup;
     /// <summary>사격 또는 방어 유닛 피격이 일어난 논리 초, 상대 방향과 처치 여부를 보관한다.</summary>
     internal struct UnitContact
     {
@@ -335,27 +362,27 @@ internal sealed class LobbyDefenseBoard
         public Monster Target;
     }
 
-    private readonly UnitContact[] _contacts = new UnitContact[Count];
+    private readonly UnitContact[] _contacts;
     // 처치된 적도 해당 논리 초의 피격 연출이 끝날 때까지 뷰에 전달한다.
     private readonly List<Monster> _defeated = new List<Monster>();
     internal IReadOnlyList<Monster> Defeated => _defeated;
     private int _regularCount;
-    private readonly int[] _distance = new int[Count];
-    private readonly int[] _preview = new int[Count];
-    private readonly int[] _queue = new int[Count];
+    private readonly int[] _distance;
+    private readonly int[] _preview;
+    private readonly int[] _queue;
     private readonly Predicate<int> _blocksRoute;
 
     /// <summary>한 적의 종류와 전투 상태, 움직임을 보관한다.</summary>
     [Serializable]
     internal sealed class Monster
     {
-        public int Cell = Entrance;
+        public int Cell;
         public int Health;
         public int MaxHealth;
         public EnemyKind Kind;
         public bool Ghost;
-        public int PreviousCell = Entrance;
-        public int FacingCell = Entrance + 1;
+        public int PreviousCell;
+        public int FacingCell;
         public int SpawnSecond;
         public bool AwaitingSpawnAttack;
         public int StrikeSecond = -1;
@@ -421,10 +448,15 @@ internal sealed class LobbyDefenseBoard
         }
         _blocksRoute = BlocksRoute;
         _rules = rules;
+        _lineup = new LobbyCard[Count];
+        _contacts = new UnitContact[Count];
+        _distance = new int[Count];
+        _preview = new int[Count];
+        _queue = new int[Count];
         _random = new PuzzleRandom(seed);
         if (saved == null)
         {
-            Save = new Progress { HasWaveProgress = true };
+            Save = new Progress { HasWaveProgress = true, Version = 3, BoardWidth = Width, BoardHeight = Height };
             foreach (LobbyUnit starter in LobbyUnit.Starters)
             {
                 AddCard(starter.CatalogIndex);
@@ -722,13 +754,13 @@ internal sealed class LobbyDefenseBoard
     }
 
     /// <summary><paramref name="spawnIndex"/>번째 일반 적의 출현 칸을 중앙 행에서 바깥으로 정하고, 열을 옮겨 스폰 구역을 한 바퀴 돈다.</summary>
-    private static int GetSpawnCell(int spawnIndex)
+    private int GetSpawnCell(int spawnIndex)
     {
         int slot = spawnIndex % SpawnCellCount;
         int rowOrder = slot % Height;
         int offset = (rowOrder + 1) / 2;
         int row = Entrance / Width + (rowOrder % 2 == 0 ? -offset : offset);
-        // 열을 매번 바꾸고, 열 행을 다 돈 뒤에는 같은 행의 다음 열을 사용한다.
+        // 행을 바꿀 때마다 다음 열로 이동한다. 모든 행을 돈 뒤에는 같은 행의 다음 열부터 사용한다.
         int column = (rowOrder + slot / Height) % SpawnColumnCount;
         return row * Width + column;
     }
@@ -805,14 +837,14 @@ internal sealed class LobbyDefenseBoard
     public bool IsCharged(int cell) => Seconds >= _lineup[cell].ReadyAt;
 
     /// <summary><paramref name="cell"/>이 몬스터 전용 스폰 칸인지 확인한다.</summary>
-    internal static bool IsSpawnCell(int cell) => cell >= 0 && cell < Count && cell % Width < SpawnColumnCount;
+    internal bool IsSpawnCell(int cell) => cell >= 0 && cell < Count && cell % Width < SpawnColumnCount;
 
     /// <summary><paramref name="from"/>에 선 유닛의 <paramref name="area"/>가 <paramref name="target"/> 칸에 닿는지 확인한다.</summary>
-    internal static bool InArea(AttackArea area, int from, int target) =>
+    internal bool InArea(AttackArea area, int from, int target) =>
         area.Contains(target % Width - from % Width, target / Width - from / Width);
 
     /// <summary><paramref name="cell"/>에서 <paramref name="area"/> 범위로 공격할 수 있는 스폰 칸 수를 구한다.</summary>
-    internal static int GetSpawnCoverage(int cell, AttackArea area)
+    internal int GetSpawnCoverage(int cell, AttackArea area)
     {
         if (cell < 0 || cell >= Count)
         {
@@ -832,8 +864,8 @@ internal sealed class LobbyDefenseBoard
         return coverage;
     }
 
-    /// <summary><paramref name="a"/>와 <paramref name="b"/> 사이의 상하좌우 거리를 구한다.</summary>
-    public static int Separation(int a, int b) => Math.Abs(a % Width - b % Width) + Math.Abs(a / Width - b / Width);
+    /// <summary><paramref name="width"/>열에서 <paramref name="a"/>와 <paramref name="b"/> 사이의 상하좌우 거리를 구한다.</summary>
+    private static int Separation(int a, int b, int width) => Math.Abs(a % width - b % width) + Math.Abs(a / width - b / width);
 
     /// <summary><paramref name="cell"/>에 <paramref name="piece"/>를 놓은 뒤의 경로 길이, 봉쇄(-1), 배치 불가(-2)를 구분한다.</summary>
     public int Preview(int cell, Piece piece = Piece.Archer)
@@ -1036,7 +1068,7 @@ internal sealed class LobbyDefenseBoard
         AdvanceMonsters();
         if (Seconds % _rules.GhostSpawnSeconds == 0)
         {
-            Save.Monsters.Add(new Monster { Ghost = true, SpawnSecond = Seconds });
+            Save.Monsters.Add(new Monster { Ghost = true, SpawnSecond = Seconds, Cell = Entrance, PreviousCell = Entrance, FacingCell = Entrance + 1 });
         }
         if (Finished)
         {

@@ -1,0 +1,4 @@
+interface:
+  display_name: "전장 스킨 추가"
+  short_description: "로비 전장 시안을 비교하고 확정안으로 Unity 스킨 묶음 제작"
+  default_prompt: "$add-field-skin 로비 전장 스킨 시안을 5개 이상 보여주고 내가 확정한 사양으로 스킨 에셋을 만들어줘."

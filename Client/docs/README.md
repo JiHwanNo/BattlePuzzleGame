@@ -39,7 +39,7 @@
 | [INGAME.md](INGAME.md) | 게임 루프, 보드 상태, 블럭, 매칭, 뷰 동기화, 애니메이션, 리플레이 | 인게임 퍼즐 작업 시 |
 | [DATA.md](DATA.md) | JSON 구조, GameSpec, Rule/Stage/Replay 데이터, 추가 방법 | 데이터/설정 작업 시 |
 | [UI.md](UI.md) | 씬과 프리팹 연결, 참조 검사, 도메인 시스템, 팝업/탭 생명주기, UIButton, 추가 방법 | UI 작업 시 |
-| [ART-STYLE.md](ART-STYLE.md) | 화면별 색·글자, 버튼·게이지·팝업 원본, 로비 유닛·퍼즐 블록의 기준 원화와 임포트 규격 | UI를 구성하거나 게임 이미지를 만들 때 |
+| [ART-STYLE.md](ART-STYLE.md) | [전장 스킨 추가](ART-STYLE.md#전장-스킨-추가), 화면별 색·글자, 버튼·게이지·팝업 원본, 로비 유닛·퍼즐 블록의 기준 원화와 임포트 규격 | UI를 구성하거나 게임 이미지를 만들 때 |
 | [SCENE.md](SCENE.md) | 씬 전환, SharedScene, 매니저, AssetManager, PoolManager | 인프라 작업 시 |
 | [서버 실행과 플레이 테스트](../../Server/README.md#플레이-테스트) · [클라이언트 연동](SERVER.md) | 서버 계정 확인·재시도, 기본 정보, 공유 DLL, API 연동 | 서버 API 작업 시 |
 | [초기 서버 배포와 운영 비용](../../Server/DEPLOYMENT.md) | ECS와 EC2 한 대로 운영하는 구성, 비용 추정과 동시 접속 시험 | 외부 테스트·출시 준비 시 |

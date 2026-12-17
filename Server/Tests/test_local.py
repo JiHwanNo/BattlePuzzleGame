@@ -562,14 +562,64 @@ class LocalApiTests(unittest.TestCase):
         events = self.get("history")["events"]
         self.assertEqual([e["recordId"] for e in events if e["kind"] == "finish"], ["a", "b"])
 
-    def test_mixed_idle_rewards(self):
-        # 테스트 전용 실행 폴더에만 복합 지급표를 설정한다.
+    def copy_test_app(self, folder):
+        """공용 규칙 파일을 바꾸지 않고 실행할 수 있는 서버 복사본을 만든다."""
         self.stop_server()
-        app = self.root / "MixedTest"
+        app = self.root / folder
         shutil.copytree(DLL.parent / "Rules", app / "Rules")
         for name in ("PuzzleGame.Engine.dll", DLL.name, "PuzzleGame.Server.deps.json",
                      "PuzzleGame.Server.runtimeconfig.json"):
             shutil.copyfile(DLL.parent / name, app / name)
+        return app
+
+    def test_board_resize(self):
+        app = self.copy_test_app("BoardSize")
+        self.rules_root = app / "Rules"
+        path = self.rules_root / "LobbyStageRules.xml"
+        table = ElementTree.parse(path)
+        table.find("DefenseBoard").attrib.update(width="30", height="15")
+        table.write(path, encoding="utf-8")
+        self.start_server(app / DLL.name)
+        # 이전 20열 저장본의 7열 5행은 새 전장에서도 같은 위치에 있어야 한다.
+        cards = [dict(UnitKey="Rabbit", Cell=86, RemainingHealth=9, DefenseGrowth=1),
+                 dict(UnitKey="Rabbit", Cell=-1),
+                 dict(UnitKey="Rabbit", Cell=-1, AttackGrowth=2),
+                 dict(UnitKey="Rabbit", Cell=-1),
+                 dict(UnitKey="Rabbit", Cell=-1)]
+        legacy = dict(Version=2, Cards=cards, HasWaveProgress=True)
+        self.action("open", legacyBoard=json.dumps(legacy))
+        state = self.get("snapshot")
+        defense = state["defense"]
+        self.assertEqual((defense["Version"], defense["BoardWidth"], defense["BoardHeight"]), (3, 30, 15))
+        self.assertEqual(state["inventory"]["Cards"][0]["Cell"], 126)
+        for cell in [239, 420, 450]:
+            self.action("place", 422, first=1, second=cell)
+        # 마지막 칸, 축소 후 출구, 열만 넘는 칸, 행만 넘는 칸에 각각 배치한다.
+        placements = [449, 139, 80, 424]
+        for index, cell in enumerate(placements, start=1):
+            self.action("place", first=index, second=cell)
+        self.assertEqual(self.get("progress")["defense"]["Monsters"][0]["Cell"], 210)
+        self.stop_server()
+        self.start_server(app / DLL.name)
+        self.action("open")
+        expanded = self.get("cards")["inventory"]["Cards"]
+        self.assertEqual([card["Cell"] for card in expanded], [126, *placements])
+        self.assertEqual((expanded[0]["DefenseGrowth"], expanded[2]["AttackGrowth"]), (1, 2))
+        # 축소해도 범위 밖 카드는 잃지 않고, 기존 배치와 몬스터는 원래 행·열로 돌아온다.
+        self.stop_server()
+        self.rules_root = DATA
+        self.start_server()
+        self.action("open")
+        state = self.get("snapshot")
+        restored = state["inventory"]["Cards"]
+        self.assertEqual([card["Cell"] for card in restored], [86, -1, -1, -1, -1])
+        self.assertEqual((restored[0]["DefenseGrowth"], restored[2]["AttackGrowth"]), (1, 2))
+        self.assertEqual(state["defense"]["Monsters"][0]["Cell"], 140)
+        self.action("open")
+        self.assertEqual(self.get("cards")["inventory"]["Cards"], restored)
+
+    def test_mixed_idle_rewards(self):
+        app = self.copy_test_app("MixedTest")
         path = app / "Rules/LobbyStageRules.xml"
         table = ElementTree.parse(path)
         mixed = {"freeGold": 9, "paidGold": 3, "freeDia": 4, "paidDia": 2,

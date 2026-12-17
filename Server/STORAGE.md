@@ -78,7 +78,8 @@
 
 | 필드 | 형식 | 용도 |
 |---|---|---|
-| `Version` | int | 보드 저장 형식 버전 |
+| `Version` | int | 보드 저장 형식 버전. 1은 100×10, 2는 20×10, 3부터 열·행 수를 저장한다. |
+| `BoardWidth`, `BoardHeight` | int | 저장 당시 열·행 수. [전장 설정](../Client/docs/LOBBY-DEFENSE.md#3-보드와-배치-규칙)이 달라지면 좌표를 한 번 변환한다. |
 | `Gold` | int | 무료·유료 골드 합계 |
 | `Cards`, `CardPoints` | List&lt;LobbyCard&gt;, List&lt;CardPointBalance&gt; | 보유 카드와 카드 종류별 일반 별의 모래 |
 | `AllCardPoint` | int | 공용 황금 별의 모래 |
@@ -101,7 +102,7 @@
 | `UnitKey`, `Kind` | string, int | [카드 카탈로그](../Client/Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 종류 ID와 이전 번호 |
 | `Attack`, `Defense`, `Health` | int | 뽑기 보너스. 이 세 값으로 별을 산출 |
 | `AttackGrowth`, `DefenseGrowth`, `HealthGrowth` | int | 강화 증가량. 기본값과 뽑기 보너스에 더해 전투 수치 산출 |
-| `Cell` | int | 미배치 -1, 배치 시 20열 × 10행의 셀 번호 |
+| `Cell` | int | 미배치 -1, 배치 시 0부터 시작하는 행 번호 × 저장된 열 수 + 0부터 시작하는 열 번호 |
 | `RemainingHealth`, `ReadyAt` | int | 남은 체력, 트랩을 다시 쓸 수 있는 방어 누적 초 |
 
 `Board.CardPoints[]`는 종류별 `UnitKey`(string)와 `Amount`(int)를 보관한다. 예전 키의 변환은 [공용 보상 번호](PROGRESS.md#공용-보상-번호)를 따른다.

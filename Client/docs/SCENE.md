@@ -15,7 +15,7 @@
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
 | 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
-| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
+| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `AddChecked`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
 | 모바일 설치 팩과 주소 우선순위 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` |
 | 오브젝트 풀 대여·반환·씬 전환 시 정리 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | `Get`, `Release`, `ClearIfCreated`, `Clear` |
 | 메인 카메라 접근·중복 처리 | [CameraController.cs](../Assets/02_Scripts/CameraController.cs) | `MainCamera` |
@@ -103,7 +103,7 @@ Main.MoveScene(preScene, nextScene)
 | 메서드 | 용도 |
 |--------|------|
 | `LoadAsset<T>(address)` | 동기 로드 (WaitForCompletion) |
-| `LoadAssetAsync<T>(AssetArguments<T>)` | 비동기 로드 (콜백 기반) |
+| `LoadAssetAsync<T>(AssetArguments<T>)` | 비동기 로드 (콜백 기반). `PreloadBatch.AddChecked`는 전장 스킨처럼 참조 검사와 기본 에셋 재요청까지 기다려야 할 때 쓴다. 씬 전환으로 취소되면 대체 요청도 건너뛴다. |
 | `LoadGameObjectFromResources(path, parent?)` | 동기 프리팹 인스턴스 생성 |
 | `LoadGameObjectFromResourcesAsync(AssetArguments<GameObject>, parent?)` | 비동기 프리팹 인스턴스 생성 |
 | `MarkPersistent(address)` | 씬 전환 시에도 캐시 유지할 에셋 등록 |
