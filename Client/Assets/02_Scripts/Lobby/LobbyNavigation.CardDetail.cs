@@ -25,8 +25,11 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private RectTransform _attackPreview;
     [SerializeField] private Button _inspectAttack;
     [SerializeField] private TMP_Text _detailName;
+    [SerializeField] private Rect _detailSandTipArea;
     [SerializeField] private TMP_Text _detailSand;
     [SerializeField] private TMP_Text _detailGoldenSand;
+    [SerializeField] private Button _detailSandButton;
+    [SerializeField] private Button _detailGoldenSandButton;
     [SerializeField] private RawImage[] _detailStars = new RawImage[4];
     [SerializeField] private TMP_Text _detailStatus;
     private int _expandedStat = -1;
@@ -61,6 +64,23 @@ internal sealed partial class LobbyNavigation
         public TMP_Text Total;
     }
 
+    /// <summary>현재 카드 종류에 귀속된 별의 모래 용도를 설명한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowCardSandTip()
+    {
+        _resourceTip.Show(_detailSandButton, _cardSandTipKey, region: _detailSandTipArea);
+    }
+
+    /// <summary>현재 카드 종류에 귀속된 모래의 잔액을 표시 형식으로 읽는다.</summary>
+    private string DetailSandAmount() => _field.Board.CardPointFor(_detailCard).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>모든 카드에 쓸 수 있는 황금 별의 모래 용도를 설명한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowGoldenSandTip()
+    {
+        _resourceTip.Show(_detailGoldenSandButton, _goldenSandTipKey, region: _detailSandTipArea);
+    }
+
     /// <summary>돋보기로 전환하면 같은 캐릭터의 공격 동작과 해당 장의 사거리 격자를 함께 표시한다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OpenAttackPreview()
@@ -91,6 +111,7 @@ internal sealed partial class LobbyNavigation
     /// <summary><paramref name="visible"/>에 따라 같은 크기의 전신 초상을 공격 때만 위로 옮겨 발과 장비가 명판 위에 보이게 한다.</summary>
     private void SetAttackPreviewVisible(bool visible)
     {
+        _resourceTip.Hide();
         RectTransform portrait = (RectTransform)_detailPortrait.transform;
         float bottom = visible ? .275f : .185f;
         float left = (1f - DetailPortraitWidth) * .5f;
@@ -338,7 +359,7 @@ internal sealed partial class LobbyNavigation
     private void BindDetailState()
     {
         _detailCell = _detailCard.Cell;
-        _detailSand.text = _field.Board.CardPointFor(_detailCard).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        _detailSand.text = DetailSandAmount();
         LobbyUnit unit = _detailCard.Unit;
         _detailPortrait.Bind(unit, _field);
         _detailName.text = LocalizationManager.Text(unit.Name);
@@ -395,6 +416,7 @@ internal sealed partial class LobbyNavigation
     /// <summary>상세 카드를 인벤토리의 원래 자리로 축소한다.</summary>
     private void CloseCardDetail()
     {
+        _resourceTip.Hide();
         _detailClosing = true;
         _detailControls.interactable = false;
         if (!_motion)
@@ -406,6 +428,7 @@ internal sealed partial class LobbyNavigation
     /// <summary>팝업을 닫고 같은 스크롤 위치의 카드와 목록 입력을 복원한다.</summary>
     private void HideCardDetail()
     {
+        _resourceTip.Hide();
         _growthOverlay.gameObject.SetActive(false);
         _fusionOverlay.gameObject.SetActive(false);
         _fusionPartners.Clear();

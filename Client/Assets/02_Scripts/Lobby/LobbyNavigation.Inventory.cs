@@ -24,8 +24,6 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private RawImage _inventoryCountIcon;
     [SerializeField] private TMP_Text _inventoryCount;
     [SerializeField] private Button _sandButton;
-    [SerializeField] private GameObject _sandTip;
-    [SerializeField] private RawImage _sandTipIcon;
     [SerializeField] private TMP_Text _emptyInventory;
     [SerializeField] private TMP_InputField _tagInput;
     [SerializeField] private ScrollRect _tagScroll;
@@ -195,20 +193,16 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ShowSandTip()
     {
-        _sandButton.Select();
-        SetSandTipVisible(true);
+        _resourceTip.Show(_sandButton, _goldenSandTipKey, RestoreInventorySearch);
+        _tagInput.gameObject.SetActive(false);
+        _sortMenu.gameObject.SetActive(false);
     }
 
-    /// <summary><paramref name="visible"/>에 따라 말풍선과 그 뒤의 검색창과 정렬 버튼을 번갈아 표시한다.</summary>
-    private void SetSandTipVisible(bool visible)
+    /// <summary>목록의 말풍선이 닫힐 때 그 뒤에 있던 검색창과 정렬 버튼을 다시 표시한다.</summary>
+    private void RestoreInventorySearch()
     {
-        if (_sandTip.activeSelf == visible)
-        {
-            return;
-        }
-        _sandTip.SetActive(visible);
-        _tagInput.gameObject.SetActive(!visible);
-        _sortMenu.gameObject.SetActive(!visible);
+        _tagInput.gameObject.SetActive(true);
+        _sortMenu.gameObject.SetActive(true);
     }
 
     /// <summary><paramref name="query"/>가 바뀌면 일치하는 태그의 첫 칩부터 표시한다.</summary>

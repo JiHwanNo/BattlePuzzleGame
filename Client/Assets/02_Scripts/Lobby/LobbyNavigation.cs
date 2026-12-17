@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>고정된 로비 전장 위에 선택한 페이지를 슬라이드하고 하단 탭과 전장 입력을 관리한다.</summary>
@@ -14,9 +13,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private TMP_Text _upgradeCost;
 
     [Header("원화와 번역")]
+    [SerializeField] private UIResourceTooltip _resourceTip;
     [SerializeField] private Image _backIcon;
-    [SerializeField] private Image _goldenSandIcon;
+    [SerializeField] private string _goldenSandTipKey;
+    [SerializeField] private string _cardSandTipKey;
     [SerializeField] private Image _inventorySandIcon;
+    [SerializeField] private Image _detailGoldenSandIcon;
     [SerializeField] private Image _detailSandIcon;
     [SerializeField] private Image _salvageIcon;
     [SerializeField] private Image _pointIcon;
@@ -174,11 +176,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         Texture2D points = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardPoints");
         _inventoryCountIcon.texture = points;
         _inventoryCountIcon.enabled = points != null;
-        _sandTipIcon.texture = points;
-        _sandTipIcon.enabled = points != null;
         CreatePointSprites(points);
         BindPointIcon(_inventorySandIcon, AssetType.AllCardPoint);
-        BindPointIcon(_goldenSandIcon, AssetType.AllCardPoint);
+        BindPointIcon(_detailGoldenSandIcon, AssetType.AllCardPoint);
         BindPointIcon(_detailSandIcon, AssetType.CardPoint);
         BindPointIcon(_salvageIcon, AssetType.CardPoint);
         BindPointIcon(_pointIcon, AssetType.CardPoint);
@@ -377,6 +377,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _layout.FitBottom(_tabs);
         RectTransform detail = (RectTransform)_detailPanel.transform;
         detail.SetAnchors(0, tabTop, 1, pageTop);
+        _resourceTip.Area.SetAnchors(anchors.xMin, tabTop, anchors.xMax, pageTop);
         LayoutPlacementArea(pageTop * canvas.y);
         // 선물함은 스테이지 아래에 두고 긴 화면에서는 전장 첫 줄을 따라간다.
         RectTransform gift = (RectTransform)_idleButton.transform;
@@ -427,15 +428,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary>입력 처리 후 재화 버튼 선택이 풀리면 설명을 닫고 서버 요청에 맞춰 카드 거래 가능 여부를 갱신한다.</summary>
-    private void LateUpdate()
-    {
-        if (_sandTip.activeSelf && (EventSystem.current == null || EventSystem.current.currentSelectedGameObject != _sandButton.gameObject))
-        {
-            SetSandTipVisible(false);
-        }
-        RefreshCardAvailability();
-    }
+    /// <summary>입력 처리 후 서버 요청에 맞춰 카드 거래 가능 여부를 갱신한다.</summary>
+    private void LateUpdate() => RefreshCardAvailability();
 
     /// <summary>서버 응답 대기 중에는 재화를 쓰거나 배치를 바꾸는 확정만 막고 취소와 탐색은 유지한다.</summary>
     private void RefreshCardAvailability()
@@ -537,7 +531,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void Select(int index)
     {
         _sortMenu.CloseSortMenu();
-        SetSandTipVisible(false);
+        _resourceTip.Hide();
         if (index != 1 && _detailPanel.activeSelf)
         {
             HideCardDetail();

@@ -43,6 +43,11 @@ internal static class UIPrefabValidation
                         Check(navigation);
                         using SerializedObject lobby = new SerializedObject(navigation);
                         Check((InventorySortMenu)lobby.FindProperty("_sortMenu").objectReferenceValue);
+                        CheckResourceTooltip((UIResourceTooltip)lobby.FindProperty("_resourceTip").objectReferenceValue);
+                        CheckSandBalance(lobby, "_sandButton", "_inventorySandIcon", "_inventorySand");
+                        CheckSandBalance(lobby, "_detailSandButton", "_detailSandIcon", "_detailSand");
+                        CheckSandBalance(lobby, "_detailGoldenSandButton", "_detailGoldenSandIcon", "_detailGoldenSand");
+                        CheckDetailStars(lobby.FindProperty("_detailStars"));
                         Check((LobbyDefenseView)scene.FindProperty("_field").objectReferenceValue);
                     }
                     foreach (PuzzleGameController game in root.GetComponentsInChildren<PuzzleGameController>(true))
@@ -134,6 +139,74 @@ internal static class UIPrefabValidation
         if (!ids.Contains(LobbyFieldSkin.DefaultId))
         {
             throw new InvalidOperationException("기본 전장 스킨이 없습니다.");
+        }
+    }
+
+    /// <summary><paramref name="lobby"/>의 <paramref name="buttonField"/> 안에서
+    /// <paramref name="amountField"/> 수량이 <paramref name="iconField"/> 아이콘 아래에 있는지 확인한다.</summary>
+    private static void CheckSandBalance(SerializedObject lobby, string buttonField, string iconField, string amountField)
+    {
+        Transform button = ((Button)lobby.FindProperty(buttonField).objectReferenceValue).transform;
+        RectTransform icon = ((Image)lobby.FindProperty(iconField).objectReferenceValue).rectTransform;
+        RectTransform amount = ((TMPro.TMP_Text)lobby.FindProperty(amountField).objectReferenceValue).rectTransform;
+        float iconBottom = icon.TransformPoint(icon.rect.min).y;
+        float amountTop = amount.TransformPoint(amount.rect.max).y;
+        if (!icon.IsChildOf(button) || !amount.IsChildOf(button) || amountTop > iconBottom)
+        {
+            throw new InvalidOperationException($"{button.name} 버튼 안에서 {amountField} 수량을 아이콘 아래에 배치하세요.");
+        }
+    }
+
+    /// <summary>공용 <paramref name="tip"/>의 시작 상태와 설명, 배경 테두리, 독립된 화살표 리소스를 검사한다.</summary>
+    private static void CheckResourceTooltip(UIResourceTooltip tip)
+    {
+        Check(tip);
+        using SerializedObject view = new SerializedObject(tip);
+        RectTransform arrow = (RectTransform)view.FindProperty("_arrow").objectReferenceValue;
+        if (tip.gameObject.activeSelf || !arrow.TryGetComponent(out Image pointer) || pointer.sprite == null)
+        {
+            throw new InvalidOperationException("공용 말풍선은 화살표 이미지를 연결하고 숨긴 상태로 시작해야 합니다.");
+        }
+        if (tip.GetComponentsInChildren<TMPro.TMP_Text>(true).Length != 1)
+        {
+            throw new InvalidOperationException("재화 말풍선에는 설명 문구 하나만 있어야 합니다.");
+        }
+        bool hasPanel = false;
+        foreach (Image image in tip.GetComponentsInChildren<Image>(true))
+        {
+            if (image.type != Image.Type.Sliced)
+            {
+                continue;
+            }
+            if (image.sprite == null || image.sprite.border == Vector4.zero || image.sprite == pointer.sprite)
+            {
+                throw new InvalidOperationException("말풍선 배경의 테두리와 화살표 스프라이트 분리를 확인하세요.");
+            }
+            hasPanel = true;
+        }
+        if (!hasPanel)
+        {
+            throw new InvalidOperationException("말풍선에 크기를 조절할 수 있는 분할 배경이 없습니다.");
+        }
+    }
+
+    /// <summary>카드 상세의 <paramref name="stars"/>가 왼쪽부터 서로 다른 네 칸에 연결됐는지 확인한다.</summary>
+    private static void CheckDetailStars(SerializedProperty stars)
+    {
+        if (stars.arraySize != 4)
+        {
+            throw new InvalidOperationException("카드 상세에는 별 네 개가 필요합니다.");
+        }
+        float right = 0f;
+        for (int i = 0; i < stars.arraySize; i++)
+        {
+            RawImage star = (RawImage)stars.GetArrayElementAtIndex(i).objectReferenceValue;
+            RectTransform slot = (RectTransform)star.rectTransform.parent.parent;
+            if (slot.anchorMin.x < right || slot.anchorMax.x <= slot.anchorMin.x)
+            {
+                throw new InvalidOperationException($"카드 상세의 {i + 1}번째 별 위치와 상위 칸을 확인하세요.");
+            }
+            right = slot.anchorMax.x;
         }
     }
 

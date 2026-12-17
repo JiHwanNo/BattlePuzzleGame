@@ -90,7 +90,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 ### 카드 포인트
 
-[별 모래더미](../Assets/04_Resources/Images/LobbyCardPoints.png)는 1983×793 PNG의 네 번째 열을 사용한다. 좌하단 기준으로 카드별 파란 별은 (1181, 404), 공용 금빛 왕관 별은 (1181, 22)에서 각각 380×380 영역이다. [강화와 분해](LOBBY-CARDS.md#별의-모래와-능력치-강화) 및 로비 보상 알림은 같은 원화를 사용한다. [인벤토리](LOBBY-TABS.md#인벤토리)의 [크림 골드 말풍선](../Assets/Resources/Texture/UI/Lobby/GoldenSandTip.png)은 금색 이중 테두리 안에 왕관 별을 왼쪽에 두고, 오른쪽에 이름과 설명을 왼쪽 정렬한다. 문구는 이미지와 분리해 `currency.all_card_point`와 `inv.golden_sand_tip`에서 읽는다.
+[별 모래더미](../Assets/04_Resources/Images/LobbyCardPoints.png)는 1983×793 PNG의 네 번째 열을 사용한다. 좌하단 기준으로 카드별 파란 별은 (1181, 404), 공용 금빛 왕관 별은 (1181, 22)에서 각각 380×380 영역이다. [강화와 분해](LOBBY-CARDS.md#별의-모래와-능력치-강화) 및 로비 보상 알림은 같은 원화를 사용한다. [인벤토리](LOBBY-TABS.md#인벤토리)의 [크림 골드 말풍선](../Assets/Resources/Texture/UI/Lobby/GoldenSandTip.png)은 금색 이중 테두리 안에 설명만 가운데 정렬한다. [카드 상세](LOBBY-CARDS.md#화면에-표시할-정보)는 숲 배경 오른쪽 아래에 파란 별과 금빛 왕관 별 버튼을 왼쪽부터 나란히 배치한다. 목록과 상세 모두 각 아이콘 바로 아래에 진한 바탕과 흰색 숫자로 보유량을 표시한다. [공용 말풍선](../Assets/Resources/Prefab/UI/Module/UIResourceTooltip.prefab)은 같은 PNG에서 분리한 배경과 화살표를 사용한다. `TooltipPanelHalf`는 장식이 없는 오른쪽 끝을 좌우 대칭으로 배치하고 Sliced로 테두리를 유지한다. `TooltipArrow`는 배경과 분리해 [버튼 위치](LOBBY-TABS.md#인벤토리)에 맞춰 이동하고 상하로 뒤집는다.
 
 ### 숲속 친구들 카드 팩
 

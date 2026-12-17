@@ -57,6 +57,7 @@
   <Text key="currency.paid_dia" en="Paid diamonds" ko="유료 다이아" />
   <Text key="currency.card_point" en="Stardust" ko="별의 모래" />
   <Text key="currency.all_card_point" en="Golden sand" ko="황금 별의 모래" />
+  <Text key="inv.card_sand_tip" en="Use this stardust to upgrade&#10;cards of the same type." ko="같은 종류의 카드를&#10;강화할 때 사용해요." />
   <Text key="inv.golden_sand_tip" en="Use this instead of regular sand&#10;to upgrade any card." ko="어떤 카드든 강화할 때&#10;일반 별의 모래 대신 쓸 수 있어요." />
   <Text key="stat.header" en="Stat" ko="능력치" />
   <Text key="stat.attack" en="Attack" ko="공격력" />
