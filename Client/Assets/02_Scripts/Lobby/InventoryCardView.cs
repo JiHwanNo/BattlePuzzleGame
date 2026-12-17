@@ -9,6 +9,7 @@ internal sealed class InventoryCardView : MonoBehaviour
     [SerializeField] internal RectTransform Face;
     [SerializeField] internal CanvasGroup Visibility;
     [SerializeField] internal Button Inspect;
+    [SerializeField] internal Button TraitInfo;
     [SerializeField] internal Image Border;
     [SerializeField] internal Image Badge;
     [SerializeField] internal RawImage InspectIcon;
@@ -21,6 +22,7 @@ internal sealed class InventoryCardView : MonoBehaviour
     [SerializeField] internal TMP_Text Bonus;
     [SerializeField] internal TMP_Text Action;
 
+    private string _shownState;
     private LobbyNavigation _navigation;
     private LobbyDefenseView _field;
     internal LobbyCard Card { get; private set; }
@@ -28,6 +30,10 @@ internal sealed class InventoryCardView : MonoBehaviour
     /// <summary>인벤토리에서 현재 슬롯의 카드를 선택하거나 상세 화면을 연다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OnClickInspect() => _navigation.InspectCard(this);
+
+    /// <summary>배치 카드 선택을 유지하고 특성 설명을 연다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void OnClickTrait() => _navigation.ShowUnitTrait(TraitInfo, Card.Unit);
 
     /// <summary>배치 카드에서 현재 슬롯의 카드를 선택한다.</summary>
     [UnityEngine.Scripting.Preserve]
@@ -42,6 +48,7 @@ internal sealed class InventoryCardView : MonoBehaviour
         {
             Frame.color = new Color32(6, 105, 117, 255);
         }
+        LagoonUI.Surface(TraitInfo.image, TraitInfo.image.color);
         LagoonUI.Surface(Badge, Badge.color);
         LagoonUI.Surface(Border, Border.color);
         InspectIcon.texture = icons;
@@ -60,12 +67,28 @@ internal sealed class InventoryCardView : MonoBehaviour
         Card = owned;
         Portrait.Bind(owned.Unit, field);
         CardName.text = LocalizationManager.Text(owned.Unit.Name);
-        Stats.text = LocalizationManager.Text("inv.card_stats", owned.TotalAttack, owned.TotalDefense, owned.TotalHealth);
+        Stats.text = LocalizationManager.Text("inv.card_stats", owned.TotalAttack, owned.TotalDefense);
         Bonus.text = LocalizationManager.Text("inv.bonus", owned.BonusTotal);
         Grade.text = LocalizationManager.Text(owned.Grade);
         Grade.color = owned.HasGoldStars ? new Color32(255, 226, 91, 255) : new Color32(253, 255, 240, 255);
         BindGradeStars(Stars, owned);
-        Action.text = owned.Cell < 0 ? LocalizationManager.Text("tag.unplaced") : LocalizationManager.Text("inv.placed");
+        _shownState = null;
+        RefreshStatus(ServerProgress.Now);
+    }
+
+    /// <summary>서버 시각 <paramref name="now"/> 기준으로 배치·회복 상태가 바뀔 때만 문구를 갱신한다.</summary>
+    internal void RefreshStatus(long now)
+    {
+        string state = Card.Cell < 0 ? "tag.unplaced" : "inv.placed";
+        if (Card.RecoveryLeft(now) > 0)
+        {
+            state = Card.HealthAt(now) == 0 ? "heal.down" : "heal.recovering";
+        }
+        if (_shownState != state)
+        {
+            _shownState = state;
+            Action.text = LocalizationManager.Text(state);
+        }
     }
 
     /// <summary><paramref name="stars"/>에 <paramref name="owned"/>의 등급과 일치하는 수의 은별 또는 금별을 표시한다.</summary>

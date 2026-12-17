@@ -92,6 +92,10 @@ internal sealed class LobbyMainControls : MonoBehaviour
             {
                 timer += "  " + LocalizationManager.Text("defense.first_reward", board.Save.AwardedGold);
             }
+            if (board.Save.AwardedPotions > 0)
+            {
+                timer += "  " + LocalizationManager.Text("heal.reward", board.Save.AwardedPotions);
+            }
         }
         else if (board.Finished)
         {

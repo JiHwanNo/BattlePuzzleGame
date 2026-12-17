@@ -32,6 +32,32 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private Button _detailGoldenSandButton;
     [SerializeField] private RawImage[] _detailStars = new RawImage[4];
     [SerializeField] private TMP_Text _detailStatus;
+    [Header("숲의 회복약")]
+    [SerializeField] private TMP_Text _potionAmount;
+    [SerializeField] private TMP_Text _detailPotionAmount;
+    [SerializeField] private Button _potionButton;
+    [SerializeField] private Button _detailPotionButton;
+    [SerializeField] private Image _healthTrack;
+    [SerializeField] private Image _healthFill;
+    [SerializeField] private Image _beforeHealthFill;
+    private const float HealDuration = .48f;
+    private float _startHealth;
+    private float _targetHealth = -1f;
+    private double _healStartedAt;
+    private float _startTrackRight;
+    private float _endTrackRight;
+    [SerializeField] private Button _traitButton;
+    [SerializeField] private Button _previewTrait;
+    [SerializeField] private TMP_Text _traitLabel;
+    [SerializeField] private Button _treatButton;
+    [SerializeField] private TMP_Text _recoveryTime;
+    [SerializeField] private GameObject _treatment;
+    [SerializeField] private TMP_Text _healQuestion;
+    [SerializeField] private TMP_Text _healChanges;
+    [SerializeField] private Button _cancelTreatment;
+    [SerializeField] private Button _usePotion;
+    private long _lastRecoverySecond = -1;
+    private int _shownPotions = -1;
     private int _expandedStat = -1;
     private float _nextPreviewAttack;
     private LobbyCard _detailCard;
@@ -62,6 +88,215 @@ internal sealed partial class LobbyNavigation
         public TMP_Text Breakdown;
         public TMP_Text Chevron;
         public TMP_Text Total;
+    }
+
+    /// <summary>아이템 탭에서 회복약의 사용처와 지급 조건을 표시한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowPotionTip() => _resourceTip.Show(_potionButton, "heal.tip");
+
+    /// <summary>카드 상세에서 회복약의 사용처와 지급 조건을 표시한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowDetailPotionTip() => _resourceTip.Show(_detailPotionButton, "heal.tip", region: _detailSandTipArea);
+
+    /// <summary>서버 잔액과 초 단위 체력을 갱신하고 자연 회복을 마친 카드의 검색·배치 상태를 갱신한다.</summary>
+    private void UpdateRecovery()
+    {
+        long now = ServerProgress.Now;
+        int amount = _field.Board.Save.Potions;
+        if (_shownPotions != amount)
+        {
+            _shownPotions = amount;
+            _potionAmount.text = amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            _detailPotionAmount.text = _potionAmount.text;
+        }
+        if (_detailCard != null)
+        {
+            bool ready = ServerProgress.CanAct && amount > 0 && _detailCard.RecoveryEndUtc > now;
+            _treatButton.interactable = ready;
+            _usePotion.interactable = ready;
+        }
+        // 즉시 치료 응답은 같은 초에 도착해도 잔액과 체력을 함께 반영한다.
+        bool healed = _detailCard != null && _treatButton.gameObject.activeSelf && _detailCard.RecoveryEndUtc == 0;
+        if (_lastRecoverySecond == now && !healed)
+        {
+            return;
+        }
+        _lastRecoverySecond = now;
+        if (_field.Board.FinishRecovery(now) && _field.IsPlacing)
+        {
+            RefreshPlacementCards();
+        }
+        if (_detailCard != null)
+        {
+            RefreshHealthDetail();
+        }
+        else if (_current == 1 && _growthMode == GrowthMode.None)
+        {
+            if (_itemsPanel.activeSelf)
+            {
+                RefreshSandBalances();
+            }
+            else
+            {
+                RefreshVisibleStatus(_ownedSlots, now);
+            }
+        }
+        if (_field.IsPlacing)
+        {
+            RefreshVisibleStatus(_placementSlots, now);
+        }
+    }
+
+    /// <summary>화면에 남은 <paramref name="slots"/>의 상태 문구를 서버 시각 <paramref name="now"/>로 갱신한다.</summary>
+    private static void RefreshVisibleStatus(List<InventoryCardView> slots, long now)
+    {
+        foreach (InventoryCardView slot in slots)
+        {
+            if (slot.gameObject.activeInHierarchy && slot.Card != null)
+            {
+                slot.RefreshStatus(now);
+            }
+        }
+    }
+
+    /// <summary>상세와 치료 확인창에서 테두리 안쪽의 단색 막대 <paramref name="fill"/>만 <paramref name="ratio"/> 비율로 채운다.</summary>
+    private static void DisplayHealth(Image fill, float ratio)
+    {
+        fill.enabled = ratio > 0f;
+        fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ratio), 1f);
+    }
+
+    /// <summary>회복 중인 카드에만 체력 행 치료 버튼과 무료 회복 시간을 보이고 사용 전후 수량을 안내한다.</summary>
+    private void RefreshHealthDetail()
+    {
+        long now = ServerProgress.Now;
+        int left = _detailCard.RecoveryLeft(now);
+        int hp = _detailCard.HealthAt(now);
+        int maximum = _detailCard.TotalHealth;
+        int count = _field.Board.Save.Potions;
+        bool healing = left > 0;
+        float ratio = (float)hp / maximum;
+        RectTransform track = _healthTrack.rectTransform;
+        float right = healing ? .68f : .92f;
+        if (ratio != _targetHealth || right != _endTrackRight)
+        {
+            // 처음 연 장과 피격은 바로 표시하고 같은 장의 체력 증가만 부드럽게 채운다.
+            bool animate = _motion && _targetHealth >= 0f && ratio > _targetHealth;
+            _startHealth = animate ? _healthFill.rectTransform.anchorMax.x : ratio;
+            _startTrackRight = animate ? track.anchorMax.x : right;
+            _endTrackRight = right;
+            track.anchorMax = new Vector2(_startTrackRight, track.anchorMax.y);
+            _targetHealth = ratio;
+            _healStartedAt = Time.unscaledTimeAsDouble;
+            DisplayHealth(_healthFill, _startHealth);
+        }
+        if (_treatButton.gameObject.activeSelf != healing)
+        {
+            RefreshDetailRecall();
+            if (_attackPreview.gameObject.activeSelf)
+            {
+                BindDetailTags(_detailCard);
+            }
+            _treatButton.gameObject.SetActive(healing);
+        }
+        _recoveryTime.gameObject.SetActive(healing);
+        _treatButton.interactable = healing && count > 0 && ServerProgress.CanAct && _detailCard.RecoveryEndUtc > 0;
+        _usePotion.interactable = _treatButton.interactable;
+        if (_detailCard.Cell < 0)
+        {
+            _detailStatus.text = LocalizationManager.Text(healing ? "heal.recovering" : "tag.unplaced");
+        }
+        if (!healing)
+        {
+            _treatment.SetActive(false);
+            return;
+        }
+        string time = $"{left / 60:00}:{left % 60:00}";
+        _recoveryTime.text = LocalizationManager.Text(count > 0 ? "heal.timer" : "heal.empty", time);
+        if (_treatment.activeSelf)
+        {
+            DisplayHealth(_beforeHealthFill, ratio);
+            _healChanges.text = LocalizationManager.Text("heal.changes", count, Mathf.Max(0, count - 1));
+        }
+    }
+
+    /// <summary>서버가 확정한 회복량을 현재 표시값부터 <paramref name="now"/>의 경과 시간에 맞춰 채운다.</summary>
+    private void AnimateHealth(double now)
+    {
+        if (_startHealth >= _targetHealth)
+        {
+            return;
+        }
+        float progress = _motion ? Mathf.Clamp01((float)(now - _healStartedAt) / HealDuration) : 1f;
+        // 치료 버튼이 사라진 자리까지 게이지의 배경과 채움을 함께 늘린다.
+        RectTransform track = _healthTrack.rectTransform;
+        float right = Mathf.SmoothStep(_startTrackRight, _endTrackRight, progress);
+        track.anchorMax = new Vector2(right, track.anchorMax.y);
+        DisplayHealth(_healthFill, Mathf.SmoothStep(_startHealth, _targetHealth, progress));
+        if (progress >= 1f)
+        {
+            _startHealth = _targetHealth;
+        }
+    }
+
+    /// <summary>상세를 연 위치와 관계없이 선택한 유닛의 고유 특성 설명을 표시한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowTraitTip()
+    {
+        if (_detailCard != null && _detailCard.Unit.Trait != UnitTrait.None && !_treatment.activeSelf)
+        {
+            ShowUnitTrait(_attackPreview.gameObject.activeSelf ? _previewTrait : _traitButton, _detailCard.Unit);
+        }
+    }
+
+    /// <summary>도감과 배치 목록, 상세에서 <paramref name="source"/>에 연결한 <paramref name="unit"/>의 특성명과 설명을 함께 표시한다.</summary>
+    internal void ShowUnitTrait(Button source, LobbyUnit unit)
+    {
+        if (unit.Trait == UnitTrait.None)
+        {
+            return;
+        }
+        string title = LocalizationManager.Text(unit.Name + ".trait");
+        _resourceTip.ShowText(source, title + "\n" + LocalizationManager.Text(unit.Name + ".hint"), false);
+    }
+
+    /// <summary>선택한 장의 즉시 치료를 확인하고 남는 회복약 수를 미리 보여준다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void OpenTreatment()
+    {
+        if (_detailCard == null || _detailClosing || _field.Board.Save.Potions < 1 || _detailCard.RecoveryLeft(ServerProgress.Now) == 0)
+        {
+            return;
+        }
+        _resourceTip.Hide();
+        _treatment.SetActive(true);
+        _healQuestion.text = LocalizationManager.Text("heal.ask", LocalizationManager.Text(_detailCard.Unit.Name));
+        RefreshHealthDetail();
+        _cancelTreatment.Select();
+    }
+
+    /// <summary>회복약을 사용하지 않고 카드로 돌아간다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void CancelTreatment()
+    {
+        _treatment.SetActive(false);
+        _treatButton.Select();
+    }
+
+    /// <summary>한 장의 치료를 요청하고 잔량과 체력은 서버가 확정한 뒤에 갱신한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ConfirmTreatment()
+    {
+        if (!_treatment.activeSelf || !ServerProgress.CanAct || _detailCard == null)
+        {
+            return;
+        }
+        int index = _field.Board.Save.Cards.IndexOf(_detailCard);
+        CancelTreatment();
+        if (index >= 0 && _detailCard.RecoveryLeft(ServerProgress.Now) > 0 && _field.Board.Save.Potions > 0)
+        {
+            ServerProgress.Send("heal", index);
+        }
     }
 
     /// <summary>현재 카드 종류에 귀속된 별의 모래 용도를 설명한다.</summary>
@@ -125,6 +360,11 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void BackFromDetail()
     {
+        if (_treatment.activeSelf)
+        {
+            CancelTreatment();
+            return;
+        }
         if (_attackPreview.gameObject.activeSelf)
         {
             CloseAttackPreview();
@@ -259,7 +499,10 @@ internal sealed partial class LobbyNavigation
         {
             remaining = 0;
         }
-        row.Total.text = total.ToString();
+        if (stat != LobbyCard.Stat.Health)
+        {
+            row.Total.text = total.ToString();
+        }
         row.Breakdown.text = LocalizationManager.Text("detail.breakdown", baseValue, bonus, growth, total) + "\n" +
             LocalizationManager.Text("detail.grade_line", LocalizationManager.Text(_detailCard.Grade), GradeBand(_detailCard), _detailCard.BonusTotal, remaining);
     }
@@ -279,6 +522,7 @@ internal sealed partial class LobbyNavigation
         }
         _inspectedSlot = slot;
         _detailCard = slot.Card;
+        _targetHealth = -1f;
         slot.Visibility.alpha = 0f;
         CanvasGroup inventory = _pages[1];
         inventory.interactable = false;
@@ -301,6 +545,7 @@ internal sealed partial class LobbyNavigation
     /// <summary>상세 카드와 보유 상태를 동기화하고 확대·축소가 끝나면 상세 또는 목록 입력을 복원한다.</summary>
     private void UpdateCardDetail()
     {
+        AnimateHealth(Time.unscaledTimeAsDouble);
         if (_detailCard.Cell != _detailCell)
         {
             BindDetailState();
@@ -359,6 +604,12 @@ internal sealed partial class LobbyNavigation
         LobbyUnit unit = _detailCard.Unit;
         _detailPortrait.Bind(unit, _field);
         _detailName.text = LocalizationManager.Text(unit.Name);
+        _traitButton.gameObject.SetActive(unit.Trait != UnitTrait.None);
+        _previewTrait.gameObject.SetActive(unit.Trait != UnitTrait.None);
+        if (unit.Trait != UnitTrait.None)
+        {
+            _traitLabel.text = LocalizationManager.Text("trait.caption", LocalizationManager.Text(unit.Name + ".trait"));
+        }
         _detailGrade.text = LocalizationManager.Text(_detailCard.Grade);
         _detailGrade.color = _detailCard.HasGoldStars ? Lemon : Pearl;
         InventoryCardView.BindGradeStars(_detailStars, _detailCard);
@@ -372,6 +623,7 @@ internal sealed partial class LobbyNavigation
         BindDetailStat(LobbyCard.Stat.Defense, unit.BaseDefense, _detailCard.Defense);
         BindDetailStat(LobbyCard.Stat.Health, unit.BaseHealth, _detailCard.Health);
         RefreshDetailRecall();
+        RefreshHealthDetail();
     }
 
     /// <summary>배치된 카드에만 회수 버튼을 표시하고 남는 공간은 능력치 행에 사용한다.</summary>
@@ -380,7 +632,13 @@ internal sealed partial class LobbyNavigation
         bool placed = _detailCell >= 0;
         _detailRecall.gameObject.SetActive(placed);
         Vector2 min = _detailStats.anchorMin;
-        _detailStats.anchorMin = new Vector2(min.x, placed ? .111f : .022f);
+        float bottom = placed || _detailCard.RecoveryLeft(ServerProgress.Now) > 0 ? .111f : .022f;
+        if (_traitButton.gameObject.activeSelf)
+        {
+            ((RectTransform)_traitButton.transform).SetAnchors(.035f, bottom, .965f, bottom + .065f);
+            bottom += .076f;
+        }
+        _detailStats.anchorMin = new Vector2(min.x, bottom);
         if (!placed)
         {
             return;
@@ -421,6 +679,7 @@ internal sealed partial class LobbyNavigation
     private void HideCardDetail()
     {
         _resourceTip.Hide();
+        _treatment.SetActive(false);
         _detailPanel.SetActive(false);
         _detailCard = null;
         _inspectedSlot.Visibility.alpha = 1f;

@@ -54,7 +54,7 @@
 | `Uid` | string | 테스트 계정 식별자 |
 | `Revision` | long | 승인한 행동마다 증가하는 변경 번호. 파일 생성 전 응답은 0 |
 | `Pack` | [CardPack](CardPack.cs) 또는 null | 총 팩 수, 지급 목록, 미공개 후보 `Hidden`, 직전 공개 후보와 선택 위치. `Hidden`은 저장에만 포함하며 결과 확인 후 묶음을 비운다. 재접속과 팩 요청에서 TryRestore가 수량·선택 위치·후보 ID를 검사하며 복원에 실패하면 저장본을 변경하지 않는다. |
-| `LastFirst`, `LastSecond` | int | 마지막 팩 요청의 인자가 달라진 재전송을 거부하기 위해 최근 요청 인자를 저장한다. 자동 개봉 이력의 `DrawnUnitKeys`에는 해당 요청으로 획득한 카드 ID를 순서대로 남긴다. |
+| `LastFirst`, `LastSecond` | int | 팩 요청 인자 또는 치료 대상이 달라진 재전송을 거부하기 위해 최근 요청 인자를 저장한다. 자동 개봉 이력의 `DrawnUnitKeys`에는 해당 요청으로 획득한 카드 ID를 순서대로 남긴다. |
 | `LastRequest`, `LastKind` | string | 가장 최근에 승인한 요청 ID와 행동 이름 |
 | `LastSeen`, `AwaySince`, `TickAt` | long | 마지막 행동, 비활성 시작(0이면 미설정), 방어 진행 시간 검사 기준 |
 | `FullAt` | long | 라이프 완충 시각. 현재 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |
@@ -83,6 +83,8 @@
 | `Gold` | int | 무료·유료 골드 합계 |
 | `Cards`, `CardPoints` | List&lt;LobbyCard&gt;, List&lt;CardPointBalance&gt; | 보유 카드와 카드 종류별 일반 별의 모래 |
 | `AllCardPoint` | int | 공용 황금 별의 모래 |
+| `Potions`, `RecoveryVersion`, `AwardedPotions` | int | 회복약 잔액, 최초 지급 이관 여부(1이면 완료), 이번 첫 클리어로 받은 수량 |
+| `Sprouts` | List&lt;int&gt; | 현재 도전에서 새싹이 남은 셀 |
 | `Stage`, `HighestClearedStage` | int | 현재 스테이지와 최고 클리어 단계 |
 | `Started`, `HasWaveProgress` | bool | 방어 시작 여부와 웨이브 진행 형식 사용 여부 |
 | `Result` | StageResult | 0 진행, 1 돌파, 2 시간 초과, 3 클리어 |
@@ -103,6 +105,8 @@
 | `Attack`, `Defense`, `Health` | int | 뽑기 보너스. 이 세 값으로 별을 산출 |
 | `AttackGrowth`, `DefenseGrowth`, `HealthGrowth` | int | 강화 증가량. 기본값과 뽑기 보너스에 더해 전투 수치 산출 |
 | `Cell` | int | 미배치 -1, 배치 시 0부터 시작하는 행 번호 × 저장된 열 수 + 0부터 시작하는 열 번호 |
+| `RecoveryEndUtc`, `RecoveryMaxHealth` | long, int | 서버 기준 회복 종료 유닉스 초(0이면 대기 없음), 시작 시 최대 체력 |
+| `Skill` | TraitState | 장별 사격 시각, 최근 표적, 연속 공격, 지원과 비축 상태 |
 | `RemainingHealth`, `ReadyAt` | int | 남은 체력, 트랩을 다시 쓸 수 있는 방어 누적 초 |
 
 `Board.CardPoints[]`는 종류별 `UnitKey`(string)와 `Amount`(int)를 보관한다. 예전 키의 변환은 [공용 보상 번호](PROGRESS.md#공용-보상-번호)를 따른다.
@@ -117,6 +121,7 @@
 | `Cell`, `PreviousCell`, `FacingCell` | 현재 셀, 직전 셀, 바라보는 셀 |
 | `Health`, `MaxHealth`, `Stun` | 현재·최대 체력과 마비 잔여 초 |
 | `SpawnSecond`, `AwaitingSpawnAttack`, `StrikeSecond` | 소환 시각, 첫 공격 대기, 공격 시각. 방어 누적 초 기준 |
+| `Marks` | [특성](../Client/docs/LOBBY-CARDS.md#특성-발동과-수치)에 따른 화상, 방울, 점액, 달 표식 |
 | `HitSecond`, `HealthBeforeHit` | 피격 시점과 직전 체력. Unity의 NonSerialized 표시가 있지만 서버의 필드 직렬화 결과에 포함됨 |
 
 ## 리플레이

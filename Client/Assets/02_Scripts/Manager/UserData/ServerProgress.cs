@@ -44,6 +44,8 @@ internal static class ServerProgress
         public string lastRequest;
         public int seed;
         public int allCardPoint;
+        public int potions;
+        public long actionUtc;
         public int idleWaves;
         public int puzzleGold;
         public bool supportsSnapshot;
@@ -78,6 +80,8 @@ internal static class ServerProgress
         public List<LobbyCard> Cards;
         public List<LobbyDefenseBoard.CardPointBalance> CardPoints;
         public int AllCardPoint;
+        public int Potions;
+        public int RecoveryVersion;
     }
 
 #pragma warning restore CS0649
@@ -272,6 +276,15 @@ internal static class ServerProgress
         {
             Board.Gold = result.user.freeGold + result.user.paidGold;
             Board.AllCardPoint = result.allCardPoint;
+            Board.Potions = result.potions;
+            if (sent.kind == "tick" || sent.kind == "recall")
+            {
+                Board.ConfirmRecovery(result.actionUtc);
+            }
+            if (sent.kind == "heal")
+            {
+                LobbyDefenseView.ConfirmHealing(sent.first);
+            }
             Board.IdleWaves = result.idleWaves;
         }
         if (result.rewards != null)
@@ -398,6 +411,8 @@ internal static class ServerProgress
         Board.Cards = snapshot.inventory.Cards;
         Board.CardPoints = snapshot.inventory.CardPoints;
         Board.AllCardPoint = snapshot.inventory.AllCardPoint;
+        Board.Potions = snapshot.inventory.Potions;
+        Board.RecoveryVersion = snapshot.inventory.RecoveryVersion;
         Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
         Motion = snapshot.motion;
         LobbyDefenseView.ResetSession();

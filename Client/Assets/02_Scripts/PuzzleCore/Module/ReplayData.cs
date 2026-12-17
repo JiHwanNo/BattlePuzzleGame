@@ -249,8 +249,8 @@ namespace Puzzle.Core
     [Serializable]
     public sealed class BattleDefenseSnapshot
     {
-        /// <summary>버전 4부터 트랩 효과와 지속 수치를 기록한다.</summary>
-        public const int CurrentVersion = 4;
+        /// <summary>버전 4부터 트랩 효과를, 버전 5부터 고유 특성을 함께 기록한다.</summary>
+        public const int CurrentVersion = 5;
         public int Version;
         public int Width;
         public int Height;
@@ -279,6 +279,7 @@ namespace Puzzle.Core
             public int ReachRight;
             public int ReachUp;
             public int ReachDown;
+            public UnitTrait Trait;
             public TrapEffect Effect;
             public int EffectValue;
             public int StunSeconds;
@@ -376,6 +377,10 @@ namespace Puzzle.Core
                     CanonicalText.Append(text, (int)card.Effect);
                     CanonicalText.Append(text, card.EffectValue);
                 }
+                if (snapshot.Version >= 5)
+                {
+                    CanonicalText.Append(text, (int)card.Trait);
+                }
             }
         }
 
@@ -410,7 +415,9 @@ namespace Puzzle.Core
                 {
                     return false;
                 }
-                if (!TrapRules.ValidEffect(Version, card))
+                if (!TrapRules.ValidEffect(Version, card) ||
+                    (card.Trait != UnitTrait.None && (Version < 5 || card.AttackIntervalFrames <= 0 ||
+                        card.Trait < UnitTrait.Focus || card.Trait > UnitTrait.Push)))
                 {
                     return false;
                 }

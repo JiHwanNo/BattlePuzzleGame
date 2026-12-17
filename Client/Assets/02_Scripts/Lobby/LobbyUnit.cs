@@ -37,6 +37,7 @@ internal sealed class LobbyUnit
     internal readonly int AttackIntervalFrames;
     /// <summary>화면에 표시할 초 단위 공격 주기다.</summary>
     internal float AttackIntervalSeconds => (float)AttackIntervalFrames / GameSpec.LogicFramesPerSecond;
+    internal readonly UnitTrait Trait;
     internal readonly TrapEffect Effect;
     internal readonly int EffectValue;
     internal readonly int RechargeSeconds;
@@ -52,15 +53,21 @@ internal sealed class LobbyUnit
     /// <summary>카드에 지정한 이미지 시트 또는 파츠 프리팹의 표시 방식을 구분한다.</summary>
     internal enum VisualStyle { RabbitAtlas, TrapIcon, TurtleRig, RosterRig }
 
-    /// <summary>등급 한 단계당 분해 보상과 능력치별 강화 상한을 보관한다.</summary>
+    /// <summary>등급별 분해 보상, 강화 상한과 체력 회복·회복약 지급 설정을 보관한다.</summary>
     internal sealed class GrowthRules
     {
         public readonly int CardPointPerGrade;
         public readonly int CapPerGrade;
+        public readonly int RecoverySeconds;
+        public readonly int InitialPotions;
+        public readonly int ClearPotions;
 
         /// <summary><paramref name="row"/>의 보상·상한이 <paramref name="gradeCount"/>단계까지 안전한 정수인지 확인한다.</summary>
         internal GrowthRules(XElement row, int gradeCount)
         {
+            RecoverySeconds = Number(row, "recoverySeconds", 1, 86400);
+            InitialPotions = Number(row, "initialPotions", 0, 10000);
+            ClearPotions = Number(row, "clearPotions", 0, 10000);
             CardPointPerGrade = Number(row, "cardPointPerGrade", 1, int.MaxValue / gradeCount);
             CapPerGrade = Number(row, "capPerGrade", 1, (int.MaxValue - MaxSupportedBonus - 1) / gradeCount);
         }
@@ -223,6 +230,14 @@ internal sealed class LobbyUnit
         }
         AttackIntervalFrames = Number(row, "attackIntervalTicks", 0, int.MaxValue);
         bool attacks = AttackIntervalFrames > 0;
+        if (row.Attribute("trait") != null)
+        {
+            Trait = ReadEnum<UnitTrait>(row, "trait");
+            if (!attacks || Trait == UnitTrait.None)
+            {
+                throw new FormatException($"카드 '{Key}'의 공격 여부와 고유 특성을 확인하세요.");
+            }
+        }
         // 공격하는 카드만 범위를 갖고, 사수는 반드시 공격하며 트랩은 밟을 때만 발동한다.
         if (attacks == Area.IsEmpty || (Role == LobbyDefenseBoard.Piece.Archer && !attacks) ||
             (Role == LobbyDefenseBoard.Piece.Trap && attacks))
@@ -390,6 +405,69 @@ internal sealed class LobbyCard
     public int HealthGrowth;
     public int Cell = -1;
     public int RemainingHealth;
+    public long RecoveryEndUtc;
+    // 회복 도중 최대 체력을 강화해도 이미 회복한 양과 남은 시간은 그대로 유지한다.
+    public int RecoveryMaxHealth;
+
+    /// <summary>회수·파괴 당시 부족한 체력의 비율만큼 회복 시간을 올림한다.</summary>
+    private int RecoveryDuration()
+    {
+        int maximum = RecoveryMaxHealth > 0 ? RecoveryMaxHealth : TotalHealth;
+        long missing = Math.Clamp(TotalHealth - RemainingHealth, 0, maximum);
+        return (int)((missing * LobbyUnit.Growth.RecoverySeconds + maximum - 1) / maximum);
+    }
+
+    /// <summary>미배치 카드의 남은 치료 시간을 서버 시각 <paramref name="now"/>로 구한다. -1은 서버 확인 대기 상태다.</summary>
+    internal int RecoveryLeft(long now)
+    {
+        if (Cell >= 0 || RecoveryEndUtc == 0 || Unit.Role == LobbyDefenseBoard.Piece.Trap)
+        {
+            return 0;
+        }
+        int duration = RecoveryDuration();
+        return RecoveryEndUtc < 0 ? duration : (int)Math.Clamp(RecoveryEndUtc - now, 0L, duration);
+    }
+
+    /// <summary>서버 시각 <paramref name="now"/>에서의 체력이다. 원본 체력은 치료 시작 시점 기준으로 보존한다.</summary>
+    internal int HealthAt(long now)
+    {
+        if (Cell >= 0)
+        {
+            return RemainingHealth;
+        }
+        int left = RecoveryLeft(now);
+        if (left == 0)
+        {
+            return TotalHealth;
+        }
+        int maximum = RecoveryMaxHealth > 0 ? RecoveryMaxHealth : TotalHealth;
+        int seconds = LobbyUnit.Growth.RecoverySeconds;
+        int missing = (int)(((long)left * maximum + seconds - 1) / seconds);
+        return Math.Max(RemainingHealth, TotalHealth - missing);
+    }
+
+    /// <summary>서버가 확정한 <paramref name="now"/>부터 부족한 체력만큼 회복한다. 0이면 요청 확인을 기다린다.</summary>
+    internal void BeginRecovery(long now)
+    {
+        RemainingHealth = Math.Clamp(RemainingHealth, 0, TotalHealth);
+        if (Unit.Role == LobbyDefenseBoard.Piece.Trap || RemainingHealth == TotalHealth)
+        {
+            Recover();
+            return;
+        }
+        RecoveryMaxHealth = TotalHealth;
+        RecoveryEndUtc = now > 0 ? now + RecoveryDuration() : -1;
+    }
+
+    /// <summary>완전 회복하고 진행 중인 회복 시간을 지운다.</summary>
+    internal void Recover()
+    {
+        RemainingHealth = TotalHealth;
+        RecoveryEndUtc = 0;
+        RecoveryMaxHealth = 0;
+    }
+
+    public TraitState Skill;
     public int ReadyAt;
 
     /// <summary>팩에서 뽑힌 카드 목록의 고정 ID와 보너스를 검사하고 현재 카탈로그 순서에 맞춘다.</summary>
@@ -549,6 +627,7 @@ internal sealed class LobbyCard
         AttackGrowth = Math.Min(attackSource.AttackGrowth, limit);
         DefenseGrowth = Math.Min(defenseSource.DefenseGrowth, limit);
         HealthGrowth = Math.Min(healthSource.HealthGrowth, limit);
+        Recover();
         attackLoss = attackSource.AttackGrowth - AttackGrowth;
         defenseLoss = defenseSource.DefenseGrowth - DefenseGrowth;
         healthLoss = healthSource.HealthGrowth - HealthGrowth;

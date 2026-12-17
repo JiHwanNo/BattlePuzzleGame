@@ -44,6 +44,7 @@
 | 6 | AllCardPoint | all_CardPoint | AllCardPoint |
 | 7 | CardPoint | cardPoint/카드ID | CardPoint |
 
+- [숲의 회복약](../Client/docs/ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)은 인벤토리 수량으로 관리한다. 파괴·회수 승인 시 `ConfirmRecovery`로 기한을 확정한다. `TryHeal`은 부상 카드 한 장에만 한 개를 차감하며 승인 시점에 회복을 마친 장의 소모량은 0이다.
 - 공용 포인트는 카드 조회의 `inventory.AllCardPoint`와 행동 응답의 `allCardPoint`로 전달한다. 카드 종류별 포인트는 `inventory.CardPoints`에 저장한다. 보상에는 카드 종류 ID인 `unitKey`를 함께 보낸다. 같은 종류의 카드는 잔액을 공유한다.
 - 기존 공용 잔액 `GoldenSand`·`CardPoint`와 카드별 목록 `Sand`는 읽을 때 변환한다. 이력의 `goldenSand`와 대상 없는 옛 `cardPoint`는 6번, `sand/카드ID`는 7번이다. 새 지급표에는 개별 포인트의 대상이 필수다.
 - 콘텐츠에서 산출한 보상을 `ToAssetType()`으로 변환한 뒤 [Account.Credit](Account.cs)에 전달한다. 퍼즐 완주와 방치형 보상은 이 경로를 사용한다. 스테이지 처치·최초 클리어와 카드 분해는 [보드 잔액](../Client/Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)에 적립한다.
@@ -51,7 +52,7 @@
 ## 진행과 정산
 
 - [CardPack.Apply](CardPack.cs)는 전장 재구성 없이 구매·수동 선택·남은 팩 자동 선택·결과 확인을 처리한다. [RecordAction](ProgressActions.cs)은 일반 행동과 팩의 유료 골드 정산·진행 번호·이력 저장을 공통으로 처리한다. 미공개 후보는 서버에서 확정하고 지급한 장만 인벤토리에 추가한다. [팩 요청과 응답](JSON-API.md)
-- `draw`, `fuse`, `salvage`, `upgrade`, `place`, `recall`, `move`, `next`, `tick`, `motion`은 서버의 [공용 모델](Engine/PuzzleGame.Engine.csproj)과 비용표를 사용한다. 공용 코드·XML·퍼즐 규칙 변경 후 서버를 다시 빌드하고 실행한다.
+- `draw`, `fuse`, `salvage`, `upgrade`, `place`, `recall`, `heal`, `move`, `next`, `tick`, `motion`은 서버의 [공용 모델](Engine/PuzzleGame.Engine.csproj)과 비용표를 사용한다. 공용 코드·XML·퍼즐 규칙 변경 후 서버를 다시 빌드하고 실행한다.
 - `enter`에서 라이프를 차감한다. 클라이언트가 상대 해시를 보내면 이 계정의 기록에서 찾아 보관하고, 비워 보내면 단독 경기로 시작한다. 내 퍼즐 시드는 클라이언트가 정한다.
 - `finish`에서 [완주 검증](GameRules.cs)을 통과하면 퍼즐별 최신 기록을 교체하고 감점 후 점수를 이력에 남긴다. 이미 승인한 기록 ID는 최신 기록에서 빠져도 이력으로 확인해 거부한다. 승패는 클라이언트가 판정한다. 완주 후 `retry`는 같은 상대·규칙으로 무료다. 결과 화면에서는 카드·배치 변경 및 새 유료 입장을 거부한다. `lobby`는 완주 보상을 정산하고 재도전 권한을 끝낸다.
 - 서버는 입장·재도전부터 `pause`와 `resume` 사이의 시간을 모두 빼고 90초가 지나야 완주를 승인한다. 정지 시간 차감에는 방치 보상의 8시간 상한을 적용하지 않는다. 새 완주 기록은 [공용 지문](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)이 필수다. 서버와 Unity를 함께 갱신한다.

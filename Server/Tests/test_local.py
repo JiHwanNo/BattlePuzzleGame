@@ -227,8 +227,8 @@ class LocalApiTests(unittest.TestCase):
     def test_split_and_restart(self):
         self.action("open", option=True)
         before = self.get("cards")["inventory"]
-        self.assertEqual(set(before), {"Cards", "CardPoints", "AllCardPoint"})
-        self.assertFalse(set(self.get("progress")["defense"]) & {"Gold", "Cards", "CardPoints", "AllCardPoint"})
+        self.assertEqual(set(before), {"Cards", "CardPoints", "AllCardPoint", "Potions", "RecoveryVersion"})
+        self.assertFalse(set(self.get("progress")["defense"]) & {"Gold", "Cards", "CardPoints", "AllCardPoint", "Potions", "RecoveryVersion"})
         request = dict(requestId=uuid.uuid4().hex, revision=1)
         self.action("draw", **request)
         self.stop_server()
@@ -284,6 +284,54 @@ class LocalApiTests(unittest.TestCase):
         path.write_text(json.dumps(data))
         self.assertEqual(self.action("tick", first=1)["idleWaves"], 1234)
 
+    def test_healing_and_reconnect(self):
+        # 예전 미배치 체력 0은 부상으로 간주하지 않는다. 정비 중 유령은 피해를 주지 않는다.
+        cards = [dict(UnitKey="Rabbit", Cell=83, RemainingHealth=6),
+                 dict(UnitKey="Rabbit", Cell=-1, RemainingHealth=0),
+                 dict(UnitKey="Trap", Cell=90, RemainingHealth=12)]
+        legacy = dict(Version=2, Cards=cards, Started=True, Result=2, Spawned=1,
+                      HasWaveProgress=True, Monsters=[dict(Ghost=True, Cell=82)])
+        self.assertEqual(self.action("open", legacyBoard=json.dumps(legacy))["potions"], 3)
+        self.action("tick", first=1)
+        self.assertEqual(self.get("cards")["inventory"]["Cards"][1]["RemainingHealth"], 12)
+        self.action("heal", 422, first=0)
+        self.action("heal", 422, first=1)
+        self.action("heal", 422, first=2)
+        receipt = self.action("recall", first=0)
+        deadline = receipt["actionUtc"] + 900
+        self.action("place", 422, first=0, second=84)
+        self.stop_server()
+        self.start_server()
+        self.action("open")
+        self.assertEqual(self.get("cards")["inventory"]["Cards"][0]["RecoveryEndUtc"], deadline)
+        request = dict(first=0, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+        for _ in range(2):
+            self.assertEqual(self.action("heal", **request)["potions"], 2)
+        self.action("heal", 409, **dict(request, first=1))
+        self.assertEqual(self.action("heal", **request)["potions"], 2)
+        self.action("heal", 422, first=0)
+        # 이전 저장본의 유령이 정비 중에도 원래 자리를 막지 않아야 한다.
+        self.action("place", first=0, second=83)
+        self.assertEqual(self.action("lobby")["potions"], 2)
+        self.assertEqual(self.get("cards")["inventory"]["Cards"][0]["RemainingHealth"], 12)
+
+    def test_natural_recovery(self):
+        self.action("open")
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        data["Board"]["Potions"] = 0
+        cards = data["Board"]["Cards"]
+        cards[0].update(RemainingHealth=0, RecoveryEndUtc=int(time.time()) + 1800)
+        path.write_text(json.dumps(data))
+        self.action("heal", 422, first=0)
+        self.action("place", 422, first=0, second=83)
+        cards[0]["RecoveryEndUtc"] = cards[1]["RecoveryEndUtc"] = int(time.time()) - 1
+        cards[1]["RemainingHealth"] = 0
+        path.write_text(json.dumps(data))
+        self.assertEqual(self.action("heal", first=0)["potions"], 0)
+        self.action("place", first=1, second=83)
+        self.assertEqual(self.get("snapshot")["inventory"]["Cards"][1]["RecoveryEndUtc"], 0)
+
     def test_lobby_last_second_wave(self):
         # 첫 웨이브를 끝낸 경우, 마지막 웨이브를 끝낸 경우, 아직 소환이 남은 경우를 비교한다.
         self.action("open")
@@ -293,7 +341,7 @@ class LocalApiTests(unittest.TestCase):
                 data = json.loads(path.read_text())
                 data["TickAt"] -= 5
                 data["Board"].update(Started=True, StageTime=134, Seconds=134, Spawned=spawned,
-                                     LastSpawnTime=134, Result=0, HighestClearedStage=0, AwardedGold=0,
+                                     LastSpawnTime=134, Result=0, HighestClearedStage=0, AwardedGold=0, AwardedPotions=0, Potions=3,
                                      IdleWaves=0, Gold=127, Cards=[dict(UnitKey="Rabbit", Cell=83, RemainingHealth=12)],
                                      Monsters=[dict(Cell=80, Health=1, MaxHealth=11)])
                 path.write_text(json.dumps(data))
@@ -303,6 +351,8 @@ class LocalApiTests(unittest.TestCase):
                 self.action("tick", **request)
                 defense = self.get("progress")["defense"]
                 self.assertEqual((defense["Result"], defense["Spawned"], defense["IdleWaves"]), (result, spawned, waves))
+                self.assertEqual(defense["AwardedPotions"], int(result == 3))
+                self.assertEqual(self.get("cards")["inventory"]["Potions"], 3 + int(result == 3))
                 self.assertEqual(self.get("identity")["freeGold"], 123 + gold)
 
     def test_blocker_upgrade_keeps_sand(self):

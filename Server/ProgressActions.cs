@@ -64,9 +64,25 @@ internal sealed class ProgressActions
             {
                 legacy.IdleRemainder = remainder.GetInt32();
             }
+            if (legacy != null)
+            {
+                legacy.RecoveryVersion = 0;
+                legacy.Potions = 0;
+                legacy.AwardedPotions = 0;
+                legacy.Sprouts = new List<int>();
+            }
             if (legacy == null || !legacy.TryRestoreLayout(_rules.Stages))
             {
                 throw new InvalidDataException("기존 방어 데이터를 확인하세요.");
+            }
+            // 기기 저장본에는 특성 도입 이후의 서버 전투 상태가 존재하지 않는다.
+            foreach (LobbyCard card in legacy.Cards)
+            {
+                card.Skill = default;
+            }
+            foreach (LobbyDefenseBoard.Monster monster in legacy.Monsters)
+            {
+                monster.Marks = default;
             }
         }
         LobbyDefenseBoard board = new LobbyDefenseBoard(_rules.Stages, Random.Shared.Next(), legacy);
@@ -156,7 +172,7 @@ internal sealed class ProgressActions
         }
         LobbyDefenseBoard board = new LobbyDefenseBoard(_rules.Stages, account.Seed, state);
         int oldGold = state.Gold;
-        string? unit = (uint)cmd.First < state.Cards.Count && cmd.Kind is "upgrade" or "place" or "recall" or "salvage"
+        string? unit = (uint)cmd.First < state.Cards.Count && cmd.Kind is "upgrade" or "place" or "recall" or "heal" or "salvage"
             ? state.Cards[cmd.First].UnitKey : null;
         int oldStage = state.Stage;
         int oldWave = board.Wave;
@@ -169,6 +185,7 @@ internal sealed class ProgressActions
         {
             case "open":
             case "lobby":
+                board.FinishRecovery(now);
                 if (cmd.Kind == "open")
                 {
                     account.Records = _rules.CompatibleRecords(account.Records);
@@ -249,6 +266,10 @@ internal sealed class ProgressActions
                 }
                 break;
         }
+        if (cmd.Kind is "tick" or "recall")
+        {
+            state.ConfirmRecovery(now);
+        }
         bool changed = state.Gold != oldGold || state.Stage != oldStage || state.Result != oldResult || board.Wave != oldWave;
         return RecordAction(account, cmd, now, oldGold, changed || cmd.Kind != "tick", unit, id, score, opponentScore);
     }
@@ -312,9 +333,11 @@ internal sealed class ProgressActions
             case "upgrade":
                 return first != null && Enum.IsDefined((LobbyCard.Stat)cmd.Second) &&
                     board.TryUpgrade(first, (LobbyCard.Stat)cmd.Second, cmd.Option);
+            case "heal":
+                return first != null && board.TryHeal(first, now);
             case "place":
                 return first != null && (uint)cmd.Second < board.Width * board.Height &&
-                    board.PlaceCard(cmd.Second, first);
+                    board.PlaceCard(cmd.Second, first, now);
             case "move":
                 return (uint)cmd.First < board.Width * board.Height &&
                     (uint)cmd.Second < board.Width * board.Height && board.MoveUnit(cmd.First, cmd.Second);

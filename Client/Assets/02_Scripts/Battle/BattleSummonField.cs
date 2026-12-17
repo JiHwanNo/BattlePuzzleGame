@@ -138,8 +138,17 @@ namespace Puzzle.Core
 
     /// <summary>상대 매칭으로 정찰병을 소환하고 시작 배치의 경로, 트랩과 카드별 기본 공격으로 전투를 진행한다.
     /// 정수 논리 틱만 사용하므로 같은 배치와 같은 매칭 집계에서는 기기와 서버가 같은 결과를 낸다.</summary>
-    internal sealed class BattleSummonField
+    internal sealed class BattleSummonField : ITraitField
     {
+        private readonly TraitState[] _skills;
+        private readonly List<int> _sprouts = new List<int>();
+        int ITraitField.Columns => Defense.Width;
+        int ITraitField.Cells => _cardsByCell.Length;
+        /// <summary>배치된 <paramref name="cell"/>의 고유 특성을 조회한다.</summary>
+        UnitTrait ITraitField.TraitAt(int cell) => _cardsByCell[cell].Trait;
+        /// <summary>배치된 <paramref name="cell"/>의 특성 상태를 직접 갱신한다.</summary>
+        ref TraitState ITraitField.StateAt(int cell) => ref _skills[cell];
+
         internal const int StopFrame = BattleDefenseRules.StopFrame;
         private const ulong ChecksumSeed = 14695981039346656037UL;
         private const ulong ChecksumPrime = 1099511628211UL;
@@ -151,6 +160,7 @@ namespace Puzzle.Core
         internal struct Monster : ITrapTarget
         {
             int ITrapTarget.TrapCell => Cell;
+            public TraitMarks Marks;
             public int SlowSteps;
             public ulong WetUntil;
             public ulong StunUntil;
@@ -166,6 +176,7 @@ namespace Puzzle.Core
             /// 남은 체력 <paramref name="health"/>를 기록한다.</summary>
             public Monster(int id, ulong spawnFrame, int cell, ulong nextStepFrame, int health)
             {
+                Marks = default;
                 SlowSteps = 0;
                 WetUntil = 0;
                 StunUntil = 0;
@@ -211,6 +222,7 @@ namespace Puzzle.Core
             public readonly ulong ShotInterval;
             public readonly ulong RechargeFrames;
             public readonly ulong StunFrames;
+            public readonly UnitTrait Trait;
             public readonly TrapEffect Effect;
             public readonly int EffectValue;
 
@@ -222,6 +234,7 @@ namespace Puzzle.Core
                 Area = area;
                 ShotInterval = (ulong)shotInterval;
                 RechargeFrames = (ulong)card.RechargeSeconds * GameSpec.LogicFramesPerSecond;
+                Trait = card.Trait;
                 Effect = card.Effect;
                 EffectValue = card.EffectValue;
                 StunFrames = (ulong)card.StunSeconds * GameSpec.LogicFramesPerSecond;
@@ -301,6 +314,7 @@ namespace Puzzle.Core
             _nextCells = BuildRoute(defense, out _distances);
             _cellCounts = new int[_nextCells.Length];
             _cardsByCell = new FieldCard[_nextCells.Length];
+            _skills = new TraitState[_nextCells.Length];
             _trapReadyFrames = new ulong[_nextCells.Length];
             _lastHits = new CombatHit[_nextCells.Length];
             _extraHits = new List<CombatHit>[_nextCells.Length];
@@ -318,6 +332,7 @@ namespace Puzzle.Core
             {
                 if (card.ShotInterval > 0)
                 {
+                    _skills[card.Cell].NextShot = (long)card.ShotInterval;
                     _shooters.Add(card);
                 }
             }
@@ -376,6 +391,18 @@ namespace Puzzle.Core
             for (int index = 0; index < _monsters.Count; index++)
             {
                 Monster monster = _monsters[index];
+                long time = (long)frame + 1;
+                int fire = monster.Marks.BurnAt(time);
+                if (fire >= 0)
+                {
+                    _monsters[index] = monster;
+                    if (ApplyHit(index, _cardsByCell[fire], false, 2))
+                    {
+                        index--;
+                        continue;
+                    }
+                    monster = _monsters[index];
+                }
                 if (frame < monster.NextStepFrame)
                 {
                     continue;
@@ -401,14 +428,41 @@ namespace Puzzle.Core
                         monster.NextStepFrame += _stepFrames;
                     }
                 }
+                if (monster.Marks.Steps > 0)
+                {
+                    monster.Marks.Steps--;
+                    _monsters[index] = monster;
+                    if (ApplyHit(index, _cardsByCell[monster.Marks.Slime - 1], false, 2))
+                    {
+                        index--;
+                        continue;
+                    }
+                    monster = _monsters[index];
+                }
+                bool push = TraitRules.Enter(this, next, time, ref monster.Marks, _sprouts, out bool hold);
+                if (hold)
+                {
+                    Stun(ref monster, frame, GameSpec.LogicFramesPerSecond);
+                }
                 _monsters[index] = monster;
                 OccupancyVersion++;
                 Fold(MoveEvent, frame, (ulong)monster.Id, (ulong)next);
                 FieldCard trap = _cardsByCell[next];
                 if (trap.RechargeFrames > 0 && frame >= _trapReadyFrames[next])
                 {
-                    _trapReadyFrames[next] = frame + trap.RechargeFrames;
+                    ulong reduction = (ulong)TraitRules.Repair(this, next) * GameSpec.LogicFramesPerSecond;
+                    _trapReadyFrames[next] = frame + Math.Max((ulong)GameSpec.LogicFramesPerSecond, trap.RechargeFrames - reduction);
                     index = TriggerTrap(index, trap, frame);
+                }
+                // 트랩 연쇄 처치로 목록의 인덱스가 바뀌어도 원래 밟은 생존자만 밀어낸다.
+                if (push && index >= 0 && _monsters[index].Id == monster.Id)
+                {
+                    monster = _monsters[index];
+                    _cellCounts[next]--;
+                    _cellCounts[monster.PreviousCell]++;
+                    monster.Cell = monster.PreviousCell;
+                    _monsters[index] = monster;
+                    Fold(MoveEvent, frame, (ulong)monster.Id, (ulong)monster.Cell);
                 }
             }
         }
@@ -461,16 +515,68 @@ namespace Puzzle.Core
         /// <summary><paramref name="frame"/>에 공격 주기가 찬 카드가 각각 공격 범위 안의 정찰병 한 마리를 공격한다.</summary>
         private void FireShots(ulong frame)
         {
+            long time = (long)frame + 1;
+            bool secondElapsed = time % GameSpec.LogicFramesPerSecond == 0;
             foreach (FieldCard shooter in _shooters)
             {
-                if ((frame + 1) % shooter.ShotInterval != 0)
+                ref TraitState state = ref _skills[shooter.Cell];
+                if (secondElapsed)
+                {
+                    if (shooter.Trait == UnitTrait.Rain)
+                    {
+                        TraitRules.Support(this, shooter.Cell, shooter.Trait, time);
+                    }
+                    if (shooter.Trait == UnitTrait.Chill)
+                    {
+                        Chill(shooter.Cell);
+                    }
+                }
+                if (time < state.NextShot)
                 {
                     continue;
                 }
-                int target = FindTarget(shooter);
-                if (target >= 0)
+                int interval = (int)shooter.ShotInterval;
+                if ((time - state.NextShot) % interval != 0)
                 {
-                    ApplyHit(target, shooter, false);
+                    continue;
+                }
+                state.NextShot = time + interval;
+                int target = FindTarget(shooter);
+                if (target < 0)
+                {
+                    TraitRules.Miss(shooter.Trait, ref state);
+                    continue;
+                }
+                Monster primary = _monsters[target];
+                TraitShot shot = TraitRules.Hit(shooter.Trait, ref state, shooter.Cell, primary.Id, primary.Cell,
+                    ref primary.Marks, _sprouts, time, interval, shooter.Attack);
+                if (shooter.Trait == UnitTrait.Frost)
+                {
+                    Slow(ref primary, 2);
+                }
+                _monsters[target] = primary;
+                ApplyHit(target, shooter, false, shot.Damage);
+                int width = Defense.Width;
+                for (int i = 0; shot.HasExtra && i < _monsters.Count; i++)
+                {
+                    Monster other = _monsters[i];
+                    bool inRange = shooter.Area.Contains(other.Cell % width - shooter.Cell % width, other.Cell / width - shooter.Cell / width);
+                    if (other.Id != primary.Id && shot.Includes(width, shooter.Cell, primary.Cell, other.Cell, inRange)
+                        && ApplyHit(i, shooter, true))
+                    {
+                        i--;
+                    }
+                }
+            }
+            // 이번 틱에 발사할 아군의 다음 공격 시각까지 확정한 후에만 가속한다.
+            if (secondElapsed)
+            {
+                foreach (FieldCard shooter in _shooters)
+                {
+                    if (shooter.Trait == UnitTrait.Haste)
+                    {
+                        TraitRules.Support(this, shooter.Cell, UnitTrait.Haste, time);
+                    }
                 }
             }
         }
@@ -494,6 +600,34 @@ namespace Puzzle.Core
                 target.NextStepFrame += _stepFrames;
             }
             target.SlowSteps = Math.Max(target.SlowSteps, steps);
+        }
+
+        /// <summary><paramref name="cell"/>에 둘 이상 인접한 정찰병을 함께 둔화한다.</summary>
+        private void Chill(int cell)
+        {
+            int first = -1;
+            for (int i = 0; i < _monsters.Count; i++)
+            {
+                Monster target = _monsters[i];
+                if (!TraitRules.Adjacent(Defense.Width, cell, target.Cell))
+                {
+                    continue;
+                }
+                if (first < 0)
+                {
+                    first = i;
+                    continue;
+                }
+                if (first < i)
+                {
+                    Monster other = _monsters[first];
+                    Slow(ref other, 2);
+                    _monsters[first] = other;
+                    first = int.MaxValue;
+                }
+                Slow(ref target, 2);
+                _monsters[i] = target;
+            }
         }
 
         /// <summary><paramref name="shooter"/>의 공격 범위에서 출구까지 가장 가깝고 동률이면 먼저 소환된 정찰병의 인덱스를 고른다.</summary>
@@ -526,11 +660,11 @@ namespace Puzzle.Core
         }
 
         /// <summary><paramref name="card"/>가 <paramref name="index"/>의 정찰병을 처치했는지 반환한다.
-        /// <paramref name="extra"/>이면 첫 발동 연출을 보존한다.</summary>
-        private bool ApplyHit(int index, FieldCard card, bool extra)
+        /// <paramref name="extra"/>이면 첫 발동 연출을 보존하고 <paramref name="damage"/>가 없으면 기본 피해를 적용한다.</summary>
+        private bool ApplyHit(int index, FieldCard card, bool extra, int damage = -1)
         {
             Monster monster = _monsters[index];
-            int health = monster.Health - TrapRules.Damage(card.Attack, CurrentFrame < monster.WetUntil);
+            int health = monster.Health - TrapRules.Damage(damage < 0 ? card.Attack : damage, CurrentFrame < monster.WetUntil);
             bool defeated = health <= 0;
             CombatHit hit = new CombatHit(CurrentFrame, monster, health, card.RechargeFrames > 0);
             if (extra)
@@ -553,6 +687,7 @@ namespace Puzzle.Core
             Fold(HitEvent, CurrentFrame, ((ulong)card.Cell << 32) | (uint)monster.Id, (ulong)(long)health);
             if (defeated)
             {
+                TraitRules.Killed(this, monster.Cell);
                 _monsters.RemoveAt(index);
                 _cellCounts[monster.Cell]--;
                 OccupancyVersion++;

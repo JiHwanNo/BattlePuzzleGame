@@ -48,6 +48,8 @@ internal static class UIPrefabValidation
                         CheckResourceBalance(lobby, "_detailSandButton", "_detailSandIcon", "_detailSand");
                         CheckResourceBalance(lobby, "_detailGoldenSandButton", "_detailGoldenSandIcon", "_detailGoldenSand");
                         CheckDetailStars(lobby.FindProperty("_detailStars"));
+                        CheckInventoryTabs(lobby);
+                        CheckTreatmentNavigation(lobby);
                         CheckInventoryActions(lobby);
                         foreach (UIResourceAmount item in navigation.GetComponentsInChildren<UIResourceAmount>(true))
                         {
@@ -175,6 +177,54 @@ internal static class UIPrefabValidation
         if (!icon.IsChildOf(button) || !amount.IsChildOf(button) || amountTop > iconBottom)
         {
             throw new InvalidOperationException($"{button.name} 버튼 안에서 {amountField} 수량을 아이콘 아래에 배치하세요.");
+        }
+    }
+
+    /// <summary><paramref name="lobby"/>의 치료 팝업에서 방향키가 뒤쪽 상세 화면으로 넘어가지 않는지 검사한다.</summary>
+    private static void CheckTreatmentNavigation(SerializedObject lobby)
+    {
+        GameObject popup = (GameObject)lobby.FindProperty("_treatment").objectReferenceValue;
+        foreach (Button button in popup.GetComponentsInChildren<Button>(true))
+        {
+            Navigation navigation = button.navigation;
+            if (navigation.mode != Navigation.Mode.Explicit)
+            {
+                throw new InvalidOperationException($"치료 팝업 {button.name}의 방향키 이동 대상을 명시하세요.");
+            }
+            foreach (Selectable next in new[] { navigation.selectOnUp, navigation.selectOnDown, navigation.selectOnLeft, navigation.selectOnRight })
+            {
+                if (next != null && !next.transform.IsChildOf(popup.transform))
+                {
+                    throw new InvalidOperationException($"치료 팝업 {button.name}에서 뒤쪽 화면으로 이동할 수 있습니다.");
+                }
+            }
+        }
+    }
+
+    /// <summary><paramref name="lobby"/>에서 두 탭의 기본 표시와 카드 및 아이템 전용 조작부의 소속을 검사한다.</summary>
+    private static void CheckInventoryTabs(SerializedObject lobby)
+    {
+        GameObject tabs = (GameObject)lobby.FindProperty("_inventoryTabs").objectReferenceValue;
+        GameObject cards = (GameObject)lobby.FindProperty("_cardsPanel").objectReferenceValue;
+        GameObject items = (GameObject)lobby.FindProperty("_itemsPanel").objectReferenceValue;
+        if (!tabs.activeSelf || !cards.activeSelf || items.activeSelf)
+        {
+            throw new InvalidOperationException("인벤토리는 탭과 카드 목록만 표시한 상태로 시작해야 합니다.");
+        }
+        foreach (string field in new[] { "_cardsTab", "_itemsTab", "_inventoryHeader", "_inventoryScroll", "_tagInput",
+            "_sortMenu", "_potionButton", "_sandButton", "_sandScroll" })
+        {
+            GameObject panel = field switch
+            {
+                "_cardsTab" or "_itemsTab" => tabs,
+                "_potionButton" or "_sandButton" or "_sandScroll" => items,
+                _ => cards
+            };
+            Component control = (Component)lobby.FindProperty(field).objectReferenceValue;
+            if (!control.transform.IsChildOf(panel.transform))
+            {
+                throw new InvalidOperationException($"{field}는 {panel.name} 아래에 배치하세요.");
+            }
         }
     }
 

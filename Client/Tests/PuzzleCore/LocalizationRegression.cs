@@ -46,7 +46,7 @@ internal static class LocalizationRegression
             throw new InvalidOperationException("로비 등급·웨이브·트랩 남은 시간 표기가 다름");
         }
 
-        // 재료 이름은 수량이나 보충 버튼에 붙이지 않고 용도는 아이콘의 말풍선에서만 안내한다.
+        // 인벤토리 탭과 아이템 용도를 번역하고 거래 시 보충 버튼은 짧게 유지한다.
         foreach (string language in new[] { "en", "ko" })
         {
             if (table.Get(language, "currency.all_card_point") == "currency.all_card_point" ||
@@ -54,13 +54,14 @@ internal static class LocalizationRegression
             {
                 throw new InvalidOperationException($"강화 재료 번역 누락 {language}");
             }
-            foreach (string key in new[] { "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
+            foreach (string key in new[] { "inv.cards", "inv.items", "inv.unit_sand", "inv.no_sand", "inv.potion_use", "inv.sand_use",
+                "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
                 "inv.puzzle_gold_tip", "inv.paid_gold_tip", "inv.life_tip", "inv.dia_tip", "inv.paid_dia_tip" })
             {
                 string tip = table.Get(language, key);
                 if (string.IsNullOrWhiteSpace(tip) || tip == key || tip.Contains("{"))
                 {
-                    throw new InvalidOperationException($"수량 없는 재화 설명 누락 {language} {key}");
+                    throw new InvalidOperationException($"인벤토리 또는 재화 문구 누락 {language} {key}");
                 }
             }
             string specific = string.Format(table.Get(language, "inv.unit_sand_tip"), "TestCard");

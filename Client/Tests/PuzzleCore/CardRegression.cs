@@ -1,0 +1,214 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Puzzle.Core;
+using Board = LobbyDefenseBoard;
+
+/// <summary>실제 카드 데이터와 배치를 사용해 치료, 특성 발동, 저장 복원과 대전 재생을 확인한다.</summary>
+internal static class CardRegression
+{
+    /// <summary><paramref name="passed"/>를 만족하지 않으면 <paramref name="caseName"/>을 보고한다.</summary>
+    private static void Check(bool passed, string caseName)
+    {
+        if (!passed)
+        {
+            throw new InvalidOperationException(caseName);
+        }
+    }
+
+    /// <summary>카드 목록을 초기화한 뒤 배포 문구와 실제 게임 규칙을 읽어 검증한다.</summary>
+    internal static void Run()
+    {
+        string dir = AppContext.BaseDirectory;
+        if (!LobbyUnit.IsLoaded)
+        {
+            Check(LobbyUnit.TryInitialize(File.ReadAllText(Path.Combine(dir, "LobbyUnitCatalog.xml")), out string loadError), loadError);
+        }
+        Check(LobbyStageRules.TryParse(File.ReadAllText(Path.Combine(dir, "LobbyStageRules.xml")), out LobbyStageRules rules, out string error), error);
+        Check(LocalizationTable.TryParse(File.ReadAllText(Path.Combine(dir, "Localization.xml")), out LocalizationTable text, out error), error);
+        CheckHaste(rules, true);
+        CheckHaste(rules, false);
+        CheckRecovery(rules);
+        foreach (string language in new[] { "ko", "en" })
+        {
+            // 두 문구에 예전 체력 자리표시자가 남으면 실제 화면에서도 서식 오류가 난다.
+            string changes = string.Format(text.Get(language, "heal.changes"), 31, 30);
+            string stats = string.Format(text.Get(language, "inv.card_stats"), 17, 24);
+            Check(changes.Contains("31") && changes.Contains("30"), language + " 회복약 수량");
+            Check(stats.Contains("17") && stats.Contains("24"), language + " 카드 능력치");
+        }
+        HashSet<UnitTrait> traits = new HashSet<UnitTrait>();
+        foreach (LobbyUnit unit in LobbyUnit.Catalog)
+        {
+            if (unit.AttackIntervalFrames == 0)
+            {
+                Check(unit.Trait == UnitTrait.None, unit.Key);
+                continue;
+            }
+            Check(unit.Trait != UnitTrait.None && traits.Add(unit.Trait), unit.Key);
+            foreach (string language in new[] { "ko", "en" })
+            {
+                foreach (string key in new[] { unit.Name + ".trait", unit.Name + ".hint", "trait.caption", "heal.ask" })
+                {
+                    Check(text.Get(language, key) != key, language + key);
+                }
+            }
+            CheckBattle(rules, unit);
+        }
+        Check(traits.Count == 19, "공격 유닛별 고유 특성 누락");
+        Console.WriteLine("카드 체력·치료와 고유 특성 19종의 발동, 번역, 전장 복원·재생 검증 통과");
+    }
+
+    /// <summary><paramref name="rules"/>의 1초 주기 아군에게 <paramref name="frogFirst"/> 순서와 관계없이 두 번 가속이 적용되는지 확인한다.</summary>
+    private static void CheckHaste(LobbyStageRules rules, bool frogFirst)
+    {
+        Board board = new Board(rules, 1, null);
+        int left = board.Entrance + 7 + board.Width;
+        string frog = LobbyUnit.Catalog.Single(unit => unit.Trait == UnitTrait.Haste).Key;
+        string crab = LobbyUnit.Catalog.Single(unit => unit.Trait == UnitTrait.Claw).Key;
+        Place(board, left, frogFirst ? frog : crab);
+        Place(board, left + 1, frogFirst ? crab : frog);
+        int ally = frogFirst ? left + 1 : left;
+        BattleSummonField battle = new BattleSummonField(board.CaptureDefense(), new BattleDefenseRules(50, 80));
+        const int second = GameSpec.LogicFramesPerSecond;
+        for (int elapsed = 1; elapsed <= 6; elapsed++)
+        {
+            board.Tick();
+            for (int tick = (elapsed - 1) * second; tick < elapsed * second; tick++)
+            {
+                battle.Advance((ulong)tick, 0);
+            }
+            long next = elapsed == 6 ? elapsed * second + 1 : elapsed * second + second / 2;
+            Check(((ITraitField)board).StateAt(ally).NextShot == next, $"로비 가속 순서 {frogFirst}, {elapsed}초");
+            Check(((ITraitField)battle).StateAt(ally).NextShot == next, $"대전 가속 순서 {frogFirst}, {elapsed}초");
+        }
+    }
+
+    /// <summary><paramref name="rules"/>에서 파괴·회수된 카드의 회복과 첫 클리어 보상을 확인한다.</summary>
+    private static void CheckRecovery(LobbyStageRules rules)
+    {
+        Board wall = new Board(rules, 1, null);
+        for (int row = 0; row < wall.Height; row++)
+        {
+            Place(wall, row * wall.Width + 4, "Prefab/LobbyRoster/ArmadilloAmber");
+        }
+        LobbyCard broken = wall.CardAt(wall.Entrance + 4);
+        broken.RemainingHealth = 1;
+        for (int seconds = 0; seconds < 10 && broken.Cell >= 0; seconds++)
+        {
+            wall.Tick();
+        }
+        wall.Save.ConfirmRecovery(100);
+        Check(broken.Cell < 0 && broken.RemainingHealth == 0 && broken.RecoveryLeft(100) == 1800, "봉쇄 파괴 후 회복");
+        Check(!wall.PlaceCard(wall.Entrance + 4, broken, 101), "파괴 직후 재배치 금지");
+        Board board = new Board(rules, 1, null);
+        LobbyCard rabbit = board.Save.Cards.Single(card => card.UnitKey == "Rabbit");
+        int cell = board.Entrance + 5;
+        Check(board.PlaceCard(cell, rabbit), "최초 배치");
+        board.Save.Result = Board.StageResult.Breached;
+        rabbit.RemainingHealth = 1;
+        Check(board.TryRecall(rabbit) && rabbit.RecoveryEndUtc == -1, "회수 승인 대기");
+        board.Save.ConfirmRecovery(100);
+        Check(rabbit.HealthAt(100) == 1 && !board.PlaceCard(cell, rabbit, 101), "부상 재배치 차단");
+        int half = rabbit.HealthAt(1000);
+        int beforeGrowth = rabbit.TotalHealth;
+        long end = rabbit.RecoveryEndUtc;
+        Check(half > 1 && half < rabbit.TotalHealth, "부분 회복");
+        rabbit.HealthGrowth++;
+        rabbit.RemainingHealth++;
+        Check(rabbit.HealthAt(1000) == half + 1 && rabbit.TotalHealth == beforeGrowth + 1 && rabbit.RecoveryEndUtc == end, "회복 중 강화");
+        int stock = board.Save.Potions;
+        Check(board.TryHeal(rabbit, 1000) && !board.TryHeal(rabbit, 1000) && board.Save.Potions == stock - 1, "한 번만 치료");
+        rabbit.RemainingHealth = 0;
+        rabbit.BeginRecovery(2000);
+        Check(rabbit.RecoveryLeft(2000) == 1800 && rabbit.HealthAt(3799) < rabbit.TotalHealth, "전투 불능");
+        Check(board.TryHeal(rabbit, 3800) && board.Save.Potions == stock - 1 && board.PlaceCard(cell, rabbit, 3800), "자연 회복");
+        Board first = new Board(rules, 1, null);
+        foreach (LobbyCard card in first.Cards)
+        {
+            int offset = 9;
+            if (card.UnitKey == "Rabbit")
+            {
+                offset -= first.Width;
+            }
+            else if (card.UnitKey == "Trap")
+            {
+                offset += first.Width * 2;
+            }
+            Check(first.PlaceCard(first.Entrance + offset, card), "시작 카드 배치");
+        }
+        while (!first.Finished && first.RemainingTime > 0)
+        {
+            first.Tick();
+        }
+        Check(first.Monsters.Count == 0, "정비 중 유령이 배치 칸을 막음");
+        first.Tick();
+        Check(first.Cards.All(card => first.ContactAt(card.Cell).Target == null) && first.GhostExitSecond < 0,
+            "정비 중 마지막 공격 또는 유령 퇴장 반복");
+        Check(first.Cleared && first.Save.Potions == stock + 1, "첫 클리어 보상 중복");
+    }
+
+    /// <summary><paramref name="board"/>의 <paramref name="cell"/>에 <paramref name="key"/> 한 장을 배치한다.</summary>
+    private static void Place(Board board, int cell, string key)
+    {
+        LobbyCard card = new LobbyCard { UnitKey = key };
+        Check(card.ResolveUnit(), key);
+        board.Save.Cards.Add(card);
+        Check(board.PlaceCard(cell, card), key);
+    }
+
+    /// <summary><paramref name="rules"/>로 만든 전장에서 <paramref name="unit"/>의 특성만 껐을 때 전투가 달라지는지 확인한다.</summary>
+    private static void CheckBattle(LobbyStageRules rules, LobbyUnit unit)
+    {
+        Board board = new Board(rules, 1, null);
+        int lane = board.Entrance + 7;
+        int cell = lane + (unit.Area.Up > 0 ? board.Width : -board.Width);
+        Place(board, cell, unit.Key);
+        Place(board, cell + 1, "Rabbit");
+        Place(board, lane, "Trap");
+        BattleDefenseSnapshot defense = board.CaptureDefense();
+        BattleDefenseSnapshot blank = board.CaptureDefense();
+        BattleDefenseSnapshot.PlacedCard changed = blank.Cards.Single(card => card.Cell == cell);
+        changed.Trait = UnitTrait.None;
+        Check(defense.IsValid() && !BattleDefenseSnapshot.HasSameContent(defense, blank), "특성 변조 " + unit.Key);
+        BattleSummonTimeline timeline = new BattleSummonTimeline();
+        BattleDefenseRules battle = new BattleDefenseRules(50, 80);
+        BattleSummonField live = new BattleSummonField(defense, battle);
+        for (ulong frame = 0; frame < GameSpec.BattleFrameCount; frame++)
+        {
+            int count = frame < 800 && frame % 50 == 0 ? 2 : 0;
+            if (count > 0)
+            {
+                timeline.Add(frame, count);
+            }
+            live.Advance(frame, count);
+        }
+        JsonSerializerOptions options = new JsonSerializerOptions { IncludeFields = true };
+        BattleDefenseSnapshot saved = JsonSerializer.Deserialize<BattleDefenseSnapshot>(JsonSerializer.Serialize(defense, options), options);
+        saved.Cards.Reverse();
+        Check(live.Result.Matches(BattleDefenseReplay.Run(saved, timeline, battle)), "재생 불일치 " + unit.Key);
+        Check(!live.Result.Matches(BattleDefenseReplay.Run(blank, timeline, battle)), "특성 발동 누락 " + unit.Key);
+        blank.Version = 4;
+        Check(!blank.IsValid(), "이전 배치에 특성 삽입");
+        foreach (BattleDefenseSnapshot.PlacedCard card in blank.Cards)
+        {
+            card.Trait = UnitTrait.None;
+        }
+        Check(blank.IsValid(), "과거 배치 호환");
+        for (int second = 0; second < 8; second++)
+        {
+            board.Tick();
+        }
+        Board.Progress progress = JsonSerializer.Deserialize<Board.Progress>(JsonSerializer.Serialize(board.Save, options), options);
+        Check(progress.TryRestoreLayout(rules), "로비 저장 복원");
+        Board restored = new Board(rules, 1, progress);
+        for (int second = 0; second < 12; second++)
+        {
+            board.Tick();
+            restored.Tick();
+        }
+        Check(JsonSerializer.Serialize(board.Save, options) == JsonSerializer.Serialize(restored.Save, options), "로비 재접속 불일치 " + unit.Key);
+    }
+}

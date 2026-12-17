@@ -94,6 +94,7 @@ internal sealed partial class LobbyNavigation
         _sortMenu.CloseSortMenu();
         _inventoryScroll.StopMovement();
         _growthMode = mode;
+        _inventoryTabs.SetActive(false);
         _inventoryHeader.gameObject.SetActive(false);
         _selectionHeader.gameObject.SetActive(true);
         _selectionIcon.uvRect = new Rect(((int)mode + 2) / 6f, 0f, 1f / 6f, 1f);
@@ -156,6 +157,7 @@ internal sealed partial class LobbyNavigation
         _fusionComplete = false;
         _growthCard = null;
         _growthMode = GrowthMode.None;
+        _inventoryTabs.SetActive(true);
         _inventoryHeader.gameObject.SetActive(true);
         _selectionHeader.gameObject.SetActive(false);
         RefreshCatalog(1);

@@ -35,6 +35,7 @@ internal sealed class CardPack
                 Defense = RandomNumberGenerator.GetInt32(LobbyUnit.DrawBonusMax + 1),
                 Health = RandomNumberGenerator.GetInt32(LobbyUnit.DrawBonusMax + 1)
             };
+            Hidden[i].Recover();
         }
     }
 
@@ -80,6 +81,7 @@ internal sealed class CardPack
             int index = skip ? RandomNumberGenerator.GetInt32(5) : cmd.First;
             LobbyCard chosen = pack.Hidden[index];
             pack.Won.Add(chosen);
+            chosen.Recover();
             account.Board.Cards.Add(chosen);
             if (pack.Won.Count == pack.Total)
             {

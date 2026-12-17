@@ -139,16 +139,16 @@ internal sealed class AccountStore
         bool motion = account.Motion;
         LobbyDefenseBoard.Progress board = account.Board;
         // 외부 필드는 camelCase, Unity가 읽는 모델 내부는 PascalCase로 유지한다.
-        object inventory = new { board.Cards, board.CardPoints, board.AllCardPoint };
+        object inventory = new { board.Cards, board.CardPoints, board.AllCardPoint, board.Potions, board.RecoveryVersion };
         if (name == "cards")
         {
             return Results.Json(new { revision, inventory }, SnapshotFields);
         }
         object defense = new
         {
-            board.Version, board.BoardWidth, board.BoardHeight, board.Monsters, board.IdleWaves, board.IdleWaveSeconds, board.Stage,
+            board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, board.IdleWaves, board.IdleWaveSeconds, board.Stage,
             board.Spawned, board.Escaped, board.StageTime, board.HasWaveProgress, board.LastSpawnTime,
-            board.HighestClearedStage, board.AwardedGold, board.Result, board.Seconds, board.Started
+            board.HighestClearedStage, board.AwardedGold, board.AwardedPotions, board.Result, board.Seconds, board.Started
         };
         return name switch
         {
@@ -190,8 +190,9 @@ internal sealed class AccountStore
         }
         if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
         {
-            if (CardPack.IsCommand(cmd.Kind) &&
-                (account.LastFirst != cmd.First || account.LastSecond != cmd.Second))
+            bool differentPack = CardPack.IsCommand(cmd.Kind) &&
+                (account.LastFirst != cmd.First || account.LastSecond != cmd.Second);
+            if (differentPack || (cmd.Kind == "heal" && account.LastFirst != cmd.First))
             {
                 return Results.Conflict();
             }
@@ -255,7 +256,7 @@ internal sealed class AccountStore
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
-        supportsPacks = true,
+        supportsPacks = true, potions = account.Board.Potions, actionUtc = account.LastSeen,
         pack = account.LastKind is "open" or "lobby" or "packBuy" or "packPick" or "packSkip"
             ? account.Pack?.PublicState() : null,
         account.LastRequest, allCardPoint = account.Board.AllCardPoint, idleWaves = account.Board.IdleWaves

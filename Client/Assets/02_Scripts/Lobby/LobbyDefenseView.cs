@@ -190,6 +190,14 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _session.ReceivePackCards(cards, first);
     }
 
+    /// <summary>서버가 회복약 사용을 확정한 <paramref name="index"/>번째 카드를 치료하고 목록을 갱신한다.</summary>
+    internal static void ConfirmHealing(int index)
+    {
+        LobbyCard card = _session.Save.Cards[index];
+        card.Recover();
+        _session.NotifyHealthChanged();
+    }
+
     /// <summary>정비 중 <paramref name="card"/>를 회수하면 빈 전장 칸과 보유 상태를 저장하고 표시한다.</summary>
     internal bool RecallCard(LobbyCard card)
     {
@@ -622,7 +630,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>인벤토리에서 선택한 <paramref name="card"/>를 메인 전장의 배치 후보로 지정한다.</summary>
     internal void SelectCard(LobbyCard card)
     {
-        if (card != null && card.Cell >= 0)
+        if (card != null && (card.Cell >= 0 || card.RecoveryLeft(ServerProgress.Now) > 0))
         {
             return;
         }
@@ -822,7 +830,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             return;
         }
         int source = _moving >= 0 ? _moving : _session.Save.Cards.IndexOf(_selectedCard);
-        bool placed = _moving >= 0 ? _session.MoveUnit(_moving, cell) : _session.PlaceCard(cell, _selectedCard);
+        bool placed = _moving >= 0 ? _session.MoveUnit(_moving, cell) : _session.PlaceCard(cell, _selectedCard, ServerProgress.Now);
         if (placed)
         {
             ServerProgress.Send(_moving >= 0 ? "move" : "place", source, cell);

@@ -68,6 +68,7 @@
 | `packPick` | `first`는 0~4 중 한 자리, `second`는 선택 전 획득 수 |
 | `packSkip`, `packDone` | `first`는 0, `second`는 현재 획득 수. 5·10팩의 남은 수량 자동 개봉 또는 전체 지급 후 결과 확인 |
 | `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 합성은 `first`, `second`가 재료 카드 인덱스 |
+| `heal` | `first`로 미배치 부상 카드 한 장을 지정한다. 같은 요청 ID로 치료 대상을 바꾸면 409를 반환한다. [치료 조건](../Client/docs/LOBBY-DEFENSE.md#카드-체력과-치료)을 서버가 확인한다. 행동 응답의 `potions`는 잔액, `actionUtc`는 승인 유닉스 초다. |
 | `salvage`, `recall` | `first` 카드 분해 또는 회수 |
 | `upgrade` | `first` 카드, `second`는 공격 0·방어 1·체력 2, `option`은 공용 모래 보충 허용 |
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
@@ -88,7 +89,7 @@
     "serverUtc":1800000000,"revision":2
   },
   "seed":17,"lastRequest":"10101010101010101010101010101010","supportsSnapshot":true,
-  "rewards":[],"puzzleGold":0,"allCardPoint":0,"idleWaves":0
+  "rewards":[],"puzzleGold":0,"allCardPoint":0,"idleWaves":0,"potions":3,"actionUtc":1800000000
 }
 ```
 
@@ -109,7 +110,7 @@
       "AttackGrowth":0,"DefenseGrowth":0,"HealthGrowth":0,
       "Cell":86,"RemainingHealth":17,"ReadyAt":0
     }],
-    "CardPoints":[],"AllCardPoint":0
+    "CardPoints":[],"AllCardPoint":0,"Potions":3,"RecoveryVersion":1
   }
 }
 ```

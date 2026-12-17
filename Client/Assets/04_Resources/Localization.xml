@@ -70,6 +70,57 @@
   <Text key="stat.header" en="Stat" ko="능력치" />
   <Text key="stat.attack" en="Attack" ko="공격력" />
   <Text key="stat.defense" en="Defense" ko="방어력" />
+  <Text key="trait.caption" en="Trait   -   {0}    (i)" ko="고유 특성   ·   {0}    (i)" />
+  <Text key="card.rabbit.trait" en="Steady Aim" ko="집중 사격" />
+  <Text key="card.rabbit.hint" en="Consecutive hits on the same enemy shorten the next interval by 5%." ko="같은 적에게 연속 명중하면 다음 사격 간격이 5% 짧아져요." />
+  <Text key="card.turtle.trait" en="Sprout Trap" ko="새싹 덫" />
+  <Text key="card.turtle.hint" en="Leaves a sprout on the target tile. It holds the next enemy for 1 second." ko="공격한 칸에 새싹을 남겨요. 다음에 밟은 적 하나를 1초간 붙잡아요." />
+  <Text key="card.fox_spark.trait" en="Ember" ko="불씨" />
+  <Text key="card.fox_spark.hint" en="Burns for 2 damage per second for 2 seconds. Hits refresh the duration." ko="2초 동안 매초 2의 화상 피해를 줘요. 다시 맞히면 시간이 갱신돼요." />
+  <Text key="card.cat_frost.trait" en="Frost" ko="서리 발톱" />
+  <Text key="card.cat_frost.hint" en="Slows the next two steps of the enemy hit." ko="맞은 적의 다음 두 걸음이 느려져요." />
+  <Text key="card.squirrel_acorn.trait" en="Spare Acorn" ko="도토리 비축" />
+  <Text key="card.squirrel_acorn.hint" en="Saves one extra acorn when there is no target. Fires it with the next shot." ko="공격할 적이 없으면 도토리 하나를 모아 다음 공격에 한 발 더 쏴요." />
+  <Text key="card.penguin_bubble.trait" en="Bubble Pop" ko="방울 폭발" />
+  <Text key="card.penguin_bubble.hint" en="Marks an enemy with a bubble. Another ally can pop it to hit adjacent enemies." ko="표적에 방울을 붙여요. 다른 아군이 맞히면 상하좌우 적도 피해를 받아요." />
+  <Text key="card.bee_bolt.trait" en="Chain Bolt" ko="전기침" />
+  <Text key="card.bee_bolt.hint" en="Lightning jumps to one enemy adjacent to the target." ko="표적과 상하좌우로 인접한 적 하나에게 번개가 튀어요." />
+  <Text key="card.hedge_chestnut.trait" en="Spine Burst" ko="가시 펼치기" />
+  <Text key="card.hedge_chestnut.hint" en="Every third attack also hits all enemies next to this unit." ko="세 번째 공격마다 자신의 상하좌우에 있는 모든 적도 공격해요." />
+  <Text key="card.bear_honey.trait" en="Honey Pot" ko="꿀단지" />
+  <Text key="card.bear_honey.hint" en="A nearby defeat stores honey to double the next basic hit." ko="옆 칸에서 적이 쓰러지면 꿀을 모아 다음 공격의 기본 피해를 두 배로 늘려요." />
+  <Text key="card.panda_bamboo.trait" en="Bamboo Sweep" ko="대나무 휘두르기" />
+  <Text key="card.panda_bamboo.hint" en="Hits up to two enemies in range at once." ko="사거리 안에 있는 적을 한 번에 두 마리까지 공격해요." />
+  <Text key="card.frog_lily.trait" en="Rally" ko="응원의 노래" />
+  <Text key="card.frog_lily.hint" en="Every 5 seconds, an adjacent ally attacks up to 0.5 seconds sooner." ko="5초마다 인접 아군 한 기의 다음 공격을 최대 0.5초 앞당겨요." />
+  <Text key="card.crab_coral.trait" en="Pinch" ko="집게 잡기" />
+  <Text key="card.crab_coral.hint" en="Holds an enemy entering an adjacent tile for 1 second. Recharges in 5 seconds." ko="옆 칸에 들어온 적 하나를 1초간 붙잡아요. 5초 후 다시 준비돼요." />
+  <Text key="card.snail_berry.trait" en="Berry Slime" ko="딸기 점액" />
+  <Text key="card.snail_berry.hint" en="An enemy passing next to this unit takes 2 damage on each of its next 3 steps." ko="옆 칸을 지나는 적에게 점액을 묻혀 다음 세 걸음마다 2의 피해를 줘요." />
+  <Text key="card.sheep_cloud.trait" en="Rain Cloud" ko="비구름" />
+  <Text key="card.sheep_cloud.hint" en="Every 5 seconds, adds 4 rain damage to the next hit of an adjacent ally." ko="5초마다 인접 아군 한 기의 다음 공격에 빗방울 피해 4를 더해요." />
+  <Text key="card.beaver_log.trait" en="Quick Repair" ko="빠른 수리" />
+  <Text key="card.beaver_log.hint" en="Shortens adjacent trap recharge by 1 second, to a minimum of 1 second." ko="인접한 트랩의 재충전 시간을 1초 줄여요. 최소 1초가 걸려요." />
+  <Text key="card.owl_moon.trait" en="Moon Mark" ko="달 표식" />
+  <Text key="card.owl_moon.hint" en="Marks enemies entering adjacent tiles. The next allied hit deals 4 extra damage." ko="옆 칸에 들어온 적에게 표식을 남겨요. 다음 아군 공격이 피해 4를 더 줘요." />
+  <Text key="card.walrus_ice.trait" en="Icy Breath" ko="냉기 숨결" />
+  <Text key="card.walrus_ice.hint" en="Each second, if two or more enemies are adjacent, slows their next two steps." ko="매초 상하좌우에 적이 둘 이상이면 모두 다음 두 걸음이 느려져요." />
+  <Text key="card.chick_egg.trait" en="Double Peck" ko="연속 쪼기" />
+  <Text key="card.chick_egg.hint" en="Pecks twice on the first attack against a new target." ko="새 표적을 처음 공격할 때 두 번 쪼아요." />
+  <Text key="card.rhino_melon.trait" en="Shove" ko="뿔 밀치기" />
+  <Text key="card.rhino_melon.hint" en="Pushes an adjacent enemy back to its previous tile. Recharges in 5 seconds." ko="옆 칸에 들어온 적을 직전 칸으로 밀어내요. 5초 후 다시 준비돼요." />
+  <Text key="heal.name" en="Forest Potion" ko="숲의 회복약" />
+  <Text key="heal.reward" en="Potion +{0}" ko="회복약 +{0}" />
+  <Text key="heal.tip" en="Fully heals one injured card. Earn a potion on your first clear of each stage." ko="부상 카드 한 장의 체력을 모두 회복해요. 스테이지를 처음 클리어하면 받을 수 있어요." />
+  <Text key="heal.btn" en="Heal" ko="치료" />
+  <Text key="heal.use" en="Use x1" ko="사용하기 ×1" />
+  <Text key="heal.ask" en="Restore {0} to full health?" ko="{0}의 체력을 모두 회복할까요?" />
+  <Text key="heal.changes" en="{0} -> {1}" ko="{0} → {1}" />
+  <Text key="heal.timer" en="Full health in  {0}" ko="자연 회복까지  {0}" />
+  <Text key="heal.empty" en="No potions - Full health in  {0}" ko="회복약 없음 · 자연 회복까지  {0}" />
+  <Text key="heal.down" en="Down" ko="전투 불능" />
+  <Text key="heal.recovering" en="Healing" ko="회복 중" />
+  <Text key="tag.injured" en="Injured" ko="치료필요" />
   <Text key="stat.health" en="Health" ko="체력" />
   <Text key="tag.unplaced" en="Unplaced" ko="미배치" />
   <Text key="tag.placed" en="Placed" ko="배치중" />
@@ -205,6 +256,12 @@
   <Text key="inv.no_unplaced" en="No unplaced cards" ko="미배치 카드가 없습니다" />
   <Text key="siege.title" en="Block the path?" ko="통로를 막을까요?" />
   <Text key="siege.body" en="Placing here blocks the path, so enemies will attack your defenders." ko="이 칸에 놓으면 길이 막혀 적이 방어 유닛을 공격합니다." />
+  <Text key="inv.cards" en="Cards" ko="카드" />
+  <Text key="inv.items" en="Items" ko="아이템" />
+  <Text key="inv.potion_use" en="Fully heals one injured card." ko="다친 카드 한 장의 체력을 모두 회복해요." />
+  <Text key="inv.sand_use" en="Replaces missing stardust for any upgrade." ko="카드 강화에 부족한 별의 모래를 대신해요." />
+  <Text key="inv.unit_sand" en="Stardust by card" ko="카드별 별의 모래" />
+  <Text key="inv.no_sand" en="Salvage a card to get its stardust." ko="카드를 분해하면 해당 카드의 별의 모래를 얻어요." />
   <Text key="inv.no_match" en="No cards match" ko="조건에 맞는 카드가 없습니다" />
   <Text key="inv.tag_search" en="Search tags" ko="태그 검색" />
   <Text key="inv.acquired" en="Acquired" ko="획득순" />
@@ -250,7 +307,7 @@
   <Text key="inv.recall" en="Recall" ko="회수하기" />
   <Text key="inv.recall_after" en="Recall after battle" ko="전투 후 회수" />
   <Text key="inv.tag_selected" en="#{0} x" ko="#{0} ×" />
-  <Text key="inv.card_stats" en="ATK{0}  DEF{1}  HP{2}" ko="공{0}   방{1}   체{2}" />
+  <Text key="inv.card_stats" en="ATK {0}   DEF {1}" ko="공격 {0}   방어 {1}" />
   <Text key="inv.bonus" en="Bonus +{0}" ko="보너스 +{0}" />
   <Text key="fusion.summary" en="{0} - Both materials are consumed on confirm." ko="{0} · 확정하면 재료 두 장이 사라집니다." />
   <Text key="fusion.odds" en="Possible grade   {0} ~ {1}&#10;Each stat inherits its value and upgrades from A or B at 50% each" ko="가능 등급   {0} ~ {1}&#10;능력치마다 A 또는 B의 값과 강화를 50%씩 계승" />

@@ -6,7 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>인벤토리 태그 검색과 정렬, 보유·배치 목록의 스크롤 및 슬롯 재사용을 담당한다.</summary>
+/// <summary>인벤토리 카드·아이템 전환, 태그 검색과 정렬, 보유·배치 목록의 슬롯 재사용을 담당한다.</summary>
 internal sealed partial class LobbyNavigation
 {
     private const int InventoryColumns = 3;
@@ -14,6 +14,20 @@ internal sealed partial class LobbyNavigation
     private const float CardAspect = .75f;
     private readonly List<InventoryCardView> _ownedSlots = new List<InventoryCardView>();
     [Header("인벤토리")]
+    [SerializeField] private GameObject _inventoryTabs;
+    [SerializeField] private Button _cardsTab;
+    [SerializeField] private Button _itemsTab;
+    [SerializeField] private TMP_Text _cardsLabel;
+    [SerializeField] private TMP_Text _itemsLabel;
+    [SerializeField] private GameObject _cardsPanel;
+    [SerializeField] private GameObject _itemsPanel;
+    [SerializeField] private ScrollRect _sandScroll;
+    [SerializeField] private TMP_Text _sandNameTemplate;
+    [SerializeField] private TMP_Text _noSand;
+    private readonly List<(LobbyUnit Unit, int Amount)> _sandBalances = new List<(LobbyUnit, int)>();
+    private readonly List<(UIResourceAmount View, TMP_Text Name)> _sandSlots = new List<(UIResourceAmount, TMP_Text)>();
+    private Vector2 _sandSize;
+    private int _firstSandRow = -1;
     [SerializeField] private ScrollRect _inventoryScroll;
     [SerializeField] private RectTransform _inventoryViewport;
     [SerializeField] private RectTransform _inventoryContent;
@@ -179,8 +193,11 @@ internal sealed partial class LobbyNavigation
             slot.Rect.SetFrame(new Vector2((index + .5f) * _placementStep, 0), new Vector2(height * CardAspect, height));
             if (refresh || slot.Card != card)
             {
+                _resourceTip.HideWithin(slot.Rect);
                 slot.Bind(_field, card);
+                slot.TraitInfo.gameObject.SetActive(card.Unit.Trait != Puzzle.Core.UnitTrait.None);
             }
+            slot.Inspect.interactable = card.RecoveryLeft(ServerProgress.Now) == 0;
             slot.Border.enabled = card == _highlightedCard;
             if (slot.Border.enabled)
             {
@@ -189,20 +206,134 @@ internal sealed partial class LobbyNavigation
         }
     }
 
-    /// <summary>황금 별의 모래 잔액을 누르면 설명을 열고 같은 버튼을 다시 눌러도 유지한다.</summary>
+    /// <summary>태그와 정렬을 그대로 두고 카드 목록으로 돌아온다.</summary>
     [UnityEngine.Scripting.Preserve]
-    public void ShowSandTip()
+    public void OpenInventoryCards() => SelectInventoryPanel(false);
+
+    /// <summary>보유한 회복약과 공용·카드별 모래를 확인한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void OpenInventoryItems() => SelectInventoryPanel(true);
+
+    /// <summary><paramref name="items"/>에 따라 보이는 목록만 교체하고 각 목록의 스크롤 위치를 유지한다.</summary>
+    private void SelectInventoryPanel(bool items)
     {
-        _resourceTip.Show(_sandButton, _goldenSandTipKey, RestoreInventorySearch);
-        _tagInput.gameObject.SetActive(false);
-        _sortMenu.gameObject.SetActive(false);
+        if (_growthMode != GrowthMode.None || _itemsPanel.activeSelf == items)
+        {
+            return;
+        }
+        _resourceTip.Hide();
+        _sortMenu.CloseSortMenu();
+        _inventoryScroll.StopMovement();
+        _tagScroll.StopMovement();
+        _sandScroll.StopMovement();
+        _tagInput.DeactivateInputField();
+        _cardsPanel.SetActive(!items);
+        _itemsPanel.SetActive(items);
+        LagoonUI.Surface(_cardsTab.image, items ? Mint : Lagoon);
+        LagoonUI.Surface(_itemsTab.image, items ? Lagoon : Mint);
+        _cardsLabel.color = items ? Ink : Pearl;
+        _itemsLabel.color = items ? Pearl : Ink;
+        if (_pages[1].gameObject.activeInHierarchy)
+        {
+            RefreshCatalog(1);
+        }
     }
 
-    /// <summary>목록의 말풍선이 닫힐 때 그 뒤에 있던 검색창과 정렬 버튼을 다시 표시한다.</summary>
-    private void RestoreInventorySearch()
+    /// <summary>아이템 탭의 황금 별의 모래 용도를 표시한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowSandTip() => _resourceTip.Show(_sandButton, _goldenSandTipKey);
+
+    /// <summary>카드를 모두 분해했더라도 잔액이 있는 종류는 저장된 카드 키로 찾아 표시한다.</summary>
+    private void RefreshSandBalances()
     {
-        _tagInput.gameObject.SetActive(true);
-        _sortMenu.gameObject.SetActive(true);
+        int count = 0;
+        bool changed = false;
+        foreach (LobbyDefenseBoard.CardPointBalance balance in _field.Board.Save.CardPoints)
+        {
+            if (balance.Amount <= 0 || !LobbyUnit.TryGetById(balance.UnitKey, out LobbyUnit unit))
+            {
+                continue;
+            }
+            if (count == _sandBalances.Count)
+            {
+                _sandBalances.Add((unit, balance.Amount));
+                changed = true;
+            }
+            else if (_sandBalances[count].Unit != unit || _sandBalances[count].Amount != balance.Amount)
+            {
+                _sandBalances[count] = (unit, balance.Amount);
+                changed = true;
+            }
+            count++;
+        }
+        if (count < _sandBalances.Count)
+        {
+            _sandBalances.RemoveRange(count, _sandBalances.Count - count);
+            changed = true;
+        }
+        _noSand.gameObject.SetActive(count == 0);
+        _sandScroll.gameObject.SetActive(count > 0);
+        RefreshSandRows(changed);
+    }
+
+    /// <summary>스크롤 창에 걸치는 행만 재사용하고 <paramref name="refresh"/>일 때는 같은 자리의 잔액도 교체한다.</summary>
+    private void RefreshSandRows(bool refresh)
+    {
+        Vector2 size = _sandScroll.viewport.rect.size;
+        if (size.x <= 0f || size.y <= 0f)
+        {
+            _firstSandRow = -1;
+            return;
+        }
+        RectTransform content = _sandScroll.content;
+        float step = size.x / InventoryColumns * .87f;
+        int rows = (_sandBalances.Count + InventoryColumns - 1) / InventoryColumns;
+        int visible = Mathf.CeilToInt(size.y / step) + 1;
+        if (refresh || size != _sandSize)
+        {
+            _sandSize = size;
+            float height = Mathf.Max(size.y, rows * step);
+            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(content.anchoredPosition.y, 0f, height - size.y));
+            refresh = true;
+        }
+        int topRow = Mathf.FloorToInt(content.anchoredPosition.y / step);
+        int first = Mathf.Clamp(topRow, 0, Mathf.Max(0, rows - visible));
+        if (!refresh && first == _firstSandRow)
+        {
+            return;
+        }
+        _firstSandRow = first;
+        int poolSize = Mathf.Min(visible * InventoryColumns, _sandBalances.Count);
+        while (_sandSlots.Count < poolSize)
+        {
+            UIResourceAmount view = Instantiate(_rewardPrefab, content, false);
+            TMP_Text label = Instantiate(_sandNameTemplate, view.transform, false);
+            label.gameObject.SetActive(true);
+            _sandSlots.Add((view, label));
+        }
+        _resourceTip.HideWithin(content);
+        float rowHeight = step / content.rect.height;
+        for (int i = 0; i < _sandSlots.Count; i++)
+        {
+            (UIResourceAmount view, TMP_Text label) = _sandSlots[i];
+            int index = first * InventoryColumns + i;
+            bool show = i < poolSize && index < _sandBalances.Count;
+            view.gameObject.SetActive(show);
+            if (!show)
+            {
+                continue;
+            }
+            (LobbyUnit unit, int amount) = _sandBalances[index];
+            int column = index % InventoryColumns;
+            float top = 1f - index / InventoryColumns * rowHeight;
+            RectTransform rect = (RectTransform)view.transform;
+            rect.SetAnchors((column + .05f) / InventoryColumns, top - .72f * rowHeight,
+                (column + .95f) / InventoryColumns, top - .025f * rowHeight);
+            BindResource(view, AssetType.CardPoint, unit.Key);
+            view.SetBalance(amount);
+            label.text = LocalizationManager.Text(unit.Name);
+        }
     }
 
     /// <summary><paramref name="query"/>가 바뀌면 일치하는 태그의 첫 칩부터 표시한다.</summary>
@@ -302,7 +433,8 @@ internal sealed partial class LobbyNavigation
             }
             foreach (string tag in _availableTags)
             {
-                bool recommended = tag == LocalizationManager.Text("tag.unplaced") || tag == LocalizationManager.Text("tag.placed") || tag == LocalizationManager.Text("tag.unit") || tag == LocalizationManager.Text("tag.facility");
+                bool recommended = tag == LocalizationManager.Text("tag.unplaced") || tag == LocalizationManager.Text("tag.placed") || tag == LocalizationManager.Text("tag.unit") || tag == LocalizationManager.Text("tag.facility") ||
+                    tag == LocalizationManager.Text("tag.injured");
                 bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
                 if (matches && !_selectedTags.Contains(tag))
                 {
@@ -585,6 +717,10 @@ internal sealed partial class LobbyNavigation
             tags.Add(LocalizationManager.Text(card.Unit.DistanceTag).Replace(" ", string.Empty));
         }
         tags.Add(LocalizationManager.Text(card.Grade).Replace(" ", string.Empty));
+        if (card.RecoveryLeft(ServerProgress.Now) > 0)
+        {
+            tags.Add(LocalizationManager.Text("tag.injured"));
+        }
         tags.Add(LocalizationManager.Text(card.Cell < 0 ? "tag.unplaced" : "tag.placed"));
     }
 }

@@ -94,6 +94,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         public Image Surface;
         public Image RoleSurface;
+        public Button TraitInfo;
         public RawImage Portrait;
         public TMP_Text Ownership;
         public TMP_Text Name;
@@ -125,6 +126,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _sortMenu.Bind(_field.CardIcons, ShowFirstInventoryRow);
         _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
         _inventoryScroll.onValueChanged.AddListener(position => RefreshInventoryList(false));
+        _sandScroll.onValueChanged.AddListener(position => RefreshSandRows(false));
         _tagInput.onValueChanged.AddListener(OnTagQueryChanged);
         _user = UserDataManager.Instance;
         if (_user != null)
@@ -151,6 +153,11 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>로딩에서 준비한 원화와 언어별 문구를 비활성 페이지까지 한 번 연결한다.</summary>
     private void BindArtwork()
     {
+        LagoonUI.Surface(_previewTrait.image, _previewTrait.image.color);
+        foreach (UnitCard card in _shop.Cards)
+        {
+            LagoonUI.Surface(card.TraitInfo.image, card.TraitInfo.image.color);
+        }
         foreach (Image panel in _surfaces)
         {
             LagoonUI.Surface(panel, panel.color);
@@ -392,6 +399,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _layout.FitBottom(_tabs);
         RectTransform detail = (RectTransform)_detailPanel.transform;
         detail.SetAnchors(0, tabTop, 1, pageTop);
+        float detailHeight = Mathf.Max(.01f, pageTop - tabTop);
+        ((RectTransform)_treatment.transform).SetAnchors(0f, -tabTop / detailHeight, 1f, (1f - tabTop) / detailHeight);
         _resourceTip.Area.SetAnchors(anchors.xMin, tabTop, anchors.xMax, pageTop);
         LayoutPlacementArea(pageTop * canvas.y);
         // 선물함은 스테이지 아래에 두고 긴 화면에서는 전장 첫 줄을 따라간다.
@@ -412,6 +421,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>로컬 보상·소비를 반영하고, 저장된 라이프 충전 시각은 초당 한 번만 확인한다.</summary>
     private void RefreshResources()
     {
+        UpdateRecovery();
         int sand = _field.Board.Save.AllCardPoint;
         if (_shownSand != sand)
         {
@@ -470,6 +480,21 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         RefreshOpenPreview();
     }
 
+    /// <summary>도감의 <paramref name="slot"/>번째 카드에서 미보유 유닛도 특성을 확인한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowCatalogTrait(string slot)
+    {
+        if (!int.TryParse(slot, out int number) || number < 0 || number >= CardsPerPage)
+        {
+            return;
+        }
+        int index = _shop.Index * CardsPerPage + number;
+        if (index < LobbyUnit.Catalog.Count)
+        {
+            ShowUnitTrait(_shop.Cards[number].TraitInfo, LobbyUnit.Catalog[index]);
+        }
+    }
+
     /// <summary>상점 도감에서 <paramref name="offset"/>만큼 페이지를 이동한다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void TurnPage(string offset)
@@ -501,6 +526,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>팩 획득 확인 뒤 정렬 기준을 유지하고 마지막으로 받은 카드가 보이도록 이동한다.</summary>
     internal void ShowPackCards()
     {
+        OpenInventoryCards();
         _selectedTags.Clear();
         _tagInput.SetTextWithoutNotify("");
         _tagScroll.StopMovement();
@@ -595,13 +621,20 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         Slide(0f);
     }
 
-    /// <summary><paramref name="tab"/>에 해당하는 도감 또는 보유 카드 목록을 최신 전장 정보로 갱신한다.</summary>
+    /// <summary><paramref name="tab"/>에 해당하는 도감 또는 인벤토리 목록을 최신 전장 정보로 갱신한다.</summary>
     private void RefreshCatalog(int tab)
     {
         _shownRosterVersion = _field.Board.RosterVersion;
         if (tab == 1)
         {
-            RefreshInventoryList(true);
+            if (_itemsPanel.activeSelf)
+            {
+                RefreshSandBalances();
+            }
+            else
+            {
+                RefreshInventoryList(true);
+            }
             return;
         }
         CatalogPage page = _shop;
@@ -636,6 +669,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
                 continue;
             }
             LobbyUnit unit = LobbyUnit.Catalog[index];
+            card.TraitInfo.gameObject.SetActive(unit.Trait != Puzzle.Core.UnitTrait.None);
             card.Name.text = LocalizationManager.Text(unit.Name);
             card.BaseStats.text = LocalizationManager.Text("catalog.base_stats", unit.BaseAttack, unit.BaseDefense, unit.BaseHealth);
             card.Value.text = LocalizationManager.Text("catalog.role_wall");

@@ -3,8 +3,15 @@ using System.Collections.Generic;
 using Puzzle.Core;
 
 /// <summary>로비 방어전의 배치, 보유 카드, 최단 경로와 스테이지 전투를 관리한다.</summary>
-internal sealed class LobbyDefenseBoard
+internal sealed class LobbyDefenseBoard : ITraitField
 {
+    int ITraitField.Columns => Width;
+    int ITraitField.Cells => Count;
+    /// <summary>이웃 <paramref name="cell"/>의 특성을 조회한다.</summary>
+    UnitTrait ITraitField.TraitAt(int cell) => _lineup[cell] == null ? UnitTrait.None : _lineup[cell].Unit.Trait;
+    /// <summary>배치된 <paramref name="cell"/>의 특성 상태를 직접 갱신한다.</summary>
+    ref TraitState ITraitField.StateAt(int cell) => ref _lineup[cell].Skill;
+
     public int Width => _rules.BoardWidth;
     public int Height => _rules.BoardHeight;
     internal int VisibleRows => _rules.VisibleRows;
@@ -66,6 +73,20 @@ internal sealed class LobbyDefenseBoard
         public List<LobbyCard> Cards = new List<LobbyCard>();
         public List<CardPointBalance> CardPoints = new List<CardPointBalance>();
         public int AllCardPoint;
+        public int RecoveryVersion;
+        public int Potions;
+
+        /// <summary>회수 또는 파괴된 카드의 대기 시간을 서버의 행동 승인 시각 <paramref name="now"/>에 맞춘다.</summary>
+        internal void ConfirmRecovery(long now)
+        {
+            foreach (LobbyCard card in Cards)
+            {
+                if (card.RecoveryEndUtc == -1)
+                {
+                    card.BeginRecovery(now);
+                }
+            }
+        }
 #if PUZZLE_SERVER
         /// <summary>기기 이관과 기존 서버 저장본에서만 이전 잔액 이름을 읽는다. 저장할 때는 AllCardPoint만 쓴다.</summary>
         [System.Text.Json.Serialization.JsonPropertyName("GoldenSand")]
@@ -91,6 +112,7 @@ internal sealed class LobbyDefenseBoard
             set => CardPoints = value;
         }
 #endif
+        public List<int> Sprouts = new List<int>();
         public List<Monster> Monsters = new List<Monster>();
         public int Gold;
         public bool HasAwayBaseline;
@@ -109,6 +131,7 @@ internal sealed class LobbyDefenseBoard
         public int LastSpawnTime;
         public int HighestClearedStage;
         public int AwardedGold;
+        public int AwardedPotions;
         public StageResult Result;
         public int Seconds;
         public bool Started;
@@ -162,7 +185,7 @@ internal sealed class LobbyDefenseBoard
             {
                 CardPoints = new List<CardPointBalance>();
             }
-            if (AllCardPoint < 0)
+            if (AllCardPoint < 0 || Potions < 0 || RecoveryVersion < 0 || RecoveryVersion > 1)
             {
                 return false;
             }
@@ -198,7 +221,18 @@ internal sealed class LobbyDefenseBoard
                 if (card.Cell >= 0 && card.Cell % savedWidth < SpawnColumnCount)
                 {
                     card.Cell = -1;
+                    card.Recover();
                 }
+                // 이전 미배치 카드는 체력 0으로도 저장됐다. 기존 유저에게 부상이나 추가 소모를 부과하지 않는다.
+                if (card.Cell < 0 && (RecoveryVersion == 0 || card.RecoveryEndUtc == 0))
+                {
+                    card.Recover();
+                }
+            }
+            if (RecoveryVersion == 0)
+            {
+                Potions = LobbyUnit.Growth.InitialPotions;
+                RecoveryVersion = 1;
             }
             Version = 3;
             BoardWidth = width;
@@ -206,6 +240,21 @@ internal sealed class LobbyDefenseBoard
             if (savedWidth == width && savedHeight == height)
             {
                 return true;
+            }
+            // 원래 행과 열을 유지할 수 있는 새싹만 옮긴다.
+            if (Sprouts != null)
+            {
+                for (int i = Sprouts.Count - 1; i >= 0; i--)
+                {
+                    int column = Sprouts[i] % savedWidth;
+                    int row = Sprouts[i] / savedWidth;
+                    if (column >= width || row >= height || Sprouts[i] < 0)
+                    {
+                        Sprouts.RemoveAt(i);
+                        continue;
+                    }
+                    Sprouts[i] = row * width + column;
+                }
             }
             bool[] blocked = new bool[width * height];
             foreach (LobbyCard card in Cards)
@@ -219,7 +268,7 @@ internal sealed class LobbyDefenseBoard
                 if (column >= width || cell >= blocked.Length || cell == exit)
                 {
                     card.Cell = -1;
-                    card.RemainingHealth = 0;
+                    card.Recover();
                     card.ReadyAt = 0;
                     continue;
                 }
@@ -292,6 +341,11 @@ internal sealed class LobbyDefenseBoard
                     card.Health < 0 || card.Health > LobbyUnit.MaxSupportedBonus ||
                     card.AttackGrowth < 0 || card.DefenseGrowth < 0 || card.HealthGrowth < 0 || !CanRepresentStats(card) ||
                     card.Cell < -1 || card.Cell >= width * height || card.Cell == entrance || card.Cell == exit)
+                {
+                    return false;
+                }
+                if (card.RecoveryEndUtc < 0 || (card.RecoveryEndUtc > 0 &&
+                    (card.Cell >= 0 || card.Unit.Role == Piece.Trap || card.RemainingHealth < 0)))
                 {
                     return false;
                 }
@@ -387,6 +441,7 @@ internal sealed class LobbyDefenseBoard
     internal sealed class Monster : ITrapTarget
     {
         int ITrapTarget.TrapCell => Ghost ? -1 : Cell;
+        public TraitMarks Marks;
         public int SlowSteps;
         public bool SlowWait;
         public long WetUntil;
@@ -424,6 +479,28 @@ internal sealed class LobbyDefenseBoard
     public bool PreviewCutsRoute { get; private set; }
     public int Seconds => Save.Seconds;
     internal int RosterVersion { get; private set; }
+
+    /// <summary>서버가 치료를 확정하거나 자동 회복이 끝나면 카드 목록을 새로 연결한다.</summary>
+    internal void NotifyHealthChanged() => RosterVersion++;
+
+    /// <summary>서버 시각 <paramref name="now"/>까지 회복이 끝난 장이 있으면 필터와 배치 후보를 다시 계산한다.</summary>
+    internal bool FinishRecovery(long now)
+    {
+        bool changed = false;
+        foreach (LobbyCard card in Save.Cards)
+        {
+            if (card.RecoveryEndUtc > 0 && card.RecoveryLeft(now) == 0)
+            {
+                card.Recover();
+                changed = true;
+            }
+        }
+        if (changed)
+        {
+            NotifyHealthChanged();
+        }
+        return changed;
+    }
 
     /// <summary>서버에서 이번 요청으로 지급한 카드만 목록에 추가하고 로비 표시를 갱신한다.</summary>
     internal void ReceivePackCards(LobbyCard[] cards, int first)
@@ -470,7 +547,11 @@ internal sealed class LobbyDefenseBoard
         _random = new PuzzleRandom(seed);
         if (saved == null)
         {
-            Save = new Progress { HasWaveProgress = true, Version = 3, BoardWidth = Width, BoardHeight = Height };
+            Save = new Progress
+            {
+                HasWaveProgress = true, Version = 3, BoardWidth = Width, BoardHeight = Height,
+                RecoveryVersion = 1, Potions = LobbyUnit.Growth.InitialPotions
+            };
             foreach (LobbyUnit starter in LobbyUnit.Starters)
             {
                 AddCard(starter.CatalogIndex);
@@ -479,6 +560,10 @@ internal sealed class LobbyDefenseBoard
         else
         {
             Save = saved;
+            if (Save.Sprouts == null)
+            {
+                Save.Sprouts = new List<int>();
+            }
             foreach (LobbyCard card in Save.Cards)
             {
                 if (card.Cell >= 0)
@@ -492,6 +577,11 @@ internal sealed class LobbyDefenseBoard
                     }
                     _lineup[card.Cell] = card;
                 }
+            }
+            if (Finished)
+            {
+                // 구버전에서 정비 중인 전장에 남겨 둔 유령은 배치 칸을 막지 않는다.
+                Save.Monsters.Clear();
             }
             bool firstSpawnPending = Started && !Finished && Save.StageTime == 0 && Save.Spawned == 1;
             foreach (Monster monster in Save.Monsters)
@@ -540,11 +630,16 @@ internal sealed class LobbyDefenseBoard
     private void FinishAttempt(StageResult result)
     {
         Save.Result = result;
+        // 정비 중에는 이동 시계가 멈추므로 유령까지 모두 퇴장시킨다.
+        Save.Monsters.Clear();
+        _regularCount = 0;
         if (result == StageResult.Cleared)
         {
             if (Stage > Save.HighestClearedStage)
             {
                 Save.HighestClearedStage = Stage;
+                Save.AwardedPotions = Math.Min(int.MaxValue - Save.Potions, LobbyUnit.Growth.ClearPotions);
+                Save.Potions += Save.AwardedPotions;
                 Save.AwardedGold = Save.Credit(RewardType.FreeGold.ToAssetType(), CurrentPlan.FirstClearGold);
             }
             if (Stage == Save.HighestClearedStage)
@@ -552,11 +647,7 @@ internal sealed class LobbyDefenseBoard
                 // 자리를 비운 동안에는 지금 배치가 이 단계의 웨이브 하나를 잡는 데 쓴 시간마다 한 웨이브를 인정한다.
                 Save.IdleWaveSeconds = Math.Max(1, Save.StageTime / WaveCount);
             }
-            return;
         }
-        // 돌파 또는 시간 초과 이후에는 남은 스테이지 적이 추가 피해나 골드를 발생시키지 않는다.
-        Save.Monsters.RemoveAll(monster => !monster.Ghost);
-        _regularCount = 0;
     }
 
     /// <summary>완주한 퍼즐 한 판의 <paramref name="frames"/> 논리 틱을 다음 로비 정산에 합산한다.</summary>
@@ -736,9 +827,9 @@ internal sealed class LobbyDefenseBoard
                 break;
             case LobbyCard.Stat.Health:
                 card.HealthGrowth++;
+                card.RemainingHealth++;
                 if (card.Cell >= 0)
                 {
-                    card.RemainingHealth++;
                     if (card.Unit.Role == Piece.Trap)
                     {
                         long nextReady = (long)Seconds + GetRechargeSeconds(card);
@@ -762,6 +853,7 @@ internal sealed class LobbyDefenseBoard
             Defense = _random.Next(0, LobbyUnit.DrawBonusMax + 1),
             Health = _random.Next(0, LobbyUnit.DrawBonusMax + 1)
         };
+        card.Recover();
         Save.Cards.Add(card);
         RosterVersion++;
         return card;
@@ -814,9 +906,15 @@ internal sealed class LobbyDefenseBoard
         }
         Save.Result = StageResult.Active;
         Save.AwardedGold = 0;
+        Save.AwardedPotions = 0;
         Save.Escaped = 0;
         Save.StageTime = 0;
         Save.Spawned = 0;
+        Save.Sprouts.Clear();
+        foreach (LobbyCard card in Save.Cards)
+        {
+            card.Skill = default;
+        }
         SpawnMonster(true);
         return true;
     }
@@ -920,7 +1018,7 @@ internal sealed class LobbyDefenseBoard
             return 0;
         }
         // 첫 적이 출현 칸에 있는 첫 초 안에 공격을 시작하고, 이후에도 같은 간격을 유지한다.
-        // 정비 중에도 흐르는 유령 시간은 새 도전의 공격 주기에 영향을 주지 않는다.
+        // 정비 시간은 제외하고 새 도전의 첫 초부터 공격 횟수를 센다.
         const int framesPerSecond = GameSpec.LogicFramesPerSecond;
         int offset = Math.Max(0, intervalFrames - framesPerSecond);
         long elapsedFrames = (long)second * framesPerSecond + offset;
@@ -976,16 +1074,38 @@ internal sealed class LobbyDefenseBoard
         return length;
     }
 
-    /// <summary>인벤토리의 미배치 <paramref name="card"/>를 <paramref name="cell"/>에 놓고 첫 배치 때 방어를 시작한다.</summary>
-    internal bool PlaceCard(int cell, LobbyCard card)
+    /// <summary>보유한 미배치 <paramref name="card"/>를 <paramref name="now"/>에 치료한다. 확인 중 자연 회복되면 무료로 마친다.</summary>
+    internal bool TryHeal(LobbyCard card, long now)
     {
-        if (card == null || card.Cell >= 0 || !Save.Cards.Contains(card) || Preview(cell, card.Unit.Role) == InvalidPlacement)
+        if (card == null || card.Cell >= 0 || card.RecoveryEndUtc <= 0 || card.Unit.Role == Piece.Trap ||
+            !Save.Cards.Contains(card) || now <= 0)
+        {
+            return false;
+        }
+        if (card.RecoveryLeft(now) > 0)
+        {
+            if (Save.Potions <= 0)
+            {
+                return false;
+            }
+            Save.Potions--;
+        }
+        card.Recover();
+        RosterVersion++;
+        return true;
+    }
+
+    /// <summary>시각 <paramref name="now"/>에 회복된 미배치 <paramref name="card"/>를 <paramref name="cell"/>에 놓고 첫 전투를 시작한다.</summary>
+    internal bool PlaceCard(int cell, LobbyCard card, long now = 0)
+    {
+        if (card == null || card.Cell >= 0 || !Save.Cards.Contains(card) || card.RecoveryLeft(now) > 0 || Preview(cell, card.Unit.Role) == InvalidPlacement)
         {
             return false;
         }
         _lineup[cell] = card;
         card.Cell = cell;
-        card.RemainingHealth = card.TotalHealth;
+        card.Recover();
+        card.Skill = default;
         card.ReadyAt = Seconds;
         _contacts[cell] = default;
         RosterVersion++;
@@ -1009,6 +1129,7 @@ internal sealed class LobbyDefenseBoard
         _lineup[cell] = null;
         _contacts[cell] = default;
         card.Cell = -1;
+        card.BeginRecovery(0);
         RosterVersion++;
         FindDistances(_distance, -1);
         return true;
@@ -1076,6 +1197,7 @@ internal sealed class LobbyDefenseBoard
             BattleDefenseSnapshot.PlacedCard placed = new BattleDefenseSnapshot.PlacedCard
             {
                 UnitKey = card.Unit.Key,
+                Trait = card.Unit.Trait,
                 Cell = card.Cell,
                 Attack = card.TotalAttack,
                 Defense = card.TotalDefense,
@@ -1127,38 +1249,103 @@ internal sealed class LobbyDefenseBoard
         }
         _defeated.Clear();
         TrapHits.Clear();
+        if (Finished)
+        {
+            // 종료 틱의 연출은 한 번만 보여 주고 멈춘 전투 시각으로 다시 재생하지 않는다.
+            Array.Clear(_contacts, 0, _contacts.Length);
+            GhostExitSecond = -1;
+            return;
+        }
         Save.Seconds++;
-        if (!Finished)
-        {
-            Save.StageTime++;
-        }
+        Save.StageTime++;
         AdvanceMonsters();
-        if (Seconds % _rules.GhostSpawnSeconds == 0)
-        {
-            Save.Monsters.Add(new Monster { Ghost = true, SpawnSecond = Seconds, Cell = Entrance, PreviousCell = Entrance, FacingCell = Entrance + 1 });
-        }
+        // 이동 중 돌파로 끝난 도전을 같은 틱에서 다시 클리어로 판정하지 않는다.
         if (Finished)
         {
             return;
+        }
+        if (Seconds % _rules.GhostSpawnSeconds == 0)
+        {
+            Save.Monsters.Add(new Monster { Ghost = true, SpawnSecond = Seconds, Cell = Entrance, PreviousCell = Entrance, FacingCell = Entrance + 1 });
         }
         if (!SpawnsFinished && NextSpawn == 0)
         {
             SpawnMonster(false);
         }
+        long time = (long)Save.StageTime * GameSpec.LogicFramesPerSecond;
+        bool hasHaste = false;
         foreach (LobbyCard card in Save.Cards)
         {
-            if (card.Cell < 0)
+            if (card.Cell < 0 || card.Unit.AttackIntervalFrames == 0)
             {
                 continue;
             }
-            // 1초보다 짧은 주기는 같은 초 안에서 여러 번 공격하고 매번 표적을 다시 고른다.
-            int attacks = AttackCount(card.Unit.AttackIntervalFrames, Save.StageTime);
-            for (int attack = 0; attack < attacks; attack++)
+            int interval = card.Unit.AttackIntervalFrames;
+            if (card.Skill.NextShot <= time - GameSpec.LogicFramesPerSecond || card.Skill.NextShot > time + interval)
             {
+                // 첫 배치와 구버전 복원은 기존 공격 주기의 다음 발사 시각에서 시작한다.
+                long start = time - GameSpec.LogicFramesPerSecond;
+                int offset = Math.Max(0, interval - GameSpec.LogicFramesPerSecond);
+                card.Skill.NextShot = start + interval - (start + offset) % interval;
+            }
+            if (card.Unit.Trait == UnitTrait.Haste)
+            {
+                hasHaste = true;
+            }
+            else if (card.Unit.Trait == UnitTrait.Rain)
+            {
+                TraitRules.Support(this, card.Cell, card.Unit.Trait, time);
+            }
+            if (card.Unit.Trait == UnitTrait.Chill)
+            {
+                Chill(card.Cell);
+            }
+            while (card.Skill.NextShot <= time)
+            {
+                card.Skill.NextShot += interval;
                 Attack(card.Cell);
             }
         }
+        // 같은 초의 모든 사격을 끝낸 뒤 셀 순서대로 다음 사격 시각을 앞당긴다.
+        if (hasHaste)
+        {
+            foreach (LobbyCard card in _lineup)
+            {
+                if (card != null && card.Unit.Trait == UnitTrait.Haste)
+                {
+                    TraitRules.Support(this, card.Cell, UnitTrait.Haste, time);
+                }
+            }
+        }
         ResolveWave();
+    }
+
+    /// <summary><paramref name="monster"/>의 다음 두 걸음을 늦춘다. 같은 둔화는 겹쳐서 기다리지 않는다.</summary>
+    private static void Slow(Monster monster)
+    {
+        if (monster.SlowSteps == 0)
+        {
+            monster.SlowWait = true;
+        }
+        monster.SlowSteps = Math.Max(2, monster.SlowSteps);
+    }
+
+    /// <summary><paramref name="cell"/>에 일반 적이 둘 이상 인접했을 때만 모두 둔화한다.</summary>
+    private void Chill(int cell)
+    {
+        Monster first = null;
+        foreach (Monster target in Save.Monsters)
+        {
+            if (!target.Ghost && TraitRules.Adjacent(Width, cell, target.Cell))
+            {
+                if (first != null)
+                {
+                    Slow(first);
+                    Slow(target);
+                }
+                first = target;
+            }
+        }
     }
 
     /// <summary>마지막 초의 처치를 반영한 뒤 제한 시간과 다음 웨이브의 첫 소환을 판정한다.</summary>
@@ -1222,6 +1409,12 @@ internal sealed class LobbyDefenseBoard
         for (int i = 0; i < Save.Monsters.Count; i++)
         {
             Monster monster = Save.Monsters[i];
+            long time = (long)Save.StageTime * GameSpec.LogicFramesPerSecond;
+            if (!monster.Ghost && monster.Marks.BurnAt(time) >= 0 && Damage(monster, 2))
+            {
+                i--;
+                continue;
+            }
             monster.PreviousCell = monster.Cell;
             if (monster.AwaitingSpawnAttack)
             {
@@ -1264,6 +1457,7 @@ internal sealed class LobbyDefenseBoard
                 if (blocker.RemainingHealth <= 0)
                 {
                     blocker.Cell = -1;
+                    blocker.BeginRecovery(0);
                     _lineup[next] = null;
                     RosterVersion++;
                     FindDistances(_distance, -1);
@@ -1276,10 +1470,31 @@ internal sealed class LobbyDefenseBoard
                 monster.SlowSteps--;
                 monster.SlowWait = monster.SlowSteps > 0;
             }
-            if (!monster.Ghost && piece == Piece.Trap && IsCharged(next))
+            if (!monster.Ghost && next != Exit && next != monster.PreviousCell)
             {
-                i = TriggerTrap(i, _lineup[next]);
-                continue;
+                if (monster.Marks.Steps > 0)
+                {
+                    monster.Marks.Steps--;
+                    if (Damage(monster, 2))
+                    {
+                        i--;
+                        continue;
+                    }
+                }
+                bool push = TraitRules.Enter(this, next, time, ref monster.Marks, Save.Sprouts, out bool hold);
+                if (hold)
+                {
+                    monster.Stun = Math.Max(1, monster.Stun);
+                }
+                // 밟은 트랩부터 처리한다. 도중 처치되면 밀어낼 대상도 사라진다.
+                if (piece == Piece.Trap && IsCharged(next))
+                {
+                    i = TriggerTrap(i, _lineup[next]);
+                }
+                if (push && monster.Health > 0 && !BlocksRoute(monster.PreviousCell))
+                {
+                    monster.Cell = monster.PreviousCell;
+                }
             }
             if (next == Exit)
             {
@@ -1326,12 +1541,30 @@ internal sealed class LobbyDefenseBoard
                 bestDistance = distance;
             }
         }
+        UnitTrait trait = attacker.Unit.Trait;
         if (target == null)
         {
+            TraitRules.Miss(trait, ref attacker.Skill);
             return;
         }
-        bool defeated = Damage(target, attacker.TotalAttack);
+        TraitShot shot = TraitRules.Hit(trait, ref attacker.Skill, unit, target.SpawnSecond + 1, target.Cell,
+            ref target.Marks, Save.Sprouts, (long)Save.StageTime * GameSpec.LogicFramesPerSecond,
+            attacker.Unit.AttackIntervalFrames, attacker.TotalAttack);
+        if (trait == UnitTrait.Frost)
+        {
+            Slow(target);
+        }
+        bool defeated = Damage(target, shot.Damage);
         RecordContact(unit, target, defeated);
+        for (int i = 0; shot.HasExtra && i < Save.Monsters.Count; i++)
+        {
+            Monster other = Save.Monsters[i];
+            if (other != target && !other.Ghost && shot.Includes(Width, unit, target.Cell, other.Cell,
+                InArea(attacker.Unit.Area, unit, other.Cell)) && Damage(other, attacker.TotalAttack))
+            {
+                i--;
+            }
+        }
     }
 
     /// <summary><paramref name="moving"/>번째 적이 밟은 <paramref name="trap"/>을 한 번만 소모한다.
@@ -1341,7 +1574,7 @@ internal sealed class LobbyDefenseBoard
         TrapEffect effect = trap.Unit.Effect;
         int power = TrapPower(trap);
         int damage = TrapDamage(trap);
-        int recharge = GetRechargeSeconds(trap);
+        int recharge = Math.Max(1, GetRechargeSeconds(trap) - TraitRules.Repair(this, trap.Cell));
         trap.ReadyAt = (int)Math.Min(int.MaxValue, (long)Seconds + recharge);
         TrapRules.Select(Width, moving, effect, Monsters, _trapTargets);
         int previous = trap.Cell;
@@ -1387,6 +1620,7 @@ internal sealed class LobbyDefenseBoard
         {
             return false;
         }
+        TraitRules.Killed(this, target.Cell);
         Save.Monsters.Remove(target);
         _defeated.Add(target);
         _regularCount--;
