@@ -44,6 +44,7 @@ internal sealed partial class LobbyDefenseView
         internal Vector2 Aim;
         internal float Age;
         internal bool FinishingBlow;
+        internal bool Defending;
     }
 
     /// <summary>로비 전장에 배틀의 고정 배치 <paramref name="field"/>만 연결하고 로비 조작과 진행을 차단한다.</summary>
@@ -120,6 +121,7 @@ internal sealed partial class LobbyDefenseView
                 Aim = new Vector2(contact.ColumnDelta, -contact.RowDelta),
                 Age = contact.Second > 0 && contact.Second == _session.Seconds ? _elapsed : 1f,
                 Id = contact.Second,
+                Defending = contact.Defending,
                 FinishingBlow = contact.FinishingBlow
             };
         }

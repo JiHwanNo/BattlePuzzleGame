@@ -92,6 +92,7 @@
 | `Spawned`, `Escaped`, `AwardedGold` | int | 소환 수, 돌파 수, 최초 클리어로 받은 골드 |
 | `Monsters` | List&lt;Monster&gt; | 현재 적과 유령의 상태 |
 | `HasAwayBaseline`, `AccountedAwaySeconds` | bool, long | 기존 기기의 비활성 집계 기준과 이미 반영한 초 |
+| `IdleTime`, `IdleSpawned`, `IdleLastSpawnTime` | int | 도전 종료 뒤 자동 방어의 경과 초·누적 소환 수·최근 소환 초. 남은 적은 `Monsters`에 저장하고 새 도전이나 반복 시작 시 초기화 |
 | `IdleRemainder`, `IdleWaves`, `IdleWaveSeconds` | int | 이월 초, 미수령 웨이브 수, 최고 단계의 웨이브당 평균 초 |
 | `PendingPuzzleFrames` | long | 정산 전 완주 틱. [ReturnReward](../Client/Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 300틱당 1골드로 계산 |
 

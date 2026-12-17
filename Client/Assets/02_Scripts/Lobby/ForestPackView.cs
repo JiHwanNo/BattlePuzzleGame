@@ -42,6 +42,15 @@ internal sealed partial class ForestPackView : MonoBehaviour
     private Texture2D _back;
     private Texture2D _front;
     private UILayout.Viewport _viewport;
+    [SerializeField] private RectTransform _purchasePrompt;
+    [SerializeField] private TMP_Text _purchaseTitle;
+    [SerializeField] private TMP_Text _purchaseMessage;
+    [SerializeField] private TMP_Text _purchaseConfirm;
+    [SerializeField] private TMP_Text _purchaseCancel;
+    [SerializeField] private Button _cancelButton;
+    private LobbyDefenseBoard.Progress _purchaseBoard;
+    private int _purchaseCount;
+    private int _purchasePrice;
     private int _gold = -1;
     private bool _locked;
     private bool _summary;
@@ -148,16 +157,55 @@ internal sealed partial class ForestPackView : MonoBehaviour
     {
         if (!_locked && Pack == null)
         {
+            CancelPurchase();
             gameObject.SetActive(false);
         }
     }
 
-    /// <summary>직렬화된 버튼에서 받은 팩 수량을 검사한다.</summary>
+    /// <summary>버튼의 수량 <paramref name="value"/>에 해당하는 총액을 결제 전에 보여 준다.</summary>
     [Preserve]
     public void Buy(string value)
     {
-        if (!_locked && Pack == null && int.TryParse(value, out int count) &&
-            SpendingCosts.Current.TryGetDrawCost(count, out int cost) && cost <= _field.Board.Gold)
+        if (_locked || _purchaseCount != 0 || Pack != null || !Shop.activeSelf ||
+            !int.TryParse(value, out int count) || !SpendingCosts.Current.TryGetDrawCost(count, out int cost) ||
+            cost > _field.Board.Gold)
+        {
+            return;
+        }
+        _purchaseBoard = ServerProgress.Board;
+        _purchaseCount = count;
+        _purchasePrice = cost;
+        _purchaseTitle.text = LocalizationManager.Text("pack.title");
+        _purchaseMessage.text = LocalizationManager.Text("pack.ask", count, cost);
+        _purchaseConfirm.text = LocalizationManager.Text("pack.purchase");
+        _purchaseCancel.text = LocalizationManager.Text("common.cancel");
+        Controls.interactable = false;
+        _purchasePrompt.gameObject.SetActive(true);
+        _cancelButton.Select();
+    }
+
+    /// <summary>구매 의사를 철회하고 결제 없이 상점으로 돌아간다.</summary>
+    [Preserve]
+    public void CancelPurchase()
+    {
+        _purchaseCount = 0;
+        _purchaseBoard = null;
+        _purchasePrompt.gameObject.SetActive(false);
+        Controls.interactable = !_locked;
+    }
+
+    /// <summary>같은 계정과 가격을 확인하고 대기 중인 주문을 한 번만 보낸다.</summary>
+    [Preserve]
+    public void ConfirmPurchase()
+    {
+        if (_locked || _purchaseCount == 0)
+        {
+            return;
+        }
+        int count = _purchaseCount;
+        bool sameBoard = _purchaseBoard == ServerProgress.Board;
+        CancelPurchase();
+        if (sameBoard && Pack == null && Shop.activeSelf)
         {
             Run(Submit("packBuy", count));
         }
@@ -236,7 +284,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
         {
             yield break;
         }
-        if (kind == "packBuy" && (!SpendingCosts.Current.TryGetDrawCost(value, out int cost) || board.Gold < cost))
+        if (kind == "packBuy" && (!SpendingCosts.Current.TryGetDrawCost(value, out int cost) || cost != _purchasePrice || board.Gold < cost))
         {
             RefreshShop();
             yield break;

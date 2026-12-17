@@ -468,7 +468,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _draw.interactable = ServerProgress.SupportsPacks;
         _drawCost.text = LocalizationManager.Text(ServerProgress.SupportsPacks ? "pack.open" : "pack.unavailable");
         _confirmSiege.interactable = ready;
-        _confirmSiegeText.text = LocalizationManager.Text(ready ? "common.place" : "card.syncing");
+        _confirmSiegeText.text = LocalizationManager.Text("common.place");
         if (_field.IsPlacing)
         {
             _placementHint.text = _field.GetPlacementHint();

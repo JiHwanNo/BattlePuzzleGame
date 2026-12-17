@@ -55,10 +55,11 @@ internal static class CardRegression
                     Check(text.Get(language, key) != key, language + key);
                 }
             }
+            CheckBasicAttack(rules, unit);
             CheckBattle(rules, unit);
         }
         Check(traits.Count == 19, "공격 유닛별 고유 특성 누락");
-        Console.WriteLine("카드 체력·치료와 고유 특성 19종의 발동, 번역, 전장 복원·재생 검증 통과");
+        Console.WriteLine("방치형 반복 전투, 카드 체력·치료와 19종의 공격·특성 발동, 번역, 전장 복원·재생 검증 통과");
     }
 
     /// <summary><paramref name="rules"/>의 1초 주기 아군에게 <paramref name="frogFirst"/> 순서와 관계없이 두 번 가속이 적용되는지 확인한다.</summary>
@@ -148,6 +149,71 @@ internal static class CardRegression
         Check(first.Cards.All(card => first.ContactAt(card.Cell).Target == null) && first.GhostExitSecond < 0,
             "정비 중 마지막 공격 또는 유령 퇴장 반복");
         Check(first.Cleared && first.Save.Potions == stock + 1, "첫 클리어 보상 중복");
+        CheckIdleCombat(first, rules);
+    }
+
+    /// <summary>클리어한 <paramref name="board"/>와 <paramref name="rules"/>로 복원한 전장의 반복 전투와 다음 도전을 대조한다.</summary>
+    private static void CheckIdleCombat(Board board, LobbyStageRules rules)
+    {
+        int waves = board.IdleWaves;
+        int stageTime = board.Save.StageTime;
+        int potions = board.Save.Potions;
+        int gold = board.Gold;
+        Check(board.Monsters.Count > 0 && board.Save.IdleSpawned > 0, "정비 중 자동 소환 누락");
+        JsonSerializerOptions options = new JsonSerializerOptions { IncludeFields = true };
+        string saved = JsonSerializer.Serialize(board.Save, options);
+        Board.Progress progress = JsonSerializer.Deserialize<Board.Progress>(saved, options);
+        Check(progress.TryRestoreLayout(rules), "반복 전투 저장본 거부");
+        Board restored = new Board(rules, 1, progress);
+        for (int tick = 0; tick < 300 && board.IdleWaves < waves + 4; tick++)
+        {
+            board.Tick();
+            restored.Tick();
+        }
+        Check(board.IdleWaves == waves + 4 && board.Gold > gold, "도전 없이 반복 처치와 적립");
+        Check(board.Cleared && board.Stage == 1 && board.Save.StageTime == stageTime &&
+            board.Save.Potions == potions, "정비 중 도전 결과 변경 또는 최초 보상 중복");
+        Check(JsonSerializer.Serialize(board.Save, options) == JsonSerializer.Serialize(restored.Save, options),
+            "반복 전투 복원 후 결과 불일치");
+        board.Tick();
+        Check(board.StartNextAttempt() && board.Stage == 2 && board.Save.IdleTime == 0 &&
+            board.Monsters.Count == 1 && board.Save.Spawned == 1 && board.IdleWaves == waves + 4, "도전 전환 시 적이나 보상 중복");
+        Board failed = new Board(rules, 1, null);
+        Place(failed, failed.Entrance + 3 * failed.Width + 5, "Prefab/LobbyTurtle");
+        for (int second = 0; second < 75; second++)
+        {
+            failed.Tick();
+        }
+        Check(failed.Finished && !failed.Cleared && failed.IdleWaves == 0 && failed.Save.IdleTime > 0 &&
+            failed.StartNextAttempt() && failed.Stage == 1, "돌파한 웨이브 적립 또는 재도전 오류");
+    }
+
+    /// <summary><paramref name="rules"/>에서 공격 유닛 <paramref name="unit"/>이 직접 피해와 연출 정보를 함께 남기는지 확인한다.</summary>
+    private static void CheckBasicAttack(LobbyStageRules rules, LobbyUnit unit)
+    {
+        Board board = new Board(rules, 1, null);
+        int target = board.Entrance + 7;
+        int cell = target + (unit.Area.Up > 0 ? board.Width : -board.Width);
+        Place(board, cell, unit.Key);
+        Board.Monster enemy = board.Monsters[0];
+        enemy.Health = enemy.MaxHealth = 500;
+        enemy.Stun = 10;
+        enemy.Cell = target;
+        if (unit.Visual == LobbyUnit.VisualStyle.TurtleRig)
+        {
+            enemy.Cell++;
+            board.Tick();
+            board.Tick();
+            Check(enemy.Health == 500, "새싹거북 대각선 공격");
+            enemy.Cell = target - board.Width;
+        }
+        for (int second = 0; second < 4 && enemy.Health == 500; second++)
+        {
+            board.Tick();
+        }
+        Board.UnitContact contact = board.ContactAt(cell);
+        Check(enemy.Health < 500 && contact.Target == enemy && !contact.Defending &&
+            contact.Second == board.Seconds, "직접 피해 또는 공격 동작 누락 " + unit.Key);
     }
 
     /// <summary><paramref name="board"/>의 <paramref name="cell"/>에 <paramref name="key"/> 한 장을 배치한다.</summary>

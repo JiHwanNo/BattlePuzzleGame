@@ -646,10 +646,6 @@ internal sealed partial class LobbyNavigation
         bool finished = _field.Board.Finished;
         _detailRecall.interactable = finished && ServerProgress.CanAct;
         string label = finished ? "inv.recall" : "inv.recall_after";
-        if (finished && !ServerProgress.CanAct)
-        {
-            label = "card.syncing";
-        }
         _detailRecallText.text = LocalizationManager.Text(label);
     }
 

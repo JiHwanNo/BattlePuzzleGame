@@ -194,6 +194,11 @@ namespace Puzzle.Core
             CanonicalText.Append(text, pivot.DrainReductionPercentPerCombo);
             CanonicalText.Append(text, pivot.MinimumDrainPercent);
             CanonicalText.Append(text, pivot.RefillPercentPerRapidCombo);
+            // 과거 기록은 기존 식별자를 유지한다.
+            if (pivot.RefillLimitPercentOfDrain != 0)
+            {
+                CanonicalText.Append(text, pivot.RefillLimitPercentOfDrain);
+            }
             CanonicalText.Append(text, pivot.ComboWindowTicks);
             CanonicalText.Append(text, pivot.LinkNeighborClear ? 1 : 0);
             CanonicalText.Append(text, pivot.SquareNeighborClear ? 1 : 0);

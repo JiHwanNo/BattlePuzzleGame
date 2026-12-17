@@ -287,8 +287,7 @@ internal sealed partial class LobbyNavigation
             : LocalizationManager.Text("fusion.no_cap_loss");
         string restriction = board.FusionRestriction(_growthCard, partner);
         _fusionConfirm.interactable = restriction == null && ServerProgress.CanAct;
-        string action = ServerProgress.CanAct ? "fusion.confirm" : "card.syncing";
-        _fusionConfirmText.text = LocalizationManager.Text(restriction == null ? action : restriction);
+        _fusionConfirmText.text = LocalizationManager.Text(restriction == null ? "fusion.confirm" : restriction);
     }
 
     /// <summary><paramref name="column"/>에 재료 <paramref name="name"/>인 <paramref name="card"/>의 보유 순서와 최종값·강화량을 표시한다.</summary>
@@ -414,7 +413,7 @@ internal sealed partial class LobbyNavigation
             _salvageCards.SetBalance(board.Cards.Count, restriction == null ? -1 : 0);
             _salvageSand.SetBalance(normal, restriction == null ? card.SalvageCardPoint : 0);
             _growthNote.text = LocalizationManager.Text(restriction == null ? "growth.salvage_note" : restriction);
-            _growthConfirmText.text = LocalizationManager.Text(ServerProgress.CanAct ? "growth.salvage_confirm" : "card.syncing");
+            _growthConfirmText.text = LocalizationManager.Text("growth.salvage_confirm");
             _growthConfirm.interactable = restriction == null && ServerProgress.CanAct;
             return;
         }
@@ -459,10 +458,6 @@ internal sealed partial class LobbyNavigation
             ? LocalizationManager.Text("growth.upgrade_confirm", statName)
             : LocalizationManager.Text(blocked).TrimEnd('.');
         _growthConfirm.interactable = blocked == null && ServerProgress.CanAct;
-        if (blocked == null && !ServerProgress.CanAct)
-        {
-            _growthConfirmText.text = LocalizationManager.Text("card.syncing");
-        }
     }
 
     /// <summary>확인 창을 닫고 같은 작업에서 다른 장을 고를 수 있게 한다.</summary>

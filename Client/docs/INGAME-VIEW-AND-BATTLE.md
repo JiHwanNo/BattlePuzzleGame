@@ -162,17 +162,17 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 | `ChargePerBlockUnits` | 400 | 블럭당 4점 충전 |
 | `ChargeComboStep` | 10 | 충전 보너스가 증가하는 콤보 간격 |
 | `ChargeBonusPerStepUnits` | 40 | 10콤보마다 블럭당 0.4점 추가 |
-| `DrainPerSecond` | 167 | 발동 후 입력이 없으면 약 6초 유지 |
+| `DrainPerSecond` | 200 | 발동 후 입력이 없으면 5초 유지 |
 | `DrainReductionPercentPerCombo` | 10 | 빠른 연속 유저 매칭 성공마다 줄이는 기본 소비 속도의 백분율 |
-| `MinimumDrainPercent` | 75 | 콤보 감속 시 최소 초당 125.25점 소비 |
-| `RefillPercentPerRapidCombo` | 15 | 활성 중 빠른 연속 매칭 1회당 활성 게이지 15%p 회복. 필드가 없는 기록은 0 |
+| `MinimumDrainPercent` | 70 | 콤보 감속 시 최소 초당 140점 소비 |
+| `RefillPercentPerRapidCombo` · `RefillLimitPercentOfDrain` | 3 · 50 | 빠른 연속 매칭에 최대 3%p, 직전 소모량의 50% 이하까지 회복 |
 | `ComboWindowTicks` | 50 | 유저 매칭 성공을 빠른 콤보로 인정하는 최대 간격, 기본 1초 |
 | `LinkNeighborClear` | 링크 JSON만 true | 링크 피벗 중 육각형 이웃 한 겹 추가 파괴. 다른 모드와 기존 기록은 false |
 | `SquareNeighborClear` | 3매치·탭 JSON만 true | 원래 매칭의 상하좌우 한 겹 추가 파괴. 기존 기록은 false |
 
 - 충전 중에는 게이지가 감소하지 않는다. 최대치 도달 시 발동하며 초과 충전은 버린다. 발동 틱에는 소비하지 않고 다음 틱부터 소비한다.
 - 피벗 콤보는 기존 피버 콤보와 독립적이다. 충전 중부터 직전 유저 매칭 성공과 50틱 이내인 성공을 연속 콤보로 세며, 현재 성공을 포함해 10콤보가 되는 순간부터 충전 보너스를 적용한다. 자동 매칭·폭탄·추가 파괴는 콤보를 늘리거나 시간을 갱신하지 않지만, 충전 중에는 당시 콤보 배율로 파괴량만큼 충전한다.
-- 활성 중 직전 유저 매칭 성공 후 1초 이내에 다음 매칭에 성공하면 150점(15%p)을 회복한다. 같은 틱의 소비와 회복을 합산한 뒤 0~100%로 제한한다. 빠른 연속 성공마다 초당 소비량도 167 → 150.3 → 133.6 → 125.25점으로 감소한다. 자동 연쇄와 추가 파괴만으로는 회복·감속이 발생하지 않는다.
+- 연속 성공마다 초당 소비량이 200 → 180 → 160 → 140점으로 줄어든다. 같은 틱의 소비까지 합친 뒤 발동 또는 직전 성공 이후 소모량에 회복 상한을 한 번만 적용한다. 자동 연쇄와 추가 파괴만으로는 회복·감속이 발생하지 않는다. 소모량 기준 상한이 없는 구형 기록은 당시 회복 방식과 식별자를 유지한다.
 - 50틱 동안 유저 매칭 성공이 없고 다음 틱으로 넘어가면 피벗 콤보는 0으로, 소비 속도는 기본값으로 복귀한다. 게이지 소진 후에는 다시 충전할 수 있으며, 소진 틱의 파괴를 재충전에 중복 사용하지 않는다. 정수 단위 미만 소비량은 다음 틱으로 이월한다.
 - 수치는 `Assets/05_Table/Rule/`의 세 Rule JSON 최상위 `pivotSettings`에서 모드별로 조정한다. `AssetManager`로 읽은 `GameRuleContainer` → `StageInjection` → `GameSpec.pivotSettings` → 컨트롤러로 전달한다. Inspector 설정은 사용하지 않는다.
 - 대전 준비 시 설정이 없거나 범위를 벗어나면 로그를 남기고 씬 진입 전에 중단한다. 스테이지는 이 설정의 누락·범위 오류 때문에 중단하지 않는다. 구체적인 JSON 예시는 [RULES-AND-STAGES.md](RULES-AND-STAGES.md#피벗-게임-데이터)를 참고한다.

@@ -122,6 +122,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public int IdleWaves;
         /// <summary>최고 클리어 단계를 마지막으로 클리어할 때 이 배치가 웨이브 하나에 쓴 평균 초다. 0이면 기록이 없다.</summary>
         public int IdleWaveSeconds;
+        // 도전 결과와 소환 기록은 그대로 두고 정비 중 반복 전투의 진행만 따로 저장한다.
+        public int IdleTime;
+        public int IdleSpawned;
+        public int IdleLastSpawnTime;
         public long PendingPuzzleFrames;
         public int Stage = 1;
         public int Spawned;
@@ -371,7 +375,11 @@ internal sealed class LobbyDefenseBoard : ITraitField
                     regular++;
                 }
             }
-            return regular <= Spawned - Escaped && ValidWaveProgress(regular);
+            if (IdleTime < 0 || IdleSpawned < 0 || IdleLastSpawnTime < 0 || IdleLastSpawnTime > IdleTime)
+            {
+                return false;
+            }
+            return ValidWaveProgress(regular);
         }
 
         /// <summary><paramref name="livingEnemies"/>와 저장한 웨이브 결과·보상·소환 시각이 일치하는지 검사한다.</summary>
@@ -379,7 +387,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             if (!HasWaveProgress)
             {
-                return true;
+                return livingEnemies <= Spawned - Escaped && IdleTime == 0 && IdleSpawned == 0;
             }
             if (LastSpawnTime < 0 || LastSpawnTime > StageTime || HighestClearedStage < 0 || AwardedGold < 0)
             {
@@ -387,9 +395,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
             }
             if (Result == StageResult.Active)
             {
-                return Escaped == 0 && AwardedGold == 0 && (Started || Spawned == 0);
+                return IdleTime == 0 && IdleSpawned == 0 && livingEnemies <= Spawned - Escaped &&
+                    Escaped == 0 && AwardedGold == 0 && (Started || Spawned == 0);
             }
-            if (!Started || Spawned == 0 || livingEnemies != 0)
+            if (!Started || Spawned == 0 || livingEnemies > IdleSpawned)
             {
                 return false;
             }
@@ -421,6 +430,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public int ColumnDelta;
         public int RowDelta;
         public bool FinishingBlow;
+        public bool Defending;
         public Monster Target;
     }
 
@@ -460,6 +470,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
         [NonSerialized] public int HealthBeforeHit;
     }
 
+    private int CombatStage => Finished ? IdleStage : Stage;
+    private int CombatTime => Finished ? Save.IdleTime : Save.StageTime;
     private LobbyStageRules.Stage CurrentPlan => _rules.GetStage(Stage);
     public IReadOnlyList<Monster> Monsters => Save.Monsters;
     internal IReadOnlyList<LobbyCard> Cards => Save.Cards;
@@ -517,8 +529,9 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="cell"/>의 유닛이 마지막으로 사격하거나 피격된 방향과 처치 여부를 반환한다.</summary>
     public UnitContact ContactAt(int cell) => _contacts[cell];
 
-    /// <summary><paramref name="unit"/>에서 <paramref name="opponent"/> 방향의 접촉과 처치 여부 <paramref name="finishingBlow"/>를 기록한다.</summary>
-    private void RecordContact(int unit, Monster opponent, bool finishingBlow)
+    /// <summary><paramref name="unit"/>이 <paramref name="opponent"/>와 교전한 방향, 처치 <paramref name="finishingBlow"/>와
+    /// 방어 동작 여부 <paramref name="defending"/>를 기록한다.</summary>
+    private void RecordContact(int unit, Monster opponent, bool finishingBlow, bool defending = false)
     {
         _contacts[unit] = new UnitContact
         {
@@ -526,6 +539,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             ColumnDelta = opponent.Cell % Width - unit % Width,
             RowDelta = opponent.Cell / Width - unit / Width,
             FinishingBlow = finishingBlow,
+            Defending = defending,
             Target = opponent
         };
     }
@@ -578,7 +592,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                     _lineup[card.Cell] = card;
                 }
             }
-            if (Finished)
+            if (Finished && Save.IdleSpawned == 0)
             {
                 // 구버전에서 정비 중인 전장에 남겨 둔 유령은 배치 칸을 막지 않는다.
                 Save.Monsters.Clear();
@@ -630,7 +644,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     private void FinishAttempt(StageResult result)
     {
         Save.Result = result;
-        // 정비 중에는 이동 시계가 멈추므로 유령까지 모두 퇴장시킨다.
+        // 도전이 끝나면 반복 전투와 섞이지 않도록 유령까지 모두 퇴장시킨다.
         Save.Monsters.Clear();
         _regularCount = 0;
         if (result == StageResult.Cleared)
@@ -874,9 +888,11 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary>다음 일반 적을 스폰 구역에 소환하고 <paramref name="awaitingAttack"/>이면 첫 사격까지 그 칸을 유지한다.</summary>
     private void SpawnMonster(bool awaitingAttack)
     {
-        EnemyKind kind = CurrentPlan.Enemies[Save.Spawned % CurrentPlan.Enemies.Count];
-        int health = _rules.GetHealth(kind, Stage);
-        int spawnCell = GetSpawnCell(Save.Spawned);
+        int index = Finished ? Save.IdleSpawned : Save.Spawned;
+        LobbyStageRules.Stage plan = _rules.GetStage(CombatStage);
+        EnemyKind kind = plan.Enemies[index % plan.Enemies.Count];
+        int health = _rules.GetHealth(kind, CombatStage);
+        int spawnCell = GetSpawnCell(index);
         Save.Monsters.Add(new Monster
         {
             Kind = kind,
@@ -889,6 +905,12 @@ internal sealed class LobbyDefenseBoard : ITraitField
             AwaitingSpawnAttack = awaitingAttack
         });
         _regularCount++;
+        if (Finished)
+        {
+            Save.IdleSpawned++;
+            Save.IdleLastSpawnTime = Save.IdleTime;
+            return;
+        }
         Save.Spawned++;
         Save.LastSpawnTime = Save.StageTime;
     }
@@ -904,19 +926,29 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             Save.Stage++;
         }
+        ResetIdleCombat();
+        Array.Clear(_contacts, 0, _contacts.Length);
+        _defeated.Clear();
+        TrapHits.Clear();
         Save.Result = StageResult.Active;
         Save.AwardedGold = 0;
         Save.AwardedPotions = 0;
         Save.Escaped = 0;
         Save.StageTime = 0;
         Save.Spawned = 0;
+        ResetRoundSkills();
+        SpawnMonster(true);
+        return true;
+    }
+
+    /// <summary>새 전투의 시계에 맞춰 바닥 새싹과 유닛별 특성 시각을 초기화한다.</summary>
+    private void ResetRoundSkills()
+    {
         Save.Sprouts.Clear();
         foreach (LobbyCard card in Save.Cards)
         {
             card.Skill = default;
         }
-        SpawnMonster(true);
-        return true;
     }
 
     /// <summary><paramref name="cell"/>의 유닛 점유 상태를 반환한다.</summary>
@@ -1249,14 +1281,12 @@ internal sealed class LobbyDefenseBoard : ITraitField
         }
         _defeated.Clear();
         TrapHits.Clear();
+        Save.Seconds++;
         if (Finished)
         {
-            // 종료 틱의 연출은 한 번만 보여 주고 멈춘 전투 시각으로 다시 재생하지 않는다.
-            Array.Clear(_contacts, 0, _contacts.Length);
-            GhostExitSecond = -1;
+            TickIdleCombat();
             return;
         }
-        Save.Seconds++;
         Save.StageTime++;
         AdvanceMonsters();
         // 이동 중 돌파로 끝난 도전을 같은 틱에서 다시 클리어로 판정하지 않는다.
@@ -1272,7 +1302,65 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             SpawnMonster(false);
         }
-        long time = (long)Save.StageTime * GameSpec.LogicFramesPerSecond;
+        AttackWithCards();
+        ResolveWave();
+    }
+
+    /// <summary>정비 중에도 최고 클리어 단계의 적을 반복 소환하고 전멸한 웨이브만 적립한다.</summary>
+    private void TickIdleCombat()
+    {
+        if (Save.IdleSpawned == 0)
+        {
+            Array.Clear(_contacts, 0, _contacts.Length);
+            GhostExitSecond = -1;
+            ResetRoundSkills();
+            SpawnMonster(true);
+        }
+        Save.IdleTime++;
+        AdvanceMonsters();
+        if (Save.IdleSpawned == 0)
+        {
+            // 돌파한 웨이브는 보상 없이 다음 초부터 다시 시작한다.
+            return;
+        }
+        LobbyStageRules.Stage plan = _rules.GetStage(IdleStage);
+        int count = _rules.GetEnemyCount(IdleStage);
+        bool waveSent = Save.IdleSpawned >= count || Save.IdleSpawned % plan.WaveSize == 0;
+        if (!waveSent && Save.IdleTime - Save.IdleLastSpawnTime >= plan.Interval)
+        {
+            SpawnMonster(false);
+            waveSent = Save.IdleSpawned >= count || Save.IdleSpawned % plan.WaveSize == 0;
+        }
+        AttackWithCards();
+        bool cleared = waveSent && _regularCount == 0;
+        if (cleared)
+        {
+            AddIdleWaves(1);
+        }
+        if ((cleared && Save.IdleSpawned >= count) || Save.IdleTime >= _rules.GetTimeLimit(IdleStage))
+        {
+            ResetIdleCombat();
+        }
+        else if (cleared)
+        {
+            SpawnMonster(true);
+        }
+    }
+
+    /// <summary>반복 전투 중 남은 적과 시계만 비우고 누적 보상과 도전 결과를 보존한다.</summary>
+    private void ResetIdleCombat()
+    {
+        Save.Monsters.Clear();
+        _regularCount = 0;
+        Save.IdleTime = 0;
+        Save.IdleSpawned = 0;
+        Save.IdleLastSpawnTime = 0;
+    }
+
+    /// <summary>현재 전투의 논리 시각에 맞춰 유닛별 공격과 지원 특성을 적용한다.</summary>
+    private void AttackWithCards()
+    {
+        long time = (long)CombatTime * GameSpec.LogicFramesPerSecond;
         bool hasHaste = false;
         foreach (LobbyCard card in Save.Cards)
         {
@@ -1317,7 +1405,6 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 }
             }
         }
-        ResolveWave();
     }
 
     /// <summary><paramref name="monster"/>의 다음 두 걸음을 늦춘다. 같은 둔화는 겹쳐서 기다리지 않는다.</summary>
@@ -1409,7 +1496,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         for (int i = 0; i < Save.Monsters.Count; i++)
         {
             Monster monster = Save.Monsters[i];
-            long time = (long)Save.StageTime * GameSpec.LogicFramesPerSecond;
+            long time = (long)CombatTime * GameSpec.LogicFramesPerSecond;
             if (!monster.Ghost && monster.Marks.BurnAt(time) >= 0 && Damage(monster, 2))
             {
                 i--;
@@ -1437,10 +1524,15 @@ internal sealed class LobbyDefenseBoard : ITraitField
             monster.FacingCell = next;
             if (piece == Piece.Archer || piece == Piece.Wall)
             {
+                if (Finished)
+                {
+                    // 정비 중에는 길이 막혀도 배치한 카드의 체력을 깎지 않는다.
+                    continue;
+                }
                 monster.StrikeSecond = Seconds;
                 LobbyCard blocker = _lineup[next];
                 // 공격력과 원거리 유닛 배율, 반사 비율은 로비 스테이지 규칙 데이터에서 온다.
-                long impact = monster.Ghost ? _rules.GetGhostAttack(Stage) : _rules.GetAttack(monster.Kind, Stage);
+                long impact = monster.Ghost ? _rules.GetGhostAttack(Stage) : _rules.GetAttack(monster.Kind, CombatStage);
                 if (piece == Piece.Archer)
                 {
                     impact = impact * _rules.RangedDamagePercent / 100;
@@ -1448,7 +1540,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 blocker.RemainingHealth -= (int)Math.Max(1, impact - blocker.TotalDefense);
                 if (piece == Piece.Wall)
                 {
-                    RecordContact(next, monster, false);
+                    RecordContact(next, monster, false, defending: true);
                     if (!monster.Ghost && Damage(monster, GetReflectDamage(blocker)))
                     {
                         i--;
@@ -1505,6 +1597,11 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 }
                 else
                 {
+                    if (Finished)
+                    {
+                        ResetIdleCombat();
+                        return;
+                    }
                     Save.Escaped++;
                     FinishAttempt(StageResult.Breached);
                     return;
@@ -1548,7 +1645,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             return;
         }
         TraitShot shot = TraitRules.Hit(trait, ref attacker.Skill, unit, target.SpawnSecond + 1, target.Cell,
-            ref target.Marks, Save.Sprouts, (long)Save.StageTime * GameSpec.LogicFramesPerSecond,
+            ref target.Marks, Save.Sprouts, (long)CombatTime * GameSpec.LogicFramesPerSecond,
             attacker.Unit.AttackIntervalFrames, attacker.TotalAttack);
         if (trait == UnitTrait.Frost)
         {

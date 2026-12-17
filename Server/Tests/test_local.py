@@ -332,6 +332,30 @@ class LocalApiTests(unittest.TestCase):
         self.action("place", first=1, second=83)
         self.assertEqual(self.get("snapshot")["inventory"]["Cards"][1]["RecoveryEndUtc"], 0)
 
+    def test_idle_combat_resume_and_challenge(self):
+        self.action("open")
+        path = self.root / "App_Data/progress.json"
+        data = json.loads(path.read_text())
+        data["TickAt"] -= 60
+        data["Board"].update(Started=True, HasWaveProgress=True, Result=3, HighestClearedStage=1,
+                             StageTime=30, Seconds=30, Spawned=5, LastSpawnTime=25,
+                             IdleWaves=0, Cards=[dict(UnitKey="Rabbit", Cell=85, Attack=5, RemainingHealth=12)])
+        path.write_text(json.dumps(data))
+        self.action("tick", first=1)
+        first = self.get("progress")["defense"]
+        self.assertEqual((first["IdleTime"], first["IdleSpawned"], len(first["Monsters"])), (1, 1, 1))
+        self.stop_server()
+        self.start_server()
+        self.assertEqual(self.get("progress")["defense"], first)
+        self.action("tick", first=15)
+        defense = self.get("snapshot")["defense"]
+        self.assertEqual((defense["Result"], defense["Stage"], defense["StageTime"]), (3, 1, 30))
+        self.assertGreaterEqual(defense["IdleWaves"], 1)
+        self.action("next")
+        next_stage = self.get("progress")["defense"]
+        self.assertEqual((next_stage["Stage"], next_stage["IdleSpawned"], len(next_stage["Monsters"])), (2, 0, 1))
+        self.assertEqual(next_stage["IdleWaves"], defense["IdleWaves"])
+
     def test_lobby_last_second_wave(self):
         # 첫 웨이브를 끝낸 경우, 마지막 웨이브를 끝낸 경우, 아직 소환이 남은 경우를 비교한다.
         self.action("open")

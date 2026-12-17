@@ -146,7 +146,8 @@ internal sealed class AccountStore
         }
         object defense = new
         {
-            board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, board.IdleWaves, board.IdleWaveSeconds, board.Stage,
+            board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, board.IdleWaves, board.IdleWaveSeconds,
+            board.IdleTime, board.IdleSpawned, board.IdleLastSpawnTime, board.Stage,
             board.Spawned, board.Escaped, board.StageTime, board.HasWaveProgress, board.LastSpawnTime,
             board.HighestClearedStage, board.AwardedGold, board.AwardedPotions, board.Result, board.Seconds, board.Started
         };

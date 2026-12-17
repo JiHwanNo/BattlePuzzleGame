@@ -75,21 +75,19 @@ public sealed class PopupBattle : PopupHandler
     private Vector2 _left;
     private Vector2 _right;
 
-    /// <summary>매칭 응답을 기다리며 모드를 순환하고, 호환 기록의 사양만 게임 씬에 전달한다.</summary>
+    /// <summary>상대 기록을 확인한 뒤 튜토리얼 안내 또는 매칭 연출 중 하나만 표시한다.</summary>
     private IEnumerator Start()
     {
         UserProfile me = UserDataManager.Instance.Profile;
         InitializeView(me);
-        _searching = true;
         MatchResponse response = null;
         yield return NetworkManager.Instance.Get<MatchResponse>("user/replays?match=1", data => response = data,
             error => response = null, destroyCancellationToken);
-        // 로컬 응답이 즉시 와도 양쪽 프로필이 등장하고 세 모드를 한 번 보여준다.
-        while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
+        while ((_popup.IsAnimating || Main.Instance.IsAppInactive) && !Main.Instance.IsMovingScene)
         {
             yield return null;
         }
-        _searching = false;
+        _tray.gameObject.SetActive(true);
         if (!IsCurrent())
         {
             yield break;
@@ -106,8 +104,30 @@ public sealed class PopupBattle : PopupHandler
             ShowFailure("common.prepare_failed");
             yield break;
         }
-        Reveal(response.opponent, opponent != null, me, index);
-        yield return new WaitForSecondsRealtime(1.5f);
+        _versus.gameObject.SetActive(true);
+        if (opponent == null)
+        {
+            ShowTutorial(index);
+            yield return new WaitForSecondsRealtime(3f);
+        }
+        else
+        {
+            _player.Root.gameObject.SetActive(true);
+            _opponent.Root.gameObject.SetActive(true);
+            _title.text = LocalizationManager.Text("match.title");
+            _searching = true;
+            while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
+            {
+                yield return null;
+            }
+            _searching = false;
+            if (!IsCurrent())
+            {
+                yield break;
+            }
+            Reveal(response.opponent, me, index);
+            yield return new WaitForSecondsRealtime(1.5f);
+        }
         while (Main.Instance.IsAppInactive && !ServerProgress.Failed)
         {
             yield return null;
@@ -120,6 +140,11 @@ public sealed class PopupBattle : PopupHandler
         if (ServerProgress.Failed || current == null || me.Uid != current.Uid)
         {
             ShowFailure("match.failed");
+            yield break;
+        }
+        if (!LobbyMain.TryAttachPlayerDefense(battle))
+        {
+            ShowFailure("common.prepare_failed");
             yield break;
         }
         StageInjection stage = StageInjection.Instance;
@@ -135,10 +160,19 @@ public sealed class PopupBattle : PopupHandler
     /// <summary>닫기나 씬 이동이 시작된 팝업에서 늦은 응답으로 입장하지 않게 한다.</summary>
     private bool IsCurrent() => !_popup.IsAnimating && ReferenceEquals(DomainManager.Instance.Peek(), _popup) && !Main.Instance.IsMovingScene;
 
+    /// <summary>서버 응답을 기다리는 동안 상대 탐색과 모드 선택을 숨긴다.</summary>
+    private void Awake()
+    {
+        _title.text = LocalizationManager.Text("match.prepare");
+        _player.Root.gameObject.SetActive(false);
+        _opponent.Root.gameObject.SetActive(false);
+        _versus.gameObject.SetActive(false);
+        _tray.gameObject.SetActive(false);
+    }
+
     /// <summary>내 프로필 <paramref name="me"/>와 아직 정해지지 않은 상대를 표시한다.</summary>
     private void InitializeView(UserProfile me)
     {
-        _title.text = LocalizationManager.Text("match.title");
         _status.text = LocalizationManager.Text("match.choosing");
         _duration.text = LocalizationManager.Text("match.duration");
         _cost.text = LocalizationManager.Text("match.entry", SpendingCosts.Current.PuzzleEntryLives);
@@ -213,28 +247,36 @@ public sealed class PopupBattle : PopupHandler
         _check.anchoredPosition = target.anchoredPosition;
     }
 
-    /// <summary><paramref name="matched"/>에 따라 <paramref name="profile"/> 또는 첫 판을 공개하고 <paramref name="index"/> 모드를 확정한다.
+    /// <summary>첫 판의 <paramref name="index"/> 모드와 조작법을 상대 프로필이나 추첨 연출 없이 보여 준다.</summary>
+    private void ShowTutorial(int index)
+    {
+        _title.text = LocalizationManager.Text("match.tutorial");
+        _versus.rectTransform.SetFrame(_versus.rectTransform.anchoredPosition, new Vector2(680f, 178f));
+        _versus.text = LocalizationManager.Text("game.hint_tap");
+        _status.text = LocalizationManager.Text("ready.first_hint");
+        for (int i = 0; i < _modes.Length; i++)
+        {
+            _modes[i].Group.gameObject.SetActive(i == index);
+        }
+        RectTransform tile = (RectTransform)_modes[index].Group.transform;
+        tile.SetFrame(new Vector2(0f, tile.anchoredPosition.y), tile.sizeDelta);
+        Highlight(index);
+        _check.gameObject.SetActive(false);
+    }
+
+    /// <summary>상대 <paramref name="profile"/>과 <paramref name="index"/> 모드를 공개한다.
     /// 프로필이 없는 구형 단일 계정 서버에서는 기록 소유자인 <paramref name="me"/>를 사용한다.</summary>
-    private void Reveal(OpponentProfile profile, bool matched, UserProfile me, int index)
+    private void Reveal(OpponentProfile profile, UserProfile me, int index)
     {
         _question.gameObject.SetActive(false);
-        _title.text = LocalizationManager.Text(matched ? "match.found" : "match.first");
-        if (matched)
+        _title.text = LocalizationManager.Text("match.found");
+        if (profile == null || string.IsNullOrWhiteSpace(profile.nickname))
         {
-            if (profile == null || string.IsNullOrWhiteSpace(profile.nickname))
-            {
-                _opponent.Show(me.Nickname, me.LeagueRank);
-            }
-            else
-            {
-                _opponent.Show(profile.nickname, profile.leagueRank);
-            }
+            _opponent.Show(me.Nickname, me.LeagueRank);
         }
         else
         {
-            _versus.text = "GO";
-            _opponent.Name.text = LocalizationManager.Text("match.solo");
-            _opponent.Rank.text = "—";
+            _opponent.Show(profile.nickname, profile.leagueRank);
         }
         Highlight(index);
         _check.gameObject.SetActive(true);

@@ -113,7 +113,9 @@ internal sealed class LobbyMainControls : MonoBehaviour
         WaveLabel.transform.parent.gameObject.SetActive(board.Started);
         if (board.Started)
         {
-            WaveLabel.text = LocalizationManager.Text("defense.wave", board.Wave, board.WaveCount);
+            WaveLabel.text = board.Finished
+                ? LocalizationManager.Text("defense.idle_wave", board.IdleWaves)
+                : LocalizationManager.Text("defense.wave", board.Wave, board.WaveCount);
         }
         WaveTime.text = timer;
     }

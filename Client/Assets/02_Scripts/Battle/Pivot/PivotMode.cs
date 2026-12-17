@@ -11,6 +11,8 @@ namespace Battle.Pivot
         private long _ticksSincePlayerMatch;
         /// <summary> 소비량 계산에서 정수 단위 미만으로 남은 분자입니다. </summary>
         private long _drainRemainder;
+        /// <summary>직전 유저 매칭 또는 발동부터 실제로 소비한 양이다.</summary>
+        private long _spentSinceMatch;
         /// <summary> 초당 논리 틱 수입니다. 호출자는 동일한 주기로 진행해야 합니다. </summary>
         public const int TicksPerSecond = 50;
         /// <summary> 게이지 1점을 표현하는 내부 정수 단위 수입니다. </summary>
@@ -136,8 +138,18 @@ namespace Battle.Pivot
             _drainRemainder = drainNumerator % drainDenominator;
             // 같은 틱의 소비와 유저 연속 매칭 회복을 함께 반영한 뒤 소진을 판정합니다.
             long capacityUnits = (long)_settings.ActiveCapacity * UnitsPerPoint;
-            long refillPerCombo = capacityUnits * _settings.RefillPercentPerRapidCombo / 100;
-            long remainingUnits = GaugeUnits - drain + refillPerCombo * rapidCombos;
+            _spentSinceMatch += drain;
+            long refill = capacityUnits * _settings.RefillPercentPerRapidCombo / 100 * rapidCombos;
+            if (_settings.RefillLimitPercentOfDrain > 0)
+            {
+                // 같은 틱에 여러 번 성공해도 직전 매칭 이후 소모량을 한 번만 나눠 회복한다.
+                refill = Math.Min(refill, _spentSinceMatch * _settings.RefillLimitPercentOfDrain / 100);
+            }
+            if (successfulPlayerMatches > 0)
+            {
+                _spentSinceMatch = 0;
+            }
+            long remainingUnits = GaugeUnits - drain + refill;
             GaugeUnits = (int)Math.Max(0, Math.Min(capacityUnits, remainingUnits));
             if (GaugeUnits == 0)
             {
@@ -161,6 +173,7 @@ namespace Battle.Pivot
             CurrentDrainPercent = 100;
             ComboCount = 0;
             _drainRemainder = 0;
+            _spentSinceMatch = 0;
             _ticksSincePlayerMatch = (long)_settings.ComboWindowTicks + 1;
         }
     }

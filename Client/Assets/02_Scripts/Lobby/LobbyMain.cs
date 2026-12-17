@@ -65,7 +65,7 @@ public class LobbyMain : MonoBehaviour
         CanDismissLoadingScreen = true;
     }
 
-    /// <summary>입장 비용을 확인하고 매칭 팝업을 한 번만 연다.</summary>
+    /// <summary>입장 비용을 확인하고 튜토리얼과 대전에 공용으로 쓰는 준비 팝업을 한 번만 연다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OnClickPlay()
     {
@@ -88,12 +88,6 @@ public class LobbyMain : MonoBehaviour
     {
         opponent = null;
         battle = null;
-        BattleDefenseSnapshot playerDefense = LobbyDefenseView.CaptureBattleDefense();
-        if (playerDefense == null || !playerDefense.IsValid())
-        {
-            Debug.LogError("[LobbyMain] 현재 방어선 배치를 준비하지 못했습니다.");
-            return false;
-        }
         foreach (ReplayData candidate in records)
         {
             if (candidate == null || candidate.mode != GameMode.Battle || candidate.timeLimit != GameSpec.BattleDurationSeconds)
@@ -116,7 +110,6 @@ public class LobbyMain : MonoBehaviour
             {
                 continue;
             }
-            spec.PlayerDefense = playerDefense;
             spec.OpponentDefense = opponentDefense;
             spec.rule.timeLimit = GameSpec.BattleDurationSeconds;
             opponent = candidate;
@@ -128,8 +121,20 @@ public class LobbyMain : MonoBehaviour
             Debug.LogError("[LobbyMain] 첫 대전용 데이터를 준비하지 못했습니다.");
             return false;
         }
-        battle.PlayerDefense = playerDefense;
         battle.rule.timeLimit = GameSpec.BattleDurationSeconds;
+        return true;
+    }
+
+    /// <summary>팝업 표시 중 바뀐 배치와 카드 체력까지 반영해 입장 직전의 방어선을 <paramref name="battle"/>에 저장한다.</summary>
+    internal static bool TryAttachPlayerDefense(GameSpec battle)
+    {
+        BattleDefenseSnapshot playerDefense = LobbyDefenseView.CaptureBattleDefense();
+        if (playerDefense == null || !playerDefense.IsValid())
+        {
+            Debug.LogError("[LobbyMain] 현재 방어선 배치를 준비하지 못했습니다.");
+            return false;
+        }
+        battle.PlayerDefense = playerDefense;
         return true;
     }
 

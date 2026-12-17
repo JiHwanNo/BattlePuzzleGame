@@ -21,7 +21,7 @@ internal sealed class LobbyMeadowImage : RawImage
     private Rect _clip;
     private float _cell;
     private float _entranceY;
-    private bool _placing;
+    private bool _clipToWindow;
     private Color _upperTint;
     private Color _lowerTint;
 
@@ -35,19 +35,19 @@ internal sealed class LobbyMeadowImage : RawImage
     }
 
     /// <summary><paramref name="window"/> 안에 <paramref name="center"/> 중심의 <paramref name="columns"/>열, <paramref name="rows"/>행을 맞춘다.
-    /// <paramref name="cell"/>은 확대된 한 칸 크기이며 <paramref name="placing"/>일 때 창 바깥의 지형은 잘라 낸다.</summary>
-    internal void SetField(Rect window, Vector2 center, int columns, int rows, float cell, bool placing)
+    /// <paramref name="cell"/>은 확대된 한 칸 크기이며 <paramref name="clipToWindow"/>일 때 창 바깥의 지형은 잘라 낸다.</summary>
+    internal void SetField(Rect window, Vector2 center, int columns, int rows, float cell, bool clipToWindow)
     {
         Vector2 size = new Vector2(columns * cell, rows * cell);
         Rect field = new Rect(center - size * .5f, size);
-        if (_window == window && _field == field && _placing == placing && _cell == cell)
+        if (_window == window && _field == field && _clipToWindow == clipToWindow && _cell == cell)
         {
             return;
         }
         _window = window;
         _field = field;
         _cell = cell;
-        _placing = placing;
+        _clipToWindow = clipToWindow;
         _entranceY = field.yMax - ((rows - 1) / 2 + .5f) * cell;
         SetVerticesDirty();
     }
@@ -64,7 +64,7 @@ internal sealed class LobbyMeadowImage : RawImage
         _clip = screen;
         // 안전 영역 밖이나 전장을 축소했을 때의 여백에는 캐릭터와 겹치지 않는 짙은 숲만 남긴다.
         DrawSurround(mesh, screen);
-        if (_placing)
+        if (_clipToWindow)
         {
             _clip = _window;
         }

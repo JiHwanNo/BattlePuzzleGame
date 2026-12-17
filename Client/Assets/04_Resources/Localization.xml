@@ -223,9 +223,11 @@
   <Text key="options.off" en="Off" ko="꺼짐" />
   <Text key="catalog.title" en="Card collection" ko="카드 도감" />
   <Text key="catalog.kinds" en="Collected: {0}" ko="보유 {0}종" />
-  <Text key="pack.open" en="Open card packs" ko="숲속 친구들 · 카드 뽑기" />
+  <Text key="pack.open" en="Draw cards" ko="카드 뽑기" />
   <Text key="pack.unavailable" en="Update server for packs" ko="카드 팩 서버 업데이트 필요" />
-  <Text key="pack.title" en="Forest friends" ko="숲속 친구들" />
+  <Text key="pack.title" en="Draw cards" ko="카드 뽑기" />
+  <Text key="pack.ask" en="Spend {1:N0} gold on {0} pack(s)?" ko="{0}팩을 뽑을까요?&#10;총 {1:N0}골드를 사용해요." />
+  <Text key="pack.purchase" en="Confirm" ko="구매 확정" />
   <Text key="pack.guide" en="Meet one friend in each pack" ko="한 팩에 한 친구를 만날 수 있어요" />
   <Text key="pack.buy" en="Open {0} pack(s)" ko="{0}팩 열기" />
   <Text key="pack.choose" en="Pick a card" ko="한 장을 골라요" />
@@ -250,7 +252,7 @@
   <Text key="catalog.attack" en="{0} - {1:0.##}s&#10;{2}" ko="{0} · {1:0.##}초&#10;{2}" />
   <Text key="unit.shape_upper_left" en="Upper left" ko="좌상" />
   <Text key="unit.shape_lower_left" en="Lower left" ko="좌하" />
-  <Text key="card.syncing" en="Syncing..." ko="동기화 중..." />
+  <Text key="card.syncing" en="Saving your defense..." ko="방어 진행을 저장하고 있어요" />
   <Text key="catalog.owned" en="Owned x{0}" ko="보유 {0}장" />
   <Text key="catalog.not_owned" en="Not owned" ko="미보유" />
   <Text key="inv.no_unplaced" en="No unplaced cards" ko="미배치 카드가 없습니다" />
@@ -353,6 +355,7 @@
   <Text key="defense.recharge" en="{0}s" ko="{0}초" />
   <Text key="defense.timer" en="{0:00}:{1:00}  -  {2}" ko="{0:00}:{1:00}  ·  {2}" />
   <Text key="defense.stage" en="Stage {0}" ko="스테이지 {0}" />
+  <Text key="defense.idle_wave" en="Idle waves {0:N0}" ko="자동 방어 {0:N0}회" />
   <Text key="defense.wave" en="Wave {0}/{1}" ko="웨이브 {0}/{1}" />
   <Text key="defense.hint_route" en="Path {0} - Reach {1} - ~{4} hits - Spawn {2}/{3}" ko="길 {0}칸 · 사거리 {1}칸 · 약 {4}회 · 스폰 {2}/{3}" />
   <Text key="defense.hint_shots" en="Path {0} - First enemy ~{1} hits" ko="길 {0}칸 · 첫 적에 약 {1}회 공격" />
@@ -360,6 +363,8 @@
   <Text key="defense.hint_paths" en="Small dots show other paths" ko="작은 점은 후속 적의 길입니다" />
   <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
   <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
+  <Text key="match.tutorial" en="Tutorial" ko="튜토리얼" />
+  <Text key="match.prepare" en="Getting ready..." ko="플레이 준비 중…" />
   <Text key="match.title" en="Battle matchmaking" ko="배틀 매칭" />
   <Text key="match.searching" en="Searching" ko="탐색 중" />
   <Text key="match.choosing" en="Selecting mode..." ko="모드 선택 중" />
@@ -368,7 +373,7 @@
   <Text key="match.first" en="Set your first score!" ko="첫 기록 도전" />
   <Text key="match.solo" en="Solo" ko="혼자 도전" />
   <Text key="match.entry" en="Entry: {0} life" ko="입장 {0}개" />
-  <Text key="match.duration" en="90s battle" ko="90초 대전" />
+  <Text key="match.duration" en="90 seconds" ko="90초" />
   <Text key="match.error" en="Match unavailable" ko="매칭 실패" />
   <Text key="match.failed" en="Close and try joining again." ko="닫고 다시 참여해 주세요." />
   <Text key="ready.modes" en="Link - Match-3 - Tap Match" ko="링크 · 3매치 · 탭 매치" />

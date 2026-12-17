@@ -9,6 +9,8 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     private const float EndMargin = 2.1f;
     private float _zoom;
     private Vector2 _focus;
+    private float _lobbyZoom;
+    private Vector2 _lobbyFocus;
     private int? _firstPointer;
     private int? _secondPointer;
     private Vector2 _firstPoint;
@@ -27,7 +29,7 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
         _rim.pixelsPerUnitMultiplier *= _rim.sprite.border.x / 5f;
     }
 
-    /// <summary>제목과 하단 카드를 제외한 안전 영역에 보이는 창을 고정하고 배치 전장만 확대한다.</summary>
+    /// <summary>제목과 하단 카드를 제외한 안전 영역에 보이는 창을 고정하고 일반 로비와 배치 전장의 시점을 구분한다.</summary>
     private void FitBattlefield()
     {
         const float headerSpace = 136f;
@@ -61,7 +63,10 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
         }
         else
         {
-            FitOverview(new Vector2(780f, NormalHeight), Vector2.up * NormalCenterY);
+            SetBoardFrame(new Vector2(780f, NormalHeight), Vector2.up * NormalCenterY);
+            // 큰 전장에서도 열과 행이 늘어날 때마다 유닛이 작아지지 않게 한다.
+            float scale = _lobbyZoom > 0f ? _lobbyZoom : 1f;
+            SetCamera(EntryScale * scale, _lobbyFocus);
         }
         _stageHeader.localScale = Vector3.one * headerScale;
         _stageHeader.anchoredPosition = headerCenter;
@@ -84,11 +89,12 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
         _viewport.anchoredPosition = center;
         rectTransform.sizeDelta = new Vector2(FieldWidth, FieldHeight);
         _actorsRoot.sizeDelta = rectTransform.sizeDelta;
-        _fieldMask.enabled = _placing;
+        _fieldMask.enabled = _battle == null;
         _rim.rectTransform.sizeDelta = size + Vector2.one * 10f;
         _rim.rectTransform.anchoredPosition = center;
         _rim.enabled = _placing;
-        raycastTarget = _placing;
+        raycastTarget = _battle == null;
+        canvasRenderer.cullTransparentMesh = !raycastTarget || _placing;
     }
 
     /// <summary>확대율 <paramref name="scale"/>과 중앙 전장 좌표 <paramref name="focus"/>를 외곽 여백 안으로 제한한다.</summary>
@@ -102,7 +108,15 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
         Vector2 minimum = Vector2.Max(-halfField, midpoint - extent);
         Vector2 maximum = Vector2.Min(halfField, midpoint + extent);
         _focus = Vector2.Max(minimum, Vector2.Min(maximum, focus));
-        _zoom = scale / EntryScale;
+        if (_placing)
+        {
+            _zoom = scale / EntryScale;
+        }
+        else
+        {
+            _lobbyZoom = scale / EntryScale;
+            _lobbyFocus = _focus;
+        }
         rectTransform.localScale = Vector3.one * scale;
         rectTransform.anchoredPosition = -_focus * scale;
         // 최소 배율에서도 빈 여백으로 시작한 드래그를 받는다. 실제 배치는 PointerCell에서 격자 안으로 제한한다.
@@ -119,7 +133,7 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
         Vector2 center = _viewport.anchoredPosition - _background.rectTransform.anchoredPosition;
         Rect window = new Rect(center - _viewport.rect.size * .5f, _viewport.rect.size);
         _background.SetField(window, center + rectTransform.anchoredPosition, Columns, Rows,
-            CellWidth * rectTransform.localScale.x, _placing);
+            CellWidth * rectTransform.localScale.x, _battle == null);
     }
 
     /// <summary>입력 <paramref name="data"/>의 화면 좌표를 확대되지 않은 창의 로컬 좌표로 바꾼다.</summary>
@@ -133,7 +147,7 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     private bool TrackTouch(PointerEventData data)
     {
         _tapPointer = null;
-        if (!_placing || AwaitingSiegeConfirmation || !_viewport.rect.Contains(LocalPoint(data)))
+        if (_battle != null || AwaitingSiegeConfirmation || !_viewport.rect.Contains(LocalPoint(data)))
         {
             data.eligibleForClick = false;
             return false;
@@ -176,7 +190,7 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     /// <summary>움직인 <paramref name="eventData"/>를 반영하고 두 손가락 사이에 있던 지점을 새 중심에 맞춘다.</summary>
     public void OnDrag(PointerEventData eventData)
     {
-        if (!_placing || AwaitingSiegeConfirmation ||
+        if (_battle != null || AwaitingSiegeConfirmation ||
             (eventData.pointerId != _firstPointer && eventData.pointerId != _secondPointer))
         {
             return;
@@ -209,7 +223,7 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     /// <summary>전장 위에서만 <paramref name="eventData"/>의 휠 방향에 맞춰 커서 위치를 유지하며 확대한다.</summary>
     public void OnScroll(PointerEventData eventData)
     {
-        if (!_placing || AwaitingSiegeConfirmation || eventData.scrollDelta.y == 0f)
+        if (_battle != null || AwaitingSiegeConfirmation || eventData.scrollDelta.y == 0f)
         {
             return;
         }

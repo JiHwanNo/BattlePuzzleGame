@@ -26,6 +26,8 @@ namespace Battle.Pivot
         public int MinimumDrainPercent = 25;
         /// <summary> 활성 중 빠른 연속 매칭 한 번으로 회복하는 최대 게이지의 백분율입니다. 구형 기록의 0은 회복을 끕니다. </summary>
         public int RefillPercentPerRapidCombo;
+        /// <summary>직전 성공 이후 소모량 중 회복 가능한 최대 비율이다. 필드가 없는 구형 기록은 기존 고정 회복을 쓴다.</summary>
+        public int RefillLimitPercentOfDrain;
         /// <summary> 다음 유저 매칭 성공을 빠른 콤보로 인정하는 최대 틱 간격입니다. </summary>
         public int ComboWindowTicks = 50;
 
@@ -42,7 +44,8 @@ namespace Battle.Pivot
             DrainPerSecond > 0 && DrainPerSecond <= int.MaxValue / 100 &&
             DrainReductionPercentPerCombo > 0 && DrainReductionPercentPerCombo <= 100 &&
             MinimumDrainPercent > 0 && MinimumDrainPercent <= 100 &&
-            RefillPercentPerRapidCombo >= 0 && RefillPercentPerRapidCombo <= 100 && ComboWindowTicks > 0;
+            RefillPercentPerRapidCombo >= 0 && RefillPercentPerRapidCombo <= 100 &&
+            RefillLimitPercentOfDrain >= 0 && RefillLimitPercentOfDrain < 100 && ComboWindowTicks > 0;
 
         /// <summary> 대전 상대와 충전·소비·추가 파괴 조건이 모두 같은지 확인합니다. </summary>
         /// <param name="other">비교할 상대 기록의 피벗 설정</param>
@@ -58,7 +61,7 @@ namespace Battle.Pivot
                 ChargeComboStep == other.ChargeComboStep && ChargeBonusPerStepUnits == other.ChargeBonusPerStepUnits &&
                 DrainPerSecond == other.DrainPerSecond && DrainReductionPercentPerCombo == other.DrainReductionPercentPerCombo &&
                 MinimumDrainPercent == other.MinimumDrainPercent && RefillPercentPerRapidCombo == other.RefillPercentPerRapidCombo &&
-                ComboWindowTicks == other.ComboWindowTicks &&
+                RefillLimitPercentOfDrain == other.RefillLimitPercentOfDrain && ComboWindowTicks == other.ComboWindowTicks &&
                 LinkNeighborClear == other.LinkNeighborClear && SquareNeighborClear == other.SquareNeighborClear;
         }
 
@@ -82,6 +85,7 @@ namespace Battle.Pivot
                 DrainReductionPercentPerCombo = DrainReductionPercentPerCombo,
                 MinimumDrainPercent = MinimumDrainPercent,
                 RefillPercentPerRapidCombo = RefillPercentPerRapidCombo,
+                RefillLimitPercentOfDrain = RefillLimitPercentOfDrain,
                 ComboWindowTicks = ComboWindowTicks,
                 LinkNeighborClear = LinkNeighborClear,
                 SquareNeighborClear = SquareNeighborClear

@@ -6,6 +6,53 @@ using Puzzle.Core;
 /// <summary>실시간 진행과 기록 재계산이 같은 방어 결과를 내는지, 조작한 기록을 서버 검증이 걸러내는지 확인한다.</summary>
 internal static class DefenseRegression
 {
+    /// <summary>세 가지 배포 규칙에서 입력 간격에 따른 유지 시간과 자동 연쇄·단발 매칭의 회복 금지를 검증한다.</summary>
+    private static void CheckPivotDrain()
+    {
+        foreach (string name in new[] { "LinkMatchRule", "ThreeMatchRule", "TapMatchRule" })
+        {
+            string json = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, name + ".json"));
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(json);
+            string settings = document.RootElement.GetProperty("pivotSettings").GetRawText();
+            System.Text.Json.JsonSerializerOptions options = new System.Text.Json.JsonSerializerOptions { IncludeFields = true };
+            PivotSettings pivot = System.Text.Json.JsonSerializer.Deserialize<PivotSettings>(settings, options);
+            int idle = MeasurePivot(pivot, 0);
+            int slow = MeasurePivot(pivot, 51);
+            int steady = MeasurePivot(pivot, 50);
+            int fast = MeasurePivot(pivot, 25);
+            int fastest = MeasurePivot(pivot, 1);
+            if (idle != 250 || slow != idle || steady <= slow || fast <= steady || fastest < fast || fastest >= 750)
+            {
+                throw new InvalidOperationException($"{name} 피벗 소진 틱 {idle}, {slow}, {steady}, {fast}, {fastest}");
+            }
+            Console.WriteLine($"{name} 피벗 소진 틱 (미입력, 51, 50, 25, 1틱 간격) {idle}, {slow}, {steady}, {fast}, {fastest}");
+        }
+    }
+
+    /// <summary><paramref name="settings"/>로 발동한 뒤 <paramref name="interval"/>틱 간격으로 매칭해 소진 시각을 잰다. 0은 자동 연쇄만 발생한다.</summary>
+    private static int MeasurePivot(PivotSettings settings, int interval)
+    {
+        PivotMode pivot = new PivotMode(true, settings);
+        pivot.AdvanceTick(75, 1);
+        int previous = pivot.GaugeUnits;
+        int ticks = 0;
+        while (pivot.IsActive && ticks < 1000)
+        {
+            ticks++;
+            bool match = interval > 0 && ticks % interval == 0;
+            pivot.AdvanceTick(10, match ? 1 : 0);
+            if (match)
+            {
+                if (pivot.GaugeUnits >= previous)
+                {
+                    throw new InvalidOperationException("연속 매칭으로 이전 성공 시점 이상의 잔량 회복");
+                }
+                previous = pivot.GaugeUnits;
+            }
+        }
+        return ticks;
+    }
+
     private const int BoardSize = 6;
     private static readonly string[] _colors = { "A", "B", "C" };
     // 게임 데이터의 정찰병 수치를 대신하는 검증용 값이다.
@@ -14,6 +61,7 @@ internal static class DefenseRegression
     /// <summary>한 판을 실시간 방식으로 진행해 기록을 만들고 재계산·변조·배치 순서 검증을 차례로 수행한다.</summary>
     internal static void Run()
     {
+        CheckPivotDrain();
         ReplayData opponent = PlaySolo(11, 5);
         ReplayData record = PlayMatch(29, 7, opponent, CreateDefense(6), out BattleDefenseResult livePlayer, out BattleDefenseResult liveOpponent);
         if (livePlayer.Spawned == 0 || liveOpponent.Spawned == 0 || livePlayer.Defeated == 0 || livePlayer.Survivors == 0)

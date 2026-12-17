@@ -484,8 +484,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         int actionSecond = -1;
         if (contact.Age < 1f)
         {
-            bool normalShot = unit.Role == LobbyDefenseBoard.Piece.Archer && !contact.FinishingBlow;
-            pose = normalShot ? "Attack_" : "Special_";
+            bool rangedFinish = unit.Role == LobbyDefenseBoard.Piece.Archer && contact.FinishingBlow;
+            pose = contact.Defending || rangedFinish ? "Special_" : "Attack_";
             actionSecond = contact.Id;
         }
         ShowActor(GetArt(unit), size, cell, null, pose, direction, actionSecond);
@@ -985,6 +985,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         if (!_placing)
         {
+            // 일반 로비에도 드래그를 받을 투명한 면을 남겨 빈 격자에서 입력이 빠지지 않게 한다.
+            if (_battle == null)
+            {
+                DrawRect(mesh, rectTransform.rect, Color.clear);
+            }
             return;
         }
         LobbyCard previewCard = _moving >= 0 ? _session.CardAt(_moving) : _selectedCard;
