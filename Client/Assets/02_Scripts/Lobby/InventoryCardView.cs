@@ -25,7 +25,7 @@ internal sealed class InventoryCardView : MonoBehaviour
     private LobbyDefenseView _field;
     internal LobbyCard Card { get; private set; }
 
-    /// <summary>인벤토리에서 현재 슬롯의 상세 화면을 연다.</summary>
+    /// <summary>인벤토리에서 현재 슬롯의 카드를 선택하거나 상세 화면을 연다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OnClickInspect() => _navigation.InspectCard(this);
 

@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Text;
 using Puzzle.Core;
 using TMPro;
 using UnityEngine;
@@ -14,6 +13,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _idleRewardText;
     [SerializeField] private TMP_Text _idleFeedbackText;
     [SerializeField] private Button _idleClaim;
+    private readonly List<UIResourceAmount> _idleItems = new List<UIResourceAmount>();
     private bool _idleClaiming;
     private int _shownIdleWaves = -1;
     private int _shownIdleStage;
@@ -59,30 +59,43 @@ internal sealed partial class LobbyNavigation
             return;
         }
         int payouts = board.IdlePayouts;
-        StringBuilder rewards = new StringBuilder();
         IReadOnlyList<LobbyStageRules.IdleReward> table = board.IdleRewards;
-        for (int index = 0; index < table.Count && payouts > 0; index++)
+        int count = payouts > 0 ? table.Count : 0;
+        _idleRewardText.text = count == 0 ? LocalizationManager.Text("idle.none") : string.Empty;
+        ArrangeRewards(_idleItems, _idleRewardText.rectTransform, count, 3);
+        for (int index = 0; index < count; index++)
         {
-            rewards.Append(index > 0 ? "\n" : string.Empty)
-                .Append(LocalizationManager.Text("idle.reward_line", GetIdleRewardName(table[index].Currency.ToAssetType()), (long)table[index].Amount * payouts));
+            LobbyStageRules.IdleReward item = table[index];
+            BindResource(_idleItems[index], item.Currency.ToAssetType(), item.UnitKey);
+            _idleItems[index].SetReward((long)item.Amount * payouts);
         }
-        _idleRewardText.text = payouts > 0 ? rewards.ToString() : LocalizationManager.Text("idle.none");
         _idleFeedbackText.text = LocalizationManager.Text("idle.progress", board.IdleWaves, board.IdleWaves % board.IdleWavesPerPayout, board.IdleWavesPerPayout) +
             "\n" + LocalizationManager.Text("idle.rate", board.IdleStage, board.IdleWaveSeconds, board.IdleMaxHours);
     }
 
-    /// <summary>보상 <paramref name="type"/>을 팝업에 적을 재화 이름으로 바꾼다.</summary>
-    private static string GetIdleRewardName(AssetType type)
+    /// <summary><paramref name="parent"/> 안에 <paramref name="pool"/>의 항목 <paramref name="count"/>개를 재사용하고
+    /// 한 줄에 최대 <paramref name="columns"/>개씩 가운데로 정렬한다.</summary>
+    private void ArrangeRewards(List<UIResourceAmount> pool, RectTransform parent, int count, int columns)
     {
-        switch (type)
+        while (pool.Count < count)
         {
-            case AssetType.FreeGold:
-            case AssetType.PaidGold: return LocalizationManager.Text("common.gold");
-            case AssetType.FreeDia:
-            case AssetType.PaidDia: return LocalizationManager.Text("currency.dia");
-            case AssetType.Life: return LocalizationManager.Text("currency.life");
-            case AssetType.CardPoint: return LocalizationManager.Text("currency.card_point");
-            default: return LocalizationManager.Text("currency.all_card_point");
+            pool.Add(Instantiate(_rewardPrefab, parent, false));
+        }
+        int rows = (count + columns - 1) / columns;
+        for (int index = 0; index < pool.Count; index++)
+        {
+            pool[index].gameObject.SetActive(index < count);
+            if (index >= count)
+            {
+                continue;
+            }
+            int row = index / columns;
+            int inRow = Mathf.Min(columns, count - row * columns);
+            float center = .5f + (index % columns - (inRow - 1) * .5f) / columns;
+            float halfWidth = .46f / columns;
+            float top = 1f - (row + .04f) / rows;
+            RectTransform rect = (RectTransform)pool[index].transform;
+            rect.SetAnchors(center - halfWidth, top - .92f / rows, center + halfWidth, top);
         }
     }
 
@@ -90,6 +103,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void OpenIdleReward()
     {
+        _resourceTip.Hide();
         _idlePopup.transform.SetAsLastSibling();
         _idlePopup.SetActive(true);
         _shownIdleWaves = -1;
@@ -100,6 +114,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void CloseIdleReward()
     {
+        _resourceTip.HideWithin(_idlePopup.transform);
         _idlePopup.SetActive(false);
     }
 

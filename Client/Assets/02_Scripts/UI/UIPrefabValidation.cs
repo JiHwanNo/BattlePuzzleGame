@@ -44,10 +44,17 @@ internal static class UIPrefabValidation
                         using SerializedObject lobby = new SerializedObject(navigation);
                         Check((InventorySortMenu)lobby.FindProperty("_sortMenu").objectReferenceValue);
                         CheckResourceTooltip((UIResourceTooltip)lobby.FindProperty("_resourceTip").objectReferenceValue);
-                        CheckSandBalance(lobby, "_sandButton", "_inventorySandIcon", "_inventorySand");
-                        CheckSandBalance(lobby, "_detailSandButton", "_detailSandIcon", "_detailSand");
-                        CheckSandBalance(lobby, "_detailGoldenSandButton", "_detailGoldenSandIcon", "_detailGoldenSand");
+                        CheckResourceBalance(lobby, "_sandButton", "_inventorySandIcon", "_inventorySand");
+                        CheckResourceBalance(lobby, "_detailSandButton", "_detailSandIcon", "_detailSand");
+                        CheckResourceBalance(lobby, "_detailGoldenSandButton", "_detailGoldenSandIcon", "_detailGoldenSand");
                         CheckDetailStars(lobby.FindProperty("_detailStars"));
+                        CheckInventoryActions(lobby);
+                        foreach (UIResourceAmount item in navigation.GetComponentsInChildren<UIResourceAmount>(true))
+                        {
+                            Check(item);
+                            using SerializedObject amount = new SerializedObject(item);
+                            CheckResourceBalance(amount, "_button", "_icon", "_amount");
+                        }
                         Check((LobbyDefenseView)scene.FindProperty("_field").objectReferenceValue);
                     }
                     foreach (PuzzleGameController game in root.GetComponentsInChildren<PuzzleGameController>(true))
@@ -117,7 +124,7 @@ internal static class UIPrefabValidation
         }
         Check(Load<RechargeView>("Lobby/Recharge"));
         Check(Load<LobbyRaiderView>("Lobby/Raider"));
-        foreach (Component view in new Component[] { Load<ForestPackView>("Lobby/ForestPack"),
+        foreach (Component view in new Component[] { Load<ForestPackView>("Lobby/ForestPack"), Load<UIResourceAmount>("Module/UIResourceAmount"),
             Load<ForestPackCard>("Lobby/ForestPackCard"), Load<InventoryTagView>("Lobby/TagChip"),
             Load<InventorySortRow>("Lobby/InventorySortRow"), Load<InventoryCardView>("Lobby/InventoryCard"), Load<InventoryCardView>("Lobby/PlacementCard"),
             Load<StartupRetry>("StartupRetry"), Load<PopupReady>("Popup/PopupReady"), Load<PopupBattle>("Popup/PopupBattle") })
@@ -156,18 +163,67 @@ internal static class UIPrefabValidation
         }
     }
 
-    /// <summary><paramref name="lobby"/>의 <paramref name="buttonField"/> 안에서
+    /// <summary><paramref name="view"/>의 <paramref name="buttonField"/> 안에서
     /// <paramref name="amountField"/> 수량이 <paramref name="iconField"/> 아이콘 아래에 있는지 확인한다.</summary>
-    private static void CheckSandBalance(SerializedObject lobby, string buttonField, string iconField, string amountField)
+    private static void CheckResourceBalance(SerializedObject view, string buttonField, string iconField, string amountField)
     {
-        Transform button = ((Button)lobby.FindProperty(buttonField).objectReferenceValue).transform;
-        RectTransform icon = ((Image)lobby.FindProperty(iconField).objectReferenceValue).rectTransform;
-        RectTransform amount = ((TMPro.TMP_Text)lobby.FindProperty(amountField).objectReferenceValue).rectTransform;
+        Transform button = ((Button)view.FindProperty(buttonField).objectReferenceValue).transform;
+        RectTransform icon = ((Graphic)view.FindProperty(iconField).objectReferenceValue).rectTransform;
+        RectTransform amount = ((TMPro.TMP_Text)view.FindProperty(amountField).objectReferenceValue).rectTransform;
         float iconBottom = icon.TransformPoint(icon.rect.min).y;
         float amountTop = amount.TransformPoint(amount.rect.max).y;
         if (!icon.IsChildOf(button) || !amount.IsChildOf(button) || amountTop > iconBottom)
         {
             throw new InvalidOperationException($"{button.name} 버튼 안에서 {amountField} 수량을 아이콘 아래에 배치하세요.");
+        }
+    }
+
+    /// <summary><paramref name="lobby"/>에서 일반 목록과 선택 안내의 시작 상태, 상단 버튼 간격과 세 작업의 연결을 검사한다.</summary>
+    private static void CheckInventoryActions(SerializedObject lobby)
+    {
+        RectTransform header = (RectTransform)lobby.FindProperty("_inventoryHeader").objectReferenceValue;
+        if (!header.gameObject.activeSelf)
+        {
+            throw new InvalidOperationException("인벤토리의 일반 헤더는 표시된 상태로 시작해야 합니다.");
+        }
+        foreach (string field in new[] { "_selectionHeader", "_growthOverlay", "_fusionOverlay" })
+        {
+            RectTransform panel = (RectTransform)lobby.FindProperty(field).objectReferenceValue;
+            if (panel.gameObject.activeSelf || panel.IsChildOf(header))
+            {
+                throw new InvalidOperationException($"{field}는 일반 헤더 바깥에서 숨긴 상태로 시작해야 합니다.");
+            }
+        }
+        string[] actions = { nameof(LobbyNavigation.OpenSalvage), nameof(LobbyNavigation.OpenUpgrade), nameof(LobbyNavigation.OpenFusion) };
+        int found = 0;
+        float right = 0f;
+        UIButton[] buttons = header.GetComponentsInChildren<UIButton>(true);
+        Array.Sort(buttons, (a, b) => ((RectTransform)a.transform).anchorMin.x.CompareTo(((RectTransform)b.transform).anchorMin.x));
+        foreach (UIButton button in buttons)
+        {
+            RectTransform rect = (RectTransform)button.transform;
+            if (rect.anchorMin.x < right)
+            {
+                throw new InvalidOperationException($"인벤토리 상단의 {button.name} 버튼이 다른 버튼과 겹칩니다.");
+            }
+            right = rect.anchorMax.x;
+            using SerializedObject source = new SerializedObject(button);
+            string action = source.FindProperty("_callbackName").stringValue;
+            if (Array.IndexOf(actions, action) < 0)
+            {
+                continue;
+            }
+            RawImage icon = button.GetComponentInChildren<RawImage>(true);
+            if (found >= actions.Length || actions[found] != action || !button.gameObject.activeSelf ||
+                icon == null || !icon.TryGetComponent(out AspectRatioFitter fitter) || fitter.aspectMode != AspectRatioFitter.AspectMode.FitInParent)
+            {
+                throw new InvalidOperationException($"{action} 버튼의 순서, 활성 상태와 아이콘 비율 유지를 확인하세요.");
+            }
+            found++;
+        }
+        if (found != actions.Length)
+        {
+            throw new InvalidOperationException("인벤토리 상단에 분해·강화·합성 버튼 세 개를 연결하세요.");
         }
     }
 

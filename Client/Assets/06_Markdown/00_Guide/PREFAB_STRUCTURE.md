@@ -78,8 +78,9 @@ MapCell                 ← StageMapCellView
 [재화 말풍선 사양](../../../docs/LOBBY-TABS.md#인벤토리) · [프리팹](../../Resources/Prefab/UI/Module/UIResourceTooltip.prefab) · [UIResourceTooltip.cs](../../02_Scripts/UI/UIResourceTooltip.cs)
 
 1. 화면의 안전 영역에 프리팹을 한 번 중첩하고 비활성으로 둔다. 버튼과 같은 캔버스에서 버튼보다 나중에 그려지도록 둔다. 로비는 [LobbyNavigation](../../Resources/Prefab/UI/Lobby/LobbyNavigation.prefab)의 `_resourceTip`과 `LayoutResourceBar`를 참고한다.
-2. 재화 버튼에 아이콘과 그 아래의 수량을 함께 배치한다. 두 요소는 같은 버튼으로 입력을 보낸다. 호출 화면의 프리팹에 [설명 문구 키](../../04_Resources/Localization.xml)를 지정한다.
-3. 기존 `UIButton` 수신자에서 `Show(button, descriptionKey)`를 호출하면 설명만 표시된다. 표시 범위를 좁힐 때는 `region`에 안전 영역의 왼쪽 아래를 원점으로 한 0~1 비율의 사각형을 넘긴다. 카드 상세의 `_detailSandTipArea`는 초상 오른쪽에서 명판 위까지의 영역이다.
-4. 선택 해제 시 자동으로 닫힌다. 탭 전환 등에서 즉시 닫으려면 `Hide`를 호출한다. 뒤쪽 UI를 숨겼다면 `onClosed`에 복원 메서드를 넘긴다.
+2. [수량 프리팹](../../Resources/Prefab/UI/Module/UIResourceAmount.prefab)을 고정 창에 중첩하거나 보상 목록에서 재사용한다. [UIResourceAmount](../../02_Scripts/UI/UIResourceAmount.cs)의 `Bind`에 말풍선, 원화와 영역, 배경색, [설명 키](../../04_Resources/Localization.xml)를 전달한다. `SetBalance`는 잔액과 증감량, `SetReward`는 지급량을 받는다.
+3. 아이콘과 그 아래 수량은 하나의 `UIButton`이 받는다. `ShowDescription`은 번역한 용도만 `ShowText`로 넘긴다. 아래쪽 조작부를 가리지 않도록 위쪽을 우선하고 공간이 부족하면 반대쪽을 쓴다. 수량 프리팹의 `_tipHeightRatio`로 말풍선이 차지할 최대 높이를 표시 영역의 비율로 정한다.
+4. 기존 `UIButton` 수신자에서 `Show(button, descriptionKey)`를 호출하면 설명만 표시된다. 표시 범위를 좁힐 때는 `region`에 안전 영역의 왼쪽 아래를 원점으로 한 0~1 비율의 사각형을 넘긴다. 카드 상세의 `_detailSandTipArea`는 초상 오른쪽에서 명판 위까지의 영역이다.
+5. 선택 해제 시 자동으로 닫힌다. 창을 닫거나 알림 항목을 교체할 때는 `HideWithin(parent)`로 그 안의 설명만 닫는다. 탭 전환 등에서 즉시 닫으려면 `Hide`를 호출한다. 뒤쪽 UI를 숨겼다면 `onClosed`에 복원 메서드를 넘긴다.
 
 [테두리·화살표](../../../docs/ART-STYLE.md#카드-포인트)는 독립적으로 교체한다. 패널 크기는 프리팹의 최소 크기와 최대 폭, 본문의 여백으로 조율한다. 화살표의 이동 범위는 `_corner`로 제한하고 테두리와 겹치는 깊이는 `_arrowOverlap`으로 맞춘다.

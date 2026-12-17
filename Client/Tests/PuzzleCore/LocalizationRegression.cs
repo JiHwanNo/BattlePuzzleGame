@@ -46,28 +46,46 @@ internal static class LocalizationRegression
             throw new InvalidOperationException("로비 등급·웨이브·트랩 남은 시간 표기가 다름");
         }
 
-        // 재화 이름을 바꿔도 각 언어의 강화 문구가 전달받은 이름을 그대로 표시해야 한다.
+        // 재료 이름은 수량이나 보충 버튼에 붙이지 않고 용도는 아이콘의 말풍선에서만 안내한다.
         foreach (string language in new[] { "en", "ko" })
         {
             if (table.Get(language, "currency.all_card_point") == "currency.all_card_point" ||
                 table.Get(language, "currency.card_point") == "currency.card_point")
             {
-                throw new InvalidOperationException($"강화 재료 이름 누락 {language}");
+                throw new InvalidOperationException($"강화 재료 번역 누락 {language}");
             }
-            const string label = "TestPoint";
-            foreach (string key in new[] { "board.need_all_card_point", "growth.all_card_point_on", "growth.all_card_point_off" })
+            foreach (string key in new[] { "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
+                "inv.puzzle_gold_tip", "inv.paid_gold_tip", "inv.life_tip", "inv.dia_tip", "inv.paid_dia_tip" })
             {
-                if (!string.Format(table.Get(language, key), label).Contains(label))
+                string tip = table.Get(language, key);
+                if (string.IsNullOrWhiteSpace(tip) || tip == key || tip.Contains("{"))
                 {
-                    throw new InvalidOperationException($"재화 이름 누락 {language} {key}");
+                    throw new InvalidOperationException($"수량 없는 재화 설명 누락 {language} {key}");
                 }
             }
-            string current = string.Format(table.Get(language, "growth.materials"), label, 11);
-            string after = string.Format(table.Get(language, "growth.materials_after"), label, 11, 9);
-            if (!current.Contains(label) || !current.Contains("11") || !after.Contains(label) ||
-                !after.Contains("11") || !after.Contains("9") || !string.Format(table.Get(language, "growth.cost"), 2).Contains("2"))
+            string specific = string.Format(table.Get(language, "inv.unit_sand_tip"), "TestCard");
+            if (!specific.Contains("TestCard") || table.Get(language, "inv.card_sand_tip") == table.Get(language, "inv.golden_sand_tip"))
             {
-                throw new InvalidOperationException($"강화 전후 재화 이름 누락 {language}");
+                throw new InvalidOperationException($"전용·공용 재료 설명 구분 누락 {language}");
+            }
+            foreach (string key in new[] { "growth.all_card_point_on", "growth.all_card_point_off", "board.need_card_point",
+                "board.need_all_card_point", "growth.full", "board.card_point_cap" })
+            {
+                string label = string.Format(table.Get(language, key), 2);
+                if (label == key || string.IsNullOrWhiteSpace(label) || label.Contains("모래") ||
+                    label.Contains("sand", StringComparison.OrdinalIgnoreCase) || label.Contains("stardust", StringComparison.OrdinalIgnoreCase) ||
+                    (key == "growth.all_card_point_on" && !label.Contains("2")))
+                {
+                    throw new InvalidOperationException($"강화 재료 이름 노출 또는 보충 수량 누락 {language} {key}");
+                }
+            }
+            string next = string.Format(table.Get(language, "growth.next"), 28, 29);
+            string row = string.Format(table.Get(language, "growth.row"), next, 3, 12);
+            string count = string.Format(table.Get(language, "growth.next"), "1,211", "1,209");
+            if (!row.Contains("28") || !row.Contains("29") || !row.Contains("3") || !row.Contains("12") ||
+                (count != "1,211 → 1,209" && count != "1,211 -> 1,209"))
+            {
+                throw new InvalidOperationException($"강화 미리보기 값·상한 또는 전후 수량 표기 오류 {language}");
             }
         }
 

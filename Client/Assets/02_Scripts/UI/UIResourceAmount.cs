@@ -1,0 +1,76 @@
+﻿using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>재화 아이콘 아래에 보유량이나 지급량을 표시하고 누르면 공용 말풍선으로 용도를 안내한다.</summary>
+internal sealed class UIResourceAmount : MonoBehaviour
+{
+    [SerializeField] private Button _button;
+    [SerializeField] private Image _surface;
+    [SerializeField] private RawImage _icon;
+    [SerializeField] private TMP_Text _amount;
+    [SerializeField] private TMP_Text _delta;
+    [SerializeField, Range(.01f, 1f)] private float _tipHeightRatio = .11f;
+    private UIResourceTooltip _tip;
+    private string _descriptionKey;
+    private string _unitNameKey;
+    private static readonly Color Ink = new Color32(13, 67, 79, 255);
+    private static readonly Color Debit = new Color32(166, 48, 45, 255);
+    private static readonly Color Credit = new Color32(0, 106, 75, 255);
+
+    /// <summary><paramref name="atlas"/>의 <paramref name="region"/>과 배경 <paramref name="tint"/>를 표시하고 <paramref name="tip"/>에 쓸
+    /// <paramref name="descriptionKey"/>와 전용 재료의 카드 이름 키 <paramref name="unitNameKey"/>를 연결한다.</summary>
+    internal void Bind(UIResourceTooltip tip, Texture atlas, Rect region, Color tint, string descriptionKey, string unitNameKey = null)
+    {
+        if (_tip != null)
+        {
+            _tip.HideWithin(transform);
+        }
+        _tip = tip;
+        _descriptionKey = descriptionKey;
+        _unitNameKey = unitNameKey;
+        _icon.texture = atlas;
+        _icon.uvRect = region;
+        _icon.enabled = atlas != null;
+        LagoonUI.Surface(_surface, tint);
+    }
+
+    /// <summary>지급 알림에는 받은 수량 <paramref name="amount"/>만 표시한다.</summary>
+    internal void SetReward(long amount)
+    {
+        _delta.gameObject.SetActive(false);
+        _amount.color = Ink;
+        _amount.text = $"+{amount:N0}";
+    }
+
+    /// <summary>보유량 <paramref name="balance"/>과 증감량 <paramref name="delta"/>로 거래 전후를 표시한다. 부족하면 보유량과 필요량을 나란히 둔다.</summary>
+    internal void SetBalance(int balance, int delta = 0)
+    {
+        bool shortfall = balance + (long)delta < 0;
+        _delta.gameObject.SetActive(delta != 0 && !shortfall);
+        _amount.color = shortfall ? Debit : Ink;
+        if (shortfall)
+        {
+            _amount.text = $"{balance:N0} / {-(long)delta:N0}";
+            return;
+        }
+        if (delta == 0)
+        {
+            _amount.text = balance.ToString("N0");
+            return;
+        }
+        _delta.color = delta > 0 ? Credit : Debit;
+        _delta.text = delta.ToString("+#,0;-#,0");
+        _amount.text = LocalizationManager.Text("growth.next", balance.ToString("N0"), (balance + (long)delta).ToString("N0"));
+    }
+
+    /// <summary>거래 선택은 유지하고 이 아이콘의 용도만 안내한다. 아래쪽 보충과 확정 버튼을 가리지 않도록 위쪽을 우선한다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void ShowDescription()
+    {
+        string description = _unitNameKey == null
+            ? LocalizationManager.Text(_descriptionKey)
+            : LocalizationManager.Text(_descriptionKey, LocalizationManager.Text(_unitNameKey));
+        _tip.ShowText(_button, description, true, heightRatio: _tipHeightRatio);
+    }
+}

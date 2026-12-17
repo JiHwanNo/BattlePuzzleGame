@@ -17,6 +17,8 @@ internal sealed class UIResourceTooltip : MonoBehaviour
     [SerializeField] private float _arrowOverlap;
 
     private Action _onClosed;
+    private bool _preferAbove;
+    private float _heightRatio;
     private Vector2 _areaSize;
     private Rect _region;
     private readonly Vector3[] _corners = new Vector3[4];
@@ -30,6 +32,13 @@ internal sealed class UIResourceTooltip : MonoBehaviour
     /// <summary><paramref name="source"/>의 <paramref name="descriptionKey"/> 설명을 <paramref name="region"/>의 비율 범위에 표시한다.
     /// 영역을 생략하면 전체를 쓰고, 닫을 때 <paramref name="onClosed"/>를 호출한다.</summary>
     internal void Show(Button source, string descriptionKey, Action onClosed = null, Rect? region = null)
+    {
+        ShowText(source, LocalizationManager.Text(descriptionKey), false, onClosed, region);
+    }
+
+    /// <summary><paramref name="source"/>에 번역한 <paramref name="text"/>를 표시하고 <paramref name="preferAbove"/>면 위쪽을 우선한다.
+    /// <paramref name="region"/> 영역 높이의 <paramref name="heightRatio"/>까지 쓰고 닫을 때 <paramref name="onClosed"/>를 호출한다.</summary>
+    internal void ShowText(Button source, string text, bool preferAbove, Action onClosed = null, Rect? region = null, float heightRatio = 1f)
     {
         if (Source != null && Source != source)
         {
@@ -46,7 +55,10 @@ internal sealed class UIResourceTooltip : MonoBehaviour
             _region = new Rect(0f, 0f, 1f, 1f);
         }
         source.Select();
-        _body.text = LocalizationManager.Text(descriptionKey);
+        _preferAbove = preferAbove;
+        _heightRatio = heightRatio;
+        _body.text = text;
+        transform.SetAsLastSibling();
         gameObject.SetActive(true);
         Measure();
         Place();
@@ -54,6 +66,15 @@ internal sealed class UIResourceTooltip : MonoBehaviour
 
     /// <summary>말풍선을 닫고 호출 화면에 한 번만 알린다.</summary>
     internal void Hide() => ClearSelection(true);
+
+    /// <summary>닫거나 재사용하는 <paramref name="parent"/>에 속한 버튼의 말풍선만 정리한다.</summary>
+    internal void HideWithin(Transform parent)
+    {
+        if (Source != null && Source.transform.IsChildOf(parent))
+        {
+            Hide();
+        }
+    }
 
     /// <summary>상위 화면을 닫아도 호출 화면에서 숨긴 조작부를 복원한다.</summary>
     private void OnDisable() => ClearSelection(false);
@@ -103,7 +124,7 @@ internal sealed class UIResourceTooltip : MonoBehaviour
         _panel.sizeDelta = new Vector2(width, Mathf.Max(_minimumSize.y, Mathf.Ceil(height)));
     }
 
-    /// <summary>본문을 표시 영역 안에 두고 아래가 좁으면 위로 뒤집는다. 화살표는 둥근 모서리를 피해 버튼 중앙을 가리킨다.</summary>
+    /// <summary>우선하는 방향이 좁으면 여유가 있는 쪽으로 뒤집는다. 화살표는 둥근 모서리를 피해 버튼 중앙을 가리킨다.</summary>
     private void Place()
     {
         RectTransform area = Area;
@@ -118,7 +139,9 @@ internal sealed class UIResourceTooltip : MonoBehaviour
         Vector2 arrow = _arrow.rect.size;
         float tail = arrow.y - _arrowOverlap;
         float scale = Mathf.Clamp01((bounds.width - 2f * _margin) / size.x);
-        bool flip = below < (size.y + tail) * scale && above > below;
+        scale = Mathf.Min(scale, bounds.height * _heightRatio / (size.y + tail));
+        float requiredHeight = (size.y + tail) * scale;
+        bool flip = _preferAbove ? above >= requiredHeight || above > below : below < requiredHeight && above > below;
         scale = Mathf.Min(scale, Mathf.Max(0f, Mathf.Max(above, below)) / (size.y + tail));
         if (scale <= 0f)
         {

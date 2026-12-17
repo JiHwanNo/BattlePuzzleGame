@@ -10,7 +10,6 @@ using UnityEngine.UI;
 internal sealed partial class LobbyNavigation : MonoBehaviour
 {
     [SerializeField] private TMP_Text _drawCost;
-    [SerializeField] private TMP_Text _upgradeCost;
 
     [Header("원화와 번역")]
     [SerializeField] private UIResourceTooltip _resourceTip;
@@ -20,13 +19,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private Image _inventorySandIcon;
     [SerializeField] private Image _detailGoldenSandIcon;
     [SerializeField] private Image _detailSandIcon;
-    [SerializeField] private Image _salvageIcon;
-    [SerializeField] private Image _pointIcon;
-    [SerializeField] private Image _sharedIcon;
     [SerializeField] private RawImage _forest;
     [SerializeField] private RawImage _lens;
     [SerializeField] private RawImage[] _navigationArt;
-    [SerializeField] private RawImage[] _resourceArt;
+    [SerializeField] private RawImage _lifeIcon;
+    [SerializeField] private RawImage _goldIcon;
+    [SerializeField] private RawImage _gemIcon;
     [SerializeField] private RawImage[] _detailArt;
     [SerializeField] private Image[] _surfaces;
     [SerializeField] private Caption[] _captions;
@@ -64,10 +62,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private RectTransform _returnReward;
     private Sprite _cardPointSprite;
     private Sprite _allCardPointSprite;
-    [SerializeField] private TMP_Text[] _rewardLabels = new TMP_Text[2];
-    [SerializeField] private Image[] _rewardIcons = new Image[2];
+    [SerializeField] private UIResourceAmount _rewardPrefab;
+    private readonly List<UIResourceAmount> _returnItems = new List<UIResourceAmount>();
     private double _hideReturnRewardAt;
-    private readonly Queue<(AssetType Type, string Text)> _rewardMessages = new Queue<(AssetType, string)>();
+    private readonly Queue<(AssetType Type, int Amount, string UnitKey, bool Puzzle)> _rewardMessages = new Queue<(AssetType, int, string, bool)>();
     [SerializeField] private TMP_Text _gemAmount;
     [SerializeField] private TMP_Text _profileName;
     [SerializeField] private TMP_Text _profileRank;
@@ -161,9 +159,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             caption.Label.text = LocalizationManager.Text(caption.Key);
         }
-        _upgradeCost.text = LocalizationManager.Text("growth.cost", SpendingCosts.Current.CardUpgradePoint);
         BindAtlas(_navigationArt, "LobbyNavigation");
-        BindAtlas(_resourceArt, "LobbyResourceBar");
+        BindAtlas(new RawImage[] { _lifeIcon, _goldIcon, _gemIcon }, "LobbyResourceBar");
         BindAtlas(_detailArt, "LobbyCardDetailIcons");
         _cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
         _forest.texture = _cardFrame;
@@ -180,9 +177,54 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         BindPointIcon(_inventorySandIcon, AssetType.AllCardPoint);
         BindPointIcon(_detailGoldenSandIcon, AssetType.AllCardPoint);
         BindPointIcon(_detailSandIcon, AssetType.CardPoint);
-        BindPointIcon(_salvageIcon, AssetType.CardPoint);
-        BindPointIcon(_pointIcon, AssetType.CardPoint);
-        BindPointIcon(_sharedIcon, AssetType.AllCardPoint);
+        BindResource(_salvageSand, AssetType.CardPoint);
+        BindResource(_upgradeSand, AssetType.CardPoint);
+        BindResource(_upgradeGoldenSand, AssetType.AllCardPoint);
+        BindResource(_fusionGoldAmount, AssetType.FreeGold);
+        _salvageCards.Bind(_resourceTip, points, _inventoryCountIcon.uvRect, Mint, "inv.card_count_tip");
+        _fusionCardCount.Bind(_resourceTip, points, _inventoryCountIcon.uvRect, Mint, "inv.card_count_tip");
+    }
+
+    /// <summary><paramref name="view"/>에 <paramref name="type"/>의 아이콘과 용도를 연결한다.
+    /// <paramref name="unitKey"/>로 전용 보상의 대상을, <paramref name="puzzle"/>로 골드의 출처를 구분한다.</summary>
+    private void BindResource(UIResourceAmount view, AssetType type, string unitKey = null, bool puzzle = false)
+    {
+        Color sky = new Color32(211, 241, 255, 255);
+        Color gold = new Color32(255, 240, 182, 255);
+        if (type == AssetType.CardPoint || type == AssetType.AllCardPoint)
+        {
+            bool shared = type == AssetType.AllCardPoint;
+            Sprite sprite = shared ? _allCardPointSprite : _cardPointSprite;
+            string description = shared ? _goldenSandTipKey : _cardSandTipKey;
+            string nameKey = null;
+            if (!shared && !string.IsNullOrEmpty(unitKey) && LobbyUnit.TryGetById(unitKey, out LobbyUnit unit))
+            {
+                nameKey = unit.Name;
+                description = "inv.unit_sand_tip";
+            }
+            Rect region = default;
+            Texture texture = null;
+            if (sprite != null)
+            {
+                texture = sprite.texture;
+                Rect rect = sprite.rect;
+                region = new Rect(rect.x / texture.width, rect.y / texture.height, rect.width / texture.width, rect.height / texture.height);
+            }
+            view.Bind(_resourceTip, texture, region, shared ? gold : sky, description, nameKey);
+            return;
+        }
+
+        (RawImage source, string key, Color tint) = type switch
+        {
+            AssetType.Life => (_lifeIcon, "inv.life_tip", Pearl),
+            AssetType.FreeDia => (_gemIcon, "inv.dia_tip", sky),
+            AssetType.PaidDia => (_gemIcon, "inv.paid_dia_tip", sky),
+            AssetType.PaidGold => (_goldIcon, "inv.paid_gold_tip", gold),
+            AssetType.FreeGold when puzzle => (_goldIcon, "inv.puzzle_gold_tip", gold),
+            AssetType.FreeGold => (_goldIcon, "inv.gold_tip", gold),
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "재화 아이콘이 없습니다.")
+        };
+        view.Bind(_resourceTip, source.texture, source.uvRect, tint, key);
     }
 
     /// <summary>프리팹에 저장한 <paramref name="images"/>의 각 영역에 <paramref name="address"/> 원화를 공통으로 사용한다.</summary>
@@ -246,33 +288,18 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         if (puzzleGold > 0)
         {
-            _rewardMessages.Enqueue((AssetType.FreeGold, LocalizationManager.Text("lobby.reward_puzzle", puzzleGold)));
+            _rewardMessages.Enqueue((AssetType.FreeGold, puzzleGold, null, true));
         }
         foreach (ServerProgress.Grant grant in rewards)
         {
-            string name = grant.currency switch
-            {
-                RewardType.FreeGold => LocalizationManager.Text("currency.free_gold"),
-                RewardType.PaidGold => LocalizationManager.Text("currency.paid_gold"),
-                RewardType.FreeDia => LocalizationManager.Text("currency.free_dia"),
-                RewardType.PaidDia => LocalizationManager.Text("currency.paid_dia"),
-                RewardType.Lives => LocalizationManager.Text("currency.life"),
-                RewardType.AllCardPoint => LocalizationManager.Text("currency.all_card_point"),
-                RewardType.CardPoint => LocalizationManager.Text("currency.card_point"),
-                _ => LocalizationManager.Text("lobby.reward_idle")
-            };
-            if (grant.currency == RewardType.CardPoint && LobbyUnit.TryGetById(grant.unitKey, out LobbyUnit unit))
-            {
-                name = LocalizationManager.Text(unit.Name) + " " + LocalizationManager.Text("currency.card_point");
-            }
-            _rewardMessages.Enqueue((grant.currency.ToAssetType(), LocalizationManager.Text("lobby.reward_idle") + $"  {name} +{grant.amount:N0}"));
+            _rewardMessages.Enqueue((grant.currency.ToAssetType(), grant.amount, grant.unitKey, false));
         }
         if (!_returnReward.gameObject.activeSelf)
         {
             ShowRewardPage();
         }
         RefreshResources();
-        if (_growthOverlay != null && _growthOverlay.gameObject.activeSelf && _detailCard != null)
+        if (_growthOverlay.gameObject.activeSelf)
         {
             RefreshGrowthPreview();
         }
@@ -281,30 +308,19 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>서로 다른 재화가 한 줄에 겹치지 않도록 한 번에 두 항목까지 순서대로 표시한다.</summary>
     private void ShowRewardPage()
     {
+        _resourceTip.HideWithin(_returnReward);
         if (_rewardMessages.Count == 0)
         {
             _returnReward.gameObject.SetActive(false);
             return;
         }
-        int rows = Math.Min(_rewardMessages.Count, _rewardLabels.Length);
-        for (int i = 0; i < _rewardLabels.Length; i++)
+        int count = Math.Min(_rewardMessages.Count, 2);
+        ArrangeRewards(_returnItems, _returnReward, count, 2);
+        for (int i = 0; i < count; i++)
         {
-            TMP_Text label = _rewardLabels[i];
-            Image icon = _rewardIcons[i];
-            label.gameObject.SetActive(i < rows);
-            if (i >= rows)
-            {
-                icon.gameObject.SetActive(false);
-                continue;
-            }
-            (AssetType type, string text) = _rewardMessages.Dequeue();
-            float bottom = rows == 1 ? .07f : .50f - i * .46f;
-            float top = rows == 1 ? .93f : bottom + .46f;
-            RectTransform slot = icon.rectTransform;
-            slot.SetAnchors(.022f, bottom, rows == 1 ? .15f : .10f, top);
-            bool shown = BindPointIcon(icon, type);
-            label.rectTransform.SetAnchors(shown ? slot.anchorMax.x + .01f : .025f, bottom, .975f, top);
-            label.text = text;
+            (AssetType type, int amount, string unitKey, bool puzzle) = _rewardMessages.Dequeue();
+            BindResource(_returnItems[i], type, unitKey, puzzle);
+            _returnItems[i].SetReward(amount);
         }
         _hideReturnRewardAt = Time.unscaledTimeAsDouble + (_rewardMessages.Count == 0 ? 8d : 4d);
         _returnReward.gameObject.SetActive(true);
@@ -327,8 +343,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _allCardPointSprite = Sprite.Create(atlas, shared, Vector2.one * .5f, 100f, 0, SpriteMeshType.FullRect);
     }
 
-    /// <summary><paramref name="type"/>에 맞는 별 모래더미를 <paramref name="icon"/>에 표시하며 그림이 없으면 문구만 남긴다.</summary>
-    private bool BindPointIcon(Image icon, AssetType type)
+    /// <summary><paramref name="type"/>에 맞는 별 모래더미를 <paramref name="icon"/>에 표시하며 그림이 없으면 수량만 남긴다.</summary>
+    private void BindPointIcon(Image icon, AssetType type)
     {
         icon.sprite = type switch
         {
@@ -339,7 +355,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         icon.preserveAspect = true;
         icon.raycastTarget = false;
         icon.gameObject.SetActive(icon.sprite != null);
-        return icon.sprite != null;
     }
 
     /// <summary>등급을 받기 전에는 미배치로 안내한다.</summary>
@@ -368,7 +383,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _resourceBar.anchorMin = _resourceBar.anchorMax = new Vector2(anchors.center.x, anchors.yMax);
         _resourceBar.SetFrame(Vector2.zero, new Vector2(width, height));
         float fieldScale = LobbyMainControls.FieldScale(canvas);
-        _returnReward.SetFrame(Vector2.down * (231f * fieldScale), new Vector2(Mathf.Min(safe.width, 580f * fieldScale), 90f * fieldScale));
+        _returnReward.SetFrame(Vector2.down * (231f * fieldScale), new Vector2(Mathf.Min(safe.width, 340f * fieldScale), 132f * fieldScale));
 
         float pageTop = anchors.yMax - height / canvas.y;
         float tabTop = anchors.yMin + anchors.height * .1125f;
@@ -444,24 +459,15 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _drawCost.text = LocalizationManager.Text(ServerProgress.SupportsPacks ? "pack.open" : "pack.unavailable");
         _confirmSiege.interactable = ready;
         _confirmSiegeText.text = LocalizationManager.Text(ready ? "common.place" : "card.syncing");
-        _fusionConfirmText.text = LocalizationManager.Text(ready ? "fusion.confirm" : "card.syncing");
         if (_field.IsPlacing)
         {
             _placementHint.text = _field.GetPlacementHint();
         }
-        if (_detailCard == null)
+        if (_detailCard != null)
         {
-            return;
+            RefreshDetailRecall();
         }
-        RefreshDetailRecall();
-        if (_growthOverlay.gameObject.activeSelf)
-        {
-            RefreshGrowthPreview();
-        }
-        if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete)
-        {
-            RefreshFusionPreview();
-        }
+        RefreshOpenPreview();
     }
 
     /// <summary>상점 도감에서 <paramref name="offset"/>만큼 페이지를 이동한다.</summary>
@@ -473,6 +479,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             return;
         }
         int lastPage = (LobbyUnit.Catalog.Count - 1) / CardsPerPage;
+        _resourceTip.Hide();
         _shop.Index = Mathf.Clamp(_shop.Index + step, 0, lastPage);
         RefreshCatalog(0);
     }
@@ -532,6 +539,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         _sortMenu.CloseSortMenu();
         _resourceTip.Hide();
+        if (index != 1 && _growthMode != GrowthMode.None)
+        {
+            EndSelection();
+        }
         if (index != 1 && _detailPanel.activeSelf)
         {
             HideCardDetail();
@@ -666,7 +677,18 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             if (_current < MainPage && !_detailPanel.activeSelf && _shownRosterVersion != _field.Board.RosterVersion &&
                 (_packView == null || !_packView.gameObject.activeSelf))
             {
-                RefreshCatalog(_current);
+                if (_growthMode == GrowthMode.None)
+                {
+                    RefreshCatalog(_current);
+                }
+                else
+                {
+                    RefreshSelection();
+                }
+            }
+            if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete && _fusionGold != _field.Board.Gold)
+            {
+                RefreshFusionPreview();
             }
             if (_detailPanel.activeSelf)
             {

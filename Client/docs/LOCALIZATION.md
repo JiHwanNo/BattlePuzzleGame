@@ -37,7 +37,7 @@
 
 **로딩 화면.** 시작 로딩, 씬 전환과 계정 확인 안내(`startup`·`loading`·`scene`·`account` 키)는 언어 폰트를 받기 전에 뜨므로 항상 영어로 지정해 읽는다.
 
-**재화 표시명.** [개별 포인트와 공용 포인트](../../Server/PROGRESS.md#공용-보상-번호)의 표시명은 각각 `currency.card_point`, `currency.all_card_point`에서 읽는다. [카드 상세](LOBBY-CARDS.md#화면에-표시할-정보)의 모래 말풍선 설명은 각각 `inv.card_sand_tip`, `inv.golden_sand_tip`에서 읽는다. 표시명을 바꿔도 보상 번호와 재화 종류는 유지한다.
+**재화 표시.** [개별 포인트와 공용 포인트](../../Server/PROGRESS.md#공용-보상-번호)의 이름 키는 `currency.card_point`, `currency.all_card_point`다. [아이콘 아래 수량](LOBBY-TABS.md#인벤토리)과 보충 버튼에는 이름을 붙이지 않는다. 설명은 `inv.card_sand_tip`, `inv.golden_sand_tip`을 공용으로 쓰고, 카드별 보상에는 `inv.unit_sand_tip`에 카드 이름만 넣는다. 보상 번호와 재화 종류는 유지한다.
 
 **카드 데이터.** [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 카드·등급 `name`과 `distance`에는 문구가 아닌 로컬 키(`card.*`, `grade.*`, `distance.*`)를 적는다. 서버와 함께 쓰는 `LobbyUnit`·`LobbyDefenseBoard`는 문구 표를 읽지 않고 이름과 제한 사유를 키로만 돌려주며, 화면 코드가 `LocalizationManager.Text`로 바꿔 표시한다.
 

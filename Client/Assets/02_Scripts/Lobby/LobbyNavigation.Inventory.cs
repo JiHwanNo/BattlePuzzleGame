@@ -218,26 +218,16 @@ internal sealed partial class LobbyNavigation
     {
         _filteredCards.Clear();
         _availableTags.Clear();
+        _unplacedCounts.Clear();
         Func<LobbyCard, int> keyFor = _sortMenu.Key;
         foreach (LobbyCard card in _field.Board.Cards)
         {
-            FillTags(card, _cardTags);
-            foreach (string tag in _cardTags)
+            if (_growthMode == GrowthMode.Fusion && card.Cell < 0)
             {
-                if (!_availableTags.Contains(tag))
-                {
-                    _availableTags.Add(tag);
-                }
+                _unplacedCounts.TryGetValue(card.Unit, out int count);
+                _unplacedCounts[card.Unit] = count + 1;
             }
-            bool matches = true;
-            foreach (string selected in _selectedTags)
-            {
-                if (!_cardTags.Contains(selected))
-                {
-                    matches = false;
-                    break;
-                }
-            }
+            bool matches = ChoosingPartner ? card.Unit == _growthCard.Unit && card.Cell < 0 : MatchesInventoryTags(card);
             if (matches)
             {
                 int key = keyFor == null ? _filteredCards.Count : keyFor(card);
@@ -258,6 +248,27 @@ internal sealed partial class LobbyNavigation
         RefreshTagChips(_tagInput.text);
     }
 
+    /// <summary><paramref name="card"/>에서 검색 가능한 태그를 수집하고 선택한 태그가 모두 있는지 확인한다.</summary>
+    private bool MatchesInventoryTags(LobbyCard card)
+    {
+        FillTags(card, _cardTags);
+        foreach (string tag in _cardTags)
+        {
+            if (!_availableTags.Contains(tag))
+            {
+                _availableTags.Add(tag);
+            }
+        }
+        foreach (string selected in _selectedTags)
+        {
+            if (!_cardTags.Contains(selected))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /// <summary><paramref name="left"/>와 <paramref name="right"/>의 값이 같으면 정렬 방향과 무관하게 먼저 얻은 카드를 앞에 둔다.</summary>
     private int CompareInventoryCards((LobbyCard Card, int Key, int Order) left, (LobbyCard Card, int Key, int Order) right)
     {
@@ -275,20 +286,28 @@ internal sealed partial class LobbyNavigation
         string term = query.Replace("#", "").Replace(" ", "").Trim();
         int count = 0;
         float offset = 0f;
-        foreach (string selected in _selectedTags)
+        if (ChoosingPartner)
         {
-            if (term.Length == 0 || selected.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                ShowFilterChip(selected, true, count++, ref offset);
-            }
+            ShowFilterChip(LocalizationManager.Text(_growthCard.Unit.Name), true, count++, ref offset);
+            ShowFilterChip(LocalizationManager.Text("tag.unplaced"), false, count++, ref offset);
         }
-        foreach (string tag in _availableTags)
+        else
         {
-            bool recommended = tag == LocalizationManager.Text("tag.unplaced") || tag == LocalizationManager.Text("tag.placed") || tag == LocalizationManager.Text("tag.unit") || tag == LocalizationManager.Text("tag.facility");
-            bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
-            if (matches && !_selectedTags.Contains(tag))
+            foreach (string selected in _selectedTags)
             {
-                ShowFilterChip(tag, false, count++, ref offset);
+                if (term.Length == 0 || selected.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    ShowFilterChip(selected, true, count++, ref offset);
+                }
+            }
+            foreach (string tag in _availableTags)
+            {
+                bool recommended = tag == LocalizationManager.Text("tag.unplaced") || tag == LocalizationManager.Text("tag.placed") || tag == LocalizationManager.Text("tag.unit") || tag == LocalizationManager.Text("tag.facility");
+                bool matches = term.Length == 0 ? recommended : tag.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
+                if (matches && !_selectedTags.Contains(tag))
+                {
+                    ShowFilterChip(tag, false, count++, ref offset);
+                }
             }
         }
         for (int i = count; i < _filterChips.Count; i++)
@@ -331,6 +350,11 @@ internal sealed partial class LobbyNavigation
         {
             _detailFilter = tag;
             CloseCardDetail();
+            return;
+        }
+        if (ChoosingPartner)
+        {
+            CancelSelection();
             return;
         }
         if (!_selectedTags.Remove(tag))
@@ -452,12 +476,56 @@ internal sealed partial class LobbyNavigation
         float height = width / CardAspect;
         slot.Rect.SetFrame(new Vector2(InventoryGap + column * (width + InventoryGap), -InventoryGap - row * (height + InventoryGap)), new Vector2(width, height));
         slot.Bind(_field, owned);
+        bool selected = ChoosingPartner && owned == _growthCard;
+        string unavailable = SelectionRestriction(owned);
+        slot.Inspect.interactable = unavailable == null && !selected;
+        slot.InspectIcon.gameObject.SetActive(_growthMode == GrowthMode.None);
+        slot.Border.enabled = selected;
+        slot.Visibility.alpha = unavailable == null ? 1f : .68f;
+        if (unavailable != null)
+        {
+            slot.Action.text = LocalizationManager.Text(unavailable);
+        }
+        else if (selected)
+        {
+            slot.Action.text = LocalizationManager.Text("fusion.selected");
+        }
         bool inspecting = owned == _detailCard;
-        slot.Visibility.alpha = inspecting ? 0f : 1f;
         if (inspecting)
         {
+            slot.Visibility.alpha = 0f;
             _inspectedSlot = slot;
         }
+    }
+
+    /// <summary>목록의 <paramref name="card"/>를 재료로 고를 수 없는 경우 카드에 표시할 짧은 사유를 구한다.</summary>
+    private string SelectionRestriction(LobbyCard card)
+    {
+        if (_growthMode == GrowthMode.Upgrade)
+        {
+            int limit = card.GrowthLimit;
+            bool canAttack = card.AttackGrowth < limit && _field.Board.UsesAttack(card.Unit);
+            return canAttack || card.DefenseGrowth < limit || card.HealthGrowth < limit ? null : "growth.full";
+        }
+        if (_growthMode == GrowthMode.Fusion)
+        {
+            if (card.Cell >= 0)
+            {
+                return "inv.placed";
+            }
+            return _unplacedCounts.TryGetValue(card.Unit, out int count) && count >= 2 ? null : "fusion.no_partner";
+        }
+        if (Salvaging)
+        {
+            return _field.Board.SalvageRestriction(card) switch
+            {
+                "board.recall_before_salvage" => "inv.placed",
+                "board.last_card" => "growth.last_card",
+                "board.card_point_cap" => "growth.full",
+                _ => null
+            };
+        }
+        return null;
     }
 
     /// <summary>슬롯이 부족할 때만 <paramref name="parent"/>에 공용 카드를 추가하고 <paramref name="placement"/>에 맞는 프리팹을 선택한다.</summary>

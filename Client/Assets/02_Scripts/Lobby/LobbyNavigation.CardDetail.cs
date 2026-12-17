@@ -264,14 +264,19 @@ internal sealed partial class LobbyNavigation
             LocalizationManager.Text("detail.grade_line", LocalizationManager.Text(_detailCard.Grade), GradeBand(_detailCard), _detailCard.BonusTotal, remaining);
     }
 
-    /// <summary>목록의 <paramref name="slot"/>을 누른 자리에서 같은 보유 카드의 상세 팝업을 확대한다.</summary>
+    /// <summary>목록의 <paramref name="slot"/>으로 작업할 카드를 선택하거나 일반 목록에서 상세 팝업을 확대한다.</summary>
     internal void InspectCard(InventoryCardView slot)
     {
-        if (_detailPanel.activeSelf)
+        if (_detailPanel.activeSelf || !slot.Inspect.interactable)
         {
             return;
         }
         _inventoryScroll.StopMovement();
+        if (_growthMode != GrowthMode.None)
+        {
+            PickGrowthCard(slot.Card);
+            return;
+        }
         _inspectedSlot = slot;
         _detailCard = slot.Card;
         slot.Visibility.alpha = 0f;
@@ -307,17 +312,6 @@ internal sealed partial class LobbyNavigation
         if (_attackPreview.gameObject.activeSelf && !_detailClosing && Time.unscaledTime >= _nextPreviewAttack)
         {
             PlayPreviewAttack();
-        }
-        if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete)
-        {
-            if (_fusionRosterVersion != _field.Board.RosterVersion)
-            {
-                RefreshFusionPartners();
-            }
-            else if (_fusionGold != _field.Board.Gold)
-            {
-                RefreshFusionPreview();
-            }
         }
         float target = _detailClosing ? 0f : 1f;
         if (!_detailClosing && _detailProgress == 1f)
@@ -378,10 +372,6 @@ internal sealed partial class LobbyNavigation
         BindDetailStat(LobbyCard.Stat.Defense, unit.BaseDefense, _detailCard.Defense);
         BindDetailStat(LobbyCard.Stat.Health, unit.BaseHealth, _detailCard.Health);
         RefreshDetailRecall();
-        if (_growthOverlay.gameObject.activeSelf)
-        {
-            RefreshGrowthPreview();
-        }
     }
 
     /// <summary>배치된 카드에만 회수 버튼을 표시하고 남는 공간은 능력치 행에 사용한다.</summary>
@@ -431,10 +421,6 @@ internal sealed partial class LobbyNavigation
     private void HideCardDetail()
     {
         _resourceTip.Hide();
-        _growthOverlay.gameObject.SetActive(false);
-        _fusionOverlay.gameObject.SetActive(false);
-        _fusionPartners.Clear();
-        _detailControls.blocksRaycasts = true;
         _detailPanel.SetActive(false);
         _detailCard = null;
         _inspectedSlot.Visibility.alpha = 1f;

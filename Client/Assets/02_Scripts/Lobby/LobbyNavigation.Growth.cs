@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Puzzle.Core;
 using TMPro;
 using UnityEngine;
@@ -8,17 +7,44 @@ using UnityEngine.UI;
 /// <summary>카드 분해·강화·합성의 재료 선택과 미리보기, 확정 처리를 담당한다.</summary>
 internal sealed partial class LobbyNavigation
 {
+    /// <summary>보유 카드 한 장을 눌렀을 때 실행할 동작을 구분한다.</summary>
+    private enum GrowthMode
+    {
+        None,
+        Salvage,
+        Upgrade,
+        Fusion
+    }
+
+    [Header("인벤토리 카드 선택")]
+    [SerializeField] private RectTransform _inventoryHeader;
+    [SerializeField] private RectTransform _selectionHeader;
+    [SerializeField] private RawImage _selectionIcon;
+    [SerializeField] private TMP_Text _selectionTitle;
+    [SerializeField] private TMP_Text _selectionHint;
+    [SerializeField] private TMP_Text _selectionBack;
+    private GrowthMode _growthMode;
+    private LobbyCard _growthCard;
+    private LobbyCard _fusionPartner;
+    private readonly Dictionary<LobbyUnit, int> _unplacedCounts = new Dictionary<LobbyUnit, int>();
+    private string _originalQuery;
+    private float _originalOffset;
+    private bool ChoosingPartner => _growthMode == GrowthMode.Fusion && _growthCard != null;
+
     [Header("분해와 강화")]
+    [SerializeField] private LobbyCardPortrait _growthPortrait;
+    [SerializeField] private Button[] _statChoices = new Button[3];
+    [SerializeField] private TMP_Text[] _statValues = new TMP_Text[3];
     [SerializeField] private RectTransform _growthOverlay;
     [SerializeField] private RectTransform _growthPanel;
     [SerializeField] private TMP_Text _growthTitle;
     [SerializeField] private TMP_Text _growthCardInfo;
-    [SerializeField] private TMP_Text _growthPreview;
     [SerializeField] private RectTransform _salvageMaterials;
-    [SerializeField] private TMP_Text _growthMaterials;
+    [SerializeField] private UIResourceAmount _salvageCards;
+    [SerializeField] private UIResourceAmount _salvageSand;
     [SerializeField] private RectTransform _upgradeMaterials;
-    [SerializeField] private TMP_Text _cardPointBalance;
-    [SerializeField] private TMP_Text _allCardPointBalance;
+    [SerializeField] private UIResourceAmount _upgradeSand;
+    [SerializeField] private UIResourceAmount _upgradeGoldenSand;
     [SerializeField] private TMP_Text _growthNote;
     [SerializeField] private TMP_Text _growthConfirmText;
     [SerializeField] private TMP_Text _allCardPointText;
@@ -32,83 +58,211 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _fusionSelection;
     [SerializeField] private TMP_Text _fusionOdds;
     [SerializeField] private TMP_Text _fusionNote;
-    [SerializeField] private TMP_Text _fusionCost;
+    [SerializeField] private UIResourceAmount _fusionCardCount;
+    [SerializeField] private UIResourceAmount _fusionGoldAmount;
     [SerializeField] private TMP_Text[] _fusionFirstColumn = new TMP_Text[4];
     [SerializeField] private TMP_Text[] _fusionSecondColumn = new TMP_Text[4];
-    [SerializeField] private Button _fusionPrevious;
-    [SerializeField] private Button _fusionNext;
+    [SerializeField] private LobbyCardPortrait _firstPortrait;
+    [SerializeField] private LobbyCardPortrait _secondPortrait;
     [SerializeField] private Button _fusionCancel;
     [SerializeField] private Button _fusionConfirm;
     [SerializeField] private TMP_Text _fusionConfirmText;
     [SerializeField] private TMP_Text _fusionCancelText;
-    private readonly List<LobbyCard> _fusionPartners = new List<LobbyCard>();
-    private int _fusionIndex;
-    private int _fusionRosterVersion;
     private int _fusionGold;
     private bool _fusionComplete;
-    [SerializeField] private Button[] _statChoices = new Button[3];
     private static readonly string[] StatNames = { "stat.attack", "stat.defense", "stat.health" };
     private LobbyCard.Stat _growthStat;
-    private bool _salvaging;
+    private bool Salvaging => _growthMode == GrowthMode.Salvage;
     private bool _useAllCardPoint;
 
-    /// <summary>선택한 장을 첫 재료로 두고 같은 종류의 미배치 카드 중 첫 상대를 보여준다.</summary>
+    /// <summary>목록에서 분해할 카드 한 장을 고른다.</summary>
     [UnityEngine.Scripting.Preserve]
-    public void OpenFusion()
+    public void OpenSalvage() => BeginSelection(GrowthMode.Salvage);
+
+    /// <summary>목록에서 강화할 카드 한 장을 고른다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void OpenUpgrade() => BeginSelection(GrowthMode.Upgrade);
+
+    /// <summary>목록에서 합성에 쓸 두 장을 차례로 고른다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void OpenFusion() => BeginSelection(GrowthMode.Fusion);
+
+    /// <summary>목록 상단을 <paramref name="mode"/>의 선택 안내로 바꾸고 현재 위치에서 선택 가능 여부를 표시한다.</summary>
+    private void BeginSelection(GrowthMode mode)
     {
-        _fusionComplete = false;
-        _fusionPartners.Clear();
-        _fusionIndex = 0;
-        _detailControls.interactable = false;
-        _detailControls.blocksRaycasts = false;
-        _fusionOverlay.gameObject.SetActive(true);
-        _fusionTitle.text = LocalizationManager.Text("fusion.title");
-        _fusionSummary.text = LocalizationManager.Text("fusion.summary", LocalizationManager.Text(_detailCard.Unit.Name));
-        _fusionPrevious.gameObject.SetActive(true);
-        _fusionNext.gameObject.SetActive(true);
-        _fusionConfirm.gameObject.SetActive(true);
-        _fusionCancelText.text = LocalizationManager.Text("common.cancel");
-        RefreshFusionPartners();
-        _fusionCancel.Select();
+        _resourceTip.Hide();
+        _sortMenu.CloseSortMenu();
+        _inventoryScroll.StopMovement();
+        _growthMode = mode;
+        _inventoryHeader.gameObject.SetActive(false);
+        _selectionHeader.gameObject.SetActive(true);
+        _selectionIcon.uvRect = new Rect(((int)mode + 2) / 6f, 0f, 1f / 6f, 1f);
+        RefreshSelectionHeader();
+        RefreshInventoryList(true);
     }
 
-    /// <summary>배치 중이거나 다른 종류인 장을 제외하고, 현재 고른 상대가 남아 있으면 선택을 유지한다.</summary>
-    private void RefreshFusionPartners()
+    /// <summary>첫 재료가 있는지에 따라 안내와 취소 버튼의 동작을 구분한다.</summary>
+    private void RefreshSelectionHeader()
     {
-        LobbyCard selected = null;
-        if (_fusionPartners.Count > 0)
+        (string title, string hint) = _growthMode switch
         {
-            selected = _fusionPartners[_fusionIndex];
+            GrowthMode.Salvage => ("growth.salvage", "growth.pick_salvage"),
+            GrowthMode.Upgrade => ("growth.upgrade", "growth.pick_upgrade"),
+            _ when ChoosingPartner => ("fusion.pick_second", "fusion.second_hint"),
+            _ => ("fusion.pick_first", "fusion.first_hint")
+        };
+        _selectionTitle.text = LocalizationManager.Text(title);
+        _selectionHint.text = LocalizationManager.Text(hint);
+        _selectionBack.text = LocalizationManager.Text(ChoosingPartner ? "fusion.reselect" : "common.cancel");
+    }
+
+    /// <summary>합성할 첫 장을 해제하거나 선택을 끝내고 일반 목록으로 돌아간다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void CancelSelection()
+    {
+        if (ChoosingPartner)
+        {
+            ClearFusionSelection();
+            RefreshSelectionHeader();
+            RefreshInventoryList(true);
+            return;
         }
-        _fusionPartners.Clear();
-        LobbyDefenseBoard board = _field.Board;
-        _fusionRosterVersion = board.RosterVersion;
-        _fusionIndex = 0;
-        for (int i = 0; i < board.Cards.Count; i++)
+        EndSelection();
+    }
+
+    /// <summary>합성 상대를 고르기 전의 검색어와 목록 위치를 되돌린다.</summary>
+    private void ClearFusionSelection()
+    {
+        _growthCard = null;
+        _fusionPartner = null;
+        _tagInput.interactable = true;
+        _tagInput.SetTextWithoutNotify(_originalQuery);
+        _inventoryScroll.StopMovement();
+        _inventoryContent.anchoredPosition = new Vector2(0f, _originalOffset);
+    }
+
+    /// <summary>거래 완료와 탭 이탈 시 확인 창과 임시 선택을 모두 정리한다.</summary>
+    private void EndSelection()
+    {
+        if (ChoosingPartner)
         {
-            LobbyCard owned = board.Cards[i];
-            if (owned != _detailCard && owned.Unit == _detailCard.Unit && owned.Cell < 0)
+            ClearFusionSelection();
+        }
+        _resourceTip.HideWithin(_growthOverlay);
+        _growthOverlay.gameObject.SetActive(false);
+        _resourceTip.HideWithin(_fusionOverlay);
+        _fusionOverlay.gameObject.SetActive(false);
+        SetInventoryInput(true);
+        _fusionComplete = false;
+        _growthCard = null;
+        _growthMode = GrowthMode.None;
+        _inventoryHeader.gameObject.SetActive(true);
+        _selectionHeader.gameObject.SetActive(false);
+        RefreshCatalog(1);
+    }
+
+    /// <summary>목록이 바뀌었을 때 선택한 카드가 사라지거나 다른 장으로 바뀐 채 확정되는 일을 막는다.</summary>
+    private void RefreshSelection()
+    {
+        List<LobbyCard> cards = _field.Board.Save.Cards;
+        if (_growthCard != null && !_fusionComplete)
+        {
+            bool invalidFirst = !cards.Contains(_growthCard) || (ChoosingPartner && _growthCard.Cell >= 0);
+            bool invalidSecond = _fusionPartner != null && (!cards.Contains(_fusionPartner) || _fusionPartner.Cell >= 0);
+            if (invalidFirst || invalidSecond)
             {
-                if (owned == selected)
-                {
-                    _fusionIndex = _fusionPartners.Count;
-                }
-                _fusionPartners.Add(owned);
+                EndSelection();
+                return;
             }
         }
-        RefreshFusionPreview();
+        RefreshCatalog(_current);
+        RefreshOpenPreview();
     }
 
-    /// <summary>후보 중 <paramref name="offset"/>만큼 앞뒤의 상대 장으로 이동해 미리보기를 갱신한다.</summary>
-    [UnityEngine.Scripting.Preserve]
-    public void ChangeFusionPartner(string offset)
+    /// <summary>서버 동기화 상태나 재료가 바뀌면 열린 확인 창만 갱신한다.</summary>
+    private void RefreshOpenPreview()
     {
-        if (!int.TryParse(offset, out int step))
+        if (_growthOverlay.gameObject.activeSelf)
+        {
+            RefreshGrowthPreview();
+        }
+        if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete)
+        {
+            RefreshFusionPreview();
+        }
+    }
+
+    /// <summary>선택한 <paramref name="card"/>로 확인 창을 열거나 합성의 첫 장과 짝이 되는 후보를 모은다.</summary>
+    private void PickGrowthCard(LobbyCard card)
+    {
+        if (_growthOverlay.gameObject.activeSelf || _fusionOverlay.gameObject.activeSelf || !_field.Board.Save.Cards.Contains(card))
         {
             return;
         }
-        _fusionIndex = Mathf.Clamp(_fusionIndex + step, 0, _fusionPartners.Count - 1);
+        if (_growthMode != GrowthMode.Fusion)
+        {
+            _growthCard = card;
+            OpenGrowth();
+            return;
+        }
+        if (card.Cell >= 0 || !_unplacedCounts.TryGetValue(card.Unit, out int count) || count < 2)
+        {
+            return;
+        }
+        if (!ChoosingPartner)
+        {
+            _growthCard = card;
+            _originalOffset = _inventoryContent.anchoredPosition.y;
+            _originalQuery = _tagInput.text;
+            _tagInput.interactable = false;
+            _tagInput.SetTextWithoutNotify(LocalizationManager.Text(card.Unit.Name));
+            _tagScroll.StopMovement();
+            _tagScroll.horizontalNormalizedPosition = 0f;
+            RefreshSelectionHeader();
+            ShowFirstInventoryRow();
+            return;
+        }
+        if (_growthCard == card || _growthCard.Unit != card.Unit)
+        {
+            return;
+        }
+        _fusionPartner = card;
+        ShowFusionPreview();
+    }
+
+    /// <summary>확인 창 뒤로 키보드나 터치 입력이 전달되지 않도록 목록과 탭의 입력을 <paramref name="enabled"/>에 맞춘다.</summary>
+    private void SetInventoryInput(bool enabled)
+    {
+        _pages[1].interactable = enabled;
+        _pages[1].blocksRaycasts = enabled;
+        _tabInput.interactable = enabled;
+    }
+
+    /// <summary>직접 고른 두 장의 초상과 비용을 표시하고 취소 버튼에 초점을 둔다.</summary>
+    private void ShowFusionPreview()
+    {
+        LobbyCard card = _fusionPartner;
+        SetInventoryInput(false);
+        _fusionOverlay.gameObject.SetActive(true);
+        _fusionTitle.text = LocalizationManager.Text("fusion.title");
+        _fusionSummary.text = LocalizationManager.Text("fusion.summary", LocalizationManager.Text(card.Unit.Name));
+        _firstPortrait.Bind(_growthCard.Unit, _field);
+        _secondPortrait.Bind(card.Unit, _field);
+        SetFusionResultVisible(false);
+        _fusionCancelText.text = LocalizationManager.Text("common.cancel");
         RefreshFusionPreview();
+        _fusionCancel.Select();
+    }
+
+    /// <summary><paramref name="complete"/>면 선택했던 재료 대신 결과와 목록 복귀 버튼을 중앙에 표시한다.</summary>
+    private void SetFusionResultVisible(bool complete)
+    {
+        _fusionComplete = complete;
+        _secondPortrait.gameObject.SetActive(!complete);
+        _fusionConfirm.gameObject.SetActive(!complete);
+        RectTransform cancel = (RectTransform)_fusionCancel.transform;
+        cancel.SetAnchors(complete ? .22f : .055f, .028f, complete ? .78f : .445f, .128f);
+        _fusionSelection.rectTransform.SetAnchors(complete ? .445f : .407f, .723f, complete ? .825f : .593f, .85f);
     }
 
     /// <summary>두 재료의 현재 능력치·강화량과 가능한 등급, 강화 손실, 비용을 확인 화면에 표시한다.</summary>
@@ -117,39 +271,22 @@ internal sealed partial class LobbyNavigation
         LobbyDefenseBoard board = _field.Board;
         _fusionGold = board.Gold;
         int cost = SpendingCosts.Current.CardFusionGold;
-        _fusionCost.text = LocalizationManager.Text("fusion.cost", cost, _fusionGold);
-        if (_fusionGold >= cost)
-        {
-            _fusionCost.text += " " + LocalizationManager.Text("fusion.cost_after", _fusionGold - cost);
-        }
-        BindFusionMaterial(_fusionFirstColumn, _detailCard, "A");
-        _fusionPrevious.interactable = _fusionIndex > 0;
-        _fusionNext.interactable = _fusionIndex + 1 < _fusionPartners.Count;
-        if (_fusionPartners.Count == 0)
-        {
-            _fusionSelection.text = LocalizationManager.Text("fusion.no_partner");
-            _fusionSecondColumn[0].text = LocalizationManager.Text("fusion.material_b");
-            for (int i = 1; i < _fusionSecondColumn.Length; i++)
-            {
-                _fusionSecondColumn[i].text = "—";
-            }
-            _fusionOdds.text = LocalizationManager.Text("fusion.need_partner");
-            _fusionNote.text = _detailCard.Cell < 0 ? "" : LocalizationManager.Text("fusion.placed_note");
-            _fusionConfirm.interactable = false;
-            return;
-        }
-        LobbyCard partner = _fusionPartners[_fusionIndex];
-        _fusionSelection.text = LocalizationManager.Text("fusion.select", _fusionIndex + 1, _fusionPartners.Count);
+        _fusionCardCount.SetBalance(board.Cards.Count, _fusionGold >= cost ? -1 : 0);
+        _fusionGoldAmount.SetBalance(_fusionGold, -cost);
+        BindFusionMaterial(_fusionFirstColumn, _growthCard, "A");
+        LobbyCard partner = _fusionPartner;
+        _fusionSelection.text = "+";
         BindFusionMaterial(_fusionSecondColumn, partner, "B");
-        LobbyCard.FusionPreview preview = LobbyCard.PreviewFusion(_detailCard, partner);
+        LobbyCard.FusionPreview preview = LobbyCard.PreviewFusion(_growthCard, partner);
         _fusionOdds.text = LocalizationManager.Text("fusion.odds", LocalizationManager.Text(preview.LowestGrade), LocalizationManager.Text(preview.HighestGrade));
-        _fusionNote.text = LocalizationManager.Text("fusion.loss", preview.MaxAttackLoss, preview.MaxDefenseLoss, preview.MaxHealthLoss);
-        string restriction = board.FusionRestriction(_detailCard, partner);
+        bool canLosePoints = preview.MaxAttackLoss > 0 || preview.MaxDefenseLoss > 0 || preview.MaxHealthLoss > 0;
+        _fusionNote.text = canLosePoints
+            ? LocalizationManager.Text("fusion.loss", preview.MaxAttackLoss, preview.MaxDefenseLoss, preview.MaxHealthLoss)
+            : LocalizationManager.Text("fusion.no_cap_loss");
+        string restriction = board.FusionRestriction(_growthCard, partner);
         _fusionConfirm.interactable = restriction == null && ServerProgress.CanAct;
-        if (restriction != null)
-        {
-            _fusionCost.text += "\n" + LocalizationManager.Text(restriction);
-        }
+        string action = ServerProgress.CanAct ? "fusion.confirm" : "card.syncing";
+        _fusionConfirmText.text = LocalizationManager.Text(restriction == null ? action : restriction);
     }
 
     /// <summary><paramref name="column"/>에 재료 <paramref name="name"/>인 <paramref name="card"/>의 보유 순서와 최종값·강화량을 표시한다.</summary>
@@ -172,19 +309,16 @@ internal sealed partial class LobbyNavigation
         {
             return;
         }
-        LobbyCard result = _field.FuseCards(_detailCard, _fusionPartners[_fusionIndex]);
+        LobbyCard result = _field.FuseCards(_growthCard, _fusionPartner);
         if (result == null)
         {
-            RefreshFusionPartners();
+            RefreshFusionPreview();
             return;
         }
-        _fusionComplete = true;
-        _detailCard = result;
-        BindDetailState();
+        _fusionPartner = null;
+        SetFusionResultVisible(true);
         _fusionTitle.text = LocalizationManager.Text("fusion.result_title");
         _fusionSummary.text = LocalizationManager.Text("common.pair", LocalizationManager.Text(result.Unit.Name), LocalizationManager.Text(result.Grade));
-        _fusionPrevious.gameObject.SetActive(false);
-        _fusionNext.gameObject.SetActive(false);
         _fusionSelection.text = LocalizationManager.Text("fusion.obtained");
         _fusionFirstColumn[0].text = LocalizationManager.Text("fusion.final_stats");
         _fusionSecondColumn[0].text = LocalizationManager.Text("fusion.inherited");
@@ -195,49 +329,43 @@ internal sealed partial class LobbyNavigation
             _fusionSecondColumn[i].text = $"+{result.GrowthPoints(stat)}";
         }
         _fusionOdds.text = LocalizationManager.Text("fusion.bonus_total", result.BonusTotal, LocalizationManager.Text(result.Grade));
-        _fusionNote.text = "";
-        _fusionCost.text = LocalizationManager.Text("fusion.gold_left", _field.Board.Gold);
-        _fusionConfirm.gameObject.SetActive(false);
+        _fusionNote.text = string.Empty;
+        _fusionCardCount.SetBalance(_field.Board.Cards.Count);
+        _fusionGoldAmount.SetBalance(_field.Board.Gold);
+        RefreshResources();
         _fusionCancelText.text = LocalizationManager.Text("fusion.to_list");
         _fusionCancel.Select();
     }
 
-    /// <summary>합성 미리보기를 취소하면 상세로, 확정한 결과를 닫으면 갱신된 보유 목록으로 돌아간다.</summary>
+    /// <summary>미리보기 취소 시 첫 재료를 유지하고, 결과를 닫을 때 일반 목록을 복원한다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void CloseFusion()
     {
+        _resourceTip.HideWithin(_fusionOverlay);
         _fusionOverlay.gameObject.SetActive(false);
-        _detailControls.interactable = true;
-        _detailControls.blocksRaycasts = true;
+        SetInventoryInput(true);
+        _fusionPartner = null;
         if (_fusionComplete)
         {
-            HideCardDetail();
-            RefreshCatalog(1);
-            return;
+            EndSelection();
         }
-        _detailClose.Select();
     }
 
-    /// <summary>선택한 카드의 분해 결과를 미리 본다.</summary>
-    [UnityEngine.Scripting.Preserve]
-    public void OpenSalvage() => OpenGrowth(true);
-
-    /// <summary>선택한 카드의 강화 비용과 결과를 미리 본다.</summary>
-    [UnityEngine.Scripting.Preserve]
-    public void OpenUpgrade() => OpenGrowth(false);
-
-    /// <summary><paramref name="salvage"/>에 따라 선택한 장의 분해 또는 강화 미리보기를 연다.</summary>
-    private void OpenGrowth(bool salvage)
+    /// <summary>고른 장의 분해 또는 강화 미리보기를 연다.</summary>
+    private void OpenGrowth()
     {
-        _salvaging = salvage;
-        _salvageMaterials.gameObject.SetActive(salvage);
-        _upgradeMaterials.gameObject.SetActive(!salvage);
+        _salvageMaterials.gameObject.SetActive(Salvaging);
+        _upgradeMaterials.gameObject.SetActive(!Salvaging);
+        foreach (Button choice in _statChoices)
+        {
+            choice.gameObject.SetActive(!Salvaging);
+        }
         _useAllCardPoint = false;
-        _growthStat = _field.Board.UsesAttack(_detailCard.Unit) ? LobbyCard.Stat.Attack : LobbyCard.Stat.Defense;
-        _detailControls.interactable = false;
-        _detailControls.blocksRaycasts = false;
+        _growthStat = _field.Board.UsesAttack(_growthCard.Unit) ? LobbyCard.Stat.Attack : LobbyCard.Stat.Defense;
+        SetInventoryInput(false);
         _growthOverlay.gameObject.SetActive(true);
-        _growthPanel.SetAnchors(.06f, salvage ? .27f : .18f, .94f, salvage ? .73f : .82f);
+        _growthPanel.SetAnchors(.06f, Salvaging ? .225f : .105f, .94f, Salvaging ? .775f : .895f);
+        _growthPortrait.Bind(_growthCard.Unit, _field);
         RefreshGrowthPreview();
     }
 
@@ -245,7 +373,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ChooseGrowthStat(string stat)
     {
-        if (!int.TryParse(stat, out int index) || index < 0 || index >= _statChoices.Length)
+        if (!_growthOverlay.gameObject.activeSelf || Salvaging || !int.TryParse(stat, out int index) || index < 0 || index >= _statChoices.Length)
         {
             return;
         }
@@ -261,6 +389,10 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ToggleAllCardPoint()
     {
+        if (!_allCardPointOption.IsInteractable() || !_allCardPointOption.isActiveAndEnabled)
+        {
+            return;
+        }
         _useAllCardPoint = !_useAllCardPoint;
         RefreshGrowthPreview();
     }
@@ -268,57 +400,62 @@ internal sealed partial class LobbyNavigation
     /// <summary>선택한 장과 재료의 현재 잔액을 기준으로 확정 결과와 불가 사유를 표시한다.</summary>
     private void RefreshGrowthPreview()
     {
-        LobbyCard card = _detailCard;
+        LobbyCard card = _growthCard;
         LobbyDefenseBoard board = _field.Board;
         int normal = board.CardPointFor(card);
-        _growthTitle.text = LocalizationManager.Text(_salvaging ? "growth.title_salvage" : "growth.title_upgrade", LocalizationManager.Text(card.Unit.Name));
+        _growthTitle.text = LocalizationManager.Text(Salvaging ? "growth.title_salvage" : "growth.title_upgrade", LocalizationManager.Text(card.Unit.Name));
         _growthCardInfo.text = LocalizationManager.Text("common.pair_wide", LocalizationManager.Text(card.Grade), LocalizationManager.Text("unit.stats", card.TotalAttack, card.TotalDefense, card.TotalHealth));
-        for (int i = 0; i < _statChoices.Length; i++)
-        {
-            _statChoices[i].gameObject.SetActive(!_salvaging);
-            _statChoices[i].interactable = i != (int)LobbyCard.Stat.Attack || board.UsesAttack(card.Unit);
-            LagoonUI.Surface((Image)_statChoices[i].targetGraphic, i == (int)_growthStat ? Lemon : Mint);
-        }
-        _allCardPointOption.gameObject.SetActive(!_salvaging && normal < SpendingCosts.Current.CardUpgradePoint);
-        if (_salvaging)
+        _allCardPointOption.gameObject.SetActive(!Salvaging && normal < SpendingCosts.Current.CardUpgradePoint);
+        if (Salvaging)
         {
             string restriction = board.SalvageRestriction(card);
-            _growthPreview.text = LocalizationManager.Text("growth.salvage_gain", LocalizationManager.Text(card.Unit.Name), card.SalvageCardPoint);
-            _growthMaterials.text = LocalizationManager.Text("growth.salvage_change", normal, (long)normal + card.SalvageCardPoint, board.Cards.Count, board.Cards.Count - 1);
+            _salvageCards.SetBalance(board.Cards.Count, restriction == null ? -1 : 0);
+            _salvageSand.SetBalance(normal, restriction == null ? card.SalvageCardPoint : 0);
             _growthNote.text = LocalizationManager.Text(restriction == null ? "growth.salvage_note" : restriction);
-            if (restriction != null)
-            {
-                _growthPreview.text = LocalizationManager.Text("growth.cannot_salvage");
-                _growthMaterials.text = LocalizationManager.Text("growth.salvage_blocked", normal, board.Cards.Count);
-            }
             _growthConfirmText.text = LocalizationManager.Text(ServerProgress.CanAct ? "growth.salvage_confirm" : "card.syncing");
             _growthConfirm.interactable = restriction == null && ServerProgress.CanAct;
             return;
         }
-        int total = card.TotalStat(_growthStat);
-        int points = card.GrowthPoints(_growthStat);
-        int remaining = System.Math.Max(0, card.GrowthLimit - points);
-        string statName = LocalizationManager.Text(StatNames[(int)_growthStat]);
-        _growthPreview.text = remaining > 0 ? LocalizationManager.Text("growth.preview", statName, total, total + 1) : LocalizationManager.Text("growth.preview_max", statName, total);
-        _growthPreview.text += "\n" + LocalizationManager.Text("growth.progress", points, card.GrowthLimit, remaining);
+        RefreshUpgradePreview(card, normal);
+    }
+
+    /// <summary><paramref name="card"/>의 능력치별 성장 상태와 일반 모래 <paramref name="normal"/>개를 기준으로 이번 한 점의 지출을 표시한다.</summary>
+    private void RefreshUpgradePreview(LobbyCard card, int normal)
+    {
+        LobbyDefenseBoard board = _field.Board;
+        for (int i = 0; i < _statChoices.Length; i++)
+        {
+            LobbyCard.Stat stat = (LobbyCard.Stat)i;
+            bool selected = stat == _growthStat;
+            int total = card.TotalStat(stat);
+            int points = card.GrowthPoints(stat);
+            _statChoices[i].interactable = stat != LobbyCard.Stat.Attack || board.UsesAttack(card.Unit);
+            LagoonUI.Surface((Image)_statChoices[i].targetGraphic, selected ? Mint : Pearl);
+            string value = selected && points < card.GrowthLimit ? LocalizationManager.Text("growth.next", total, total + 1) : total.ToString();
+            _statValues[i].text = LocalizationManager.Text("growth.row", value, points, card.GrowthLimit);
+        }
+        int remaining = card.GrowthLimit - card.GrowthPoints(_growthStat);
+        if (normal >= SpendingCosts.Current.CardUpgradePoint || remaining <= 0)
+        {
+            _useAllCardPoint = false;
+        }
         string blocked = board.QuoteUpgrade(card, _growthStat, _useAllCardPoint, out int regularCost, out int allCardPointCost);
         int allCardPoint = board.Save.AllCardPoint;
-        string allCardPointName = LocalizationManager.Text("currency.all_card_point");
-        string cardPointName = LocalizationManager.Text("currency.card_point");
-        _cardPointBalance.text = blocked == null
-            ? LocalizationManager.Text("growth.materials_after", cardPointName, normal, normal - regularCost)
-            : LocalizationManager.Text("growth.materials", cardPointName, normal);
-        _allCardPointBalance.text = blocked == null
-            ? LocalizationManager.Text("growth.materials_after", allCardPointName, allCardPoint, allCardPoint - allCardPointCost)
-            : LocalizationManager.Text("growth.materials", allCardPointName, allCardPoint);
-        _allCardPointText.text = LocalizationManager.Text(_useAllCardPoint ? "growth.all_card_point_off" : "growth.all_card_point_on", allCardPointName);
+        _upgradeSand.SetBalance(normal, blocked == null || regularCost > normal ? -regularCost : 0);
+        _upgradeGoldenSand.SetBalance(allCardPoint, -allCardPointCost);
+        int shortage = Mathf.Max(0, SpendingCosts.Current.CardUpgradePoint - normal);
+        _allCardPointText.text = _useAllCardPoint ? LocalizationManager.Text("growth.all_card_point_off") : LocalizationManager.Text("growth.all_card_point_on", shortage);
         _allCardPointOption.interactable = remaining > 0 && allCardPoint > 0;
+        LagoonUI.Surface((Image)_allCardPointOption.targetGraphic, _useAllCardPoint ? Lemon : Mint);
         _growthNote.text = LocalizationManager.Text("growth.note");
         if (!board.UsesAttack(card.Unit))
         {
             _growthNote.text = LocalizationManager.Text("board.no_attack") + "\n" + _growthNote.text;
         }
-        _growthConfirmText.text = blocked == null ? LocalizationManager.Text("growth.upgrade_confirm") : LocalizationManager.Text(blocked, allCardPointName).TrimEnd('.');
+        string statName = LocalizationManager.Text(StatNames[(int)_growthStat]);
+        _growthConfirmText.text = blocked == null
+            ? LocalizationManager.Text("growth.upgrade_confirm", statName)
+            : LocalizationManager.Text(blocked).TrimEnd('.');
         _growthConfirm.interactable = blocked == null && ServerProgress.CanAct;
         if (blocked == null && !ServerProgress.CanAct)
         {
@@ -326,17 +463,17 @@ internal sealed partial class LobbyNavigation
         }
     }
 
-    /// <summary>성장 화면을 닫고 원래 카드 상세에 입력을 돌려준다.</summary>
+    /// <summary>확인 창을 닫고 같은 작업에서 다른 장을 고를 수 있게 한다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void CloseGrowth()
     {
+        _resourceTip.HideWithin(_growthOverlay);
         _growthOverlay.gameObject.SetActive(false);
-        _detailControls.interactable = true;
-        _detailControls.blocksRaycasts = true;
-        _detailClose.Select();
+        SetInventoryInput(true);
+        _growthCard = null;
     }
 
-    /// <summary>현재 상태를 다시 검사하고 확정한 분해 또는 강화의 결과를 목록과 상세에 반영한다.</summary>
+    /// <summary>분해 후에는 일반 목록을 복원하고 강화 후에는 갱신된 능력치와 다음 한 점의 비용을 표시한다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void ConfirmGrowth()
     {
@@ -344,21 +481,19 @@ internal sealed partial class LobbyNavigation
         {
             return;
         }
-        if (_salvaging)
+        if (Salvaging)
         {
-            if (_field.SalvageCard(_detailCard))
+            if (_field.SalvageCard(_growthCard))
             {
-                CloseGrowth();
-                HideCardDetail();
-                RefreshCatalog(1);
+                EndSelection();
                 return;
             }
         }
-        else if (_field.UpgradeCard(_detailCard, _growthStat, _useAllCardPoint))
+        else if (_field.UpgradeCard(_growthCard, _growthStat, _useAllCardPoint))
         {
-            CloseGrowth();
-            BindDetailState();
-            return;
+            _useAllCardPoint = false;
+            RefreshCatalog(1);
+            RefreshResources();
         }
         RefreshGrowthPreview();
     }

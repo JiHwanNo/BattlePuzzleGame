@@ -92,6 +92,12 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 [별 모래더미](../Assets/04_Resources/Images/LobbyCardPoints.png)는 1983×793 PNG의 네 번째 열을 사용한다. 좌하단 기준으로 카드별 파란 별은 (1181, 404), 공용 금빛 왕관 별은 (1181, 22)에서 각각 380×380 영역이다. [강화와 분해](LOBBY-CARDS.md#별의-모래와-능력치-강화) 및 로비 보상 알림은 같은 원화를 사용한다. [인벤토리](LOBBY-TABS.md#인벤토리)의 [크림 골드 말풍선](../Assets/Resources/Texture/UI/Lobby/GoldenSandTip.png)은 금색 이중 테두리 안에 설명만 가운데 정렬한다. [카드 상세](LOBBY-CARDS.md#화면에-표시할-정보)는 숲 배경 오른쪽 아래에 파란 별과 금빛 왕관 별 버튼을 왼쪽부터 나란히 배치한다. 목록과 상세 모두 각 아이콘 바로 아래에 진한 바탕과 흰색 숫자로 보유량을 표시한다. [공용 말풍선](../Assets/Resources/Prefab/UI/Module/UIResourceTooltip.prefab)은 같은 PNG에서 분리한 배경과 화살표를 사용한다. `TooltipPanelHalf`는 장식이 없는 오른쪽 끝을 좌우 대칭으로 배치하고 Sliced로 테두리를 유지한다. `TooltipArrow`는 배경과 분리해 [버튼 위치](LOBBY-TABS.md#인벤토리)에 맞춰 이동하고 상하로 뒤집는다.
 
+### 인벤토리 배치 시안
+
+[현재 화면과 시안 5종](art/InventoryLayoutOptions.png) · [아이콘을 눌렀을 때의 말풍선](art/InventoryLayoutTips.png)
+
+① 작은 팝업, ② 재료 먼저, ③ 큰 아이콘, ④ 좌우 분할, ⑤ 하단 고정 순서다. 모두 [후속 검토 대상](LOBBY-VERIFICATION.md#구현-전에-남은-결정)이며 게임에는 적용하지 않았다. 화면별 원본은 시안을 만든 컴퓨터의 `build/Design/Inventory-Layout-v1/index.html`에서 볼 수 있다.
+
 ### 숲속 친구들 카드 팩
 
 ‘햇살 한 잎’은 [크림색 배경](../Assets/04_Resources/Images/ForestPackGrove.png)의 중앙을 비우고 위쪽에 팩 수와 제목만 표시한다. [공통 뒷면](../Assets/04_Resources/Images/ForestPackBack.png) 다섯 장은 3·2로 펼친다. 선택한 카드는 중앙에서 1.85배, 나머지 네 장은 아래 한 줄에 0.69배로 표시한다. [개봉 프리팹](../Assets/Resources/Prefab/UI/Lobby/ForestPack.prefab)의 주 버튼은 진초록색, 자동 개봉은 옅은 초록색이다.

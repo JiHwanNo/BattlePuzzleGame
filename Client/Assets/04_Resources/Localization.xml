@@ -57,8 +57,16 @@
   <Text key="currency.paid_dia" en="Paid diamonds" ko="유료 다이아" />
   <Text key="currency.card_point" en="Stardust" ko="별의 모래" />
   <Text key="currency.all_card_point" en="Golden sand" ko="황금 별의 모래" />
-  <Text key="inv.card_sand_tip" en="Use this stardust to upgrade&#10;cards of the same type." ko="같은 종류의 카드를&#10;강화할 때 사용해요." />
-  <Text key="inv.golden_sand_tip" en="Use this instead of regular sand&#10;to upgrade any card." ko="어떤 카드든 강화할 때&#10;일반 별의 모래 대신 쓸 수 있어요." />
+  <Text key="inv.card_sand_tip" en="Use this to upgrade&#10;cards of the same kind." ko="같은 종류의 카드를&#10;강화할 때 써요." />
+  <Text key="inv.golden_sand_tip" en="Covers missing materials&#10;when upgrading any card." ko="어떤 카드든 강화할 때&#10;부족분을 대신 채워요." />
+  <Text key="inv.card_count_tip" en="Includes all cards you own,&#10;even those on the field." ko="배치한 카드까지 포함한&#10;전체 보유 수량이에요." />
+  <Text key="inv.unit_sand_tip" en="Use this to upgrade&#10;{0} cards." ko="{0} 카드를 강화할 때 써요." />
+  <Text key="inv.gold_tip" en="Use this to open packs&#10;or fuse cards." ko="카드 팩을 열거나&#10;카드를 합성할 때 써요." />
+  <Text key="inv.puzzle_gold_tip" en="Earn this in puzzles to open packs&#10;or fuse cards." ko="퍼즐에서 얻어 카드 뽑기와&#10;합성에 써요." />
+  <Text key="inv.paid_gold_tip" en="Paid gold is spent&#10;after free gold." ko="무료 골드를 먼저 쓴 뒤&#10;사용하는 유료 골드예요." />
+  <Text key="inv.life_tip" en="Use this to enter&#10;a puzzle match." ko="퍼즐 대전에 입장할 때 써요." />
+  <Text key="inv.dia_tip" en="Free diamonds are spent&#10;before paid diamonds." ko="유료 다이아보다 먼저 쓰는&#10;무료 다이아예요." />
+  <Text key="inv.paid_dia_tip" en="Paid diamonds are spent&#10;after free diamonds." ko="무료 다이아를 먼저 쓴 뒤&#10;사용하는 유료 다이아예요." />
   <Text key="stat.header" en="Stat" ko="능력치" />
   <Text key="stat.attack" en="Attack" ko="공격력" />
   <Text key="stat.defense" en="Defense" ko="방어력" />
@@ -126,28 +134,26 @@
   <Text key="board.not_owned" en="You do not own this card." ko="보유 카드가 아닙니다." />
   <Text key="board.last_card" en="You must keep at least one card." ko="마지막 보유 카드 한 장은 남겨야 합니다." />
   <Text key="board.recall_before_salvage" en="Recall it from the field before salvaging." ko="전장에서 회수한 뒤 분해할 수 있습니다." />
-  <Text key="board.card_point_cap" en="Sand is at its limit." ko="일반 모래 보유 한도에 도달했습니다." />
+  <Text key="board.card_point_cap" en="Storage full" ko="보유 한도 도달" />
   <Text key="board.pick_two" en="Select two cards to fuse." ko="합성할 카드 두 장을 선택하세요." />
   <Text key="board.fuse_owned_only" en="You can only fuse cards you own." ko="보유한 카드만 합성할 수 있습니다." />
   <Text key="board.fuse_same_kind" en="You need two different cards of the same kind." ko="같은 종류의 서로 다른 두 장이 필요합니다." />
   <Text key="board.recall_before_fuse" en="Recall it from the field before fusing." ko="전장에서 회수한 뒤 합성할 수 있습니다." />
-  <Text key="board.fuse_gold" en="Not enough gold to fuse." ko="합성에 필요한 골드가 부족합니다." />
+  <Text key="board.fuse_gold" en="Insufficient funds" ko="비용 부족" />
   <Text key="board.no_attack" en="This blocker cannot upgrade ATK." ko="공격하지 않는 방벽은 공격력 강화 불가" />
   <Text key="board.upgrade_cap" en="This stat is at its upgrade cap." ko="이 능력치의 강화 상한에 도달했습니다." />
-  <Text key="board.need_card_point" en="Not enough sand." ko="일반 모래가 부족합니다." />
-  <Text key="board.need_all_card_point" en="Not enough {0}." ko="{0} 부족" />
+  <Text key="board.need_card_point" en="Need materials" ko="재료 부족" />
+  <Text key="board.need_all_card_point" en="Need more materials" ko="보충 재료 부족" />
   <Text key="nav.shop" en="Shop" ko="상점" />
   <Text key="nav.inventory" en="Inventory" ko="인벤토리" />
   <Text key="nav.main" en="Main" ko="메인" />
   <Text key="nav.pending" en="TBD" ko="미확정" />
   <Text key="nav.options" en="Options" ko="옵션" />
-  <Text key="lobby.reward_puzzle" en="Puzzle kills +{0:N0} gold" ko="퍼즐 처치 +{0:N0} 골드" />
   <Text key="idle.badge_ready" en="Claim x{0}" ko="수령 {0}회" />
   <Text key="idle.badge_progress" en="{0}/{1}" ko="{0}/{1}" />
-  <Text key="idle.reward_line" en="{0} +{1:N0}" ko="{0} +{1:N0}" />
   <Text key="idle.none" en="Clear more waves to earn a reward." ko="웨이브를 더 처치하면 보상이 쌓입니다." />
-  <Text key="idle.progress" en="Waves cleared {0} - next reward {1}/{2}" ko="처치한 웨이브 {0}개 · 다음 보상까지 {1}/{2}" />
-  <Text key="idle.rate" en="While away, your stage {0} defense adds a wave every {1}s for up to {2}h." ko="자리를 비우면 {0}단계 기준 배치가 {1}초마다 한 웨이브씩, 최대 {2}시간 쌓습니다." />
+  <Text key="idle.progress" en="Waves {0} - Next reward {1}/{2}" ko="웨이브 {0}회 · 다음 보상 {1}/{2}" />
+  <Text key="idle.rate" en="Stage {0} - 1 wave per {1}s away, up to {2}h" ko="방치 시 {0}단계 기준 {1}초마다 1회 · 최대 {2}시간" />
   <Text key="idle.claim" en="Claim" ko="수령" />
   <Text key="idle.close" en="Close" ko="닫기" />
   <Text key="lobby.reward_idle" en="Idle rewards" ko="방치형 보상" />
@@ -209,28 +215,34 @@
   <Text key="inv.lowest" en="Lowest first" ko="낮은 순" />
   <Text key="inv.no_tag" en="No matching tags" ko="일치하는 태그가 없습니다" />
   <Text key="inv.placed" en="Placed" ko="배치 중" />
+  <Text key="growth.pick_salvage" en="Choose one unplaced card to salvage." ko="분해할 미배치 카드 한 장을 골라 주세요." />
+  <Text key="growth.pick_upgrade" en="Choose one card to upgrade." ko="강화할 카드 한 장을 골라 주세요." />
+  <Text key="growth.last_card" en="Last card" ko="마지막 장" />
+  <Text key="growth.full" en="Full" ko="한도 도달" />
+  <Text key="fusion.pick_first" en="Fuse   0 / 2" ko="합성   0 / 2" />
+  <Text key="fusion.pick_second" en="Fuse   1 / 2" ko="합성   1 / 2" />
+  <Text key="fusion.first_hint" en="Choose a card with an unplaced match." ko="같은 종류의 미배치 카드 두 장이 필요해요." />
+  <Text key="fusion.second_hint" en="Choose another card of the same kind." ko="같은 종류의 두 번째 카드를 골라 주세요." />
+  <Text key="fusion.selected" en="A selected" ko="A 선택" />
+  <Text key="fusion.reselect" en="Reselect" ko="다시 선택" />
   <Text key="growth.salvage" en="Salvage" ko="분해" />
   <Text key="growth.upgrade" en="Upgrade" ko="강화" />
   <Text key="fusion.fuse" en="Fuse" ko="합성" />
   <Text key="inv.back_to_detail" en="Card details" ko="카드 상세로" />
   <Text key="inv.replay" en="Replay" ko="다시 재생" />
-  <Text key="fusion.confirm" en="Confirm fusion" ko="합성 확정" />
+  <Text key="fusion.confirm" en="Confirm fusion" ko="두 장 합성" />
   <Text key="fusion.title" en="Card fusion" ko="카드 합성" />
-  <Text key="fusion.no_partner" en="No fusion partner" ko="합성 상대 없음" />
-  <Text key="fusion.material_b" en="Material B" ko="재료 B" />
-  <Text key="fusion.need_partner" en="You need one more unplaced card of the same kind." ko="같은 종류의 미배치 카드가 한 장 더 필요합니다." />
-  <Text key="fusion.placed_note" en="Recall placed cards before fusing them." ko="배치 중인 카드는 회수한 뒤 합성할 수 있습니다." />
+  <Text key="fusion.no_partner" en="No pair" ko="짝 없음" />
   <Text key="fusion.result_title" en="Fusion result" ko="합성 결과" />
   <Text key="fusion.obtained" en="Card obtained" ko="획득한 카드" />
   <Text key="fusion.final_stats" en="Final stats" ko="최종 능력치" />
   <Text key="fusion.inherited" en="Inherited upgrades" ko="계승한 강화" />
   <Text key="fusion.to_list" en="Back to list" ko="목록으로" />
-  <Text key="growth.cannot_salvage" en="Cannot salvage this card" ko="분해할 수 없는 카드" />
-  <Text key="growth.salvage_confirm" en="Confirm salvage" ko="분해 확정" />
-  <Text key="growth.all_card_point_off" en="Stop using {0}" ko="{0} 보충 해제" />
-  <Text key="growth.all_card_point_on" en="Cover the shortage with {0}" ko="{0} 사용" />
-  <Text key="growth.note" en="Fusion can remove upgrades.&#10;If the grade drops, upgrades above the new cap are reduced." ko="합성하면 강화 값이 사라질 수 있습니다.&#10;등급이 내려가면 새 상한을 넘는 강화 값은 줄어듭니다." />
-  <Text key="growth.upgrade_confirm" en="Confirm upgrade" ko="강화 확정" />
+  <Text key="growth.salvage_confirm" en="Confirm salvage" ko="한 장 분해" />
+  <Text key="growth.all_card_point_off" en="Undo" ko="보충 해제" />
+  <Text key="growth.all_card_point_on" en="Use {0}" ko="{0}개 보충" />
+  <Text key="growth.note" en="Fusion may remove upgrades&#10;or lower their cap." ko="합성 시 강화가 줄거나 사라질 수 있어요." />
+  <Text key="growth.upgrade_confirm" en="{0} +1" ko="{0} +1 강화" />
   <Text key="combat.legend" en="Yellow - placed cell" ko="노랑 · 배치 칸" />
   <Text key="combat.trap_title" en="Trigger range - own cell" ko="발동 범위 · 설치 칸" />
   <Text key="combat.contact_title" en="Contact range - own cell" ko="접촉 범위 · 배치 칸" />
@@ -241,27 +253,17 @@
   <Text key="inv.card_stats" en="ATK{0}  DEF{1}  HP{2}" ko="공{0}   방{1}   체{2}" />
   <Text key="inv.bonus" en="Bonus +{0}" ko="보너스 +{0}" />
   <Text key="fusion.summary" en="{0} - Both materials are consumed on confirm." ko="{0} · 확정하면 재료 두 장이 사라집니다." />
-  <Text key="fusion.cost" en="Cost {0:N0} gold   -   Owned {1:N0}" ko="비용 {0:N0} 골드   ·   보유 {1:N0}" />
-  <Text key="fusion.cost_after" en="-&gt; {0:N0}" ko="→ {0:N0}" />
-  <Text key="fusion.select" en="Partner   {0} / {1}" ko="상대 선택   {0} / {1}" />
   <Text key="fusion.odds" en="Possible grade   {0} ~ {1}&#10;Each stat inherits its value and upgrades from A or B at 50% each" ko="가능 등급   {0} ~ {1}&#10;능력치마다 A 또는 B의 값과 강화를 50%씩 계승" />
-  <Text key="fusion.loss" en="Most upgrades the grade cap can remove&#10;ATK {0}   DEF {1}   HP {2}" ko="등급 상한으로 잃을 수 있는 최대 강화량&#10;공격 {0}   방어 {1}   체력 {2}" />
-  <Text key="fusion.material" en="Material {0} - card #{1}&#10;{2}" ko="재료 {0} · {1}번째 장&#10;{2}" />
+  <Text key="fusion.no_cap_loss" en="Only unchosen upgrades are lost." ko="물려받지 못한 강화만 사라져요." />
+  <Text key="fusion.loss" en="Unchosen upgrades are lost. Maximum extra loss from the cap&#10;ATK {0}   DEF {1}   HP {2}" ko="선택되지 않은 강화는 사라집니다.&#10;등급 하락 시 최대 손실   공격 {0}   방어 {1}   체력 {2}" />
+  <Text key="fusion.material" en="{0} - #{1} - {2}" ko="{0} · {1}번째 장 · {2}" />
   <Text key="fusion.stat_value" en="{0}  (upgrade +{1})" ko="{0}  (강화 +{1})" />
   <Text key="fusion.bonus_total" en="Draw bonus total +{0}   -   {1}" ko="뽑기 보너스 합계 +{0}   ·   {1}" />
-  <Text key="fusion.gold_left" en="Gold left   {0:N0}" ko="남은 골드   {0:N0}" />
   <Text key="growth.title_salvage" en="Salvage {0}" ko="{0} 분해" />
   <Text key="growth.title_upgrade" en="Upgrade {0}" ko="{0} 강화" />
-  <Text key="growth.salvage_gain" en="{0} sand +{1}" ko="{0}의 일반 모래 +{1}" />
-  <Text key="growth.salvage_change" en="Sand   {0} -&gt; {1}&#10;Owned cards   {2} -&gt; {3}" ko="일반 모래   {0} → {1}&#10;전체 보유 카드   {2} → {3}장" />
-  <Text key="growth.salvage_note" en="This card is consumed on confirm." ko="확정하면 이 카드 한 장이 사라집니다." />
-  <Text key="growth.salvage_blocked" en="Sand   {0}&#10;Owned cards   {1}" ko="일반 모래   {0}개&#10;전체 보유 카드   {1}장" />
-  <Text key="growth.preview" en="{0}   {1} -&gt; {2}" ko="{0}   {1} → {2}" />
-  <Text key="growth.preview_max" en="{0}   {1} - Max reached" ko="{0}   {1} · 상한 도달" />
-  <Text key="growth.progress" en="&lt;size=70%&gt;Upgrade +{0} / +{1}   -   Growth left {2}&lt;/size&gt;" ko="&lt;size=70%&gt;강화 +{0} / +{1}   ·   남은 성장 {2}&lt;/size&gt;" />
-  <Text key="growth.cost" en="Upgrade cost   {0} sand" ko="강화 비용   모래 {0}개" />
-  <Text key="growth.materials" en="{0}&#10;{1}" ko="{0}&#10;{1}" />
-  <Text key="growth.materials_after" en="{0}&#10;{1} -&gt; {2}" ko="{0}&#10;{1} → {2}" />
+  <Text key="growth.salvage_note" en="Salvage cannot be undone." ko="분해하면 되돌릴 수 없어요." />
+  <Text key="growth.next" en="{0} -&gt; {1}" ko="{0} → {1}" />
+  <Text key="growth.row" en="{0}     &lt;size=76%&gt;Upgrades {1} / {2}&lt;/size&gt;" ko="{0}     &lt;size=76%&gt;강화 {1} / {2}&lt;/size&gt;" />
   <Text key="combat.trap_desc" en="On step: {0} damage - {1}s stun&#10;Recharge {2}s" ko="적이 밟으면 피해 {0} · 마비 {1}초&#10;재충전 {2}초" />
   <Text key="combat.attack_title" en="Attack range - {0}" ko="공격 범위 · {0}" />
   <Text key="combat.attack_desc" en="Every {0:0.#}s, deals {1} damage to the enemy in range closest to the exit" ko="{0:0.#}초마다 범위 안에서 출구에 가까운 적 한 기에 피해 {1}" />
