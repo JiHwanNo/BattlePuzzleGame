@@ -72,6 +72,21 @@
   <Text key="mode.tap_match" en="Tap Match" ko="탭 매치" />
   <Text key="card.rabbit" en="Rabbit Archer" ko="토끼 사수" />
   <Text key="card.turtle" en="Sprout Turtle" ko="새싹거북" />
+  <Text key="card.trap_fire" en="Fire Trap" ko="불 트랩" />
+  <Text key="combat.mark_fire" en="F" ko="불" />
+  <Text key="combat.trap_fire" en="Single hit for {0} damage&#10;Recharge {2}s" ko="한 적에게 피해 {0}&#10;재충전 {2}초" />
+  <Text key="card.trap_ice" en="Ice Trap" ko="얼음 트랩" />
+  <Text key="combat.mark_ice" en="I" ko="얼" />
+  <Text key="combat.trap_ice" en="{0} damage - Half speed for {1} steps&#10;Recharge {2}s" ko="피해 {0} · {1}칸 동안 속도 절반&#10;재충전 {2}초" />
+  <Text key="card.trap_lightning" en="Lightning Trap" ko="번개 트랩" />
+  <Text key="combat.mark_lightning" en="L" ko="전" />
+  <Text key="combat.trap_lightning" en="{0} each - 3 targets, 2 cells per jump&#10;Recharge {2}s" ko="2칸 내 연쇄 · 최대 3기에 피해 {0}씩&#10;재충전 {2}초" />
+  <Text key="card.trap_water" en="Water Trap" ko="물 트랩" />
+  <Text key="combat.mark_water" en="W" ko="물" />
+  <Text key="combat.trap_water" en="{0} damage - +50% damage taken for {1}s&#10;Recharge {2}s" ko="피해 {0} · {1}초간 받는 피해 +50%&#10;재충전 {2}초" />
+  <Text key="card.trap_mud" en="Mud Trap" ko="진흙 트랩" />
+  <Text key="combat.mark_mud" en="M" ko="흙" />
+  <Text key="combat.trap_mud" en="{0} damage - Root within 1 cell for {1}s&#10;Recharge {2}s" ko="주변 1칸에 피해 {0} · {1}초 속박&#10;재충전 {2}초" />
   <Text key="card.trap" en="Stun Trap" ko="마비 트랩" />
   <Text key="card.fox_spark" en="Spark Fox" ko="불꽃여우" />
   <Text key="card.cat_frost" en="Frost Cat" ko="서리고양이" />
@@ -280,7 +295,10 @@
   <Text key="defense.timer" en="{0:00}:{1:00}  -  {2}" ko="{0:00}:{1:00}  ·  {2}" />
   <Text key="defense.stage" en="Stage {0}" ko="스테이지 {0}" />
   <Text key="defense.wave" en="Wave {0}/{1}" ko="웨이브 {0}/{1}" />
-  <Text key="defense.hint_route" en="First route {0} - in range {1} - spawn {2}/{3}" ko="첫 경로 {0}칸 · 공격 가능 {1}칸 · 스폰 {2}/{3}칸" />
+  <Text key="defense.hint_route" en="Path {0} - Reach {1} - ~{4} hits - Spawn {2}/{3}" ko="길 {0}칸 · 사거리 {1}칸 · 약 {4}회 · 스폰 {2}/{3}" />
+  <Text key="defense.hint_shots" en="Path {0} - First enemy ~{1} hits" ko="길 {0}칸 · 첫 적에 약 {1}회 공격" />
+  <Text key="defense.hint_trap" en="{0} - {1}/{2} paths - {3}s cooldown" ko="{0} · {2}개 길 중 {1}개 통과 · 충전 {3}초" />
+  <Text key="defense.hint_paths" en="Small dots show other paths" ko="작은 점은 후속 적의 길입니다" />
   <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
   <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
   <Text key="match.title" en="Battle matchmaking" ko="배틀 매칭" />

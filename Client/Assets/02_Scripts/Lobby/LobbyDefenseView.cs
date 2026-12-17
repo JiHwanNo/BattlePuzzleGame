@@ -56,6 +56,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private int _previewLength = -1;
     private int _previewAttackCells = -1;
     private int _previewSpawnCells = -1;
+    private int[] _visits;
+    private int _previewShots;
     private bool _awaitingRangeConfirmation;
     internal bool AwaitingSiegeConfirmation { get; private set; }
     private bool _keepSpawnHint;
@@ -344,6 +346,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     internal void SetPortrait(RawImage icon, LobbyUnit unit)
     {
         icon.texture = null;
+        icon.color = Color.white;
         if (unit.Visual == LobbyUnit.VisualStyle.RabbitAtlas)
         {
             icon.texture = _archerSheet;
@@ -353,6 +356,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             icon.texture = CardIcons;
             icon.uvRect = CardIconRegion(3);
+            icon.color = TrapTint(unit.Effect);
         }
         else if (unit.PrefabPath != null)
         {
@@ -864,6 +868,16 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             _awaitingRangeConfirmation = false;
         }
+        if (_placing)
+        {
+            if (_visits == null || _visits.Length != Columns * Rows)
+            {
+                _visits = new int[Columns * Rows];
+            }
+            bool preview = _previewLength != LobbyDefenseBoard.InvalidPlacement;
+            LobbyCard candidate = _moving >= 0 ? _session.CardAt(_moving) : _selectedCard;
+            _previewShots = _session.TraceApproaches(preview, _visits, _selected, preview ? candidate : null);
+        }
         FitBattlefield();
         _controls.RefreshStageControls(_session);
         RefreshPlacementControls();
@@ -922,9 +936,19 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             {
                 return LocalizationManager.Text("defense.hint_no_reach");
             }
+            LobbyCard candidate = _moving >= 0 ? _session.CardAt(_moving) : _selectedCard;
+            if (_previewLength >= 0 && candidate != null && candidate.Unit.Role == LobbyDefenseBoard.Piece.Trap)
+            {
+                return LocalizationManager.Text("defense.hint_trap", LocalizationManager.Text(candidate.Unit.Name),
+                    _visits[_selected], _session.ApproachCount, LobbyDefenseBoard.GetRechargeSeconds(candidate));
+            }
             if (_previewAttackCells >= 0)
             {
-                return LocalizationManager.Text("defense.hint_route", _previewLength, _previewAttackCells, _previewSpawnCells, _session.SpawnCellCount);
+                return LocalizationManager.Text("defense.hint_route", _previewLength, _previewAttackCells, _previewSpawnCells, _session.SpawnCellCount, _previewShots);
+            }
+            if (_previewLength >= 0 && candidate != null && candidate.Unit.AttackIntervalFrames > 0)
+            {
+                return LocalizationManager.Text("defense.hint_shots", _previewLength, _previewShots);
             }
             return _session.PreviewSiege ? LocalizationManager.Text("defense.hint_siege_wall") : LocalizationManager.Text("defense.hint_route_len", _previewLength);
         }
@@ -938,7 +962,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         if (_placing)
         {
-            return LocalizationManager.Text("defense.hint_swipe");
+            return LocalizationManager.Text("defense.hint_paths");
         }
         return LocalizationManager.Text("defense.hint_pick_cell");
     }
@@ -969,9 +993,17 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
                 tint = new Color32(174, 243, 236, 255);
             }
             Tile(mesh, cell, 0.016f, tint, GroundUV(cell, _session.HasUnit(cell)));
+            if (_visits != null && cell < _visits.Length && _visits[cell] > 0)
+            {
+                // 작은 점은 후속 적의 이동, 넓은 주황색 표식은 선택한 사수가 노릴 수 있는 구간이다.
+                bool covered = _selected >= 0 && _previewLength >= 0 && _session.InArea(area, _selected, cell);
+                Color32 shade = covered ? new Color32(249, 114, 39, 230) : new Color32(12, 116, 145, 165);
+                float inset = covered ? .28f : .43f - .012f * Mathf.Min(8, _visits[cell]);
+                Tile(mesh, cell, inset, shade, square: true);
+            }
         }
         DrawSpawnCells(mesh, area);
-        DrawRoute(mesh, false, new Color32(29, 169, 185, 255));
+        DrawRoute(mesh, false, new Color32(20, 146, 167, 255));
         if (_previewLength >= 0)
         {
             DrawRoute(mesh, true, Honey);
@@ -1001,7 +1033,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         int cell = _session.Entrance;
         while (cell >= 0)
         {
-            Tile(mesh, cell, 0.385f, shade, square: true);
+            Tile(mesh, cell, 0.37f, shade, square: true);
             cell = _session.Next(cell, preview);
         }
     }

@@ -643,7 +643,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             card.Ownership.text = isOwned ? LocalizationManager.Text("catalog.owned", copies) : LocalizationManager.Text("catalog.not_owned");
             LagoonUI.Surface(card.Surface, isOwned ? Pearl : new Color32(208, 211, 212, 255));
             LagoonUI.Surface(card.RoleSurface, isOwned ? Mint : new Color32(186, 190, 191, 255));
-            card.Portrait.color = isOwned ? Color.white : new Color32(0, 0, 0, 100);
+            if (!isOwned)
+            {
+                card.Portrait.color = new Color32(0, 0, 0, 100);
+            }
         }
     }
 

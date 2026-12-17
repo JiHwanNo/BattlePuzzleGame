@@ -249,8 +249,8 @@ namespace Puzzle.Core
     [Serializable]
     public sealed class BattleDefenseSnapshot
     {
-        /// <summary>버전 3부터 카드마다 기본 공격의 셀 모양과 네 방향 도달 칸 수를 기록한다.</summary>
-        public const int CurrentVersion = 3;
+        /// <summary>버전 4부터 트랩 효과와 지속 수치를 기록한다.</summary>
+        public const int CurrentVersion = 4;
         public int Version;
         public int Width;
         public int Height;
@@ -279,6 +279,8 @@ namespace Puzzle.Core
             public int ReachRight;
             public int ReachUp;
             public int ReachDown;
+            public TrapEffect Effect;
+            public int EffectValue;
             public int StunSeconds;
             public int RechargeSeconds;
             public int RemainingRechargeSeconds;
@@ -369,6 +371,11 @@ namespace Puzzle.Core
                     CanonicalText.Append(text, card.ReachUp);
                     CanonicalText.Append(text, card.ReachDown);
                 }
+                if (snapshot.Version >= 4)
+                {
+                    CanonicalText.Append(text, (int)card.Effect);
+                    CanonicalText.Append(text, card.EffectValue);
+                }
             }
         }
 
@@ -400,6 +407,10 @@ namespace Puzzle.Core
                     card.RemainingHealth > card.MaxHealth || card.Attack < 0 || card.Defense < 0 || card.Range < 0 ||
                     card.StunSeconds < 0 || card.RechargeSeconds < 0 || card.RemainingRechargeSeconds < 0 ||
                     card.RemainingRechargeSeconds > card.RechargeSeconds)
+                {
+                    return false;
+                }
+                if (!TrapRules.ValidEffect(Version, card))
                 {
                     return false;
                 }

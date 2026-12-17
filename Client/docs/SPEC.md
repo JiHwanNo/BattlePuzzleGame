@@ -29,7 +29,7 @@
 | [로비 검증 기준](LOBBY-VERIFICATION.md) | 로비 규칙의 단계별 통과 기준과 검증 시나리오 | [단계별 통과 기준](LOBBY-VERIFICATION.md#단계별-통과-기준), [첫 전투 검증 시나리오](LOBBY-VERIFICATION.md#첫-전투-검증-시나리오) |
 | [로비 탭 사양서](LOBBY-TABS.md) | 로비 하단 다섯 탭의 역할, 공통 규칙과 탭 사이의 흐름 | [탭 구성](LOBBY-TABS.md#탭-구성), [공통 규칙](LOBBY-TABS.md#공통-규칙), [소셜](LOBBY-TABS.md#소셜), [클랜](LOBBY-TABS.md#클랜) |
 | [인게임 사양서](INGAME-BATTLE.md) | 퍼즐 한 판의 입력·득점·종료와 배틀 승패 | [한 판의 진행](INGAME-BATTLE.md#한-판의-진행), [대전 화면 개편](INGAME-BATTLE.md#대전-화면-개편-사양), [현재 승패와 기록](INGAME-BATTLE.md#현재-승패와-기록), [방어선 연동안](INGAME-BATTLE.md#방어선-연동안) |
-| [카드 사양서](LOBBY-CARDS.md) | 유닛·시설, 팩 개봉과 개별 카드 성장 | [유닛 후보 20종과 특성](LOBBY-CARDS.md#유닛-카드-후보-20종과-시설-카드), [1·5·10팩 개봉](LOBBY-CARDS.md#상점-카드-팩-개봉), [별 등급](LOBBY-CARDS.md#뽑기-보너스와-별-등급), [별의 모래 강화](LOBBY-CARDS.md#별의-모래와-능력치-강화), [합성](LOBBY-CARDS.md#합성으로-능력치-섞기) |
+| [카드 사양서](LOBBY-CARDS.md) | 유닛·시설, 팩 개봉과 개별 카드 성장 | [유닛 후보 20종과 특성](LOBBY-CARDS.md#유닛-카드-후보-20종과-시설-카드), [바닥 트랩](LOBBY-TRAPS.md), [1·5·10팩 개봉](LOBBY-CARDS.md#상점-카드-팩-개봉), [별 등급](LOBBY-CARDS.md#뽑기-보너스와-별-등급), [별의 모래 강화](LOBBY-CARDS.md#별의-모래와-능력치-강화), [합성](LOBBY-CARDS.md#합성으로-능력치-섞기) |
 | [아이템·재화 사양서](ITEMS-AND-CURRENCIES.md) | 재화 획득·소비와 배틀 등급별 시즌 보상 | [재화 목록](ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가), [시즌 등급 정산](ITEMS-AND-CURRENCIES.md#시즌-등급-정산) |
 
 ## 영역이 만나는 지점

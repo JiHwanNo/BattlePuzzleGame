@@ -15,6 +15,17 @@ internal sealed class LobbyRaiderView : MonoBehaviour
     internal LobbyDefenseBoard.Monster Monster;
     internal bool Seen;
     internal bool FacesLeft;
+    private Color _status = Color.white;
+
+    /// <summary>얼음 감속 <paramref name="slow"/>과 물의 젖음 <paramref name="wet"/>을 몸체 색으로 구별한다.</summary>
+    internal void SetStatus(bool slow, bool wet)
+    {
+        _status = wet ? new Color32(80, 150, 255, 255) : Color.white;
+        if (slow)
+        {
+            _status = wet ? new Color32(64, 210, 255, 255) : new Color32(143, 255, 255, 255);
+        }
+    }
 
     /// <summary>공유 원화 <paramref name="atlas"/>와 체력 막대의 표면을 생성 시 한 번 적용한다.</summary>
     internal void Initialize(Texture2D atlas)
@@ -48,7 +59,7 @@ internal sealed class LobbyRaiderView : MonoBehaviour
         RectTransform body = Body.rectTransform;
         body.localScale = new Vector3(facing * (1f - Mathf.Abs(walk) * 0.045f), 1f + Mathf.Abs(walk) * 0.06f, 1f);
         body.localEulerAngles = new Vector3(0f, 0f, facing * (walk * 5f - strike * 11f + (1f - fade) * 40f));
-        Color baseColor = Stun.enabled ? new Color32(194, 163, 255, 255) : Color.white;
+        Color baseColor = Stun.enabled ? new Color32(194, 163, 255, 255) : _status;
         Color color = Color.Lerp(baseColor, new Color32(255, 128, 91, 255), recoil);
         color.a = fade;
         Body.color = color;

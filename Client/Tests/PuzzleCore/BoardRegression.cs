@@ -30,6 +30,7 @@ internal static class BoardRegression
         CheckCascade(board, 1, GameMode.Battle);
         Console.WriteLine("무제한 스테이지 복구 실패, 교환 탐색, 블럭 생성과 연출 버퍼 검증 통과");
         DefenseRegression.Run();
+        DefenseRouteRegression.Run();
         LocalizationRegression.Run();
         Console.WriteLine("문구 표의 언어·폰트 팩 규칙과 잘못된 표 거부 검증 통과");
         Console.WriteLine("방어 판정의 실시간·재계산 일치와 기록 변조 검출 검증 통과");

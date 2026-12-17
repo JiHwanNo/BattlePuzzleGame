@@ -814,6 +814,7 @@ MonoBehaviour:
   _raycaster: {fileID: 6764384395655306405}
   _iconPrefab: {fileID: 4078213404528430317, guid: 92958929c831f4b389b5f6437a0fab2a, type: 3}
   _raiderPrefab: {fileID: 7914571396709255951, guid: 4a92b09fb96424a8eba7da5a04457285, type: 3}
+  _trapHitPrefab: {fileID: 5986643298905498713, guid: f5a0d309001ac4c6fba2ec3cccc45ea9, type: 3}
   _rechargePrefab: {fileID: 4746593147022155059, guid: 1ffaee8f1724e45f085f86cae87227bf, type: 3}
   _groundPrefab: {fileID: 319003530025417694, guid: 9a90e0532a1d04cdfaa0e317b5bb60c4, type: 3}
   _sealPrefab: {fileID: 5807442245565627925, guid: 839d9f7e282384e1ca43dc764b029362, type: 3}

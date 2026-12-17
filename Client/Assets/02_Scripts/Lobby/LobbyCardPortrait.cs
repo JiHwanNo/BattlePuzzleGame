@@ -11,7 +11,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     private static readonly int _idleState = Animator.StringToHash("Base Layer.Idle_SE");
     private static readonly int _attackState = Animator.StringToHash("Base Layer.Attack_SE");
     private static readonly int _specialState = Animator.StringToHash("Base Layer.Special_SE");
-    private static readonly Color _gemShade = new Color32(211, 181, 237, 255);
+    private Color _gemShade;
     private static readonly Color _gemFlash = new Color32(205, 255, 244, 255);
     private static readonly Vector2 _southeast = new Vector2(1f, -1f).normalized;
 
@@ -91,6 +91,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         else if (_unit.Visual == LobbyUnit.VisualStyle.TrapIcon)
         {
             _gem = icon;
+            _gemShade = LobbyDefenseView.TrapTint(_unit.Effect);
             _gem.color = _gemShade;
         }
     }

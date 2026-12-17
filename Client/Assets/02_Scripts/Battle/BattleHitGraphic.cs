@@ -6,25 +6,49 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 internal sealed class BattleHitGraphic : MaskableGraphic
 {
+    internal const float TrapDuration = 0.48f;
     private Vector2 _source;
     private bool _arrow;
     private float _start;
     private float _trapProgress;
+    private bool _drawTrap;
+    private Color _tint;
+    private Vector2 _previous;
     internal BattleSummonField.CombatHit Hit { get; private set; }
     [SerializeField] internal RawImage Projectile;
     internal int CardCell { get; private set; } = -1;
 
     /// <summary><paramref name="cardCell"/>의 <paramref name="source"/> 지점에서 <paramref name="hit"/>에 해당하는 연출을 <paramref name="now"/>부터 시작한다.
-    /// <paramref name="arrow"/>는 원거리 카드가 화살을 쓰는지 결정한다.</summary>
-    internal void Show(int cardCell, Vector2 source, bool arrow, BattleSummonField.CombatHit hit, float now)
+    /// <paramref name="arrow"/>는 화살 여부, <paramref name="effect"/>는 색, <paramref name="previous"/>는 번개의 출발점이다.</summary>
+    internal void Show(int cardCell, Vector2 source, bool arrow, BattleSummonField.CombatHit hit, float now, TrapEffect effect, Vector2 previous)
     {
+        _drawTrap = false;
         CardCell = cardCell;
         _source = source;
         _arrow = arrow;
         Hit = hit;
         _start = now;
-        _trapProgress = 0f;
         Projectile.enabled = false;
+        if (hit.IsTrap)
+        {
+            ShowTrap(effect, previous, source, 0f);
+        }
+        else
+        {
+            SetVerticesDirty();
+        }
+    }
+
+    /// <summary>로비와 배틀에서 <paramref name="effect"/> 발동 후 <paramref name="elapsed"/>초의 섬광을 그린다.
+    /// 번개는 <paramref name="previous"/>에서 이번 <paramref name="target"/>까지 이어진다.</summary>
+    internal void ShowTrap(TrapEffect effect, Vector2 previous, Vector2 target, float elapsed)
+    {
+        Projectile.enabled = false;
+        _drawTrap = true;
+        _source = target;
+        _previous = previous;
+        _tint = effect == TrapEffect.Stun ? new Color(0.53f, 0.24f, 0.88f) : LobbyDefenseView.TrapTint(effect);
+        _trapProgress = Mathf.Clamp01(elapsed / TrapDuration);
         SetVerticesDirty();
     }
 
@@ -34,7 +58,7 @@ internal sealed class BattleHitGraphic : MaskableGraphic
         float elapsed = now - _start;
         if (Hit.IsTrap)
         {
-            _trapProgress = Mathf.Clamp01(elapsed / 0.48f);
+            _trapProgress = Mathf.Clamp01(elapsed / TrapDuration);
             SetVerticesDirty();
             return _trapProgress < 1f;
         }
@@ -46,14 +70,22 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
-        if (!Hit.HasHit || !Hit.IsTrap)
+        if (!_drawTrap)
         {
             return;
         }
         float fade = 1f - _trapProgress;
         float radius = Mathf.Lerp(9f, 28f, 1f - fade * fade);
-        Color32 violet = new Color(0.53f, 0.24f, 0.88f, fade);
-        Color32 mint = new Color(0.64f, 1f, 0.93f, fade);
+        Color32 violet = new Color(_tint.r, _tint.g, _tint.b, fade);
+        Color32 mint = new Color(1f, 1f, 0.93f, fade);
+        if (_previous != _source)
+        {
+            Vector2 mid = (_previous + _source) * .5f + Vector2.up * 5f;
+            Stroke(mesh, _previous, mid, 4f, violet);
+            Stroke(mesh, mid, _source, 4f, violet);
+            Stroke(mesh, _previous, mid, 1.5f, mint);
+            Stroke(mesh, mid, _source, 1.5f, mint);
+        }
         Vector2 previous = _source + Vector2.right * radius;
         for (int side = 1; side <= 16; side++)
         {

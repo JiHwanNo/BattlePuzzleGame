@@ -96,6 +96,17 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
                 _shownHitTicks[card.Cell] = hit.Frame + 1;
                 RegisterRaiderHit(hit, now);
                 BeginEffect(card, hit, now);
+                IReadOnlyList<BattleSummonField.CombatHit> extra = _field.ExtraHits(card.Cell);
+                if (extra != null)
+                {
+                    int previous = hit.TargetCell;
+                    foreach (BattleSummonField.CombatHit other in extra)
+                    {
+                        RegisterRaiderHit(other, now);
+                        BeginEffect(card, other, now, previous);
+                        previous = other.TargetCell;
+                    }
+                }
             }
         }
         AnimateRaiders(now);
@@ -111,8 +122,9 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         }
     }
 
-    /// <summary>로비 전장 위에 <paramref name="card"/>의 <paramref name="hit"/> 연출을 <paramref name="now"/>부터 재생한다.</summary>
-    private void BeginEffect(BattleDefenseSnapshot.PlacedCard card, BattleSummonField.CombatHit hit, float now)
+    /// <summary>로비 전장 위에 <paramref name="card"/>의 <paramref name="hit"/> 연출을 <paramref name="now"/>부터 재생한다.
+    /// 번개는 <paramref name="previous"/>의 직전 대상 위치에서 이어진다.</summary>
+    private void BeginEffect(BattleDefenseSnapshot.PlacedCard card, BattleSummonField.CombatHit hit, float now, int previous = -1)
     {
         BattleHitGraphic flash;
         if (_spareHits.Count > 0)
@@ -125,8 +137,9 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
             flash = Instantiate(_hitPrefab, _board.Effects, false);
             flash.Projectile.texture = _board.RaiderSheet;
         }
-        Vector2 center = hit.IsTrap ? _board.CellPosition(card.Cell) : _board.BattlePosition(card.Cell, true);
-        flash.Show(card.Cell, center, _board.FiresArrow(card.Cell), hit, now);
+        Vector2 center = hit.IsTrap ? _board.CellPosition(hit.TargetCell) : _board.BattlePosition(card.Cell, true);
+        Vector2 source = card.Effect == TrapEffect.Lightning && previous >= 0 ? _board.CellPosition(previous) : center;
+        flash.Show(card.Cell, center, _board.FiresArrow(card.Cell), hit, now, card.Effect, source);
         _visibleHits.Add(flash);
     }
 
@@ -298,12 +311,13 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
             Vector2 body = actor.Falling ? actor.HitPosition : WalkingPosition(actor, out walk);
             float recoil = Mathf.Sin(Mathf.PI * reaction);
             float fade = actor.Falling ? 1f - reaction : 1f;
-            bool stunned = actor.Monster.NextStepFrame > _field.CurrentFrame + _field.StepFrames;
+            bool stunned = actor.Monster.StunUntil > _field.CurrentFrame;
             LobbyRaiderView scout = actor.Visual;
             if (scout.Stun.enabled != stunned)
             {
                 LobbyDefenseView.BindScout(scout, stunned);
             }
+            scout.SetStatus(actor.Monster.SlowSteps > 0, actor.Monster.WetUntil > _field.CurrentFrame);
             scout.Move(body, walk, recoil, fade, 0f);
             scout.SetHealth(actor.Companion ? 0 : actor.VisibleHealth, _field.ScoutHealth, true);
         }
@@ -332,7 +346,7 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         {
             actor.Visual.FacesLeft = delta.x < 0f;
         }
-        if (monster.NextStepFrame > monster.EnteredFrame + _field.StepFrames)
+        if (monster.StunUntil > monster.EnteredFrame)
         {
             return end;
         }

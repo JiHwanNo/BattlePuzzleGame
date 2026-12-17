@@ -37,7 +37,8 @@ internal sealed class LobbyUnit
     internal readonly int AttackIntervalFrames;
     /// <summary>화면에 표시할 초 단위 공격 주기다.</summary>
     internal float AttackIntervalSeconds => (float)AttackIntervalFrames / GameSpec.LogicFramesPerSecond;
-    internal readonly int StunSeconds;
+    internal readonly TrapEffect Effect;
+    internal readonly int EffectValue;
     internal readonly int RechargeSeconds;
     internal readonly int BonusPointsPerSecond;
     internal static bool IsLoaded => _current != null;
@@ -230,12 +231,24 @@ internal sealed class LobbyUnit
         }
         if (Role == LobbyDefenseBoard.Piece.Trap)
         {
-            StunSeconds = Number(row, "stunSeconds", 1, MaxDurationSeconds);
+            Effect = row.Attribute("effect") == null ? TrapEffect.Stun : ReadEnum<TrapEffect>(row, "effect");
+            if (Visual != VisualStyle.TrapIcon)
+            {
+                throw new FormatException($"트랩 '{Key}'의 표시 방식을 확인하세요.");
+            }
+            if (Effect == TrapEffect.Stun)
+            {
+                EffectValue = Number(row, "stunSeconds", 1, MaxDurationSeconds);
+            }
+            else if (Effect != TrapEffect.Fire && Effect != TrapEffect.Lightning)
+            {
+                EffectValue = Number(row, "effectValue", 1, MaxDurationSeconds);
+            }
             RechargeSeconds = Number(row, "rechargeSeconds", 1, MaxDurationSeconds);
             BonusPointsPerSecond = Number(row, "bonusPointsPerSecond", 1, int.MaxValue);
-            if (StunSeconds + ((long)MaxSupportedBonus + maxGrowth) / BonusPointsPerSecond > MaxDurationSeconds)
+            if (EffectValue + ((long)MaxSupportedBonus + maxGrowth) / BonusPointsPerSecond > MaxDurationSeconds)
             {
-                throw new FormatException($"트랩 '{Key}'의 강화 후 마비 시간이 프레임 범위를 넘습니다.");
+                throw new FormatException($"트랩 '{Key}'의 강화 후 효과가 프레임 범위를 넘습니다.");
             }
         }
     }

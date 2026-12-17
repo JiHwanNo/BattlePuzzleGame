@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Scripts>../../Assets/02_Scripts</Scripts>
+    <DefineConstants>$(DefineConstants);PUZZLE_SERVER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Scripts)/PuzzleCore/Module/**/*.cs" Exclude="$(Scripts)/PuzzleCore/Module/ReplayStorage.cs" />
@@ -12,6 +13,9 @@
     <Compile Include="$(Scripts)/Battle/BattleDefenseReplay.cs" />
     <Compile Include="$(Scripts)/Manager/LocalizationTable.cs" />
     <Compile Include="$(Scripts)/Manager/GameDataVersion.cs" />
+    <Compile Include="$(Scripts)/Lobby/LobbyDefenseBoard.cs;$(Scripts)/Lobby/LobbyUnit.cs;$(Scripts)/Lobby/PlayerLives.cs" />
+    <Compile Include="$(Scripts)/Manager/LobbyStageRules.cs;$(Scripts)/Manager/SpendingCosts.cs;$(Scripts)/Manager/BattleScoreRules.cs" />
+    <Content Include="../../Assets/04_Resources/GameData/LobbyStageRules.xml;../../Assets/04_Resources/GameData/BattleScoreRules.xml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../Assets/04_Resources/Localization.xml" Link="Localization.xml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab" Link="PopupPause.prefab" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../Assets/04_Resources/GameData/LobbyUnitCatalog.xml" Link="LobbyUnitCatalog.xml" CopyToOutputDirectory="PreserveNewest" />

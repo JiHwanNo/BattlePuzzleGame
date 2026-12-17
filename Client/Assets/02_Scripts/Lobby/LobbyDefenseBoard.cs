@@ -20,10 +20,17 @@ internal sealed class LobbyDefenseBoard
     private int Count => Width * Height;
     public const int InvalidPlacement = -2;
 
-    /// <summary><paramref name="trap"/>의 방어 보너스를 반영한 마비 지속 시간을 구한다.</summary>
-    internal static int GetStunSeconds(LobbyCard trap) =>
-        (int)Math.Min(int.MaxValue / GameSpec.LogicFramesPerSecond,
-            trap.Unit.StunSeconds + ((long)trap.Defense + trap.DefenseGrowth) / trap.Unit.BonusPointsPerSecond);
+    /// <summary><paramref name="trap"/>의 방어 보너스를 지속 시간, 감속 걸음 수 또는 추가 피해로 환산한다.</summary>
+    internal static int TrapPower(LobbyCard trap) =>
+        trap.Unit.EffectValue + (trap.Defense + trap.DefenseGrowth) / trap.Unit.BonusPointsPerSecond;
+
+    /// <summary>불과 번개는 <paramref name="trap"/>의 방어 보너스를 추가 타격 피해로 사용한다.</summary>
+    internal static int TrapDamage(LobbyCard trap)
+    {
+        TrapEffect effect = trap.Unit.Effect;
+        return effect == TrapEffect.Fire || effect == TrapEffect.Lightning
+            ? (int)Math.Min(int.MaxValue, (long)trap.TotalAttack + TrapPower(trap)) : trap.TotalAttack;
+    }
 
     /// <summary><paramref name="trap"/>의 체력 보너스를 반영한 재충전 시간을 구한다.</summary>
     internal static int GetRechargeSeconds(LobbyCard trap) =>
@@ -296,7 +303,8 @@ internal sealed class LobbyDefenseBoard
             int regular = 0;
             foreach (Monster monster in Monsters)
             {
-                if (monster == null || monster.Cell < 0 || monster.Cell >= width * height || monster.Cell == exit)
+                if (monster == null || monster.Cell < 0 || monster.Cell >= width * height || monster.Cell == exit ||
+                    monster.Stun < 0 || monster.SlowSteps < 0 || monster.WetUntil < 0 || (monster.SlowWait && monster.SlowSteps == 0))
                 {
                     return false;
                 }
@@ -367,6 +375,8 @@ internal sealed class LobbyDefenseBoard
     private readonly List<Monster> _defeated = new List<Monster>();
     internal IReadOnlyList<Monster> Defeated => _defeated;
     private int _regularCount;
+    private readonly List<int> _trapTargets = new List<int>();
+    internal readonly List<(TrapEffect Effect, int From, int To)> TrapHits = new List<(TrapEffect, int, int)>();
     private readonly int[] _distance;
     private readonly int[] _preview;
     private readonly int[] _queue;
@@ -374,8 +384,12 @@ internal sealed class LobbyDefenseBoard
 
     /// <summary>한 적의 종류와 전투 상태, 움직임을 보관한다.</summary>
     [Serializable]
-    internal sealed class Monster
+    internal sealed class Monster : ITrapTarget
     {
+        int ITrapTarget.TrapCell => Ghost ? -1 : Cell;
+        public int SlowSteps;
+        public bool SlowWait;
+        public long WetUntil;
         public int Cell;
         public int Health;
         public int MaxHealth;
@@ -895,6 +909,49 @@ internal sealed class LobbyDefenseBoard
         return _preview[Entrance];
     }
 
+    /// <summary>클리어 뒤 정비 중에는 다음 도전의 출현점을 보여 주고, 같은 지점에서 반복 출현하는 경로는 한 번만 센다.</summary>
+    internal int ApproachCount => Math.Min(SpawnCellCount, _rules.GetEnemyCount(Cleared && Stage < int.MaxValue ? Stage + 1 : Stage));
+
+    /// <summary>도전 시작부터 <paramref name="intervalFrames"/>틱 간격으로 <paramref name="second"/>초째 돌아온 공격 횟수를 센다. 주기가 0이면 공격하지 않는다.</summary>
+    private static int AttackCount(int intervalFrames, int second)
+    {
+        if (intervalFrames <= 0)
+        {
+            return 0;
+        }
+        // 첫 적이 출현 칸에 있는 첫 초 안에 공격을 시작하고, 이후에도 같은 간격을 유지한다.
+        // 정비 중에도 흐르는 유령 시간은 새 도전의 공격 주기에 영향을 주지 않는다.
+        const int framesPerSecond = GameSpec.LogicFramesPerSecond;
+        int offset = Math.Max(0, intervalFrames - framesPerSecond);
+        long elapsedFrames = (long)second * framesPerSecond + offset;
+        return (int)(elapsedFrames / intervalFrames - (elapsedFrames - framesPerSecond) / intervalFrames);
+    }
+
+    /// <summary>해당 단계의 서로 다른 출현점에서 <paramref name="preview"/> 경로를 따라 <paramref name="visits"/>에 통과 수를 모은다.
+    /// <paramref name="cell"/>의 <paramref name="card"/>가 첫 적에게 공격할 수 있는 횟수를 기본 이동 속도로 추정한다.</summary>
+    internal int TraceApproaches(bool preview, int[] visits, int cell, LobbyCard card)
+    {
+        Array.Clear(visits, 0, visits.Length);
+        int shots = 0;
+        int[] distances = preview ? _preview : _distance;
+        int paths = ApproachCount;
+        for (int spawn = 0; spawn < paths; spawn++)
+        {
+            int target = GetSpawnCell(spawn);
+            int length = distances[target];
+            for (int step = 0; step < length; step++)
+            {
+                visits[target]++;
+                if (spawn == 0 && card != null && card.Unit.AttackIntervalFrames > 0 && InArea(card.Unit.Area, cell, target))
+                {
+                    shots += AttackCount(card.Unit.AttackIntervalFrames, step + 1);
+                }
+                target = Next(target, preview);
+            }
+        }
+        return shots;
+    }
+
     /// <summary><paramref name="cell"/>에 놓을 <paramref name="card"/>의 예상 경로 길이를 반환하고,
     /// 공격하는 카드의 첫 배치에서 공격할 수 있는 경로 칸 수를 <paramref name="attackCells"/>에 기록한다. 안내 대상 밖이면 -1이다.</summary>
     internal int PreviewCard(int cell, LobbyCard card, out int attackCells)
@@ -1035,7 +1092,16 @@ internal sealed class LobbyDefenseBoard
             };
             if (card.Unit.Role == Piece.Trap)
             {
-                placed.StunSeconds = GetStunSeconds(card);
+                placed.Effect = card.Unit.Effect;
+                placed.Attack = TrapDamage(card);
+                if (placed.Effect == TrapEffect.Stun || placed.Effect == TrapEffect.Mud)
+                {
+                    placed.StunSeconds = TrapPower(card);
+                }
+                if (placed.Effect == TrapEffect.Ice || placed.Effect == TrapEffect.Water)
+                {
+                    placed.EffectValue = TrapPower(card);
+                }
                 placed.RechargeSeconds = GetRechargeSeconds(card);
                 // 로비 전투의 재충전 진행은 서버가 다시 계산할 수 없으므로 대전의 트랩은 항상 충전된 상태로 시작한다.
                 placed.RemainingRechargeSeconds = 0;
@@ -1060,6 +1126,7 @@ internal sealed class LobbyDefenseBoard
             return;
         }
         _defeated.Clear();
+        TrapHits.Clear();
         Save.Seconds++;
         if (!Finished)
         {
@@ -1085,28 +1152,13 @@ internal sealed class LobbyDefenseBoard
                 continue;
             }
             // 1초보다 짧은 주기는 같은 초 안에서 여러 번 공격하고 매번 표적을 다시 고른다.
-            int attacks = AttackCount(card.Unit.AttackIntervalFrames);
+            int attacks = AttackCount(card.Unit.AttackIntervalFrames, Save.StageTime);
             for (int attack = 0; attack < attacks; attack++)
             {
                 Attack(card.Cell);
             }
         }
         ResolveWave();
-    }
-
-    /// <summary>도전 시작부터 <paramref name="intervalFrames"/>틱 간격으로 이번 초에 돌아온 공격 횟수를 센다. 주기가 0이면 공격하지 않는다.</summary>
-    private int AttackCount(int intervalFrames)
-    {
-        if (intervalFrames <= 0)
-        {
-            return 0;
-        }
-        // 첫 적이 출현 칸에 있는 첫 초 안에 공격을 시작하고, 이후에도 같은 간격을 유지한다.
-        // 정비 중에도 흐르는 유령 시간은 새 도전의 공격 주기에 영향을 주지 않는다.
-        const int framesPerSecond = GameSpec.LogicFramesPerSecond;
-        int offset = Math.Max(0, intervalFrames - framesPerSecond);
-        long elapsedFrames = (long)Save.StageTime * framesPerSecond + offset;
-        return (int)(elapsedFrames / intervalFrames - (elapsedFrames - framesPerSecond) / intervalFrames);
     }
 
     /// <summary>마지막 초의 처치를 반영한 뒤 제한 시간과 다음 웨이브의 첫 소환을 판정한다.</summary>
@@ -1182,6 +1234,11 @@ internal sealed class LobbyDefenseBoard
                 monster.Stun--;
                 continue;
             }
+            if (monster.SlowWait)
+            {
+                monster.SlowWait = false;
+                continue;
+            }
             int next = StepTowardExit(monster.Cell);
             Piece piece = PieceAt(next);
             monster.FacingCell = next;
@@ -1214,17 +1271,15 @@ internal sealed class LobbyDefenseBoard
                 continue;
             }
             monster.Cell = next;
+            if (monster.SlowSteps > 0)
+            {
+                monster.SlowSteps--;
+                monster.SlowWait = monster.SlowSteps > 0;
+            }
             if (!monster.Ghost && piece == Piece.Trap && IsCharged(next))
             {
-                LobbyCard trap = _lineup[next];
-                // 기절 연장과 재충전 단축에는 그 장의 방어·체력 보너스와 강화 점수를 함께 쓴다.
-                monster.Stun = GetStunSeconds(trap);
-                trap.ReadyAt = (int)Math.Min(int.MaxValue, (long)Seconds + GetRechargeSeconds(trap));
-                if (Damage(monster, trap.TotalAttack))
-                {
-                    i--;
-                    continue;
-                }
+                i = TriggerTrap(i, _lineup[next]);
+                continue;
             }
             if (next == Exit)
             {
@@ -1279,9 +1334,49 @@ internal sealed class LobbyDefenseBoard
         RecordContact(unit, target, defeated);
     }
 
+    /// <summary><paramref name="moving"/>번째 적이 밟은 <paramref name="trap"/>을 한 번만 소모한다.
+    /// 연쇄 처치까지 반영해 이동 반복문이 이어갈 인덱스를 돌려준다.</summary>
+    private int TriggerTrap(int moving, LobbyCard trap)
+    {
+        TrapEffect effect = trap.Unit.Effect;
+        int power = TrapPower(trap);
+        int damage = TrapDamage(trap);
+        int recharge = GetRechargeSeconds(trap);
+        trap.ReadyAt = (int)Math.Min(int.MaxValue, (long)Seconds + recharge);
+        TrapRules.Select(Width, moving, effect, Monsters, _trapTargets);
+        int previous = trap.Cell;
+        for (int hit = 0; hit < _trapTargets.Count; hit++)
+        {
+            Monster target = Monsters[_trapTargets[hit]];
+            TrapHits.Add((effect, effect == TrapEffect.Lightning ? previous : target.Cell, target.Cell));
+            previous = target.Cell;
+            if (Damage(target, damage))
+            {
+                moving = TrapRules.Removed(_trapTargets, hit, moving);
+                continue;
+            }
+            switch (effect)
+            {
+                case TrapEffect.Stun:
+                case TrapEffect.Mud:
+                    target.Stun = Math.Max(target.Stun, power);
+                    break;
+                case TrapEffect.Ice:
+                    target.SlowSteps = Math.Max(target.SlowSteps, power);
+                    target.SlowWait = true;
+                    break;
+                case TrapEffect.Water:
+                    target.WetUntil = Math.Max(target.WetUntil, (long)Seconds + power);
+                    break;
+            }
+        }
+        return moving;
+    }
+
     /// <summary><paramref name="target"/>에 <paramref name="damage"/>를 주고 처치 시 한 번만 보상을 지급한다.</summary>
     private bool Damage(Monster target, int damage)
     {
+        damage = TrapRules.Damage(damage, Seconds < target.WetUntil);
         if (damage > 0 && target.HitSecond != Seconds)
         {
             target.HealthBeforeHit = target.Health;

@@ -174,7 +174,9 @@ internal sealed partial class LobbyNavigation
         if (unit.Role == LobbyDefenseBoard.Piece.Trap)
         {
             _combatTitle.text = LocalizationManager.Text("combat.trap_title");
-            _combatDescription.text = LocalizationManager.Text("combat.trap_desc", card.TotalAttack, LobbyDefenseBoard.GetStunSeconds(card), LobbyDefenseBoard.GetRechargeSeconds(card));
+            string key = unit.Effect == TrapEffect.Stun ? "combat.trap_desc" : "combat.trap_" + unit.Effect.ToString().ToLowerInvariant();
+            _combatDescription.text = LocalizationManager.Text(key, LobbyDefenseBoard.TrapDamage(card),
+                LobbyDefenseBoard.TrapPower(card), LobbyDefenseBoard.GetRechargeSeconds(card));
         }
         else if (unit.AttackIntervalFrames > 0)
         {

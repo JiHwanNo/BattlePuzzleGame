@@ -409,7 +409,7 @@ class LocalApiTests(unittest.TestCase):
         return dict(recordId=record_id, formatVersion=1, mode=1, timeLimit=90, frameCount=4500,
                     ruleAddress="TapMatchRule", stageAddress="Stage", ruleFingerprint=fingerprint, puzzleType=3, finalScore=0,
                     numericRuleVersion=3, comboRuleVersion=1, randomVersion=1, randomSeed=73,
-                    inputs=[], inputEnds=[], pivotSettings=rules["pivotSettings"], defenseRuleVersion=1,
+                    inputs=[], inputEnds=[], pivotSettings=rules["pivotSettings"], defenseRuleVersion=2,
                     ScoutHealth=health, ScoutStepFrames=step,
                     playerDefense=dict(Version=version, Width=20, Height=10, Entrance=80, Exit=99,
                                        RouteLength=19, Cards=[]))

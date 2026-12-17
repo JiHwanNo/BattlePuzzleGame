@@ -13,7 +13,7 @@
 | 찾는 기능·수정할 내용 | 먼저 볼 C# 파일 | 관련 코드 전체 표 |
 |---|---|---|
 | 화면 문구의 로컬 키·언어 전환·언어 폰트 내려받기 | [문구 표](../Assets/04_Resources/Localization.xml) · [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | [LOCALIZATION.md](LOCALIZATION.md#콘텐츠와-c-매핑) |
-| 로비 방치형 디펜스·카드 배치·전장 확대 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [전장 조작](../Assets/02_Scripts/Lobby/LobbyDefenseView.Placement.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
+| 로비 방치형 디펜스·카드 배치·전장 확대 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [전장 조작](../Assets/02_Scripts/Lobby/LobbyDefenseView.Placement.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) · [바닥 트랩](LOBBY-TRAPS.md) |
 | 로비 전장 배경 스킨 추가·교체 | [기본 스킨](../Assets/04_Resources/LobbyFieldBrook.asset) · [LobbyFieldSkin.cs](../Assets/02_Scripts/Lobby/LobbyFieldSkin.cs) | [스킨 추가 절차](ART-STYLE.md#전장-스킨-추가) · [UI.md](UI.md#콘텐츠와-c-매핑) |
 | 상점 카드 팩 구매·개봉·결과 | [ForestPackView.cs](../Assets/02_Scripts/Lobby/ForestPackView.cs) · [CardPack.cs](../../Server/CardPack.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) · [서버 요청](../../Server/JSON-API.md) |
 | 재화 말풍선·화살표 위치 | [공용 프리팹](../Assets/Resources/Prefab/UI/Module/UIResourceTooltip.prefab) · [UIResourceTooltip.cs](../Assets/02_Scripts/UI/UIResourceTooltip.cs) | [연결 방법](../Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md#6-공용-재화-말풍선) · [UI.md](UI.md#콘텐츠와-c-매핑) |

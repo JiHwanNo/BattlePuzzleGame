@@ -13,6 +13,8 @@ internal sealed partial class LobbyDefenseView
     [SerializeField] private RectTransform[] _rows;
     private readonly List<LobbyRaiderView> _raiderActors = new List<LobbyRaiderView>();
     private readonly List<Shot> _shots = new List<Shot>();
+    [SerializeField] private BattleHitGraphic _trapHitPrefab;
+    private readonly List<BattleHitGraphic> _trapFlashes = new List<BattleHitGraphic>();
     [SerializeField] private RectTransform _effects;
     private RectTransform _stageHeader;
     [SerializeField] private RectTransform _floor;
@@ -342,6 +344,33 @@ internal sealed partial class LobbyDefenseView
         {
             AnimateShot(_shots[i]);
         }
+        AnimateTraps();
+    }
+
+    /// <summary>발동한 칸마다 배틀과 같은 파동을 그린다. 처치로 적이 사라져도 번개의 타격 순서를 유지한다.</summary>
+    private void AnimateTraps()
+    {
+        float time = _elapsed - 0.3f;
+        int count = time >= 0f && time < BattleHitGraphic.TrapDuration ? _session.TrapHits.Count : 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (i == _trapFlashes.Count)
+            {
+                // 효과 레이어는 중앙 원점만 제공한다. 확대 중 화면 밖 원점 때문에 보이는 칸까지 마스크가 지우지 않도록 전장 크기로 맞춘다.
+                BattleHitGraphic graphic = Instantiate(_trapHitPrefab, _effects, false);
+                graphic.rectTransform.pivot = new Vector2(.5f, .5f);
+                graphic.rectTransform.sizeDelta = rectTransform.rect.size;
+                _trapFlashes.Add(graphic);
+            }
+            (TrapEffect effect, int from, int to) = _session.TrapHits[i];
+            BattleHitGraphic flash = _trapFlashes[i];
+            flash.gameObject.SetActive(true);
+            flash.ShowTrap(effect, CellPosition(from), CellPosition(to), time);
+        }
+        for (int i = count; i < _trapFlashes.Count; i++)
+        {
+            _trapFlashes[i].gameObject.SetActive(false);
+        }
     }
 
     /// <summary><paramref name="actor"/>가 이동·공격·마비·처치 상태에 맞게 걸음, 반동, 체력을 표시한다.</summary>
@@ -361,6 +390,7 @@ internal sealed partial class LobbyDefenseView
         float fade = dead ? 1f - impact : 1f;
         float walk = _elapsed < 0.85f && monster.Cell != monster.PreviousCell ? Mathf.Sin(_elapsed / 0.85f * 4f * Mathf.PI) : 0f;
         float strike = monster.StrikeSecond == _session.Seconds ? Mathf.Sin(Mathf.Clamp01(_elapsed / 0.45f) * Mathf.PI) : 0f;
+        actor.SetStatus(monster.SlowSteps > 0, monster.WetUntil > _session.Seconds);
         actor.Move(RaiderPosition(monster), walk, recoil, fade, strike);
         int health = hit && _elapsed < ImpactTime ? monster.HealthBeforeHit : monster.Health;
         actor.SetHealth(health, monster.MaxHealth, !_placing);
@@ -403,6 +433,20 @@ internal sealed partial class LobbyDefenseView
         rect.sizeDelta = Vector2.one * size * (0.65f + 0.95f * f);
     }
 
+    /// <summary>기존 보석과 바닥 문양에 같은 <paramref name="effect"/>별 색을 적용한다.</summary>
+    internal static Color TrapTint(TrapEffect effect)
+    {
+        switch (effect)
+        {
+            case TrapEffect.Fire: return new Color32(255, 93, 60, 255);
+            case TrapEffect.Ice: return new Color32(120, 255, 255, 255);
+            case TrapEffect.Lightning: return new Color32(255, 236, 70, 255);
+            case TrapEffect.Water: return new Color32(68, 160, 255, 255);
+            case TrapEffect.Mud: return new Color32(190, 134, 61, 255);
+            default: return Color.white;
+        }
+    }
+
     /// <summary>점유 칸에는 현재 스킨의 지면을 놓는다. 배치 중에는 격자가 지면을 그리고 트랩은 재충전 중에 흐려진다.</summary>
     private void RefreshGround()
     {
@@ -427,11 +471,13 @@ internal sealed partial class LobbyDefenseView
             {
                 Image seal = GroundImage(_seals, seals++, _sealPrefab, center, tile);
                 bool ready = _battle == null ? _session.IsCharged(cell) : _recharge[cell] == 0;
-                seal.color = ready ? Color.white : new Color32(150, 136, 172, 142);
-                if (!ready)
+                LobbyUnit unit = _battle == null ? _session.UnitAt(cell) : _battleUnits[cell];
+                Color tint = TrapTint(unit.Effect);
+                seal.color = ready ? tint : tint * new Color32(150, 136, 172, 142);
+                if (!ready || unit.Effect != TrapEffect.Stun)
                 {
                     int seconds = _battle == null ? _session.CardAt(cell).ReadyAt - _session.Seconds : _recharge[cell];
-                    ShowRecharge(timers++, center, seconds);
+                    ShowRecharge(timers++, center, seconds, unit.Effect);
                 }
             }
         }
@@ -449,8 +495,9 @@ internal sealed partial class LobbyDefenseView
         }
     }
 
-    /// <summary><paramref name="index"/>번 배지에 <paramref name="center"/> 위치 트랩의 남은 <paramref name="seconds"/>초를 표시한다.</summary>
-    private void ShowRecharge(int index, Vector2 center, int seconds)
+    /// <summary><paramref name="index"/>번 배지에 <paramref name="center"/> 위치의 <paramref name="effect"/> 또는
+    /// 남은 <paramref name="seconds"/>초를 표시한다. 적의 몸을 가리지 않게 우측 아래에 둔다.</summary>
+    private void ShowRecharge(int index, Vector2 center, int seconds, TrapEffect effect)
     {
         if (index == _badges.Count)
         {
@@ -460,8 +507,10 @@ internal sealed partial class LobbyDefenseView
         }
         RectTransform plate = _badges[index].Background.rectTransform;
         plate.gameObject.SetActive(true);
-        plate.anchoredPosition = center + Vector2.down * (_placing ? 9f : 14f);
-        _badges[index].Label.text = LocalizationManager.Text("defense.recharge", seconds);
+        plate.localScale = Vector3.one * (_placing ? .51f : .61f);
+        plate.anchoredPosition = center + new Vector2(9f, -13f);
+        _badges[index].Label.text = seconds > 0 ? LocalizationManager.Text("defense.recharge", seconds)
+            : LocalizationManager.Text("combat.mark_" + effect.ToString().ToLowerInvariant());
     }
 
     /// <summary><paramref name="pool"/>의 <paramref name="index"/>번 <paramref name="art"/> 타일을 <paramref name="center"/>에 <paramref name="size"/> 크기로 맞춘다.</summary>

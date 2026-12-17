@@ -1,0 +1,313 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Puzzle.Core;
+using Board = LobbyDefenseBoard;
+
+/// <summary>실제 카드와 스테이지로 만든 길을 로비 적과 배틀 정찰병이 따라가는지 검증한다.</summary>
+internal static partial class DefenseRouteRegression
+{
+    private const string Wall = "Prefab/LobbyRoster/ArmadilloAmber";
+    private const string Rabbit = "Rabbit";
+    private const string Trap = "Trap";
+
+    /// <summary>공격하지 않는 방벽으로 이동을 먼저 검사한 뒤 사수와 트랩의 효과를 비교한다.</summary>
+    internal static void Run()
+    {
+        string dir = AppContext.BaseDirectory;
+        string error;
+        if ((!LobbyUnit.IsLoaded && !LobbyUnit.TryInitialize(File.ReadAllText(Path.Combine(dir, "LobbyUnitCatalog.xml")), out error)) ||
+            !LobbyStageRules.TryParse(File.ReadAllText(Path.Combine(dir, "LobbyStageRules.xml")), out LobbyStageRules rules, out error) ||
+            !BattleScoreRules.TryParse(File.ReadAllText(Path.Combine(dir, "BattleScoreRules.xml")), out BattleScoreRules battle, out error))
+        {
+            throw new InvalidOperationException(error);
+        }
+        CheckPaths(rules, battle.Defense);
+        CheckDetour(rules);
+        CheckBlockade(rules);
+        CheckTrap(rules, 0);
+        CheckTrap(rules, 10);
+        CheckBattleTrap(rules, battle.Defense);
+        CheckElements(rules, battle.Defense);
+        CheckTactics(rules);
+        CheckTrapSupport(rules);
+        CheckStarterTraps(rules);
+        Console.WriteLine("로비와 배틀의 우회·봉쇄 해제·트랩 통과·재충전·사수 배치 효과 검증 통과");
+    }
+
+    /// <summary><paramref name="ok"/>가 거짓이면 실패한 <paramref name="scenario"/>를 알린다.</summary>
+    private static void Require(bool ok, string scenario)
+    {
+        if (!ok)
+        {
+            throw new InvalidOperationException(scenario);
+        }
+    }
+
+    /// <summary><paramref name="board"/>에 뽑기 편차가 없는 <paramref name="key"/>를 한 장 지급하고
+    /// 1부터 세는 <paramref name="x"/>열 <paramref name="y"/>행에 놓는다. <paramref name="health"/>는 체력 보너스다.</summary>
+    private static LobbyCard Place(Board board, int x, int y, string key, int health = 0)
+    {
+        LobbyCard card = new LobbyCard { UnitKey = key, Health = health };
+        board.Save.Cards.Add(card);
+        int cell = (y - 1) * board.Width + x - 1;
+        int preview = board.PreviewCard(cell, card, out _);
+        Require(board.PlaceCard(cell, card) && board.RouteLength == preview, $"배치와 미리보기 불일치 {key} ({x}, {y})");
+        return card;
+    }
+
+    /// <summary><paramref name="board"/>의 <paramref name="x"/>열에서 <paramref name="gap"/>행만 비우고
+    /// <paramref name="shooter"/>행에만 사수를 넣는다. 0이면 해당 행이 없다.</summary>
+    private static void Barrier(Board board, int x, int gap, int shooter = 0)
+    {
+        for (int row = 1; row <= board.Height; row++)
+        {
+            if (row != gap)
+            {
+                Place(board, x, row, row == shooter ? Rabbit : Wall);
+            }
+        }
+    }
+
+    /// <summary><paramref name="rules"/>의 20×10 전장에서 직선, 한 칸 우회, 굽은 길과 지그재그를
+    /// <paramref name="battle"/>의 배틀 정찰병과 로비 첫 적이 실제로 걷게 한다.</summary>
+    private static void CheckPaths(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        Require(board.RouteLength == 19, "빈 전장 길이");
+        Place(board, 10, 1, Wall);
+        Walk(board, battle, 19);
+        board = new Board(rules, 11, null);
+        Place(board, 10, 5, Wall);
+        Walk(board, battle, 21);
+        board = new Board(rules, 11, null);
+        Barrier(board, 6, 1);
+        Walk(board, battle, 27);
+        board = new Board(rules, 11, null);
+        Barrier(board, 6, 1);
+        Barrier(board, 11, 10);
+        Barrier(board, 16, 1);
+        Walk(board, battle, 45);
+    }
+
+    /// <summary><paramref name="board"/>의 미리보기와 실제 이동을 <paramref name="length"/>걸음 대조하고
+    /// <paramref name="battle"/>의 출구 순환과 로비 돌파를 구분한다.</summary>
+    private static void Walk(Board board, BattleDefenseRules battle, int length)
+    {
+        Require(board.RouteLength == length, $"예상 길이 {length}, 실제 {board.RouteLength}");
+        BattleSummonField field = new BattleSummonField(board.CaptureDefense(), battle);
+        Board.Monster first = board.Monsters[0];
+        board.Tick();
+        field.Advance(0, 1);
+        int cell = board.Entrance;
+        HashSet<int> visited = new HashSet<int> { cell };
+        for (int step = 1; step <= length; step++)
+        {
+            int next = board.Next(cell, true);
+            int distance = Math.Abs(next % board.Width - cell % board.Width) + Math.Abs(next / board.Width - cell / board.Width);
+            Require(next >= 0 && distance == 1 && visited.Add(next) && !board.HasUnit(next), $"잘못된 미리보기 {cell} → {next}");
+            board.Tick();
+            for (int tick = 0; tick < battle.ScoutStepFrames; tick++)
+            {
+                field.Advance(field.CurrentFrame + 1, 0);
+            }
+            Require(first.Cell == next && first.StrikeSecond < 0, $"로비 이동 불일치 {length}걸음 중 {step}");
+            int expected = step == length ? board.Entrance : next;
+            Require(field.Monsters[0].Cell == expected, $"배틀 이동 불일치 {length}걸음 중 {step}");
+            cell = next;
+        }
+        Require(cell == board.Exit && board.Save.Result == Board.StageResult.Breached, "로비 출구 도착");
+    }
+
+    /// <summary><paramref name="rules"/>에서 적이 이동하는 도중 새 방벽을 만나면 우회로를 따르는지 검사한다.</summary>
+    private static void CheckDetour(LobbyStageRules rules)
+    {
+        Board board = new Board(rules, 11, null);
+        Place(board, 10, 1, Wall);
+        Board.Monster first = board.Monsters[0];
+        for (int second = 0; second < 5; second++)
+        {
+            board.Tick();
+        }
+        Place(board, 10, 5, Wall);
+        Require(!board.PreviewCutsRoute && board.RouteLength == 21, "열린 우회로를 봉쇄로 판정");
+        while (!board.Finished && board.Seconds < 22)
+        {
+            int next = board.Next(first.Cell, true);
+            board.Tick();
+            Require(first.Cell == next && !board.HasUnit(next) && first.StrikeSecond < 0, "전투 중 경로 갱신");
+        }
+        Require(first.Cell == board.Exit && board.Seconds == 22, "우회 후 도착 시각");
+    }
+
+    /// <summary><paramref name="rules"/>의 전투 도중 마지막 통로를 막고 방벽 파괴 뒤 이동을 재개하는지 확인한다.</summary>
+    private static void CheckBlockade(LobbyStageRules rules)
+    {
+        Board board = new Board(rules, 11, null);
+        Barrier(board, 10, 5);
+        Board.Monster first = board.Monsters[0];
+        for (int second = 0; second < 5; second++)
+        {
+            board.Tick();
+        }
+        Require(board.Preview(first.Cell) == Board.InvalidPlacement && board.Preview(first.Cell + 1) == Board.InvalidPlacement, "적과 다음 칸 예약");
+        int gap = board.Entrance + 9;
+        Require(board.Preview(gap, Board.Piece.Trap) == 19 && !board.PreviewCutsRoute, "트랩의 잘못된 봉쇄 경고");
+        Require(board.Preview(gap, Board.Piece.Wall) == -1 && board.PreviewCutsRoute, "봉쇄 경고 누락");
+        LobbyCard blocker = Place(board, 10, 5, Wall);
+        while (board.Seconds < 90 && blocker.Cell >= 0)
+        {
+            board.Tick();
+        }
+        Require(first.StrikeSecond > 0 && blocker.Cell < 0 && board.RouteLength == 19, "봉쇄 공격과 경로 복구");
+        board.Tick();
+        Require(first.Cell == gap, "파괴된 방벽 칸으로 이동 재개");
+    }
+
+    /// <summary><paramref name="rules"/>의 첫 세 적이 10·12·14초에 통과할 때
+    /// <paramref name="health"/> 보너스에 따라 6초 또는 4초 후 재발동하는지 검사한다.</summary>
+    private static void CheckTrap(LobbyStageRules rules, int health)
+    {
+        Board board = new Board(rules, 11, null);
+        Barrier(board, 10, 5);
+        LobbyCard trap = Place(board, 10, 5, Trap, health);
+        int cell = trap.Cell;
+        int recharge = health == 0 ? 6 : 4;
+        for (int second = 1; second <= 19; second++)
+        {
+            board.Tick();
+            Require(board.RouteLength == 19 && board.CardAt(cell) == trap, "트랩이 통로를 차단하거나 사라짐");
+            Board.Monster first = board.Monsters[0];
+            if (second == 10)
+            {
+                Require(first.Cell == cell && first.Stun == 2 && trap.ReadyAt == second + recharge, "첫 적 마비");
+                if (health == 10)
+                {
+                    // 재접속한 계정은 방치 보상 기록과 함께 마비·재충전 중인 전장을 복원한다.
+                    board.Save.HasAwayBaseline = true;
+                    board.Save.AccountedAwaySeconds = 61;
+                    board.Save.IdleRemainder = 1;
+                    Require(board.Save.TryRestoreLayout(rules), "트랩 위에 적이 있는 저장본 거부");
+                    board = new Board(rules, 11, board.Save);
+                    Require(!board.IsCharged(cell) && board.Monsters[0].Stun == 2, "복원 중 트랩 초기화");
+                }
+            }
+            if (second == 12)
+            {
+                Board.Monster secondEnemy = board.Monsters[1];
+                Require(first.Cell == cell && secondEnemy.Cell == cell && secondEnemy.Stun == 0, "재충전 중 두 번째 적 진입");
+            }
+            if (second == 13)
+            {
+                Require(first.Cell == cell + 1 && board.Monsters[1].Cell == cell + 1, "마비 해제와 두 번째 적 통과");
+            }
+            if (second == 14)
+            {
+                Board.Monster third = board.Monsters.Where(enemy => !enemy.Ghost).ElementAt(2);
+                Require(third.Cell == cell && third.Stun == (recharge == 4 ? 2 : 0), "세 번째 적 재충전 경계");
+                Require(board.Monsters.Any(enemy => enemy.Ghost && enemy.Cell == cell && enemy.Stun == 0), "유령 통과");
+            }
+        }
+        Require(board.Monsters.Any(enemy => enemy.Ghost && enemy.Cell == cell && enemy.Stun == 0), "충전된 트랩의 유령 면역");
+        Require(board.IsCharged(cell) && board.Monsters.All(enemy => enemy.Ghost || enemy.Cell > cell), "트랩 재사용 준비와 통과 완료");
+    }
+
+    /// <summary><paramref name="rules"/>의 트랩을 <paramref name="battle"/>로 넘겨 동시에 밟은 첫 적과 재충전 정각의 적만 멈추는지 확인한다.</summary>
+    private static void CheckBattleTrap(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        LobbyCard trap = Place(board, 4, 5, Trap);
+        trap.Attack = 3;
+        BattleSummonField field = new BattleSummonField(board.CaptureDefense(), battle);
+        int second = GameSpec.LogicFramesPerSecond;
+        for (int tick = 0; tick <= 9 * second; tick++)
+        {
+            int count = tick == 0 ? 2 : 0;
+            if (tick == 6 * second)
+            {
+                count = 1;
+            }
+            field.Advance((ulong)tick, count);
+            if (tick == 4 * second)
+            {
+                Require(field.Monsters[0].Cell == trap.Cell && field.Monsters[0].Health == battle.ScoutHealth - 3, "배틀 선착순 마비와 피해");
+                Require(field.Monsters[1].Cell == trap.Cell + 1 && field.Monsters[1].Health == battle.ScoutHealth, "배틀 동시 진입 통과");
+            }
+        }
+        Require(field.Monsters[2].Health == battle.ScoutHealth - 3 && field.RechargeSecondsLeft(trap.Cell) == 6, "배틀 재충전 정각 발동");
+    }
+
+    /// <summary>같은 <paramref name="rules"/>와 사수 한 장, 방벽 여덟 장으로 길과 사수의 위치만 바꾼다.</summary>
+    private static void CheckTactics(LobbyStageRules rules)
+    {
+        foreach ((int gap, int shooter, int kills) in new[] { (5, 2, 0), (1, 10, 0), (1, 2, 5) })
+        {
+            Board board = new Board(rules, 11, null);
+            Barrier(board, 10, gap, shooter);
+            int defeated = 0;
+            while (!board.Finished && board.RemainingTime > 0)
+            {
+                board.Tick();
+                defeated += board.Defeated.Count;
+            }
+            Board.StageResult expected = kills == 5 ? Board.StageResult.Cleared : Board.StageResult.Breached;
+            Require(defeated == kills && board.Save.Result == expected, $"통로 {gap}행, 사수 {shooter}행에서 {defeated}마리 처치");
+        }
+    }
+
+    /// <summary><paramref name="rules"/>의 2스테이지에서 트랩을 사거리 안으로 옮겨 첫 적에게 두 발 더 맞히는지 검증한다.</summary>
+    private static void CheckTrapSupport(LobbyStageRules rules)
+    {
+        foreach ((int row, int hits) in new[] { (10, 6), (1, 8) })
+        {
+            Board board = new Board(rules, 11, null);
+            board.Save.Stage = 2;
+            Barrier(board, 10, 1, 2);
+            Place(board, 9, row, Trap);
+            Board.Monster first = board.Monsters[0];
+            LobbyCard shooter = board.Cards.Single(card => card.Cell >= 0 && card.UnitKey == Rabbit);
+            int shots = 0;
+            while (!board.Finished && board.RemainingTime > 0)
+            {
+                board.Tick();
+                Board.UnitContact contact = board.ContactAt(shooter.Cell);
+                if (contact.Second == board.Seconds && contact.Target == first)
+                {
+                    shots++;
+                }
+            }
+            Require(shots == hits && first.MaxHealth - first.Health == shots * shooter.TotalAttack, $"트랩 {row}행 첫 적 피격 {shots}회");
+        }
+    }
+
+    /// <summary><paramref name="rules"/>에서 동일한 시작 카드 세 장으로 트랩만 옮겨 후속 출현 위치의 영향을 비교한다.</summary>
+    private static void CheckStarterTraps(LobbyStageRules rules)
+    {
+        int[] wins = new int[3];
+        for (int seed = 1; seed <= 200; seed++)
+        {
+            int index = 0;
+            foreach ((int x, int y) in new[] { (9, 5), (9, 6), (10, 7) })
+            {
+                Board board = new Board(rules, seed, null);
+                LobbyCard turtle = board.Cards.Single(card => card.UnitKey == "Prefab/LobbyTurtle");
+                LobbyCard rabbit = board.Cards.Single(card => card.UnitKey == Rabbit);
+                LobbyCard trap = board.Cards.Single(card => card.UnitKey == Trap);
+                Require(board.PlaceCard(4 * board.Width + 9, turtle) && board.PlaceCard(3 * board.Width + 9, rabbit) &&
+                    board.PlaceCard((y - 1) * board.Width + x - 1, trap) && board.RouteLength == 21, "시작 카드 배치");
+                while (!board.Finished && board.RemainingTime > 0)
+                {
+                    board.Tick();
+                }
+                if (board.Cleared)
+                {
+                    wins[index]++;
+                }
+                index++;
+            }
+        }
+        Console.WriteLine($"시작 카드 200세트의 1스테이지 클리어 수 (9,5) {wins[0]}회, (9,6) {wins[1]}회, (10,7) {wins[2]}회");
+        Require(wins[2] > wins[0], "후속 적의 이동 칸으로 옮긴 트랩 효과 확인 필요");
+    }
+}
