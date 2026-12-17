@@ -122,6 +122,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _field = field;
         _motion = ServerProgress.Motion;
         BindArtwork();
+        _sortMenu.Bind(_field.CardIcons, ShowFirstInventoryRow);
         _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
         _inventoryScroll.onValueChanged.AddListener(position => RefreshInventoryList(false));
         _tagInput.onValueChanged.AddListener(OnTagQueryChanged);
@@ -496,7 +497,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _packView.Open(_field, this);
     }
 
-    /// <summary>획득 확인 뒤 인벤토리의 마지막 카드까지 이동한다.</summary>
+    /// <summary>팩 획득 확인 뒤 정렬 기준을 유지하고 마지막으로 받은 카드가 보이도록 이동한다.</summary>
     internal void ShowPackCards()
     {
         _selectedTags.Clear();
@@ -535,6 +536,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary><paramref name="index"/>를 마지막 요청으로 기억하고 선택 표시를 갱신한다.</summary>
     private void Select(int index)
     {
+        _sortMenu.CloseSortMenu();
         SetSandTipVisible(false);
         if (index != 1 && _detailPanel.activeSelf)
         {

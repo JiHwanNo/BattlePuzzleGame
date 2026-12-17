@@ -55,6 +55,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 45116cdc6d8348d0ac1c19dbdf169b78
+    m_Address: InventoryClock
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0e87261af5144c3196e6f1294bb04c2a
+    m_Address: InventorySort
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d92d4851a7d746249116381b7f845742
     m_Address: LobbyCardDetailIcons
     m_ReadOnly: 0

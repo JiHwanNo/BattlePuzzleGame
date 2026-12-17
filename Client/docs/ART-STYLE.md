@@ -15,6 +15,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 그룹 | 원본 PNG |
 |---|---|
 | 하단 탭·상단 재화 | [다섯 탭](../Assets/04_Resources/Images/LobbyNavigation.png) · [라이프·골드·잼 캡슐과 메달](../Assets/04_Resources/Images/LobbyResourceBar.png) |
+| 인벤토리 정렬 | [정렬 버튼 아이콘](../Assets/04_Resources/Images/InventorySort.png) · [획득순 시계](../Assets/04_Resources/Images/InventoryClock.png) · [능력치](../Assets/04_Resources/Images/LobbyCardDetailIcons.png) |
 | 카드 포인트 | [별 모래더미 원화](../Assets/04_Resources/Images/LobbyCardPoints.png) · [카드 등급·재화 PNG 색인](art/LobbyIconIndex.png) |
 | 카드·전장 | [은별·금별·돋보기·마비 트랩](../Assets/04_Resources/Images/LobbyCardIcons.png) · [상세 뒤로 가기](../Assets/04_Resources/Images/LobbyCardBack.png) · [배치](../Assets/04_Resources/Images/LobbyPlaceIcon.png) · [습격대·투사체](../Assets/04_Resources/Images/LobbyRaiders.png) |
 | 보드 블럭 | [빨강](../Assets/04_Resources/Ingame/Block/Block_100-1.png) · [파랑](../Assets/04_Resources/Ingame/Block/Block_100-2.png) · [주황](../Assets/04_Resources/Ingame/Block/Block_100-3.png) · [초록](../Assets/04_Resources/Ingame/Block/Block_100-4.png) · [보라](../Assets/04_Resources/Ingame/Block/Block_100-5.png) · [폭탄](../Assets/04_Resources/Ingame/Block/Block_200-1.png) |
@@ -89,7 +90,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 [공용 카드 프레임](../Assets/04_Resources/Images/LobbyInventoryCard.png)은 세로 3:4 비율이다. 민트색 젤리 테두리 안쪽 숲 배경에 캐릭터를 올리고, 청록색 명판에 이름과 합산 공격·방어·체력, 레몬색 보너스 합계를 표시한다. 왼쪽 위에는 별 아이콘과 숫자 등급을 나란히 둔다. 상세는 상단 절반의 숲 배경에 전신을 놓고 이름·등급·배치 상태는 발밑 명판에 둔다. 800×1422 기준으로 초상은 한 변 약 380px에 맞춘다. 돋보기에서도 크기를 유지하고, 공격할 때 발을 내딛을 공간만큼 위로 옮긴다. 아래에는 검·방패·심장 아이콘과 합계를 세로로 배열한다. 행을 누르면 그 자리에서 산출 내역이 펼쳐진다. 배치된 카드에만 행 아래에 레몬색 회수 버튼을 표시한다. 미배치 카드의 능력치 행은 하단까지 늘린다. [능력치·성장 아이콘 원화](../Assets/04_Resources/Images/LobbyCardDetailIcons.png). 표시 항목과 등급 산정은 [카드 사양서](LOBBY-CARDS.md)를 따른다.
 
-검색창 왼쪽에는 [카드 포인트 원화](../Assets/04_Resources/Images/LobbyCardPoints.png) 위쪽 다섯 번째 칸의 파란 별 카드와 현재 목록의 카드 수를 표시한다. 인벤토리는 보유 카드를 획득 순서대로 한 줄에 세 장씩 표시한다. 스크롤하면 보이는 캐릭터가 대기 동작을 반복한다. 768 × 192 [카드 아이콘 원화](../Assets/04_Resources/Images/LobbyCardIcons.png)는 왼쪽부터 은별, 금별, 돋보기, 번개가 박힌 보라색 마비 트랩이다. 등급별 별은 카드 왼쪽 위, 돋보기는 오른쪽 위, 마비 트랩은 해당 카드의 초상 자리에 놓는다.
+검색창 왼쪽에는 [카드 포인트 원화](../Assets/04_Resources/Images/LobbyCardPoints.png) 위쪽 다섯 번째 칸의 파란 별 카드와 현재 목록의 카드 수를 표시한다. 오른쪽에는 짙은 청록색 [정렬 버튼](LOBBY-TABS.md#인벤토리)에 밝은 글자와 노란 방향 표시를 넣는다. 크림색 메뉴의 각 행에는 아이콘과 기준을 배치하고 선택한 행은 민트색 배경과 체크로 표시한다. 하단 방향 버튼은 구분선 아래에 둔다. 정렬한 카드는 한 줄에 세 장씩 표시한다. 스크롤하면 보이는 캐릭터가 대기 동작을 반복한다. 768 × 192 [카드 아이콘 원화](../Assets/04_Resources/Images/LobbyCardIcons.png)는 왼쪽부터 은별, 금별, 돋보기, 번개가 박힌 보라색 마비 트랩이다. 등급별 별은 카드 왼쪽 위, 돋보기는 오른쪽 위, 마비 트랩은 해당 카드의 초상 자리에 놓는다.
 
 카드 전체를 누르면 그 자리에서 중앙으로 커지고 뒤의 목록이 어두워진다. 확대가 끝나면 특수 동작을 한 번 재생하고 대기로 돌아온다. 오른쪽 위 돋보기는 같은 초상의 공격 동작과 격자를 함께 보여준다. 배치 칸은 레몬색, 사격 가능한 칸은 청록색이다. 토끼는 시트의 사격 자세, 새싹거북과 다른 동물은 프리팹의 공격 동작, 트랩은 발동 섬광을 재생한다. **다시 재생**은 동작을 처음부터 보여준다. 왼쪽 위의 [뒤로 가기 화살표](../Assets/04_Resources/Images/LobbyCardBack.png)는 미리보기에서 카드 상세로, 상세에서 원래 목록 위치로 돌아간다. 화면 전환 애니메이션을 끄면 팝업이 즉시 열리고 닫힌다.
 

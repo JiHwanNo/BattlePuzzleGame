@@ -36,7 +36,10 @@ internal static class UIPrefabValidation
                         Check(main);
                         using SerializedObject scene = new SerializedObject(main);
                         Check((LobbyMainControls)scene.FindProperty("_controls").objectReferenceValue);
-                        Check((LobbyNavigation)scene.FindProperty("_navigation").objectReferenceValue);
+                        LobbyNavigation navigation = (LobbyNavigation)scene.FindProperty("_navigation").objectReferenceValue;
+                        Check(navigation);
+                        using SerializedObject lobby = new SerializedObject(navigation);
+                        Check((InventorySortMenu)lobby.FindProperty("_sortMenu").objectReferenceValue);
                         Check((LobbyDefenseView)scene.FindProperty("_field").objectReferenceValue);
                     }
                     foreach (PuzzleGameController game in root.GetComponentsInChildren<PuzzleGameController>(true))
@@ -94,7 +97,7 @@ internal static class UIPrefabValidation
         Check(Load<LobbyRaiderView>("Lobby/Raider"));
         foreach (Component view in new Component[] { Load<ForestPackView>("Lobby/ForestPack"),
             Load<ForestPackCard>("Lobby/ForestPackCard"), Load<InventoryTagView>("Lobby/TagChip"),
-            Load<InventoryCardView>("Lobby/InventoryCard"), Load<InventoryCardView>("Lobby/PlacementCard"),
+            Load<InventorySortRow>("Lobby/InventorySortRow"), Load<InventoryCardView>("Lobby/InventoryCard"), Load<InventoryCardView>("Lobby/PlacementCard"),
             Load<StartupRetry>("StartupRetry"), Load<PopupReady>("Popup/PopupReady"), Load<PopupBattle>("Popup/PopupBattle") })
         {
             Check(view);

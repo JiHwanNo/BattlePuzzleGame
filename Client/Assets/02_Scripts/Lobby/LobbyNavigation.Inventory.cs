@@ -6,7 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>인벤토리 태그 검색과 보유·배치 목록의 스크롤 및 슬롯 재사용을 담당한다.</summary>
+/// <summary>인벤토리 태그 검색과 정렬, 보유·배치 목록의 스크롤 및 슬롯 재사용을 담당한다.</summary>
 internal sealed partial class LobbyNavigation
 {
     private const int InventoryColumns = 3;
@@ -30,10 +30,11 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_InputField _tagInput;
     [SerializeField] private ScrollRect _tagScroll;
     [SerializeField] private TMP_Text _noTagMatches;
+    [SerializeField] private InventorySortMenu _sortMenu;
     private readonly List<string> _selectedTags = new List<string>();
     private readonly List<string> _availableTags = new List<string>();
     private readonly List<string> _cardTags = new List<string>();
-    private readonly List<LobbyCard> _filteredCards = new List<LobbyCard>();
+    private readonly List<(LobbyCard Card, int Key, int Order)> _filteredCards = new List<(LobbyCard, int, int)>();
     private readonly List<InventoryTagView> _filterChips = new List<InventoryTagView>();
 
     [Header("배치 목록")]
@@ -198,7 +199,7 @@ internal sealed partial class LobbyNavigation
         SetSandTipVisible(true);
     }
 
-    /// <summary><paramref name="visible"/>에 따라 말풍선과 그 뒤의 태그 검색창을 번갈아 표시한다.</summary>
+    /// <summary><paramref name="visible"/>에 따라 말풍선과 그 뒤의 검색창과 정렬 버튼을 번갈아 표시한다.</summary>
     private void SetSandTipVisible(bool visible)
     {
         if (_sandTip.activeSelf == visible)
@@ -207,6 +208,7 @@ internal sealed partial class LobbyNavigation
         }
         _sandTip.SetActive(visible);
         _tagInput.gameObject.SetActive(!visible);
+        _sortMenu.gameObject.SetActive(!visible);
     }
 
     /// <summary><paramref name="query"/>가 바뀌면 일치하는 태그의 첫 칩부터 표시한다.</summary>
@@ -217,11 +219,12 @@ internal sealed partial class LobbyNavigation
         _tagScroll.horizontalNormalizedPosition = 0f;
     }
 
-    /// <summary>획득 순서를 따라 선택한 모든 태그와 일치하는 카드와 보유 목록의 검색 후보를 갱신한다.</summary>
+    /// <summary>선택한 모든 태그와 일치하는 카드만 정렬한다. 서버 거래와 전장 배치가 참조하는 원본 순서는 유지한다.</summary>
     private void FilterOwnedCards()
     {
         _filteredCards.Clear();
         _availableTags.Clear();
+        Func<LobbyCard, int> keyFor = _sortMenu.Key;
         foreach (LobbyCard card in _field.Board.Cards)
         {
             FillTags(card, _cardTags);
@@ -243,10 +246,33 @@ internal sealed partial class LobbyNavigation
             }
             if (matches)
             {
-                _filteredCards.Add(card);
+                int key = keyFor == null ? _filteredCards.Count : keyFor(card);
+                _filteredCards.Add((card, key, _filteredCards.Count));
             }
         }
+        if (keyFor == null)
+        {
+            if (_sortMenu.Descending)
+            {
+                _filteredCards.Reverse();
+            }
+        }
+        else
+        {
+            _filteredCards.Sort(CompareInventoryCards);
+        }
         RefreshTagChips(_tagInput.text);
+    }
+
+    /// <summary><paramref name="left"/>와 <paramref name="right"/>의 값이 같으면 정렬 방향과 무관하게 먼저 얻은 카드를 앞에 둔다.</summary>
+    private int CompareInventoryCards((LobbyCard Card, int Key, int Order) left, (LobbyCard Card, int Key, int Order) right)
+    {
+        int comparison = left.Key.CompareTo(right.Key);
+        if (comparison == 0)
+        {
+            return left.Order.CompareTo(right.Order);
+        }
+        return _sortMenu.Descending ? -comparison : comparison;
     }
 
     /// <summary>선택한 칩을 앞에 두고 <paramref name="query"/>에 맞는 보유 태그 또는 기본 상태·분류 칩을 이어 붙인다.</summary>
@@ -326,9 +352,29 @@ internal sealed partial class LobbyNavigation
         _tagInput.SetTextWithoutNotify("");
         _tagScroll.StopMovement();
         _tagScroll.horizontalNormalizedPosition = 0f;
+        ShowFirstInventoryRow();
+    }
+
+    /// <summary>태그나 정렬을 변경하면 이전 스크롤의 관성을 없애고 첫 줄부터 새 목록을 보여준다.</summary>
+    private void ShowFirstInventoryRow()
+    {
         _inventoryScroll.StopMovement();
         _inventoryContent.anchoredPosition = Vector2.zero;
         RefreshInventoryList(true);
+    }
+
+    /// <summary>팩 확인 후 태그가 해제된 목록에서 마지막으로 얻은 카드의 표시 행을 찾는다.</summary>
+    private int NewestInventoryRow()
+    {
+        int newest = _filteredCards.Count - 1;
+        for (int i = newest; i >= 0; i--)
+        {
+            if (_filteredCards[i].Order == newest)
+            {
+                return i / InventoryColumns;
+            }
+        }
+        return 0;
     }
 
     /// <summary>첫 표시 행을 계산하고 <paramref name="refresh"/>면 카드의 보유 정보와 목록 높이도 갱신한다.</summary>
@@ -363,7 +409,7 @@ internal sealed partial class LobbyNavigation
             if (_revealNewestCard)
             {
                 _inventoryScroll.StopMovement();
-                offset = bottom;
+                offset = Mathf.Min(bottom, NewestInventoryRow() * step);
                 _revealNewestCard = false;
             }
             _inventoryContent.anchoredPosition = new Vector2(0f, offset);
@@ -395,7 +441,7 @@ internal sealed partial class LobbyNavigation
             slot.Rect.gameObject.SetActive(index < count);
             if (index < count)
             {
-                LobbyCard owned = _filteredCards[index];
+                LobbyCard owned = _filteredCards[index].Card;
                 if (refresh || layoutChanged || slot.Card != owned)
                 {
                     BindInventorySlot(slot, owned, index, width);

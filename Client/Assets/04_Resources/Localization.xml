@@ -185,6 +185,12 @@
   <Text key="siege.body" en="Placing here blocks the path, so enemies will attack your defenders." ko="이 칸에 놓으면 길이 막혀 적이 방어 유닛을 공격합니다." />
   <Text key="inv.no_match" en="No cards match" ko="조건에 맞는 카드가 없습니다" />
   <Text key="inv.tag_search" en="Search tags" ko="태그 검색" />
+  <Text key="inv.acquired" en="Acquired" ko="획득순" />
+  <Text key="inv.grade" en="Grade" ko="등급" />
+  <Text key="inv.oldest" en="Oldest first" ko="오래된 순" />
+  <Text key="inv.newest" en="Newest first" ko="최신순" />
+  <Text key="inv.highest" en="Highest first" ko="높은 순" />
+  <Text key="inv.lowest" en="Lowest first" ko="낮은 순" />
   <Text key="inv.no_tag" en="No matching tags" ko="일치하는 태그가 없습니다" />
   <Text key="inv.placed" en="Placed" ko="배치 중" />
   <Text key="growth.salvage" en="Salvage" ko="분해" />

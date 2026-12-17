@@ -460,6 +460,7 @@ MonoBehaviour:
   _inventoryScroll: {fileID: 7483428521430283409}
   _inventoryViewport: {fileID: 1041905464925897246}
   _inventoryContent: {fileID: 3610511745895916589}
+  _sortMenu: {fileID: 2478694527752728707}
   _sandButton: {fileID: 2818668004045459862}
   _sandTip: {fileID: 2818668004045459864}
   _sandTipIcon: {fileID: 2818668004045459855}
@@ -5346,6 +5347,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 238f5e9b645ad4686a627f894beb4cec, type: 3}
+--- !u!114 &2478694527752728707 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6598110268532000022, guid: 238f5e9b645ad4686a627f894beb4cec, type: 3}
+  m_PrefabInstance: {fileID: 8788534837172696469}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3823c4b19134a72a4a01687be1d59d1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::InventorySortMenu
 --- !u!1 &2818668004045459864 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6839505772501623821, guid: 238f5e9b645ad4686a627f894beb4cec, type: 3}
