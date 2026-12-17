@@ -66,24 +66,19 @@ internal sealed partial class LobbyDefenseView
                 _recharge[card.Cell] = field.RechargeSecondsLeft(card.Cell);
             }
         }
-        FitOverview(Vector2.zero);
+        // 첫 화면 크기가 정해지기 전에 카드와 지면을 놓을 격자 좌표부터 준비한다.
+        SetBoardFrame(MapSize, Vector2.zero);
         RefreshGround();
         RefreshUnitIcons();
     }
 
-    /// <summary>로비의 일반 전장을 <paramref name="size"/>에 맞춰 균일하게 축소하고 <paramref name="header"/> 아래로 옮긴다.</summary>
+    /// <summary>배틀 영역 <paramref name="size"/>에서 상대 퍼즐 높이 <paramref name="header"/>를 제외한 공간에 전장을 맞춘다.</summary>
     internal void FitBattle(Vector2 size, float header)
     {
-        float scale = Mathf.Min(size.x / 800f, (size.y - header) / (NormalHeight + 124f));
-        _world.transform.localScale = Vector3.one * scale;
-        Vector2 center = Vector2.down * (header * 0.5f / scale - 12f);
-        _viewport.anchoredPosition = center;
-        // 로비 전장 위아래의 울타리를 같은 높이로 남기고 바깥 원화는 배틀 마스크로 자른다.
-        RectTransform background = _background.rectTransform;
-        background.anchoredPosition = Vector2.zero;
-        float height = Mathf.Max(1422f, size.y / scale + 2f * Mathf.Abs(background.anchoredPosition.y));
-        background.sizeDelta = new Vector2(size.x / scale, height);
-        SyncLandscape();
+        // 로비의 고정 창과 배틀 캔버스에서 두 번 축소되지 않도록 실제 표시 영역으로 한 번만 계산한다.
+        _background.rectTransform.SetFrame(Vector2.zero, size);
+        Vector2 available = new Vector2(size.x, Mathf.Max(1f, size.y - header));
+        FitOverview(available, Vector2.down * (header * .5f));
     }
 
     /// <summary>배틀의 <paramref name="combatChanged"/>와 대기 복귀 틱, 트랩 재충전 초가 바뀔 때만 배치를 다시 표시한다.</summary>

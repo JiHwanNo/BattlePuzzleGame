@@ -121,7 +121,7 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 
 ### ReplayController 배치
 - 별도 모델/뷰를 사용하지만 논리 틱은 `PuzzleGameController.FixedUpdate()`의 `BattleSimulation`이 함께 진행하고 `ReplayController`는 재생기의 보드를 그리기만 한다. 플레이어가 먼저 끝나면 플레이어 틱 수와 점수를 확정하고, 게임 씬에 머무는 동안 상대 보드만 기록 종료까지 진행한다.
-- `BattleField` 안에 로비의 `DefenseWorld`를 중첩한다. 배치와 방향, 트랩 재충전, 정찰병의 이동·피격은 배틀의 논리 틱을 기준으로 로비와 같은 프리팹과 표시 코드를 쓴다. 로비의 전투 갱신과 조작은 꺼 둔다.
+- `BattleField` 안에 로비의 `DefenseWorld`를 중첩한다. 배치와 방향, 트랩 재충전, 정찰병의 이동·피격은 배틀의 논리 틱을 기준으로 로비와 같은 프리팹과 표시 코드를 쓴다. 로비의 전투 갱신과 조작은 꺼 둔다. [배틀 화면](INGAME-BATTLE.md#대전-화면-개편-사양)의 `FitBattle`은 상대 미리보기 높이를 제외한 영역을 `FitOverview`에 전달한다. 로비의 고정 창 크기는 배틀에 적용하지 않는다.
 - 배틀의 상대 보드는 전장 우상단의 어두운 프레임에서 원래 블록 색과 연출을 재생한다. 전장 높이에 맞춰 기준 UI 폭 176 이내로 배치하고 캐릭터와 투사체보다 앞에 그린다. 배치가 없는 구형 대전에서도 같은 미리보기를 HUD에 표시한다. 가로 화면에서는 오른쪽에 미리보기를 두고 왼쪽 공간에 내 퍼즐과 피벗을 맞춘다. 일반 리플레이는 기존 배율과 여백을 사용한다.
 - `PuzzleBoardView.skipCameraAlign = true`로 카메라 간섭 방지
 

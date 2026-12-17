@@ -61,18 +61,19 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
         }
         else
         {
-            FitOverview(Vector2.up * NormalCenterY);
+            FitOverview(new Vector2(780f, NormalHeight), Vector2.up * NormalCenterY);
         }
         _stageHeader.localScale = Vector3.one * headerScale;
         _stageHeader.anchoredPosition = headerCenter;
     }
 
-    /// <summary>일반 로비와 대전에서 <paramref name="center"/>를 기준으로 다리와 성문까지 모두 표시한다.</summary>
-    private void FitOverview(Vector2 center)
+    /// <summary><paramref name="center"/>를 중심으로 <paramref name="size"/> 안에 다리와 성문을 포함한 전장을 맞춘다.</summary>
+    private void FitOverview(Vector2 size, Vector2 center)
     {
-        SetBoardFrame(new Vector2(780f, NormalHeight), center);
-        rectTransform.localScale = Vector3.one * FitScale;
-        rectTransform.anchoredPosition = Vector2.left * (CenterOffset * FitScale);
+        SetBoardFrame(size, center);
+        float scale = FitScale;
+        rectTransform.localScale = Vector3.one * scale;
+        rectTransform.anchoredPosition = Vector2.left * (CenterOffset * scale);
         SyncLandscape();
     }
 
