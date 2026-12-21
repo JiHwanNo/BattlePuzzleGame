@@ -95,6 +95,7 @@ public class PuzzleBlockView : MonoBehaviour
         if (_spriteRenderer != null)
         {
             // 새 이미지가 도착하기 전에는 이전 블럭 이미지를 노출하지 않습니다.
+            _spriteRenderer.sharedMaterial = _boardView.BlockFinish;
             _spriteRenderer.sprite = null;
             string blockId = _blockData.GetBlockId();
             string address = $"Block_{blockId}";
@@ -202,7 +203,7 @@ public class PuzzleBlockView : MonoBehaviour
     internal void PlayDestroyAnimation(TweenCallback onComplete)
     {
         _groupCompleted = onComplete;
-        transform.DOScale(0f, 0.075f).SetId(_boardView).SetEase(Ease.InBack).OnComplete(_destroyCompleted);
+        transform.DOScale(0f, 0.075f).SetId(_boardView).SetEase(Ease.InBack, 2.8f).OnComplete(_destroyCompleted);
     }
 
     /// <summary>풀에 반환하기 전에 이번 그룹의 콜백을 분리한다.</summary>

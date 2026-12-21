@@ -30,6 +30,10 @@ internal static class UIPrefabValidation
                 foreach (GameObject root in preview.GetRootGameObjects())
                 {
                     count += CheckButtons(root);
+                    foreach (PuzzleSkinPicker picker in root.GetComponentsInChildren<PuzzleSkinPicker>(true))
+                    {
+                        Check(picker);
+                    }
                     foreach (CameraController camera in root.GetComponentsInChildren<CameraController>(true))
                     {
                         Check(camera);
@@ -97,6 +101,13 @@ internal static class UIPrefabValidation
                         if (pause.IsOpen || trigger.gameObject.activeSelf)
                         {
                             throw new InvalidOperationException("카운트다운 전에는 일시정지 버튼과 팝업을 숨겨야 합니다.");
+                        }
+                        JellyPopView jelly = (JellyPopView)scene.FindProperty("_jellyPrefab").objectReferenceValue;
+                        Check(jelly);
+                        using SerializedObject puzzle = new SerializedObject(game.boardView);
+                        if (jelly.raycastTarget || puzzle.FindProperty("_skins").objectReferenceValue == null)
+                        {
+                            throw new InvalidOperationException("젤리 팝의 입력 차단과 보드 스킨 연결을 확인하세요.");
                         }
                         Check((BattleHudView)scene.FindProperty("_hudPrefab").objectReferenceValue);
                         BattleSummonFieldView battle = (BattleSummonFieldView)scene.FindProperty("_fieldPrefab").objectReferenceValue;

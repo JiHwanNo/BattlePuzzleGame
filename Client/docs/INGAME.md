@@ -1,7 +1,6 @@
 # PuzleBattleGame 인게임 퍼즐 참고 문서
 
-보드, 블럭, 매칭, 게임 루프, 뷰 동기화 작업 시 참고.
-배틀의 진행과 승패는 [인게임 사양서](INGAME-BATTLE.md), 데이터 구조는 [데이터 문서](DATA.md)를 참고한다.
+배틀의 진행과 승패는 [인게임 사양서](INGAME-BATTLE.md), 규칙·좌표·입력 기록과 서버 저장은 [데이터 문서](DATA.md)를 참고한다.
 
 ## 콘텐츠와 C# 매핑
 
@@ -26,7 +25,9 @@
 | 셀 상태와 블럭 보관 | [PuzzleCell.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzleCell.cs) | `PuzzleCell` |
 | 바닥 패널 기본 타입 | [PuzzlePanel.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzlePanel.cs) | `PuzzlePanel`, `NormalPanel` |
 | 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `IsResolvingOpening`, `OnMatchEvent`, `OnBlockDestroyed`, `UpdateTimer`, `ShouldFinish`, `TryFinishWithoutMoves`, `HasNoMoves`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
-| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `SetPresentationPaused`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
+| 내 보드 젤리 팝과 득점·콤보·피버·피벗 | [JellyPopView.cs](../Assets/02_Scripts/Battle/JellyPopView.cs) · [JellyPopView.Mesh.cs](../Assets/02_Scripts/Battle/JellyPopView.Mesh.cs) · [프리팹](../Assets/Resources/Prefab/UI/JellyPop.prefab) | `Bind`, `Pop`, `EndGroup`, `Tick`, `PauseSound`, `OnPopulateMesh` |
+| 블록과 보드 스킨 | [PuzzleSkins.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleSkins.cs) · [목록](../Assets/04_Resources/PuzzleSkins.asset) · [재질 셰이더](../Assets/02_Scripts/PuzzleCore/View/PuzzleFinish.shader) | `Selected`, `Select`, `Style` |
+| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `RefreshSkins`, `SetPresentationPaused`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
 | 블럭 스프라이트·3매치 파괴 전 원색 유지·클릭/이동/낙하/파괴 연출 | [PuzzleBlockView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBlockView.cs) | `UpdateVisual`, `CompleteMovement`, `UpdateStateVisual`, `PlayMovement`, `OnMovementCompleted`, `OnDestroyCompleted`, `PlayDestroyAnimation` |
 | 사각·육각 보드 타일과 셀 상태 표시 | [PuzzleCellView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleCellView.cs) | `Initialize`, `UpdateVisual` |
 | 입력 충돌체와 블럭 뷰 연결 | [PuzzleBlockCollider.cs](../Assets/02_Scripts/PuzzleCore/PuzzleBlockCollider.cs) | `PuzzleBlockCollider` |
@@ -43,8 +44,6 @@
 | 세 모드 피벗의 이웃 한 겹 추가 파괴 | [LinkPivotEffect.cs](../Assets/02_Scripts/Battle/Pivot/LinkPivotEffect.cs) | `LinkPivotEffect`, `ExpandTargets`, `ExpandSquareTargets`, `ExpandNeighbors` |
 | 첫 기록 튜토리얼 보드 하단 배치·배경·조작 안내 음영 | [배경 프리팹](../Assets/Resources/Prefab/UI/TutorialBackdrop.prefab) · [TutorialBackdrop.cs](../Assets/02_Scripts/Battle/TutorialBackdrop.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) | `Initialize`, `Fit`, `RefreshLayout` |
 | 보드 맞춤·시간과 피벗 게이지·점수·활성 테두리 | [BattleHudView.cs](../Assets/02_Scripts/Battle/BattleHudView.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PivotGaugeView.cs](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) · [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `BattleHudView.Bind`, `RefreshSurfaceDensity`, `RefreshLayout`, `LayoutClock`, `PlayScorePulse`, `RefreshEffects`, `FitBattleBoard`, `PlayActivationPulse`, `SetPivotBorderVisible`, `PivotPulse` |
-
-규칙/좌표/입력 기록 타입과 리플레이 서버 저장은 [DATA.md](DATA.md)의 코드 표를 함께 확인하세요.
 
 ## 게임 루프
 

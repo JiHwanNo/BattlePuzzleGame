@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2015a0b969a27b4ab697bfac14d3bfb, type: 3}
+  m_Name: PuzzleSkins
+  m_EditorClassIdentifier: Assembly-CSharp::PuzzleSkins
+  _blocks:
+  - Key: skin.jelly
+    Finish: {fileID: 0}
+  - Key: skin.sugar
+    Finish: {fileID: 2100000, guid: 23513d5fcc7a62549b64a1ba753b8de7, type: 2}
+  - Key: skin.crystal
+    Finish: {fileID: 2100000, guid: afd7e5a45b8aa294ab566108769076eb, type: 2}
+  _tiles:
+  - Key: skin.lagoon
+    Finish: {fileID: 0}
+  - Key: skin.berry
+    Finish: {fileID: 2100000, guid: bd41d0b6356859440b89ab3134d50826, type: 2}
+  - Key: skin.forest
+    Finish: {fileID: 2100000, guid: afa34b143bd8dc142a52640749a23d56, type: 2}

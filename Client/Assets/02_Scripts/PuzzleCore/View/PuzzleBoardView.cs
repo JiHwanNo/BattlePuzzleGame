@@ -104,6 +104,30 @@ public class PuzzleBoardView : MonoBehaviour
     /// <summary> 마지막으로 화면에 반영한 링크 경로의 좌표 복사본입니다. </summary>
     private readonly List<GridPos> _previousLinkPath = new List<GridPos>();
 
+    [SerializeField] private PuzzleSkins _skins;
+    internal JellyPopView Jelly { get; set; }
+    internal Material BlockFinish { get; private set; }
+    internal Material TileFinish { get; private set; }
+    private Material _originalBlock;
+    private Material _originalTile;
+
+    /// <summary>기존 칸과 현재 블록에만 선택 재질을 덮고 새로 생성되는 뷰에도 같은 재질을 전달한다.</summary>
+    internal void RefreshSkins()
+    {
+        BlockFinish = _skins != null ? _skins.Selected(true).Finish : null;
+        TileFinish = _skins != null ? _skins.Selected(false).Finish : null;
+        BlockFinish = BlockFinish != null ? BlockFinish : _originalBlock;
+        TileFinish = TileFinish != null ? TileFinish : _originalTile;
+        foreach (PuzzleBlockView block in _blockViews.Values)
+        {
+            block.SpriteRenderer.sharedMaterial = BlockFinish;
+        }
+        foreach (PuzzleCellView cell in _cellViews.Values)
+        {
+            cell.SpriteRenderer.sharedMaterial = TileFinish;
+        }
+    }
+
     private const int MaxMatchFragments = 24;
     private readonly List<SpriteRenderer> _matchFragments = new List<SpriteRenderer>(MaxMatchFragments);
     private LineRenderer _linkRing;
@@ -308,6 +332,9 @@ public class PuzzleBoardView : MonoBehaviour
         }
 
         ClearBoard();
+        _originalBlock = blockPrefab.SpriteRenderer.sharedMaterial;
+        _originalTile = cellPrefab.SpriteRenderer.sharedMaterial;
+        RefreshSkins();
         SetupLineRenderer();
 
         if (cellRoot == null)
@@ -1314,6 +1341,10 @@ public class PuzzleBoardView : MonoBehaviour
                     ExecuteSingleAction(_tempOtherActions[i], onComplete);
                 }
 
+                if (Jelly != null)
+                {
+                    Jelly.EndGroup(_board.Objective);
+                }
                 while (completedCount < totalCount)
                 {
                     yield return null;
@@ -1420,7 +1451,14 @@ public class PuzzleBoardView : MonoBehaviour
             if (_blockViews.TryGetValue(action.position, out PuzzleBlockView view))
             {
                 _blockViews.Remove(action.position);
-                PlayMatchFragments(view);
+                if (Jelly != null)
+                {
+                    Jelly.Pop(action.position, view.GetBlockData().GetBlockId());
+                }
+                else
+                {
+                    PlayMatchFragments(view);
+                }
                 view.PlayDestroyAnimation(onComplete);
                 return;
             }

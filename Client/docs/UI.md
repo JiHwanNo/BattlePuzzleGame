@@ -22,7 +22,8 @@
 | 씬·프리팹 필수 참조 검사 | [UIPrefabValidation.cs](../Assets/02_Scripts/UI/UIPrefabValidation.cs) | `Run`, `CheckFieldSkins`, `CheckButtons`, `CheckDetailStars`, `CheckInventoryTabs`, `CheckTreatmentNavigation`, `CheckInventoryActions`, `CheckResourceBalance`, `CheckResourceTooltip` · Tools → UI → 씬과 프리팹 참조 검사 |
 | 로비 하단 탭·페이지 배색·공통 상단 자산 바 | [로비 프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `OnClickTab`, `ShowSelectedTab`, `UpdateMotionIndicator`, `BindArtwork`, `LayoutResourceBar`, `RefreshResources`, `RefreshLives` |
 | 보드 위 시계·피벗·점수, 내 전장·상대 퍼즐 | [경기 정보 줄](../Assets/Resources/Prefab/UI/BattleHud.prefab) · [그래픽 연결](../Assets/02_Scripts/Battle/BattleHudView.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `RefreshLayout`, `BattleHudView.Bind`, `RefreshSurfaceDensity`, `SetTime`, `PlayScorePulse`, `RefreshEffects`, `BuildHudSurfaces`, `FitField`, `BindRaiders`, `AnimateRaiders`, `ShowRoundResult` |
-| [일시정지와 도움말](INGAME-BATTLE.md#일시정지와-도움말) | [PopupPause.cs](../Assets/02_Scripts/UI/Popup/PopupPause.cs) · [프리팹](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab) · [패널·강조선·재개 아이콘](../Assets/02_Scripts/UI/Popup/PausePanelGraphic.cs) | `Bind`, `BindExamples`, `BindTopics`, `OpenPause`, `ShowPage`, `PreviousPage`, `NextPage`, `OpenDetails`, `CloseDetails`, `Resume`, `AskLeave`, `CancelLeave`, `Leave`, `PausePanelGraphic.OnPopulateMesh` |
+| 로비 옵션·일시정지의 스킨 조합 미리보기 | [PuzzleSkinPicker.cs](../Assets/02_Scripts/UI/PuzzleSkinPicker.cs) · [공용 프리팹](../Assets/Resources/Prefab/UI/PuzzleSkinPicker.prefab) | `SetShape`, `OnEnable`, `CycleSkin`, `Refresh` |
+| [일시정지와 도움말](INGAME-BATTLE.md#일시정지와-도움말) | [PopupPause.cs](../Assets/02_Scripts/UI/Popup/PopupPause.cs) · [프리팹](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab) · [패널·강조선·재개 아이콘](../Assets/02_Scripts/UI/Popup/PausePanelGraphic.cs) | `Bind`, `BindExamples`, `BindTopics`, `OpenPause`, `ShowPage`, `PreviousPage`, `NextPage`, `OpenDetails`, `CloseDetails`, `OpenSkins`, `CloseSkins`, `Resume`, `AskLeave`, `CancelLeave`, `Leave`, `PausePanelGraphic.OnPopulateMesh` |
 | 튜토리얼·배틀 매칭·상대 프로필·결과 막대 | [PopupBattle.cs](../Assets/02_Scripts/UI/Popup/PopupBattle.cs) · [매칭 팝업](../Assets/Resources/Prefab/UI/Popup/PopupBattle.prefab) · [결과 프리팹](../Assets/Resources/Prefab/UI/Popup/BattleResult.prefab) · [BattleResultView.cs](../Assets/02_Scripts/UI/Popup/BattleResultView.cs) · [BattleScoreBars.cs](../Assets/02_Scripts/UI/Popup/BattleScoreBars.cs) · [BattleVictoryBurst.cs](../Assets/02_Scripts/UI/Popup/BattleVictoryBurst.cs) | `Start`, `Awake`, `InitializeView`, `ShowTutorial`, `Highlight`, `Reveal`, `ShowFailure`, `OnClickClose`, `BattleResultView.Show`, `Animate`, `BattleResultView.Reveal`, `BattleScoreBars.SetValues`, `BattleVictoryBurst.Play`, `OnPopulateMesh` |
 | 스테이지 준비·슬롯 연출·게임 진입 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | `OnClickStart`, `SpinAndStart`, `OnClickClose` |
 | 로비 참여하기·배치 방패·튜토리얼·대전 진입 | [메인 조작부](../Assets/02_Scripts/Lobby/LobbyMainControls.cs) · [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `LobbyMainControls.Bind`, `FieldScale`, `StartStage`, `RefreshLeagueTime`, `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `TryAttachPlayerDefense`, `TryRestoreBattleSpec` |
@@ -40,7 +41,6 @@
 상대 기록의 선택·호환 조건과 재생 실패 시 판정은 [인게임 사양서](INGAME-BATTLE.md#현재-승패와-기록)를 따른다. 로컬 서버가 연습 상대를 보내면 상대 이름에 CPU를 표시한다. 양쪽은 같은 맵을 쓰고 내 보드는 새 시드로, 상대는 기록된 시드로 시작한다. 양쪽에 확정된 배치가 봉쇄 상태여도 바로 진입한다. 배틀에서는 작은 상대 퍼즐 바로 아래에 점수 또는 재생 오류만 한 줄로 표시한다.
 
 ## 도메인 시스템 개요
-
 URL 방식 경로로 UI 상태를 추적 (예: `/Lobby/Shop/ItemDetail`).
 
 ```
@@ -79,7 +79,6 @@ DomainManager (SharedScene 싱글톤)
 - OnEnable/OnDisable에서 자동 호출됨
 
 ## 팝업 생명주기
-
 ```
 DomainManager.OpenPopup("ItemDetail")
   → _activePopupController.CreatePopup("ItemDetail")

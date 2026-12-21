@@ -221,6 +221,15 @@
   <Text key="lobby.league_hours" en="League ends in {0:00}:{1:00}:{2:00}" ko="리그 종료까지 {0:00}:{1:00}:{2:00}" />
   <Text key="lobby.profile_blank" en="-" ko="·" />
   <Text key="lobby.coming_soon" en="Coming soon" ko="준비 중" />
+  <Text key="skin.title" en="Skins" ko="스킨" />
+  <Text key="skin.block" en="Block skin" ko="블록 스킨" />
+  <Text key="skin.board" en="Board skin" ko="보드 스킨" />
+  <Text key="skin.jelly" en="Jelly" ko="젤리" />
+  <Text key="skin.sugar" en="Sugar" ko="슈가" />
+  <Text key="skin.crystal" en="Crystal" ko="크리스털" />
+  <Text key="skin.lagoon" en="Lagoon" ko="라군" />
+  <Text key="skin.berry" en="Blueberry" ko="블루베리" />
+  <Text key="skin.forest" en="Forest" ko="숲" />
   <Text key="options.motion" en="Screen transitions" ko="화면 전환 애니메이션" />
   <Text key="options.motion_hint" en="Slide between tabs." ko="탭을 누르면 화면이 부드럽게 이동해요." />
   <Text key="options.on" en="On" ko="켜짐" />

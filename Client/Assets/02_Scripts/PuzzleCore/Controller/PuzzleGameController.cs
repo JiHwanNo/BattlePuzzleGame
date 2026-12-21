@@ -73,6 +73,7 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary>판정 엔진이 진행하는 상대 전장이며 결과 집계에만 읽습니다.</summary>
     private BattleSummonField _opponentField;
     private BattleSummonFieldView _playerFieldView;
+    [SerializeField] private JellyPopView _jellyPrefab;
     private BattleHudLayout _battleHud;
 
     /// <summary> 현재 드래그 중 마지막으로 머문 좌표 (되돌리기 등 경로 재진입 허용을 위해) </summary>
@@ -258,6 +259,8 @@ public class PuzzleGameController : MonoBehaviour
         _playerField = _simulation.PlayerField;
         _opponentField = _simulation.OpponentField;
         BuildHudSurfaces();
+        boardView.Jelly = Instantiate(_jellyPrefab, _hud.transform, false);
+        boardView.Jelly.Bind(boardView, _mainCamera, _board, _battleHud?.View.ScoreSlot);
         UpdateTimerUI();
         UpdateScoreUI();
         _resultText.gameObject.SetActive(false);
@@ -388,6 +391,7 @@ public class PuzzleGameController : MonoBehaviour
     {
         boardView.InputEnabled = !paused;
         boardView.SetPresentationPaused(paused);
+        boardView.Jelly.PauseSound(paused);
         if (_opponent != null && replayController != null && replayController.replayBoardView != null)
         {
             replayController.replayBoardView.SetPresentationPaused(paused);
@@ -487,6 +491,7 @@ public class PuzzleGameController : MonoBehaviour
         {
             return;
         }
+        boardView.Jelly.Tick(_board.Objective, pivotActive, Time.deltaTime);
         if (_playerFieldView != null)
         {
             _playerFieldView.Refresh();

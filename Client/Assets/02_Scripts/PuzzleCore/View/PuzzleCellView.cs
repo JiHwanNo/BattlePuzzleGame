@@ -65,6 +65,7 @@ public class PuzzleCellView : MonoBehaviour
                     {
                         BoardShape requestedShape = _boardView.Shape;
                         string spriteAddress = requestedShape == BoardShape.Hexagon ? "hexagonCell" : "squareCell";
+                        _spriteRenderer.sharedMaterial = _boardView.TileFinish;
                         _spriteRenderer.sprite = null;
 
                         /// <summary> 셀 스프라이트와 충돌체 크기를 갱신합니다. </summary>

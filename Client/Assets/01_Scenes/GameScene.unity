@@ -381,6 +381,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f3810d2218374849be2ae6b1b77e6e7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PuzzleBoardView
+  _skins: {fileID: 11400000, guid: be92c474758d8634d84910544a9d0e0c, type: 2}
   cellRoot: {fileID: 1723673889}
   blockRoot: {fileID: 832379425}
   cellSize: 256
@@ -712,6 +713,7 @@ MonoBehaviour:
   boardView: {fileID: 564545914}
   replayController: {fileID: 1584703466}
   _platePrefab: {fileID: 6091664464016925957, guid: 85229c2c047844ccbabe862765edab2d, type: 3}
+  _jellyPrefab: {fileID: 6567007789064810923, guid: aaed8db990342d142a442c371158d2e0, type: 3}
   _hudPrefab: {fileID: 1188099435096222864, guid: 565c9a6e0e55241559585a1eafaaedf0, type: 3}
   _fieldPrefab: {fileID: 3896526363684431650, guid: 8af939dac24074e8b8de6092daa4addb, type: 3}
   _timerText: {fileID: 1516149942}

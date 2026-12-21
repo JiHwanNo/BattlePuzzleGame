@@ -1,0 +1,230 @@
+﻿using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>하나의 캔버스 메시로 방울의 반사광, 별, 피벗 파동과 보드 가장자리를 그린다.</summary>
+internal sealed partial class JellyPopView
+{
+    private static readonly Color Mint = new Color32(110, 255, 220, 255);
+    private static readonly Color Gold = new Color32(255, 210, 54, 255);
+    private const float Circle = Mathf.PI * 2f;
+    private bool _ending;
+
+    /// <summary>살아 있는 효과만 <paramref name="mesh"/>에 그린다. 최대 64개 블록에서 정점 수를 제한한다.</summary>
+    protected override void OnPopulateMesh(VertexHelper mesh)
+    {
+        mesh.Clear();
+        if (_cell <= 0 || !_drawn)
+        {
+            return;
+        }
+        DrawBorder(mesh);
+        for (int i = 0; i < _pops.Length; i++)
+        {
+            PopData pop = _pops[i];
+            float age = (_now - pop.Start) / Life;
+            if (pop.Color.a > 0f && age >= 0 && age < 1f)
+            {
+                DrawPop(mesh, _origin + pop.Cell * _cell, pop.Color, age, i);
+            }
+        }
+        if (_score != null)
+        {
+            foreach (PopData label in _labels)
+            {
+                float age = (_now - label.Start) / .68f;
+                if (age > 0 && age < 1f)
+                {
+                    DrawTrail(mesh, label, age);
+                }
+            }
+        }
+        float wave = (_now - _waveAt) / .45f;
+        if (wave < 1f)
+        {
+            Ring(mesh, _origin + _wave * _cell, _cell * (.4f + wave * 2.4f), _cell * .105f * (1f - wave), Fade(Gold, 1f - wave));
+        }
+        float banner = (_now - _bannerAt) / .9f;
+        if (banner < 1f)
+        {
+            Vector2 center = BannerPosition();
+            for (int i = 0; i < 18; i++)
+            {
+                float angle = i * Circle / 18f;
+                Vector2 tip = Vector2.Scale(Direction(angle), new Vector2(2.65f, .96f)) * _cell;
+                Vector2 offset = _cell * .14f * Direction(angle + Mathf.PI * .5f);
+                Color light = Fade(_banner.color, (1f - banner) * .68f);
+                Triangle(mesh, center, center + tip - offset, center + tip + offset, light);
+                if (i % 2 == 0)
+                {
+                    Bubble(mesh, center + tip * (.8f + banner * .6f), _cell * .17f * (1f - banner), _banner.color);
+                }
+            }
+        }
+    }
+
+    /// <summary><paramref name="label"/>의 득점 방울이 <paramref name="age"/>에 따라 점수판으로 날아가는 궤적을 <paramref name="mesh"/>에 그린다.</summary>
+    private void DrawTrail(VertexHelper mesh, PopData label, float age)
+    {
+        Vector2 start = _origin + _cell * label.Cell;
+        for (int i = 6; i >= 0; i--)
+        {
+            float t = age * 1.2f - i * .032f;
+            if (t <= 0 || t >= 1f)
+            {
+                continue;
+            }
+            Vector2 pos = Vector2.Lerp(start, _target, t * t);
+            pos += new Vector2(-1f, 2f) * (_cell * Mathf.Sin(t * Mathf.PI));
+            float size = _cell * (.16f - i * .022f);
+            if (i == 0)
+            {
+                Bubble(mesh, pos, size, label.Color);
+            }
+            else
+            {
+                Spark(mesh, pos, size, i % 2 == 0 ? Color.white : label.Color);
+            }
+        }
+    }
+
+    /// <summary>파괴된 <paramref name="center"/>에서 <paramref name="tint"/> 색을 흩뿌린다.
+    /// <paramref name="age"/>와 <paramref name="seed"/>로 <paramref name="mesh"/> 안의 각 방울을 다르게 움직인다.</summary>
+    private void DrawPop(VertexHelper mesh, Vector2 center, Color tint, float age, int seed)
+    {
+        float left = 1f - age;
+        float spread = 1f - left * left * left;
+        float flash = Mathf.Clamp01(1f - age * 2.5f);
+        if (flash > 0)
+        {
+            Ring(mesh, center, _cell * (.22f + spread * .48f), _cell * flash * .1f, Fade(Color.white, flash));
+            Spark(mesh, center, _cell * .56f * flash, Fade(Color.white, flash));
+        }
+        for (int i = 0; i < 9; i++)
+        {
+            float angle = seed * 1.72f + Circle * i / 9f;
+            float variation = (i * 13 + seed * 7) % 17 / 17f;
+            Vector2 d = Direction(angle) * (spread * (.45f + variation * .65f));
+            d.y += .35f * age - .96f * age * age;
+            Vector2 pos = center + d * _cell;
+            float size = _cell * (.075f + .086f * variation) * left;
+            if (i % 3 == 0)
+            {
+                Spark(mesh, pos, size * 1.32f, Color.Lerp(Gold, Color.white, .65f));
+            }
+            else
+            {
+                Bubble(mesh, pos, size, tint);
+            }
+        }
+    }
+
+    /// <summary><paramref name="mesh"/>에 피버 잔량과 보드 가장자리의 방울, 종료 임박 신호를 표시한다.</summary>
+    private void DrawBorder(VertexHelper mesh)
+    {
+        if (_feverLeft <= 0 && !_pivot && !_ending)
+        {
+            return;
+        }
+        Color tint = _pivot ? Gold : Mint;
+        if (_ending)
+        {
+            tint = new Color32(255, 104, 94, 255);
+        }
+        float pulse = .5f + .5f * Mathf.Cos(_now * Circle);
+        if (_feverLeft > 0f)
+        {
+            Vector2 bar = new Vector2(_bounds.width * _feverLeft, _cell * .064f);
+            Quad(mesh, new Vector2(_bounds.xMin + bar.x * .5f, _bounds.yMax + _cell * .045f), bar, Mint);
+        }
+        for (int j = 0; j < 4; j++)
+        {
+            bool horizontal = j % 2 == 0;
+            float side = j < 2 ? 1f : -1f;
+            Vector2 axis = horizontal ? Vector2.right : Vector2.up;
+            Vector2 normal = horizontal ? Vector2.up : Vector2.right;
+            float length = horizontal ? _bounds.width : _bounds.height;
+            float radius = horizontal ? _bounds.height * .5f : _bounds.width * .5f;
+            Vector2 origin = _bounds.center + normal * (side * radius);
+            if (_ending || _feverLeft > 0f)
+            {
+                Quad(mesh, origin, axis * length + normal * _cell * (.03f + .04f * pulse), Fade(tint, .45f + .52f * pulse));
+            }
+            for (int k = 0; k < 9; k++)
+            {
+                float t = Mathf.Repeat(k / 9f + .11f * _now, 1f);
+                Vector2 pos = origin + axis * ((t - .5f) * length * side);
+                float size = _cell * (.065f + .032f * Mathf.Sin(_now * 8f + k));
+                Bubble(mesh, pos, size, k % 2 == 0 ? tint : Color.white);
+            }
+        }
+    }
+
+    /// <summary><paramref name="mesh"/>에 <paramref name="p"/> 중심의 반지름 <paramref name="r"/>인
+    /// <paramref name="tint"/> 방울과 왼쪽 위 반사광을 함께 그린다.</summary>
+    private static void Bubble(VertexHelper mesh, Vector2 p, float r, Color tint)
+    {
+        int start = mesh.currentVertCount;
+        mesh.AddVert(p + new Vector2(-r * .25f, r * .3f), Color.Lerp(tint, Color.white, .65f), Vector2.zero);
+        for (int i = 0; i < 10; i++)
+        {
+            mesh.AddVert(p + Direction(i * Circle / 10) * r, tint, Vector2.zero);
+            mesh.AddTriangle(start, start + 1 + (i + 1) % 10, start + i + 1);
+        }
+        Spark(mesh, p + new Vector2(-r * .32f, r * .43f), r * .42f, Color.white);
+    }
+
+    /// <summary><paramref name="mesh"/>에 중심 <paramref name="p"/>, 반지름 <paramref name="r"/>,
+    /// 두께 <paramref name="width"/>와 <paramref name="tint"/>를 사용해 원을 그린다.</summary>
+    private static void Ring(VertexHelper mesh, Vector2 p, float r, float width, Color tint)
+    {
+        int start = mesh.currentVertCount;
+        for (int i = 0; i <= 24; i++)
+        {
+            Vector2 d = Direction(i * Circle / 24f);
+            mesh.AddVert(p + d * r, tint, Vector2.zero);
+            mesh.AddVert(p + d * (r + width), tint, Vector2.zero);
+            if (i > 0)
+            {
+                int v = start + 2 * i;
+                mesh.AddTriangle(v - 2, v, v - 1);
+                mesh.AddTriangle(v, v + 1, v - 1);
+            }
+        }
+    }
+
+    /// <summary><paramref name="mesh"/>의 <paramref name="p"/>에 반경 <paramref name="r"/>의 <paramref name="tint"/> 별을 그린다.</summary>
+    private static void Spark(VertexHelper mesh, Vector2 p, float r, Color tint)
+    {
+        Vector2 x = Vector2.right * r;
+        Vector2 y = Vector2.up * r;
+        Triangle(mesh, p + y, p + x * .32f, p - y, tint);
+        Triangle(mesh, p + y, p - y, p - x * .32f, tint);
+        Triangle(mesh, p - x, p + y * .32f, p + x, tint);
+        Triangle(mesh, p - x, p + x, p - y * .32f, tint);
+    }
+
+    /// <summary><paramref name="mesh"/>에 중심 <paramref name="p"/>, 크기 <paramref name="size"/>인 <paramref name="tint"/> 사각형을 그린다.</summary>
+    private static void Quad(VertexHelper mesh, Vector2 p, Vector2 size, Color tint)
+    {
+        Vector2 d = size * .5f;
+        Triangle(mesh, p - d, p + new Vector2(-d.x, d.y), p + d, tint);
+        Triangle(mesh, p - d, p + d, p + new Vector2(d.x, -d.y), tint);
+    }
+
+    /// <summary><paramref name="mesh"/>에 <paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>로
+    /// <paramref name="tint"/> 색의 삼각형을 추가한다.</summary>
+    private static void Triangle(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c, Color tint)
+    {
+        int start = mesh.currentVertCount;
+        mesh.AddVert(a, tint, Vector2.zero);
+        mesh.AddVert(b, tint, Vector2.zero);
+        mesh.AddVert(c, tint, Vector2.zero);
+        mesh.AddTriangle(start, start + 1, start + 2);
+    }
+
+    /// <summary><paramref name="angle"/> 라디안에 해당하는 단위 방향이다.</summary>
+    private static Vector2 Direction(float angle) => new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+
+    /// <summary><paramref name="tint"/>에 지정한 <paramref name="alpha"/>를 적용한다.</summary>
+    private static Color Fade(Color tint, float alpha) => new Color(tint.r, tint.g, tint.b, alpha);
+}

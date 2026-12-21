@@ -41,6 +41,10 @@ internal sealed class PopupPause : MonoBehaviour
     [SerializeField] private GameObject _overlay;
     [SerializeField] private RectTransform _panel;
     [SerializeField] private GameObject _guide;
+    [SerializeField] private GameObject _stylePanel;
+    [SerializeField] private PuzzleSkinPicker _picker;
+    [SerializeField] private TMP_Text _styleLabel;
+    [SerializeField] private TMP_Text _styleBack;
     [SerializeField] private GameObject _confirm;
     [SerializeField] private TMP_Text _title;
     [SerializeField] private TMP_Text _leave;
@@ -80,6 +84,9 @@ internal sealed class PopupPause : MonoBehaviour
     {
         _game = game;
         _title.text = LocalizationManager.Text("pause.title");
+        _styleLabel.text = LocalizationManager.Text("skin.title");
+        _styleBack.text = LocalizationManager.Text("pause.back");
+        _picker.SetShape(game.boardView.Shape == BoardShape.Hexagon);
         _leave.text = _accept.text = LocalizationManager.Text("pause.leave");
         _resume.text = LocalizationManager.Text("pause.resume");
         _question.text = LocalizationManager.Text("pause.question");
@@ -100,12 +107,14 @@ internal sealed class PopupPause : MonoBehaviour
     /// <summary>모든 조작 예시에 실제 보드와 같은 블록을 연결한다.</summary>
     private void BindExamples()
     {
+        Material material = _picker.BlockMaterial;
         foreach (Blocks group in _blocks)
         {
             Sprite sprite = AssetManager.Instance.LoadAsset<Sprite>(group.Address);
             foreach (Image cell in group.Cells)
             {
                 cell.sprite = sprite;
+                cell.material = material;
                 cell.enabled = sprite != null;
             }
         }
@@ -248,6 +257,31 @@ internal sealed class PopupPause : MonoBehaviour
         }
         _scroll.StopMovement();
         _details.SetActive(false);
+        _guide.SetActive(true);
+    }
+
+    /// <summary>정지 상태에서 현재 모드의 블록과 보드를 함께 비교한다.</summary>
+    [Preserve]
+    public void OpenSkins()
+    {
+        if (IsOpen && _guide.activeSelf)
+        {
+            _guide.SetActive(false);
+            _stylePanel.SetActive(true);
+        }
+    }
+
+    /// <summary>선택한 재질을 내 보드와 조작 예시에 함께 적용하고 기존 도움말로 돌아간다.</summary>
+    [Preserve]
+    public void CloseSkins()
+    {
+        if (!_stylePanel.activeSelf)
+        {
+            return;
+        }
+        _game.boardView.RefreshSkins();
+        BindExamples();
+        _stylePanel.SetActive(false);
         _guide.SetActive(true);
     }
 
