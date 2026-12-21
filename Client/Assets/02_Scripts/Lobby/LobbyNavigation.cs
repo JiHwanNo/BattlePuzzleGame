@@ -403,11 +403,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         ((RectTransform)_treatment.transform).SetAnchors(0f, -tabTop / detailHeight, 1f, (1f - tabTop) / detailHeight);
         _resourceTip.Area.SetAnchors(anchors.xMin, tabTop, anchors.xMax, pageTop);
         LayoutPlacementArea(pageTop * canvas.y);
-        // 선물함은 스테이지 아래에 두고 긴 화면에서는 전장 첫 줄을 따라간다.
+        // 긴 화면에서도 선물함을 스테이지 바로 아래에 두어 입구를 가리지 않는다.
         RectTransform gift = (RectTransform)_idleButton.transform;
         gift.sizeDelta = width * new Vector2(120f / 720f, 132f / 720f);
-        gift.anchoredPosition = new Vector2(safe.xMin, Mathf.Min(pageTop * canvas.y - width * .205f,
-            canvas.y * .5f + 351f * Mathf.Min(1f, canvas.y / 1400f)));
+        gift.anchoredPosition = new Vector2(safe.xMin, pageTop * canvas.y - width * .205f);
         for (int i = 0; i < _pages.Length; i++)
         {
             if (_pages[i] != null)

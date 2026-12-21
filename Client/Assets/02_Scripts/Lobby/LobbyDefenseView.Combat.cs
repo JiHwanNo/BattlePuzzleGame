@@ -26,8 +26,6 @@ internal sealed partial class LobbyDefenseView
     [SerializeField] private RectTransform _viewport;
     private Texture2D _raiders;
     private int _shotCount;
-    private const float NormalHeight = 510f;
-    private const float NormalCenterY = 90f;
     private BattleSummonField _battle;
     private LobbyUnit[] _battleUnits;
     private readonly List<int> _battleTraps = new List<int>();

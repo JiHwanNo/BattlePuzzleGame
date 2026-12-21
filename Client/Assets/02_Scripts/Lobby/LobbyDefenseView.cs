@@ -645,7 +645,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _awaitingRangeConfirmation = false;
         if (!_placing)
         {
-            _zoom = 0f;
+            _placementCamera = default;
             ClearTouches();
         }
         _placing = true;
@@ -1047,14 +1047,26 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return new Rect(u + 0.025f, v + 0.05f, 0.20f, 0.40f);
     }
 
-    /// <summary><paramref name="preview"/> 경로를 <paramref name="shade"/> 색으로 <paramref name="mesh"/>에 표시한다.</summary>
+    /// <summary>전체 전장에서도 경로를 따라갈 수 있도록 <paramref name="preview"/> 경로의 점을 <paramref name="shade"/> 색으로 <paramref name="mesh"/>에 이어 그린다.</summary>
     private void DrawRoute(VertexHelper mesh, bool preview, Color32 shade)
     {
         int cell = _session.Entrance;
+        Vector2 from = CellCenter(cell, CellWidth);
+        Vector2 halfDot = Vector2.one * (CellWidth * .13f);
+        Vector2 halfLine = Vector2.one * (CellWidth * .055f);
         while (cell >= 0)
         {
-            Tile(mesh, cell, 0.37f, shade, square: true);
-            cell = _session.Next(cell, preview);
+            DrawRect(mesh, new Rect(from - halfDot, halfDot * 2f), shade);
+            int next = _session.Next(cell, preview);
+            if (next >= 0)
+            {
+                Vector2 to = CellCenter(next, CellWidth);
+                Vector2 corner = Vector2.Min(from, to) - halfLine;
+                Vector2 size = Vector2.Max(from, to) + halfLine - corner;
+                DrawRect(mesh, new Rect(corner, size), shade);
+                from = to;
+            }
+            cell = next;
         }
     }
 

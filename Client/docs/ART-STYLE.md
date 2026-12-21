@@ -35,7 +35,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 로비 | 하단 탭은 청록 바탕과 크림색 글자, 선택한 탭은 민트 받침과 짙은 글자를 쓴다. 전장 아래에는 만다린색 참여하기 버튼과 배치 방패를 나란히 놓고 상점·인벤토리·옵션에서는 연한 민트 바탕으로 전환한다. | [LobbyScene](../Assets/01_Scenes/LobbyScene.unity) · [다섯 탭 아이콘](../Assets/04_Resources/Images/LobbyNavigation.png) |
 | 준비 팝업 | 버터색 패널 안에서 진청록 제목(52), 안내(29), 민트 라이프 배지(26)를 읽는다. START는 하늘색, 닫기는 산호색이다. | [PopupReady](../Assets/Resources/Prefab/UI/Popup/PopupReady.prefab) · [한글 TMP 폰트](../Assets/04_Resources/Font/font_Ko.asset) |
 | 인게임 HUD·결과 | 보드 위에 민트 테두리의 시계와 시간 막대, 별 장식 피벗, 금색 테두리 안에 가운데 정렬한 크림색 점수를 한 줄로 맞춘다. 점수에는 재화 아이콘을 붙이지 않는다. 시간과 점수의 바탕은 [로비 재화 캡슐](../Assets/04_Resources/Images/LobbyResourceBar.png)을 쓴다. 결과 카드도 민트색이며 재도전은 노랑, 로비 복귀는 하늘색이다. | [GameScene](../Assets/01_Scenes/GameScene.unity) · [피벗 게이지](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) |
-| 로비 디펜스 | 배치 모드의 격자는 빈 셀을 잔디, 배치된 셀을 흙으로 그린다. 일반 전투에서는 격자를 숨기고 같은 칸의 흙 발판에 유닛을 표시한다. 현재 경로는 청록색 `#1DA9B9`, 배치 미리보기는 금색 `#FFDC55`으로 구별한다. 적은 정찰 여우·병사 멧돼지·호위 오소리로 구분하며, 왼쪽 세 열 전체에 녹색 띠를 깔고 4열과 맞닿는 경계에 방향 화살표를 둔다. 배치 후보 사수의 사거리가 닿는 스폰 칸은 금색으로 표시한다. 출구는 연보라색이다. | [로비 디펜스 기획](LOBBY-DEFENSE.md) |
+| 로비 디펜스 | 배치 모드의 격자는 빈 셀을 잔디, 배치된 셀을 흙으로 그린다. 일반 전투에서는 격자를 숨기고 같은 칸의 흙 발판에 유닛을 표시한다. 현재 경로는 청록색 `#1DA9B9`, 배치 미리보기는 금색 `#FFDC55`으로 구별한다. 적은 정찰 여우·병사 멧돼지·호위 오소리로 구분하며, 왼쪽 출현 세 열에 녹색 띠, 오른쪽 도착 세 열에 보라색 띠를 깔고 안쪽 경계에 방향 화살표를 둔다. 배치 후보 사수의 사거리가 닿는 스폰 칸은 금색으로 표시한다. | [로비 디펜스 기획](LOBBY-DEFENSE.md) |
 
 로비 아이콘은 [라군 젤리 A안](art/LobbyUI-LagoonJelly.png)의 둥근 모서리와 반사광을 따른다. [하단 탭](../Assets/Resources/Prefab/UI/Lobby/BottomNavigation.prefab)은 선택한 아이콘과 받침을 강조한다. [상단 바](../Assets/Resources/Prefab/UI/Lobby/ResourceBar.prefab) 한 줄에 프로필과 세 재화를 놓고 각 메달 아래에 잔량을 표시한다. [재화 바 아틀라스](../Assets/04_Resources/Images/LobbyResourceBar.png)
 

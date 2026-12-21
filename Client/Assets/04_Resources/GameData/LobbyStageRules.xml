@@ -2,7 +2,8 @@
 <!-- 로비 방어전의 적 능력치, 단계별 성장, 봉쇄·유령·보상 규칙과 스테이지 편성 -->
 <LobbyStageRules>
   <!-- 왼쪽 출현 열과 오른쪽 도착 열을 뺀 배치 칸 수에 보유 비율(%)을 곱하고 소수점은 버린다. -->
-  <DefenseBoard width="20" height="10" visibleRows="10" spawnColumns="3" exitColumns="3" inventoryPercent="150" />
+  <!-- 일반 로비는 전체 행을 보여 주고 visibleRows는 배치 모드를 열 때의 행 수만 결정한다. -->
+  <DefenseBoard width="20" height="10" visibleRows="7" spawnColumns="3" exitColumns="3" inventoryPercent="150" />
   <!-- 적 종류별 1단계 체력(health)과 길이 막혔을 때 근접 유닛에 주는 피해(attack) -->
   <Enemies>
     <Enemy kind="Scout" health="14" attack="3" />

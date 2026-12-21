@@ -4,6 +4,9 @@ using UnityEngine.UI;
 /// <summary>스킨 공통 원화 규격으로 울타리와 양쪽 지형을 전장 경계에 맞춘다. 다리와 문은 한 번만 그린다.</summary>
 internal sealed class LobbyMeadowImage : RawImage
 {
+    /// <summary>지형 바깥의 배경과 잘라낼 범위를 정하는 화면 종류다.</summary>
+    internal enum Layout { Lobby, Placement, Battle }
+
     // 원화의 왼쪽 위를 기준으로 한 픽셀 좌표. 원본 크기로 정규화해 플랫폼별 텍스처 해상도와 분리한다.
     private const float ArtWidth = 1536f;
     private const float ArtHeight = 1024f;
@@ -21,7 +24,7 @@ internal sealed class LobbyMeadowImage : RawImage
     private Rect _clip;
     private float _cell;
     private float _entranceY;
-    private bool _clipToWindow;
+    private Layout _layout;
     private Color _upperTint;
     private Color _lowerTint;
 
@@ -35,19 +38,19 @@ internal sealed class LobbyMeadowImage : RawImage
     }
 
     /// <summary><paramref name="window"/> 안에 <paramref name="center"/> 중심의 <paramref name="columns"/>열, <paramref name="rows"/>행을 맞춘다.
-    /// <paramref name="cell"/>은 확대된 한 칸 크기이며 <paramref name="clipToWindow"/>일 때 창 바깥의 지형은 잘라 낸다.</summary>
-    internal void SetField(Rect window, Vector2 center, int columns, int rows, float cell, bool clipToWindow)
+    /// <paramref name="cell"/>은 확대된 한 칸 크기이고 <paramref name="layout"/>에 따라 지형을 자르거나 화면 끝까지 잇는다.</summary>
+    internal void SetField(Rect window, Vector2 center, int columns, int rows, float cell, Layout layout)
     {
         Vector2 size = new Vector2(columns * cell, rows * cell);
         Rect field = new Rect(center - size * .5f, size);
-        if (_window == window && _field == field && _clipToWindow == clipToWindow && _cell == cell)
+        if (_window == window && _field == field && _layout == layout && _cell == cell)
         {
             return;
         }
         _window = window;
         _field = field;
         _cell = cell;
-        _clipToWindow = clipToWindow;
+        _layout = layout;
         _entranceY = field.yMax - ((rows - 1) / 2 + .5f) * cell;
         SetVerticesDirty();
     }
@@ -62,9 +65,8 @@ internal sealed class LobbyMeadowImage : RawImage
         }
         Rect screen = rectTransform.rect;
         _clip = screen;
-        // 안전 영역 밖이나 전장을 축소했을 때의 여백에는 캐릭터와 겹치지 않는 짙은 숲만 남긴다.
         DrawSurround(mesh, screen);
-        if (_clipToWindow)
+        if (_layout != Layout.Battle)
         {
             _clip = _window;
         }
@@ -74,17 +76,72 @@ internal sealed class LobbyMeadowImage : RawImage
         float top = _field.yMax + Top * unit;
         float bottom = _field.yMin - (ArtHeight - Bottom) * unit;
         Patch(mesh, _field, Left, Top, Right, Bottom);
-        DrawFence(mesh, _field.yMax, top, 0f, Top, left, right);
-        DrawFence(mesh, bottom, _field.yMin, Bottom, ArtHeight, left, right);
         DrawSide(mesh, left, _field.xMin, 0f, Left, 470f, 600f);
         // 성문 아래 첫 징검돌의 그림자까지 포함하고 다음 돌과의 잔디 틈에서 나눈다.
         DrawSide(mesh, _field.xMax, right, Right, ArtWidth, 264f, 631f);
+        if (_layout == Layout.Lobby)
+        {
+            // 울타리 바깥의 나무만 창 밖 배경과 이어지게 한다.
+            _clip.yMin = Mathf.Max(screen.yMin, _window.yMin - Mathf.Max(0f, _field.yMin - _window.yMin) * 2f);
+            _clip.yMax = Mathf.Min(screen.yMax, _window.yMax + Mathf.Max(0f, _window.yMax - _field.yMax));
+        }
+        DrawFence(mesh, _field.yMax, top, 0f, Top, left, right);
+        DrawFence(mesh, bottom, _field.yMin, Bottom, ArtHeight, left, right);
     }
 
-    /// <summary>안전 영역과 축소 여백에 수관의 색을 깐다. <paramref name="screen"/> 크기와 무관하게 <paramref name="mesh"/> 한 면만 쓴다.</summary>
+    /// <summary>전장과 독립된 숲을 <paramref name="screen"/> 끝까지 반복해 <paramref name="mesh"/>에 넣는다.</summary>
     private void DrawSurround(VertexHelper mesh, Rect screen)
     {
-        Patch(mesh, screen, 1028f, 24f, 1066f, 68f, _upperTint, _lowerTint);
+        if (_layout == Layout.Battle)
+        {
+            Patch(mesh, screen, 1028f, 24f, 1066f, 68f, _upperTint, _lowerTint);
+            return;
+        }
+        // 불투명한 잔디가 덮는 곳은 생략한다. 물길과 성문 가장자리의 반투명 부분 뒤에는 숲을 남긴다.
+        float top = Mathf.Min(_window.yMax, _field.yMax);
+        float bottom = Mathf.Max(_window.yMin, _field.yMin);
+        float left = Mathf.Max(_window.xMin, _field.xMin);
+        float right = Mathf.Min(_window.xMax, _field.xMax);
+        DrawForest(mesh, screen, Rect.MinMaxRect(screen.xMin, top, screen.xMax, screen.yMax));
+        DrawForest(mesh, screen, Rect.MinMaxRect(screen.xMin, screen.yMin, screen.xMax, bottom));
+        DrawForest(mesh, screen, Rect.MinMaxRect(screen.xMin, bottom, left, top));
+        DrawForest(mesh, screen, Rect.MinMaxRect(right, bottom, screen.xMax, top));
+    }
+
+    /// <summary><paramref name="screen"/>을 기준으로 무늬를 고정하고 <paramref name="region"/> 안의 숲만 <paramref name="mesh"/>에 넣는다.</summary>
+    private void DrawForest(VertexHelper mesh, Rect screen, Rect region)
+    {
+        if (region.width <= 0f || region.height <= 0f)
+        {
+            return;
+        }
+        _clip = region;
+        // 다리, 성문, 울타리가 없는 수관만 사용한다. 좌우는 같은 경계끼리 맞추고 위아래는 겹쳐 잇는다.
+        const float width = 1080f;
+        const float height = 197f;
+        const float overlap = 81f;
+        int row = 0;
+        for (float y = screen.yMax; y > region.yMin; y -= height - overlap, row++)
+        {
+            if (y - height >= region.yMax)
+            {
+                continue;
+            }
+            float blend = Mathf.InverseLerp(screen.yMin, screen.yMax, y - height * .5f);
+            Color shade = Color.Lerp(Color.white, Color.Lerp(_lowerTint, _upperTint, blend), .48f);
+            float start = screen.xMin - row * 253f % width;
+            bool reverse = row % 2 == 1;
+            for (float x = start; x < region.xMax; x += width)
+            {
+                float u0 = reverse ? 1200f : 400f;
+                float u1 = reverse ? 400f : 1200f;
+                Rect fade = new Rect(x, y - overlap, width, overlap);
+                Rect trees = new Rect(x, y - height, width, height - overlap);
+                Patch(mesh, fade, u0, 0f, u1, 60f, row == 0 ? shade : Transparent, shade);
+                Patch(mesh, trees, u0, 60f, u1, 146f, shade, shade);
+                reverse = !reverse;
+            }
+        }
     }
 
     /// <summary><paramref name="low"/>부터 <paramref name="high"/>까지 원화의 <paramref name="v0"/>~<paramref name="v1"/>을 배치한다.
@@ -234,12 +291,27 @@ internal sealed class LobbyMeadowImage : RawImage
             topColor = Color.Lerp(first, bottomColor, (area.yMax - t) / area.height);
             bottomColor = Color.Lerp(first, bottomColor, (area.yMax - b) / area.height);
         }
-        int index = mesh.currentVertCount;
-        mesh.AddVert(new Vector2(l, b), bottomColor, new Vector2(x0, y1));
-        mesh.AddVert(new Vector2(l, t), topColor, new Vector2(x0, y0));
-        mesh.AddVert(new Vector2(r, t), topColor, new Vector2(x1, y0));
-        mesh.AddVert(new Vector2(r, b), bottomColor, new Vector2(x1, y1));
-        mesh.AddTriangle(index, index + 1, index + 2);
-        mesh.AddTriangle(index, index + 2, index + 3);
+        // 가로 화면에서 전장 양옆이 드러날 때 물길과 돌길의 바깥쪽만 숲에 섞는다.
+        bool left = _layout != Layout.Battle && u0 == 0f && area.xMin > _window.xMin;
+        bool right = _layout != Layout.Battle && u1 == ArtWidth && area.xMax < _window.xMax;
+        int start = mesh.currentVertCount;
+        mesh.AddVert(new Vector2(l, b), left ? Transparent : bottomColor, new Vector2(x0, y1));
+        mesh.AddVert(new Vector2(l, t), left ? Transparent : topColor, new Vector2(x0, y0));
+        if (left || right)
+        {
+            float gap = left ? area.xMin - _window.xMin : _window.xMax - area.xMax;
+            float fringe = Mathf.Min(42f, gap * PixelsPerCell / _cell) / ArtWidth;
+            float u = left ? fringe : 1f - fringe;
+            float x = Mathf.Lerp(l, r, Mathf.InverseLerp(x0, x1, u));
+            mesh.AddVert(new Vector2(x, b), bottomColor, new Vector2(u, y1));
+            mesh.AddVert(new Vector2(x, t), topColor, new Vector2(u, y0));
+        }
+        mesh.AddVert(new Vector2(r, b), right ? Transparent : bottomColor, new Vector2(x1, y1));
+        mesh.AddVert(new Vector2(r, t), right ? Transparent : topColor, new Vector2(x1, y0));
+        for (int index = start; index + 3 < mesh.currentVertCount; index += 2)
+        {
+            mesh.AddTriangle(index, index + 1, index + 3);
+            mesh.AddTriangle(index, index + 3, index + 2);
+        }
     }
 }

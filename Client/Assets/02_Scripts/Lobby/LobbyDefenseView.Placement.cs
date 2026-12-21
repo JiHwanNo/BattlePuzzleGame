@@ -7,10 +7,20 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     private const float SideMargin = (LobbyMeadowImage.LeftCells + LobbyMeadowImage.RightCells) * .5f;
     private const float CenterOffset = (LobbyMeadowImage.RightCells - LobbyMeadowImage.LeftCells) * CellWidth * .5f;
     private const float EndMargin = 2.1f;
-    private float _zoom;
+    // 첫 행의 캐릭터는 발판보다 위로 솟고 마지막 행 아래에는 울타리가 있다.
+    private const float Headroom = 1.4f;
+    private const float Footroom = .9f;
+    /// <summary>해상도가 바뀌어도 사용자가 고른 확대율 또는 전체 보기를 복원한다.</summary>
+    private struct CameraState
+    {
+        internal float Zoom;
+        internal Vector2 Focus;
+        internal bool Overview;
+    }
+
+    private CameraState _placementCamera;
+    private CameraState _lobbyCamera;
     private Vector2 _focus;
-    private float _lobbyZoom;
-    private Vector2 _lobbyFocus;
     private int? _firstPointer;
     private int? _secondPointer;
     private Vector2 _firstPoint;
@@ -20,7 +30,10 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
 
     private Vector2 MapSize => new Vector2(FieldWidth + SideMargin * 2f * CellWidth, FieldHeight + EndMargin * 2f * CellWidth);
     private float FitScale => Mathf.Min(_viewport.rect.width / MapSize.x, _viewport.rect.height / MapSize.y);
-    private float EntryScale => Mathf.Min(_viewport.rect.height / _session.VisibleRows, _viewport.rect.width / (6f + LobbyMeadowImage.LeftCells)) / CellWidth;
+    // 로비는 전장의 세로 전체를 맞추고 폭이 모자라면 좌우로 탐색한다. 배치할 때는 눌러야 할 칸을 키운다.
+    private float EntryScale => _placing
+        ? Mathf.Min(_viewport.rect.height / _session.VisibleRows, _viewport.rect.width / 6f) / CellWidth
+        : _viewport.rect.height / ((Rows + Headroom + Footroom) * CellWidth);
 
     /// <summary>가운데를 비운 9분할 테두리가 창 안의 칸을 가리지 않도록 바깥 5단위에 맞춘다.</summary>
     private void BindRim()
@@ -52,24 +65,37 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
             Vector2 size = new Vector2(_placementBounds.width, _placementBounds.height - titleHeight) / tabScale;
             Vector2 center = (_placementBounds.center - Vector2.up * (titleHeight * .5f)) / tabScale;
             SetBoardFrame(size, center);
-            if (_zoom <= 0f)
+            if (_placementCamera.Zoom <= 0f)
             {
-                _zoom = 1f;
-                // 입구를 중심으로 온전한 행을 보여 주고 남는 한 행은 아래쪽에 둔다.
+                _placementCamera.Zoom = 1f;
+                // 로비에서 살펴보던 열을 유지하고 중앙 행을 기준으로 온전한 칸을 보여 준다.
                 float offset = (Rows - _session.VisibleRows) % 2 * .5f * CellWidth;
-                _focus = new Vector2(-FieldWidth * .5f, offset);
+                _placementCamera.Focus = new Vector2(_focus.x, offset);
             }
-            SetCamera(EntryScale * _zoom, _focus);
+            SetCamera(_placementCamera.Overview ? FitScale : EntryScale * _placementCamera.Zoom, _placementCamera.Focus);
         }
         else
         {
-            SetBoardFrame(new Vector2(780f, NormalHeight), Vector2.up * NormalCenterY);
-            // 큰 전장에서도 열과 행이 늘어날 때마다 유닛이 작아지지 않게 한다.
-            float scale = _lobbyZoom > 0f ? _lobbyZoom : 1f;
-            SetCamera(EntryScale * scale, _lobbyFocus);
+            FitLobbyField(headerCenter.y + _stageHeader.rect.yMin * headerScale, tabScale);
         }
         _stageHeader.localScale = Vector3.one * headerScale;
         _stageHeader.anchoredPosition = headerCenter;
+    }
+
+    /// <summary>스테이지 표시 하단 <paramref name="top"/>과 조작 버튼 사이를 탭 배율 <paramref name="tabScale"/> 기준으로 채운다.</summary>
+    private void FitLobbyField(float top, float tabScale)
+    {
+        RectTransform join = (RectTransform)_controls.Join.transform;
+        RectTransform placement = (RectTransform)_controls.Placement.transform;
+        float bottom = Mathf.Max(join.anchoredPosition.y + join.rect.yMax, placement.anchoredPosition.y + placement.rect.yMax);
+        Vector2 size = new Vector2(_canvasSize.x / tabScale, Mathf.Max(1f, top - bottom));
+        SetBoardFrame(size, Vector2.up * (top + bottom) * .5f);
+        if (_lobbyCamera.Zoom <= 0f)
+        {
+            SetCamera(EntryScale, new Vector2(-FieldWidth * .5f, (Headroom - Footroom) * CellWidth * .5f));
+            return;
+        }
+        SetCamera(_lobbyCamera.Overview ? FitScale : EntryScale * _lobbyCamera.Zoom, _lobbyCamera.Focus);
     }
 
     /// <summary><paramref name="center"/>를 중심으로 <paramref name="size"/> 안에 다리와 성문을 포함한 전장을 맞춘다.</summary>
@@ -85,6 +111,11 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     /// <summary>고정 창의 <paramref name="size"/>와 <paramref name="center"/>를 적용한다. 모든 배우는 전장과 같은 배율을 상속한다.</summary>
     private void SetBoardFrame(Vector2 size, Vector2 center)
     {
+        if (_viewport.sizeDelta != size || _viewport.anchoredPosition != center)
+        {
+            // 이전 화면의 손가락 좌표로 확대하거나 잘못된 칸에 배치하지 않는다.
+            ClearTouches();
+        }
         _viewport.sizeDelta = size;
         _viewport.anchoredPosition = center;
         rectTransform.sizeDelta = new Vector2(FieldWidth, FieldHeight);
@@ -101,27 +132,30 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     private void SetCamera(float scale, Vector2 focus)
     {
         scale = LimitScale(scale);
-        Vector2 extent = Vector2.Max(Vector2.zero, (MapSize - _viewport.rect.size / scale) * .5f);
-        Vector2 midpoint = Vector2.right * CenterOffset;
+        float extent = Mathf.Max(0f, (MapSize.x - _viewport.rect.width / scale) * .5f);
         // 좁은 화면에서 최대 확대해도 다리나 성문이 창의 절반을 넘지 않게 한다.
-        Vector2 halfField = new Vector2(FieldWidth, FieldHeight) * .5f;
-        Vector2 minimum = Vector2.Max(-halfField, midpoint - extent);
-        Vector2 maximum = Vector2.Min(halfField, midpoint + extent);
-        _focus = Vector2.Max(minimum, Vector2.Min(maximum, focus));
-        if (_placing)
-        {
-            _zoom = scale / EntryScale;
-        }
-        else
-        {
-            _lobbyZoom = scale / EntryScale;
-            _lobbyFocus = _focus;
-        }
+        float left = Mathf.Max(-FieldWidth * .5f, CenterOffset - extent);
+        float right = Mathf.Min(FieldWidth * .5f, CenterOffset + extent);
+        GetLobbyVerticalLimits(scale, out float minimum, out float maximum);
+        _focus = new Vector2(Mathf.Clamp(focus.x, left, right), Mathf.Clamp(focus.y, minimum, maximum));
         rectTransform.localScale = Vector3.one * scale;
         rectTransform.anchoredPosition = -_focus * scale;
         // 최소 배율에서도 빈 여백으로 시작한 드래그를 받는다. 실제 배치는 PointerCell에서 격자 안으로 제한한다.
         raycastPadding = Vector4.one * (-Mathf.Max(_viewport.rect.width, _viewport.rect.height) / scale);
         SyncLandscape();
+    }
+
+    /// <summary>배율 <paramref name="scale"/>에서 위아래 끝 행을 맞출 시점의 <paramref name="minimum"/>과 <paramref name="maximum"/>을 구한다.</summary>
+    private void GetLobbyVerticalLimits(float scale, out float minimum, out float maximum)
+    {
+        float space = _viewport.rect.height / scale - FieldHeight;
+        float top = Headroom * CellWidth;
+        float bottom = Footroom * CellWidth;
+        // 전장이 창보다 작아지면 두 끝의 순서가 바뀐다. 남는 공간에서도 같은 방향으로 드래그한다.
+        float alignTop = top - space * .5f;
+        float alignBottom = space * .5f - bottom;
+        minimum = Mathf.Min(alignTop, alignBottom);
+        maximum = Mathf.Max(alignTop, alignBottom);
     }
 
     /// <summary>요청한 <paramref name="scale"/>을 전장 전체가 보이는 크기와 진입 크기의 두 배 사이로 제한한다.</summary>
@@ -132,8 +166,17 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     {
         Vector2 center = _viewport.anchoredPosition - _background.rectTransform.anchoredPosition;
         Rect window = new Rect(center - _viewport.rect.size * .5f, _viewport.rect.size);
+        LobbyMeadowImage.Layout layout = LobbyMeadowImage.Layout.Lobby;
+        if (_battle != null)
+        {
+            layout = LobbyMeadowImage.Layout.Battle;
+        }
+        else if (_placing)
+        {
+            layout = LobbyMeadowImage.Layout.Placement;
+        }
         _background.SetField(window, center + rectTransform.anchoredPosition, Columns, Rows,
-            CellWidth * rectTransform.localScale.x, _battle == null);
+            CellWidth * rectTransform.localScale.x, layout);
     }
 
     /// <summary>입력 <paramref name="data"/>의 화면 좌표를 확대되지 않은 창의 로컬 좌표로 바꾼다.</summary>
@@ -242,6 +285,11 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
         float previous = rectTransform.localScale.x;
         float scale = LimitScale(previous * factor);
         SetCamera(scale, _focus + before / previous - after / scale);
+        // 레이아웃 변경으로 제한된 시점은 저장하지 않고 직접 조작한 시점만 기록한다.
+        ref CameraState camera = ref (_placing ? ref _placementCamera : ref _lobbyCamera);
+        camera.Zoom = scale / EntryScale;
+        camera.Overview = Mathf.Approximately(scale, FitScale);
+        camera.Focus = _focus;
     }
 
     /// <summary>놓은 <paramref name="eventData"/>는 클릭에서 제외하고 남은 한 손가락으로 이동을 이어 간다.</summary>
