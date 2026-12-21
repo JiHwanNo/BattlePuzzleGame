@@ -10,6 +10,8 @@
 
 실행 방법은 [프로젝트 README](../README.md), 작업 규칙은 [AGENTS.md](../../AI/AGENTS.md)와 [코드 리뷰 체크리스트](CONVENTIONS.md)에 있다.
 
+[Blender 연동과 전장 캐릭터 개선 작업 계획서](BLENDER-CHARACTERS.md)
+
 [작업별 개발 규칙](DEVELOPMENT.md) · [Codex 탐색 도구](../../AI/Codex/README.md) · [터미널 진단](../../AI/Codex/README.md#4-터미널에서-문제-진단과-개선-확인)
 
 [저장소 구성](../../README.md) · [AI 작업 문서](../../AI/README.md)

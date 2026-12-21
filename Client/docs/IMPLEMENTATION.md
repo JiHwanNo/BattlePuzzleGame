@@ -57,6 +57,12 @@
 | 분해·모래 강화 | 구현 | [인벤토리](../Assets/Resources/Prefab/UI/Lobby/InventoryPage.prefab)에서 분해·강화 버튼을 누르고 한 장을 고르면 [확인 창](../Assets/Resources/Prefab/UI/Lobby/Growth.prefab)에 [아이콘과 수량](../Assets/Resources/Prefab/UI/Module/UIResourceAmount.prefab)으로 변동량을 표시한다. 설명과 보충 입력은 분리한다. 배치된 재료는 추가 확인을 거친다. 분해로 종류별 모래를 얻으며 마지막 한 장은 보존한다. 공격과 반사 피해가 없는 방벽의 공격력 강화는 클라이언트와 서버가 함께 차단한다. 사용 가능한 능력치는 등급별 상한까지 올릴 수 있고 황금 모래 보충은 한 점마다 직접 선택한다. 보유 카드·강화량·잔액을 함께 저장하고 결과 창을 표시한다. [수치와 예외](LOBBY-CARDS.md#별의-모래와-능력치-강화) · [모래 거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) |
 | 합성 | 구현 | [인벤토리 탭](LOBBY-TABS.md#인벤토리)에서 합성 버튼으로 첫 장을 고르면 같은 종류의 다른 카드로 후보를 좁힌다. 두 번째 장을 고르면 [비교 창](../Assets/Resources/Prefab/UI/Lobby/Fusion.prefab)에서 두 장의 능력치·가능 등급·강화 손실과 카드 수·골드의 증감을 미리 본다. 일반 모래 잔액과 배치 여부를 표시하고 배치 재료는 추가 확인한다. 확정하면 능력치별로 재료를 추첨해 결과 한 장과 골드 잔액을 저장한다. [합성 사양](LOBBY-CARDS.md#합성으로-능력치-섞기) · [거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [소비 비용표](../Assets/04_Resources/GameData/SpendingCosts.xml) |
 
+## 제작 도구
+
+| 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
+|---|---|---|
+| 전장 캐릭터 Blender 연동 | 부분 구현 | [Unity 메뉴](../Assets/02_Scripts/Editor/BlenderBridge.cs)에서 [Blender Python](../Tools/Blender/character_bridge.py)으로 파일을 검사하고 [한 프레임을 크기별로 표시](../Assets/02_Scripts/Editor/BlenderPreview.cs)한다. 방울펭귄 모델링과 8방향 시트 출력은 [후속 작업](BLENDER-CHARACTERS.md#제작-계획과-완료-기준)이다. |
+
 ## 구현 참고 문서
 
 | 확인할 내용 | 문서 |

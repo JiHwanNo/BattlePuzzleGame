@@ -50,6 +50,7 @@
 | 팝업·탭·뒤로 가기 | [DomainManager.cs](../Assets/02_Scripts/Manager/DomainManager.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | 안전 영역과 동적 배치 | [UILayout.cs](../Assets/02_Scripts/UI/UILayout.cs) · [CanvasEdgeAnchor.cs](../Assets/02_Scripts/UI/CanvasEdgeAnchor.cs) | [개발 규칙](DEVELOPMENT.md#ui-배치와-연결) |
 | UI 버튼 콜백 | [UIButton.cs](../Assets/02_Scripts/UI/UIButton.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
+| Blender 연결·캐릭터 파일 검사·프레임 미리보기 | [BlenderBridge.cs](../Assets/02_Scripts/Editor/BlenderBridge.cs) · [BlenderPreview.cs](../Assets/02_Scripts/Editor/BlenderPreview.cs) | [연동과 작업 계획](BLENDER-CHARACTERS.md#콘텐츠와-c-매핑) |
 | Android·iOS C# 컴파일 검사(CI)와 앱 빌드(CD) | [MobileBuild.cs](../Tools/Build/MobileBuild.cs) · [실행 도구](../Tools/Build/mobile.py) | [모바일 빌드](MOBILE-BUILD.md#콘텐츠와-c-매핑) |
 | Addressables 그룹 단독 빌드·설치 팩 카탈로그 조회 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | [독립 콘텐츠 팩](MOBILE-BUILD.md#독립-콘텐츠-팩) |
 | 새 씬·씬 전환·상주 초기화 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | [SCENE.md](SCENE.md#콘텐츠와-c-매핑) |
