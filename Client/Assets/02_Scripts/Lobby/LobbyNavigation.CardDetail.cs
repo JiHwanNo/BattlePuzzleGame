@@ -57,7 +57,6 @@ internal sealed partial class LobbyNavigation
     private double _healStartedAt;
     [SerializeField] private Image _traitPanel;
     [SerializeField] private TMP_Text _traitLabel;
-    [SerializeField] private Button _treatButton;
     [SerializeField] private TMP_Text _recoveryTime;
     [SerializeField] private GameObject _treatment;
     [SerializeField] private TMP_Text _healQuestion;
@@ -215,17 +214,15 @@ internal sealed partial class LobbyNavigation
             _healStartedAt = Time.unscaledTimeAsDouble;
             DisplayHealth(_healthFill, _startHealth);
         }
-        if (_treatButton.gameObject.activeSelf != healing || _recoveryTime.gameObject.activeSelf != (left > 0))
+        if (_recoveryTime.gameObject.activeSelf != (left > 0))
         {
             LayoutDetailStats();
             if (_attackPreview.gameObject.activeSelf)
             {
                 BindDetailTags(_detailCard);
             }
-            _treatButton.gameObject.SetActive(healing);
+            _recoveryTime.gameObject.SetActive(left > 0);
         }
-        _recoveryTime.gameObject.SetActive(left > 0);
-        _treatButton.interactable = healing;
         _usePotion.interactable = CanTreat(now);
         if (_detailCard.Cell < 0)
         {
@@ -289,8 +286,7 @@ internal sealed partial class LobbyNavigation
     }
 
     /// <summary>선택한 장의 즉시 치료를 확인하고 남는 회복약 수를 미리 보여준다.</summary>
-    [UnityEngine.Scripting.Preserve]
-    public void OpenTreatment()
+    private void OpenTreatment()
     {
         if (_detailCard == null || _detailClosing || _detailCard.Unit.Role == LobbyDefenseBoard.Piece.Trap)
         {
@@ -432,7 +428,7 @@ internal sealed partial class LobbyNavigation
         CloseCardDetail();
     }
 
-    /// <summary><paramref name="stat"/>의 산출 내역만 펼치고 같은 행을 다시 누르면 접는다.</summary>
+    /// <summary><paramref name="stat"/>이 유닛의 체력이면 치료 창을 열고 그 외에는 산출 내역을 펼치거나 접는다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void ToggleDetailStat(string stat)
     {

@@ -111,8 +111,7 @@
   <Text key="card.rhino_melon.hint" en="Pushes an adjacent enemy back to its previous tile. Recharges in 5 seconds." ko="옆 칸에 들어온 적을 직전 칸으로 밀어내요. 5초 후 다시 준비돼요." />
   <Text key="heal.name" en="Forest Potion" ko="숲의 회복약" />
   <Text key="heal.reward" en="+{1} HP x{0}" ko="+{1} 물약 ×{0}" />
-  <Text key="heal.tip" en="Tap a card health bar to use a potion. Earn potions on first clears." ko="카드의 체력바를 눌러 사용해요. 스테이지를 처음 클리어하면 받아요." />
-  <Text key="heal.btn" en="Heal" ko="회복하기" />
+  <Text key="heal.tip" en="Tap the health row on a card to use a potion. Earn potions on first clears." ko="카드의 체력 칸을 눌러 사용해요. 스테이지를 처음 클리어하면 받아요." />
   <Text key="heal.use" en="Use x1" ko="1개 사용" />
   <Text key="heal.ask" en="{0}   HP {1} -> {2} / {3}" ko="{0}   체력 {1} → {2} / {3}" />
   <Text key="heal.stock" en="Owned {0}" ko="보유 {0}개" />
@@ -268,7 +267,7 @@
   <Text key="inv.cards" en="Cards" ko="카드" />
   <Text key="inv.items" en="Items" ko="아이템" />
   <Text key="inv.sand_balance" en="{0}&#10;{1}" ko="{0}&#10;{1}" />
-  <Text key="inv.potion_use" en="Tap the health bar to use." ko="체력바를 눌러 사용해요." />
+  <Text key="inv.potion_use" en="Tap the health row to use." ko="체력 칸을 눌러 사용해요." />
   <Text key="inv.sand_use" en="Replaces missing stardust for any upgrade." ko="카드 강화에 부족한 별의 모래를 대신해요." />
   <Text key="inv.unit_sand" en="Stardust by card" ko="카드별 별의 모래" />
   <Text key="inv.no_sand" en="Salvage a card to get its stardust." ko="카드를 분해하면 해당 카드의 별의 모래를 얻어요." />

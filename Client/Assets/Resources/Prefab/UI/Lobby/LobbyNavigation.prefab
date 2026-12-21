@@ -251,7 +251,6 @@ MonoBehaviour:
   - {fileID: 8150099550000000013}
   _healthTrack: {fileID: 8124917000000000180}
   _healthFill: {fileID: 8124917000000000200}
-  _treatButton: {fileID: 8124917000000000240}
   _recoveryTime: {fileID: 8124917000000000290}
   _treatment: {fileID: 8124917000000000310}
   _healQuestion: {fileID: 8124917000000000410}
@@ -449,7 +448,6 @@ MonoBehaviour:
   - {fileID: 8124917000000000450}
   - {fileID: 8124917000000000350}
   - {fileID: 8124917000000000330}
-  - {fileID: 8124917000000000230}
   - {fileID: 8124917000000000020}
   - {fileID: 2656654661640790210}
   - {fileID: 2656654661640790202}
@@ -540,8 +538,6 @@ MonoBehaviour:
     Key: common.cancel
   - Label: {fileID: 8124917000000000370}
     Key: heal.name
-  - Label: {fileID: 8124917000000000270}
-    Key: heal.btn
   - Label: {fileID: 2656654661640790346}
     Key: fusion.fuse
   - Label: {fileID: 2656654661640790510}
@@ -1150,10 +1146,6 @@ PrefabInstance:
       value:
       objectReference: {fileID: 3093308051144530122}
     - target: {fileID: 8124619306123456112, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
-      propertyPath: _root
-      value:
-      objectReference: {fileID: 3093308051144530122}
-    - target: {fileID: 8124917000000000225, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
       propertyPath: _root
       value:
       objectReference: {fileID: 3093308051144530122}
@@ -5696,39 +5688,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
---- !u!114 &8124917000000000230 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8124917000000000223, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
-  m_PrefabInstance: {fileID: 1299345281175057120}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
---- !u!114 &8124917000000000240 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8124917000000000224, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
-  m_PrefabInstance: {fileID: 1299345281175057120}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
---- !u!114 &8124917000000000270 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8124917000000000263, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
-  m_PrefabInstance: {fileID: 1299345281175057120}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!114 &8124917000000000290 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8124917000000000283, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
