@@ -140,6 +140,7 @@ internal sealed class ProgressActions
         account.LastKind = cmd.Kind;
         account.LastFirst = cmd.First;
         account.LastSecond = cmd.Second;
+        account.LastOption = cmd.Option;
         account.LastSeen = now;
     }
 
@@ -327,14 +328,14 @@ internal sealed class ProgressActions
                 return board.Draw() != null;
             case "fuse":
                 account.Seed = Random.Shared.Next();
-                return first != null && (uint)cmd.Second < cards.Count && board.TryFuse(first, cards[cmd.Second]) != null;
+                return first != null && (uint)cmd.Second < cards.Count && board.TryFuse(first, cards[cmd.Second], cmd.Option) != null;
             case "salvage":
-                return first != null && board.TrySalvage(first);
+                return first != null && board.TrySalvage(first, cmd.Option);
             case "upgrade":
                 return first != null && Enum.IsDefined((LobbyCard.Stat)cmd.Second) &&
                     board.TryUpgrade(first, (LobbyCard.Stat)cmd.Second, cmd.Option);
             case "heal":
-                return first != null && board.TryHeal(first, now);
+                return first != null && board.TryHeal(first, now, cmd.Second);
             case "place":
                 return first != null && (uint)cmd.Second < board.Width * board.Height &&
                     board.PlaceCard(cmd.Second, first, now);

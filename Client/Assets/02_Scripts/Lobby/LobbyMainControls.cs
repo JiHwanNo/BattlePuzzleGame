@@ -94,7 +94,7 @@ internal sealed class LobbyMainControls : MonoBehaviour
             }
             if (board.Save.AwardedPotions > 0)
             {
-                timer += "  " + LocalizationManager.Text("heal.reward", board.Save.AwardedPotions);
+                timer += "  " + LocalizationManager.Text("heal.reward", board.Save.AwardedPotions, LobbyUnit.Growth.ClearPotionPower(board.Stage));
             }
         }
         else if (board.Finished)

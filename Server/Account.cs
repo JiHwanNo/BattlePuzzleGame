@@ -113,6 +113,7 @@ internal sealed class Account
     public CardPack? Pack { get; set; }
     public int LastFirst { get; set; }
     public int LastSecond { get; set; }
+    public bool LastOption { get; set; }
     public long LastSeen { get; set; }
     public long AwaySince { get; set; }
     public long TickAt { get; set; }

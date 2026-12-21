@@ -21,13 +21,6 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _itemsLabel;
     [SerializeField] private GameObject _cardsPanel;
     [SerializeField] private GameObject _itemsPanel;
-    [SerializeField] private ScrollRect _sandScroll;
-    [SerializeField] private TMP_Text _sandNameTemplate;
-    [SerializeField] private TMP_Text _noSand;
-    private readonly List<(LobbyUnit Unit, int Amount)> _sandBalances = new List<(LobbyUnit, int)>();
-    private readonly List<(UIResourceAmount View, TMP_Text Name)> _sandSlots = new List<(UIResourceAmount, TMP_Text)>();
-    private Vector2 _sandSize;
-    private int _firstSandRow = -1;
     [SerializeField] private ScrollRect _inventoryScroll;
     [SerializeField] private RectTransform _inventoryViewport;
     [SerializeField] private RectTransform _inventoryContent;
@@ -210,7 +203,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void OpenInventoryCards() => SelectInventoryPanel(false);
 
-    /// <summary>보유한 회복약과 공용·카드별 모래를 확인한다.</summary>
+    /// <summary>회복량별 공용 회복약과 황금 별의 모래의 보유량을 확인한다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OpenInventoryItems() => SelectInventoryPanel(true);
 
@@ -225,10 +218,13 @@ internal sealed partial class LobbyNavigation
         _sortMenu.CloseSortMenu();
         _inventoryScroll.StopMovement();
         _tagScroll.StopMovement();
-        _sandScroll.StopMovement();
         _tagInput.DeactivateInputField();
         _cardsPanel.SetActive(!items);
         _itemsPanel.SetActive(items);
+        if (items)
+        {
+            RefreshPotions();
+        }
         LagoonUI.Surface(_cardsTab.image, items ? Mint : Lagoon);
         LagoonUI.Surface(_itemsTab.image, items ? Lagoon : Mint);
         _cardsLabel.color = items ? Ink : Pearl;
@@ -243,99 +239,6 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ShowSandTip() => _resourceTip.Show(_sandButton, _goldenSandTipKey);
 
-    /// <summary>카드를 모두 분해했더라도 잔액이 있는 종류는 저장된 카드 키로 찾아 표시한다.</summary>
-    private void RefreshSandBalances()
-    {
-        int count = 0;
-        bool changed = false;
-        foreach (LobbyDefenseBoard.CardPointBalance balance in _field.Board.Save.CardPoints)
-        {
-            if (balance.Amount <= 0 || !LobbyUnit.TryGetById(balance.UnitKey, out LobbyUnit unit))
-            {
-                continue;
-            }
-            if (count == _sandBalances.Count)
-            {
-                _sandBalances.Add((unit, balance.Amount));
-                changed = true;
-            }
-            else if (_sandBalances[count].Unit != unit || _sandBalances[count].Amount != balance.Amount)
-            {
-                _sandBalances[count] = (unit, balance.Amount);
-                changed = true;
-            }
-            count++;
-        }
-        if (count < _sandBalances.Count)
-        {
-            _sandBalances.RemoveRange(count, _sandBalances.Count - count);
-            changed = true;
-        }
-        _noSand.gameObject.SetActive(count == 0);
-        _sandScroll.gameObject.SetActive(count > 0);
-        RefreshSandRows(changed);
-    }
-
-    /// <summary>스크롤 창에 걸치는 행만 재사용하고 <paramref name="refresh"/>일 때는 같은 자리의 잔액도 교체한다.</summary>
-    private void RefreshSandRows(bool refresh)
-    {
-        Vector2 size = _sandScroll.viewport.rect.size;
-        if (size.x <= 0f || size.y <= 0f)
-        {
-            _firstSandRow = -1;
-            return;
-        }
-        RectTransform content = _sandScroll.content;
-        float step = size.x / InventoryColumns * .87f;
-        int rows = (_sandBalances.Count + InventoryColumns - 1) / InventoryColumns;
-        int visible = Mathf.CeilToInt(size.y / step) + 1;
-        if (refresh || size != _sandSize)
-        {
-            _sandSize = size;
-            float height = Mathf.Max(size.y, rows * step);
-            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(content.anchoredPosition.y, 0f, height - size.y));
-            refresh = true;
-        }
-        int topRow = Mathf.FloorToInt(content.anchoredPosition.y / step);
-        int first = Mathf.Clamp(topRow, 0, Mathf.Max(0, rows - visible));
-        if (!refresh && first == _firstSandRow)
-        {
-            return;
-        }
-        _firstSandRow = first;
-        int poolSize = Mathf.Min(visible * InventoryColumns, _sandBalances.Count);
-        while (_sandSlots.Count < poolSize)
-        {
-            UIResourceAmount view = Instantiate(_rewardPrefab, content, false);
-            TMP_Text label = Instantiate(_sandNameTemplate, view.transform, false);
-            label.gameObject.SetActive(true);
-            _sandSlots.Add((view, label));
-        }
-        _resourceTip.HideWithin(content);
-        float rowHeight = step / content.rect.height;
-        for (int i = 0; i < _sandSlots.Count; i++)
-        {
-            (UIResourceAmount view, TMP_Text label) = _sandSlots[i];
-            int index = first * InventoryColumns + i;
-            bool show = i < poolSize && index < _sandBalances.Count;
-            view.gameObject.SetActive(show);
-            if (!show)
-            {
-                continue;
-            }
-            (LobbyUnit unit, int amount) = _sandBalances[index];
-            int column = index % InventoryColumns;
-            float top = 1f - index / InventoryColumns * rowHeight;
-            RectTransform rect = (RectTransform)view.transform;
-            rect.SetAnchors((column + .05f) / InventoryColumns, top - .72f * rowHeight,
-                (column + .95f) / InventoryColumns, top - .025f * rowHeight);
-            BindResource(view, AssetType.CardPoint, unit.Key);
-            view.SetBalance(amount);
-            label.text = LocalizationManager.Text(unit.Name);
-        }
-    }
-
     /// <summary><paramref name="query"/>가 바뀌면 일치하는 태그의 첫 칩부터 표시한다.</summary>
     private void OnTagQueryChanged(string query)
     {
@@ -349,16 +252,16 @@ internal sealed partial class LobbyNavigation
     {
         _filteredCards.Clear();
         _availableTags.Clear();
-        _unplacedCounts.Clear();
+        _fusionCounts.Clear();
         Func<LobbyCard, int> keyFor = _sortMenu.Key;
         foreach (LobbyCard card in _field.Board.Cards)
         {
-            if (_growthMode == GrowthMode.Fusion && card.Cell < 0)
+            if (_growthMode == GrowthMode.Fusion)
             {
-                _unplacedCounts.TryGetValue(card.Unit, out int count);
-                _unplacedCounts[card.Unit] = count + 1;
+                _fusionCounts.TryGetValue(card.Unit, out int count);
+                _fusionCounts[card.Unit] = count + 1;
             }
-            bool matches = ChoosingPartner ? card.Unit == _growthCard.Unit && card.Cell < 0 : MatchesInventoryTags(card);
+            bool matches = ChoosingPartner ? card.Unit == _growthCard.Unit : MatchesInventoryTags(card);
             if (matches)
             {
                 int key = keyFor == null ? _filteredCards.Count : keyFor(card);
@@ -420,7 +323,6 @@ internal sealed partial class LobbyNavigation
         if (ChoosingPartner)
         {
             ShowFilterChip(LocalizationManager.Text(_growthCard.Unit.Name), true, count++, ref offset);
-            ShowFilterChip(LocalizationManager.Text("tag.unplaced"), false, count++, ref offset);
         }
         else
         {
@@ -641,17 +543,12 @@ internal sealed partial class LobbyNavigation
         }
         if (_growthMode == GrowthMode.Fusion)
         {
-            if (card.Cell >= 0)
-            {
-                return "inv.placed";
-            }
-            return _unplacedCounts.TryGetValue(card.Unit, out int count) && count >= 2 ? null : "fusion.no_partner";
+            return _fusionCounts.TryGetValue(card.Unit, out int count) && count >= 2 ? null : "fusion.no_partner";
         }
         if (Salvaging)
         {
             return _field.Board.SalvageRestriction(card) switch
             {
-                "board.recall_before_salvage" => "inv.placed",
                 "board.last_card" => "growth.last_card",
                 "board.card_point_cap" => "growth.full",
                 _ => null

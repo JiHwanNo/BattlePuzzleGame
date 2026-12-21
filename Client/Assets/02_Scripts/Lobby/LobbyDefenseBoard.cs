@@ -74,7 +74,37 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public List<CardPointBalance> CardPoints = new List<CardPointBalance>();
         public int AllCardPoint;
         public int RecoveryVersion;
+        // 기존 저장본의 Potions는 체력 10 회복약의 수량이다.
         public int Potions;
+        public int Potions30;
+        public int Potions50;
+        public int Potions100;
+
+        /// <summary>회복량 <paramref name="power"/>에 해당하는 공용 물약의 보유 수량을 구한다.</summary>
+        internal int PotionCount(int power) => power switch
+        {
+            10 => Potions,
+            30 => Potions30,
+            50 => Potions50,
+            100 => Potions100,
+            _ => 0
+        };
+
+        /// <summary>회복량 <paramref name="power"/>의 물약을 <paramref name="delta"/>개 증감하고 실제 증감량을 반환한다.</summary>
+        internal int ChangePotions(int power, int delta)
+        {
+            int before = PotionCount(power);
+            int after = (int)Math.Clamp((long)before + delta, 0L, int.MaxValue);
+            switch (power)
+            {
+                case 10: Potions = after; break;
+                case 30: Potions30 = after; break;
+                case 50: Potions50 = after; break;
+                case 100: Potions100 = after; break;
+                default: return 0;
+            }
+            return after - before;
+        }
 
         /// <summary>회수 또는 파괴된 카드의 대기 시간을 서버의 행동 승인 시각 <paramref name="now"/>에 맞춘다.</summary>
         internal void ConfirmRecovery(long now)
@@ -189,7 +219,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
             {
                 CardPoints = new List<CardPointBalance>();
             }
-            if (AllCardPoint < 0 || Potions < 0 || RecoveryVersion < 0 || RecoveryVersion > 1)
+            if (AllCardPoint < 0 || Potions < 0 || Potions30 < 0 || Potions50 < 0 || Potions100 < 0 ||
+                RecoveryVersion < 0 || RecoveryVersion > 1)
             {
                 return false;
             }
@@ -236,6 +267,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             if (RecoveryVersion == 0)
             {
                 Potions = LobbyUnit.Growth.InitialPotions;
+                Potions30 = Potions50 = Potions100 = 0;
                 RecoveryVersion = 1;
             }
             Version = 3;
@@ -652,8 +684,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             if (Stage > Save.HighestClearedStage)
             {
                 Save.HighestClearedStage = Stage;
-                Save.AwardedPotions = Math.Min(int.MaxValue - Save.Potions, LobbyUnit.Growth.ClearPotions);
-                Save.Potions += Save.AwardedPotions;
+                Save.AwardedPotions = Save.ChangePotions(LobbyUnit.Growth.ClearPotionPower(Stage), LobbyUnit.Growth.ClearPotions);
                 Save.AwardedGold = Save.Credit(RewardType.FreeGold.ToAssetType(), CurrentPlan.FirstClearGold);
             }
             if (Stage == Save.HighestClearedStage)
@@ -713,10 +744,6 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return "board.last_card";
         }
-        if (card.Cell >= 0)
-        {
-            return "board.recall_before_salvage";
-        }
         if (CardPointFor(card) > int.MaxValue - card.SalvageCardPoint)
         {
             return "board.card_point_cap";
@@ -724,12 +751,16 @@ internal sealed class LobbyDefenseBoard : ITraitField
         return null;
     }
 
-    /// <summary>미배치 <paramref name="card"/> 한 장을 제거하고 같은 종류의 일반 모래를 지급한다.</summary>
-    internal bool TrySalvage(LobbyCard card)
+    /// <summary>배치 경고 확인 여부 <paramref name="confirmed"/>를 검사한 뒤 <paramref name="card"/>를 분해해 모래를 지급한다.</summary>
+    internal bool TrySalvage(LobbyCard card, bool confirmed = false)
     {
-        if (SalvageRestriction(card) != null)
+        if (SalvageRestriction(card) != null || !CanConsume(card, confirmed))
         {
             return false;
+        }
+        if (DetachMaterial(card))
+        {
+            FindDistances(_distance, -1);
         }
         Save.Cards.Remove(card);
         Save.Credit(RewardType.CardPoint.ToAssetType(), card.SalvageCardPoint, card.Unit.Key);
@@ -752,10 +783,6 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return "board.fuse_same_kind";
         }
-        if (first.Cell >= 0 || second.Cell >= 0)
-        {
-            return "board.recall_before_fuse";
-        }
         if (Gold < SpendingCosts.Current.CardFusionGold)
         {
             return "board.fuse_gold";
@@ -763,15 +790,39 @@ internal sealed class LobbyDefenseBoard : ITraitField
         return null;
     }
 
-    /// <summary><paramref name="first"/>와 <paramref name="second"/>를 소비해 새 카드 한 장을 지급하고 합성 골드를 차감한다.</summary>
-    internal LobbyCard TryFuse(LobbyCard first, LobbyCard second)
+    /// <summary><paramref name="card"/>가 미배치이거나 <paramref name="confirmed"/>로 경고를 확인한 현재 배치 카드인지 검사한다.</summary>
+    private bool CanConsume(LobbyCard card, bool confirmed) =>
+        card.Cell == -1 || (confirmed && (uint)card.Cell < Count && _lineup[card.Cell] == card);
+
+    /// <summary>재료 <paramref name="card"/>의 전장 칸과 교전 기록을 비우고 경로 재계산이 필요한지 반환한다.</summary>
+    private bool DetachMaterial(LobbyCard card)
     {
-        if (FusionRestriction(first, second) != null)
+        if (card.Cell < 0)
+        {
+            return false;
+        }
+        _lineup[card.Cell] = null;
+        _contacts[card.Cell] = default;
+        card.Cell = -1;
+        return card.Unit.Role != Piece.Trap;
+    }
+
+    /// <summary><paramref name="confirmed"/>로 배치 여부를 확인한 <paramref name="first"/>와 <paramref name="second"/>를 소비해 합성한다.</summary>
+    internal LobbyCard TryFuse(LobbyCard first, LobbyCard second, bool confirmed = false)
+    {
+        if (FusionRestriction(first, second) != null || !CanConsume(first, confirmed) || !CanConsume(second, confirmed))
         {
             return null;
         }
         int selection = _random.Next(0, LobbyCard.FusionOutcomeCount);
         LobbyCard result = LobbyCard.CreateFusionResult(first, second, selection);
+        // 두 장을 모두 제거한 최종 배치에서만 거리를 갱신한다.
+        bool routeChanged = DetachMaterial(first);
+        routeChanged |= DetachMaterial(second);
+        if (routeChanged)
+        {
+            FindDistances(_distance, -1);
+        }
         Save.Cards.Remove(first);
         Save.Cards.Remove(second);
         Save.Cards.Add(result);
@@ -1106,23 +1157,44 @@ internal sealed class LobbyDefenseBoard : ITraitField
         return length;
     }
 
-    /// <summary>보유한 미배치 <paramref name="card"/>를 <paramref name="now"/>에 치료한다. 확인 중 자연 회복되면 무료로 마친다.</summary>
-    internal bool TryHeal(LobbyCard card, long now)
+    /// <summary>승인 시각 <paramref name="now"/>의 <paramref name="card"/>에 <paramref name="power"/>만큼 회복약을 적용한다.
+    /// 구버전 요청은 미배치 카드의 기본 물약으로 처리하며 자연 회복이 먼저 끝나면 차감하지 않는다.</summary>
+    internal bool TryHeal(LobbyCard card, long now, int power = 0)
     {
-        if (card == null || card.Cell >= 0 || card.RecoveryEndUtc <= 0 || card.Unit.Role == Piece.Trap ||
-            !Save.Cards.Contains(card) || now <= 0)
+        if (card == null || !Save.Cards.Contains(card) || now <= 0 || card.Unit.Role == Piece.Trap ||
+            (card.Cell >= 0 && power == 0) || (card.Cell < 0 && card.RecoveryEndUtc <= 0))
         {
             return false;
         }
-        if (card.RecoveryLeft(now) > 0)
+        if (power == 0)
         {
-            if (Save.Potions <= 0)
+            power = 10;
+        }
+        if (power != 10 && power != 30 && power != 50 && power != 100)
+        {
+            return false;
+        }
+        int current = card.HealthAt(now);
+        if (current >= card.TotalHealth)
+        {
+            if (card.Cell >= 0)
             {
                 return false;
             }
-            Save.Potions--;
+            card.Recover();
         }
-        card.Recover();
+        else
+        {
+            if (Save.ChangePotions(power, -1) != -1)
+            {
+                return false;
+            }
+            card.RemainingHealth = current + Math.Min(power, card.TotalHealth - current);
+            if (card.Cell < 0)
+            {
+                card.BeginRecovery(now);
+            }
+        }
         RosterVersion++;
         return true;
     }

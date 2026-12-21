@@ -45,8 +45,8 @@ internal static class UIPrefabValidation
                         Check((InventorySortMenu)lobby.FindProperty("_sortMenu").objectReferenceValue);
                         CheckResourceTooltip((UIResourceTooltip)lobby.FindProperty("_resourceTip").objectReferenceValue);
                         CheckResourceBalance(lobby, "_sandButton", "_inventorySandIcon", "_inventorySand");
-                        CheckResourceBalance(lobby, "_detailSandButton", "_detailSandIcon", "_detailSand");
-                        CheckResourceBalance(lobby, "_detailGoldenSandButton", "_detailGoldenSandIcon", "_detailGoldenSand");
+                        CheckResourceBalance(lobby, "_detailSandButton", "_detailSandIcon", "_detailSand", horizontal: true);
+                        CheckResourceBalance(lobby, "_detailGoldenSandButton", "_detailGoldenSandIcon", "_detailGoldenSand", horizontal: true);
                         CheckDetailStars(lobby.FindProperty("_detailStars"));
                         CheckInventoryTabs(lobby);
                         CheckTreatmentNavigation(lobby);
@@ -166,17 +166,18 @@ internal static class UIPrefabValidation
     }
 
     /// <summary><paramref name="view"/>의 <paramref name="buttonField"/> 안에서
-    /// <paramref name="amountField"/> 수량이 <paramref name="iconField"/> 아이콘 아래에 있는지 확인한다.</summary>
-    private static void CheckResourceBalance(SerializedObject view, string buttonField, string iconField, string amountField)
+    /// <paramref name="amountField"/> 수량이 <paramref name="horizontal"/>에 따라 <paramref name="iconField"/> 오른쪽 또는 아래에 있는지 확인한다.</summary>
+    private static void CheckResourceBalance(SerializedObject view, string buttonField, string iconField, string amountField, bool horizontal = false)
     {
         Transform button = ((Button)view.FindProperty(buttonField).objectReferenceValue).transform;
         RectTransform icon = ((Graphic)view.FindProperty(iconField).objectReferenceValue).rectTransform;
         RectTransform amount = ((TMPro.TMP_Text)view.FindProperty(amountField).objectReferenceValue).rectTransform;
-        float iconBottom = icon.TransformPoint(icon.rect.min).y;
-        float amountTop = amount.TransformPoint(amount.rect.max).y;
-        if (!icon.IsChildOf(button) || !amount.IsChildOf(button) || amountTop > iconBottom)
+        bool separated = horizontal
+            ? amount.TransformPoint(amount.rect.min).x >= icon.TransformPoint(icon.rect.max).x
+            : amount.TransformPoint(amount.rect.max).y <= icon.TransformPoint(icon.rect.min).y;
+        if (!icon.IsChildOf(button) || !amount.IsChildOf(button) || !separated)
         {
-            throw new InvalidOperationException($"{button.name} 버튼 안에서 {amountField} 수량을 아이콘 아래에 배치하세요.");
+            throw new InvalidOperationException($"{button.name} 버튼 안에서 {amountField} 수량을 아이콘과 겹치지 않게 지정된 방향으로 배치하세요.");
         }
     }
 
@@ -211,13 +212,33 @@ internal static class UIPrefabValidation
         {
             throw new InvalidOperationException("인벤토리는 탭과 카드 목록만 표시한 상태로 시작해야 합니다.");
         }
+        SerializedProperty potions = lobby.FindProperty("_potionItems");
+        SerializedProperty choices = lobby.FindProperty("_potionChoices");
+        SerializedProperty labels = lobby.FindProperty("_potionLabels");
+        GameObject treatment = (GameObject)lobby.FindProperty("_treatment").objectReferenceValue;
+        if (potions.arraySize != 4 || choices.arraySize != 4 || labels.arraySize != 4)
+        {
+            throw new InvalidOperationException("아이템과 치료 창에 회복약 네 종류를 연결하세요.");
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            SerializedProperty item = potions.GetArrayElementAtIndex(i);
+            Button button = (Button)item.FindPropertyRelative("Button").objectReferenceValue;
+            Button choice = (Button)choices.GetArrayElementAtIndex(i).objectReferenceValue;
+            Component label = (Component)labels.GetArrayElementAtIndex(i).objectReferenceValue;
+            if (!button.transform.IsChildOf(items.transform) || !choice.transform.IsChildOf(treatment.transform) ||
+                !label.transform.IsChildOf(choice.transform))
+            {
+                throw new InvalidOperationException($"회복약 {i}의 아이템 탭과 치료 창 연결을 확인하세요.");
+            }
+        }
         foreach (string field in new[] { "_cardsTab", "_itemsTab", "_inventoryHeader", "_inventoryScroll", "_tagInput",
-            "_sortMenu", "_potionButton", "_sandButton", "_sandScroll" })
+            "_sortMenu", "_sandButton" })
         {
             GameObject panel = field switch
             {
                 "_cardsTab" or "_itemsTab" => tabs,
-                "_potionButton" or "_sandButton" or "_sandScroll" => items,
+                "_sandButton" => items,
                 _ => cards
             };
             Component control = (Component)lobby.FindProperty(field).objectReferenceValue;

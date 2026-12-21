@@ -190,11 +190,14 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _session.ReceivePackCards(cards, first);
     }
 
-    /// <summary>서버가 회복약 사용을 확정한 <paramref name="index"/>번째 카드를 치료하고 목록을 갱신한다.</summary>
-    internal static void ConfirmHealing(int index)
+    /// <summary>서버가 확정한 <paramref name="index"/>번째 카드의 <paramref name="health"/> 체력과
+    /// 자연 회복 종료 시각 <paramref name="end"/> 및 기준 체력 <paramref name="maximum"/>을 적용한다.</summary>
+    internal static void ConfirmHealing(int index, int health, long end, int maximum)
     {
         LobbyCard card = _session.Save.Cards[index];
-        card.Recover();
+        card.RemainingHealth = health;
+        card.RecoveryEndUtc = end;
+        card.RecoveryMaxHealth = maximum;
         _session.NotifyHealthChanged();
     }
 
@@ -211,11 +214,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return true;
     }
 
-    /// <summary><paramref name="card"/> 분해에 성공하면 카드 제거와 모래 지급을 한 저장본에 기록한다.</summary>
-    internal bool SalvageCard(LobbyCard card)
+    /// <summary><paramref name="card"/> 분해 시 <paramref name="confirmed"/>로 배치 경고를 확인하고 카드 제거와 모래 지급을 함께 기록한다.</summary>
+    internal bool SalvageCard(LobbyCard card, bool confirmed)
     {
         int index = _session.Save.Cards.IndexOf(card);
-        if (!ServerProgress.CanAct || !_session.TrySalvage(card))
+        if (!ServerProgress.CanAct || !_session.TrySalvage(card, confirmed))
         {
             return false;
         }
@@ -223,13 +226,13 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             _selectedCard = null;
         }
-        ServerProgress.Send("salvage", index);
+        ServerProgress.Send("salvage", index, option: confirmed);
         Refresh();
         return true;
     }
 
-    /// <summary><paramref name="first"/>와 <paramref name="second"/>를 합성하면 두 재료의 제거와 결과 카드, 골드 잔액을 함께 저장한다.</summary>
-    internal LobbyCard FuseCards(LobbyCard first, LobbyCard second)
+    /// <summary><paramref name="first"/>와 <paramref name="second"/>의 배치 경고 확인 여부 <paramref name="confirmed"/>를 전달해 합성한다.</summary>
+    internal LobbyCard FuseCards(LobbyCard first, LobbyCard second, bool confirmed)
     {
         if (!ServerProgress.CanAct)
         {
@@ -238,7 +241,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         int a = _session.Save.Cards.IndexOf(first);
         int b = _session.Save.Cards.IndexOf(second);
         _session.SetDrawSeed(ServerProgress.Seed);
-        LobbyCard result = _session.TryFuse(first, second);
+        LobbyCard result = _session.TryFuse(first, second, confirmed);
         if (result == null)
         {
             return null;
@@ -247,7 +250,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             _selectedCard = null;
         }
-        ServerProgress.Send("fuse", a, b);
+        ServerProgress.Send("fuse", a, b, confirmed);
         Refresh();
         return result;
     }

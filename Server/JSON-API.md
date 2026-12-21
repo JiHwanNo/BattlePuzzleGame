@@ -67,9 +67,9 @@
 | `packBuy` | `first`는 1·5·10 중 구매할 팩 수, `second`는 0. 단가 × 수량을 한 번 차감 |
 | `packPick` | `first`는 0~4 중 한 자리, `second`는 선택 전 획득 수 |
 | `packSkip`, `packDone` | `first`는 0, `second`는 현재 획득 수. 5·10팩의 남은 수량 자동 개봉 또는 전체 지급 후 결과 확인 |
-| `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 합성은 `first`, `second`가 재료 카드 인덱스 |
-| `heal` | `first`로 미배치 부상 카드 한 장을 지정한다. 같은 요청 ID로 치료 대상을 바꾸면 409를 반환한다. [치료 조건](../Client/docs/LOBBY-DEFENSE.md#카드-체력과-치료)을 서버가 확인한다. 행동 응답의 `potions`는 잔액, `actionUtc`는 승인 유닉스 초다. |
-| `salvage`, `recall` | `first` 카드 분해 또는 회수 |
+| `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 합성은 `first`, `second`가 재료 카드 인덱스. 배치된 재료가 있으면 전투 중에도 경고를 확인한 `option=true`가 필요하다. |
+| `heal` | `first`로 부상 카드, `second`로 10·30·50·100을 지정한다. 0은 이전 미배치 +10 요청이다. [치료 조건](../Client/docs/LOBBY-DEFENSE.md#카드-체력과-치료)을 확인하고 `potions`·`potions30`·`potions50`·`potions100`과 `healed`로 잔액과 체력·기한을 동기화한다. 요청 ID를 다른 인수에 재사용하면 409다. |
+| `salvage`, `recall` | `first` 카드 분해 또는 회수. 배치 카드 분해는 경고 확인 후 `option=true`로 요청한다. |
 | `upgrade` | `first` 카드, `second`는 공격 0·방어 1·체력 2, `option`은 공용 모래 보충 허용 |
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
 | `tick`, `next`, `motion` | `first`초 진행(1~60), 다음 도전 시작, `option`으로 탭 효과 설정 |
@@ -89,7 +89,7 @@
     "serverUtc":1800000000,"revision":2
   },
   "seed":17,"lastRequest":"10101010101010101010101010101010","supportsSnapshot":true,
-  "rewards":[],"puzzleGold":0,"allCardPoint":0,"idleWaves":0,"potions":3,"actionUtc":1800000000
+  "rewards":[],"puzzleGold":0,"allCardPoint":0,"idleWaves":0,"potions":3,"potions30":0,"potions50":0,"potions100":0,"actionUtc":1800000000
 }
 ```
 
@@ -110,7 +110,7 @@
       "AttackGrowth":0,"DefenseGrowth":0,"HealthGrowth":0,
       "Cell":86,"RemainingHealth":17,"ReadyAt":0
     }],
-    "CardPoints":[],"AllCardPoint":0,"Potions":3,"RecoveryVersion":1
+    "CardPoints":[],"AllCardPoint":0,"Potions":3,"Potions30":0,"Potions50":0,"Potions100":0,"RecoveryVersion":1
   }
 }
 ```
@@ -176,4 +176,4 @@
 | 422 | 현재 상태에서 불가능한 행동 또는 기록 검증 실패. 저장된 상태에서 재개 |
 | 503 | 계정 원본이나 진행도 저장소를 읽거나 쓸 수 없음. 복구 후 재시도 |
 
-응답을 받지 못하면 같은 요청을 재전송한다. 직전 승인 건과 UID·요청 ID·행동 이름이 같고 요청 번호가 현재 변경 번호보다 1 작으면 재적용 없이 현재 영수증을 보낸다. 이때 서버 시각과 라이프는 다시 계산한다.
+응답을 받지 못하면 같은 요청을 재전송한다. 직전 승인 건과 UID·요청 ID·행동 이름이 같고 요청 번호가 현재 변경 번호보다 1 작으면 재적용 없이 현재 영수증을 보낸다. 이때 서버 시각과 라이프는 다시 계산한다. 회복·강화·분해·합성의 대상이나 두 번째 인자, 강화의 황금 모래 선택이나 분해·합성의 배치 확인 여부를 바꾸면 409를 반환한다.

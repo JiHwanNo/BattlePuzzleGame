@@ -70,7 +70,7 @@
   <Text key="stat.header" en="Stat" ko="능력치" />
   <Text key="stat.attack" en="Attack" ko="공격력" />
   <Text key="stat.defense" en="Defense" ko="방어력" />
-  <Text key="trait.caption" en="Trait   -   {0}    (i)" ko="고유 특성   ·   {0}    (i)" />
+  <Text key="trait.caption" en="Trait   -   {0}" ko="고유 특성   ·   {0}" />
   <Text key="card.rabbit.trait" en="Steady Aim" ko="집중 사격" />
   <Text key="card.rabbit.hint" en="Consecutive hits on the same enemy shorten the next interval by 5%." ko="같은 적에게 연속 명중하면 다음 사격 간격이 5% 짧아져요." />
   <Text key="card.turtle.trait" en="Sprout Trap" ko="새싹 덫" />
@@ -110,11 +110,16 @@
   <Text key="card.rhino_melon.trait" en="Shove" ko="뿔 밀치기" />
   <Text key="card.rhino_melon.hint" en="Pushes an adjacent enemy back to its previous tile. Recharges in 5 seconds." ko="옆 칸에 들어온 적을 직전 칸으로 밀어내요. 5초 후 다시 준비돼요." />
   <Text key="heal.name" en="Forest Potion" ko="숲의 회복약" />
-  <Text key="heal.reward" en="Potion +{0}" ko="회복약 +{0}" />
-  <Text key="heal.tip" en="Fully heals one injured card. Earn a potion on your first clear of each stage." ko="부상 카드 한 장의 체력을 모두 회복해요. 스테이지를 처음 클리어하면 받을 수 있어요." />
-  <Text key="heal.btn" en="Heal" ko="치료" />
-  <Text key="heal.use" en="Use x1" ko="사용하기 ×1" />
-  <Text key="heal.ask" en="Restore {0} to full health?" ko="{0}의 체력을 모두 회복할까요?" />
+  <Text key="heal.reward" en="+{1} HP x{0}" ko="+{1} 물약 ×{0}" />
+  <Text key="heal.tip" en="Tap a card health bar to use a potion. Earn potions on first clears." ko="카드의 체력바를 눌러 사용해요. 스테이지를 처음 클리어하면 받아요." />
+  <Text key="heal.btn" en="Heal" ko="회복하기" />
+  <Text key="heal.use" en="Use x1" ko="1개 사용" />
+  <Text key="heal.ask" en="{0}   HP {1} -> {2} / {3}" ko="{0}   체력 {1} → {2} / {3}" />
+  <Text key="heal.stock" en="Owned {0}" ko="보유 {0}개" />
+  <Text key="heal.count" en="Owned {0} -> {1}" ko="보유 {0}개 → {1}개" />
+  <Text key="heal.full" en="Health is full." ko="체력이 가득 찼어요." />
+  <Text key="heal.unavailable" en="No potions of this size." ko="이 회복약이 없어요." />
+  <Text key="heal.surplus" en="{0} HP above max is lost." ko="최대 체력을 넘는 {0}은 적용되지 않아요." />
   <Text key="heal.changes" en="{0} -> {1}" ko="{0} → {1}" />
   <Text key="heal.timer" en="Full health in  {0}" ko="자연 회복까지  {0}" />
   <Text key="heal.empty" en="No potions - Full health in  {0}" ko="회복약 없음 · 자연 회복까지  {0}" />
@@ -260,7 +265,8 @@
   <Text key="siege.body" en="Placing here blocks the path, so enemies will attack your defenders." ko="이 칸에 놓으면 길이 막혀 적이 방어 유닛을 공격합니다." />
   <Text key="inv.cards" en="Cards" ko="카드" />
   <Text key="inv.items" en="Items" ko="아이템" />
-  <Text key="inv.potion_use" en="Fully heals one injured card." ko="다친 카드 한 장의 체력을 모두 회복해요." />
+  <Text key="inv.sand_balance" en="{0}&#10;{1}" ko="{0}&#10;{1}" />
+  <Text key="inv.potion_use" en="Tap the health bar to use." ko="체력바를 눌러 사용해요." />
   <Text key="inv.sand_use" en="Replaces missing stardust for any upgrade." ko="카드 강화에 부족한 별의 모래를 대신해요." />
   <Text key="inv.unit_sand" en="Stardust by card" ko="카드별 별의 모래" />
   <Text key="inv.no_sand" en="Salvage a card to get its stardust." ko="카드를 분해하면 해당 카드의 별의 모래를 얻어요." />
@@ -274,13 +280,13 @@
   <Text key="inv.lowest" en="Lowest first" ko="낮은 순" />
   <Text key="inv.no_tag" en="No matching tags" ko="일치하는 태그가 없습니다" />
   <Text key="inv.placed" en="Placed" ko="배치 중" />
-  <Text key="growth.pick_salvage" en="Choose one unplaced card to salvage." ko="분해할 미배치 카드 한 장을 골라 주세요." />
+  <Text key="growth.pick_salvage" en="Choose a card to salvage." ko="분해할 카드 한 장을 골라 주세요." />
   <Text key="growth.pick_upgrade" en="Choose one card to upgrade." ko="강화할 카드 한 장을 골라 주세요." />
   <Text key="growth.last_card" en="Last card" ko="마지막 장" />
   <Text key="growth.full" en="Full" ko="한도 도달" />
   <Text key="fusion.pick_first" en="Fuse   0 / 2" ko="합성   0 / 2" />
   <Text key="fusion.pick_second" en="Fuse   1 / 2" ko="합성   1 / 2" />
-  <Text key="fusion.first_hint" en="Choose a card with an unplaced match." ko="같은 종류의 미배치 카드 두 장이 필요해요." />
+  <Text key="fusion.first_hint" en="Choose two cards of the same kind." ko="같은 종류의 카드 두 장이 필요해요." />
   <Text key="fusion.second_hint" en="Choose another card of the same kind." ko="같은 종류의 두 번째 카드를 골라 주세요." />
   <Text key="fusion.selected" en="A selected" ko="A 선택" />
   <Text key="fusion.reselect" en="Reselect" ko="다시 선택" />
@@ -297,6 +303,12 @@
   <Text key="fusion.final_stats" en="Final stats" ko="최종 능력치" />
   <Text key="fusion.inherited" en="Inherited upgrades" ko="계승한 강화" />
   <Text key="fusion.to_list" en="Back to list" ko="목록으로" />
+  <Text key="growth.sand" en="{0} stardust" ko="{0}의 별의 모래" />
+  <Text key="growth.ok" en="OK" ko="확인" />
+  <Text key="growth.upgraded" en="Upgrade complete" ko="강화 완료" />
+  <Text key="growth.salvaged" en="Salvage complete" ko="분해 완료" />
+  <Text key="growth.received" en="Stardust +{0}" ko="별의 모래 +{0}" />
+  <Text key="fusion.result_note" en="The new card is not placed." ko="새 카드는 미배치 상태예요." />
   <Text key="growth.salvage_confirm" en="Confirm salvage" ko="한 장 분해" />
   <Text key="growth.all_card_point_off" en="Undo" ko="보충 해제" />
   <Text key="growth.all_card_point_on" en="Use {0}" ko="{0}개 보충" />
@@ -311,11 +323,17 @@
   <Text key="inv.tag_selected" en="#{0} x" ko="#{0} ×" />
   <Text key="inv.card_stats" en="ATK {0}   DEF {1}" ko="공격 {0}   방어 {1}" />
   <Text key="inv.bonus" en="Bonus +{0}" ko="보너스 +{0}" />
-  <Text key="fusion.summary" en="{0} - Both materials are consumed on confirm." ko="{0} · 확정하면 재료 두 장이 사라집니다." />
+  <Text key="fusion.summary" en="{0} - Sand {1} - Both cards will be used." ko="{0} 모래 {1}개 · 재료 두 장이 사라져요." />
+  <Text key="fusion.balance" en="{0} - {1} - Sand {2}" ko="{0} · {1} · 별의 모래 {2}개" />
+  <Text key="growth.placed_warning" en="Placed card!" ko="배치 중인 카드예요!" />
+  <Text key="growth.salvage_warning" en="{0} will leave the field. This cannot be undone." ko="{0} 카드가 전장에서 사라져요.&#10;분해 후에는 되돌릴 수 없어요." />
+  <Text key="fusion.placed_warning" en="{0} will leave the field. Sand {1}" ko="{0} 배치가 해제돼요. 별의 모래 {1}개" />
+  <Text key="growth.consume" en="Remove and salvage" ko="배치 해제 후 분해" />
+  <Text key="fusion.consume" en="Remove and fuse" ko="배치 해제 후 합성" />
   <Text key="fusion.odds" en="Possible grade   {0} ~ {1}&#10;Each stat inherits its value and upgrades from A or B at 50% each" ko="가능 등급   {0} ~ {1}&#10;능력치마다 A 또는 B의 값과 강화를 50%씩 계승" />
   <Text key="fusion.no_cap_loss" en="Only unchosen upgrades are lost." ko="물려받지 못한 강화만 사라져요." />
   <Text key="fusion.loss" en="Unchosen upgrades are lost. Maximum extra loss from the cap&#10;ATK {0}   DEF {1}   HP {2}" ko="선택되지 않은 강화는 사라집니다.&#10;등급 하락 시 최대 손실   공격 {0}   방어 {1}   체력 {2}" />
-  <Text key="fusion.material" en="{0} - #{1} - {2}" ko="{0} · {1}번째 장 · {2}" />
+  <Text key="fusion.material" en="{0} #{1} - {2} - {3}" ko="{0} · {1}번 · {2} · {3}" />
   <Text key="fusion.stat_value" en="{0}  (upgrade +{1})" ko="{0}  (강화 +{1})" />
   <Text key="fusion.bonus_total" en="Draw bonus total +{0}   -   {1}" ko="뽑기 보너스 합계 +{0}   ·   {1}" />
   <Text key="growth.title_salvage" en="Salvage {0}" ko="{0} 분해" />
@@ -328,7 +346,7 @@
   <Text key="combat.attack_desc" en="Every {0:0.#}s, deals {1} damage to the enemy in range closest to the exit" ko="{0:0.#}초마다 범위 안에서 출구에 가까운 적 한 기에 피해 {1}" />
   <Text key="combat.reflect_desc" en="When the path is blocked and enemies attack this unit, deals {0} damage back" ko="길이 막혀 일반 적이 이 유닛을 공격하면 적에게 피해 {0}" />
   <Text key="detail.breakdown" en="Base {0}  +  Draw {1}  +  Upgrade {2}  =  Total {3}" ko="기본 {0}  +  뽑기 {1}  +  강화 {2}  =  합계 {3}" />
-  <Text key="detail.grade_line" en="{0} ({1})   -   Draw total +{2}   -   Growth left {3}" ko="{0} ({1})   ·   뽑기 합계 +{2}   ·   남은 성장 {3}" />
+  <Text key="detail.grade_line" en="{0} ({1}) - Draw +{2} - Growth left {3}" ko="{0} ({1}) · 뽑기 +{2} · 남은 성장 {3}" />
   <Text key="lobby.field_failed" en="Could not prepare the lobby field. Please restart the game." ko="로비 전장을 준비하지 못했습니다. 게임을 다시 실행해 주세요." />
   <Text key="lobby.need_lives" en="Needs {0} lives - next refill {1:00}:{2:00}" ko="입장 라이프 {0}개 필요 · 다음 충전 {1:00}:{2:00}" />
   <Text key="defense.stage_data_failed" en="Could not read stage data. Please restart." ko="스테이지 데이터를 읽지 못했습니다. 다시 실행해 주세요." />

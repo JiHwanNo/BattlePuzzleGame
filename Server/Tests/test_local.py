@@ -227,8 +227,8 @@ class LocalApiTests(unittest.TestCase):
     def test_split_and_restart(self):
         self.action("open", option=True)
         before = self.get("cards")["inventory"]
-        self.assertEqual(set(before), {"Cards", "CardPoints", "AllCardPoint", "Potions", "RecoveryVersion"})
-        self.assertFalse(set(self.get("progress")["defense"]) & {"Gold", "Cards", "CardPoints", "AllCardPoint", "Potions", "RecoveryVersion"})
+        self.assertEqual(set(before), {"Cards", "CardPoints", "AllCardPoint", "Potions", "Potions30", "Potions50", "Potions100", "RecoveryVersion"})
+        self.assertFalse(set(self.get("progress")["defense"]) & {"Gold", "Cards", "CardPoints", "AllCardPoint", "Potions", "Potions30", "Potions50", "Potions100", "RecoveryVersion"})
         request = dict(requestId=uuid.uuid4().hex, revision=1)
         self.action("draw", **request)
         self.stop_server()
@@ -314,6 +314,77 @@ class LocalApiTests(unittest.TestCase):
         self.action("place", first=0, second=83)
         self.assertEqual(self.action("lobby")["potions"], 2)
         self.assertEqual(self.get("cards")["inventory"]["Cards"][0]["RemainingHealth"], 12)
+
+    def test_potion_sizes(self):
+        self.action("open")
+        path = self.root / "App_Data/progress.json"
+        state = json.loads(path.read_bytes())
+        board = state["Board"]
+        self.assertEqual(board["Potions"], 3)
+        board.update(Potions30=2, Potions50=1, Potions100=1)
+        board["Cards"][0].update(UnitKey="Rabbit", Health=0, RemainingHealth=0, RecoveryEndUtc=int(time.time()) + 1800, RecoveryMaxHealth=12)
+        path.write_text(json.dumps(state))
+        self.action("heal", 422, first=0, second=11)
+        request = dict(first=0, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+        for _ in range(2):
+            receipt = self.action("heal", second=10, **request)
+            self.assertEqual(receipt["potions"], 2)
+            self.assertEqual(receipt["healed"]["remainingHealth"], 10)
+            self.assertEqual(receipt["healed"]["recoveryEndUtc"] - receipt["actionUtc"], 300)
+        self.action("heal", 409, second=30, **request)
+        self.action("place", 422, first=0, second=83)
+        receipt = self.action("heal", first=0, second=30)
+        self.assertEqual(receipt["healed"]["remainingHealth"], 12)
+        self.assertEqual(receipt["healed"]["recoveryEndUtc"], 0)
+        self.action("place", first=0, second=83)
+        self.action("heal", 422, first=0, second=100)
+        self.stop_server()
+        self.start_server()
+        saved = self.get("snapshot")["inventory"]
+        self.assertEqual([saved[k] for k in ("Potions", "Potions30", "Potions50", "Potions100")], [2, 1, 1, 1])
+        self.assertEqual(saved["Cards"][0]["RemainingHealth"], 12)
+        for power in (50, 100):
+            state = json.loads(path.read_bytes())
+            state["Board"]["Cards"][0].update(RemainingHealth=1)
+            path.write_text(json.dumps(state))
+            healed = self.action("heal", first=0, second=power)
+            self.assertEqual(healed["healed"]["remainingHealth"], 12)
+            self.assertEqual(healed["potions" + str(power)], 0)
+            self.assertEqual(self.get("cards")["inventory"]["Cards"][0]["Cell"], 83)
+
+    def test_upgrade_retry_options(self):
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], AllCardPoint=3)
+        self.action("open", legacyBoard=json.dumps(board))
+        request = dict(first=0, second=2, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+        receipt = self.action("upgrade", option=True, **request)
+        self.action("upgrade", 409, option=False, **request)
+        self.action("upgrade", 409, option=True, **dict(request, second=1))
+        self.assertEqual(self.action("upgrade", option=True, **request)["allCardPoint"], receipt["allCardPoint"])
+        self.assertEqual(self.get("cards")["inventory"]["Cards"][0]["HealthGrowth"], 1)
+
+    def test_placed_materials_need_confirmation(self):
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1) for _ in range(3)], HasWaveProgress=True)
+        self.action("open", legacyBoard=json.dumps(board))
+        for i in range(3):
+            self.action("place", first=i, second=83+i)
+        self.action("fuse", 422, first=0, second=1)
+        self.action("salvage", 422, first=2)
+        self.assertEqual([c["Cell"] for c in self.get("cards")["inventory"]["Cards"]], [83, 84, 85])
+        request = dict(first=2, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+        receipt = self.action("salvage", option=True, **request)
+        self.assertEqual(self.action("salvage", option=True, **request)["user"]["revision"], receipt["user"]["revision"])
+        self.action("salvage", 409, option=False, **request)
+        before = self.get("cards")["inventory"]
+        self.assertEqual(before["CardPoints"][0]["Amount"], 1)
+        request = dict(first=0, second=1, revision=self.get("identity")["revision"], requestId=uuid.uuid4().hex)
+        receipt = self.action("fuse", option=True, **request)
+        self.assertEqual(self.action("fuse", option=True, **request)["user"]["revision"], receipt["user"]["revision"])
+        self.action("fuse", 409, option=False, **request)
+        after = self.get("snapshot")["inventory"]
+        self.assertEqual([c["Cell"] for c in after["Cards"]], [-1])
+        self.assertEqual(after["CardPoints"], before["CardPoints"])
+        self.action("salvage", 422, first=0, option=True)
+        self.action("place", first=0, second=83)
 
     def test_natural_recovery(self):
         self.action("open")

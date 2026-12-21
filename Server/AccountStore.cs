@@ -139,7 +139,7 @@ internal sealed class AccountStore
         bool motion = account.Motion;
         LobbyDefenseBoard.Progress board = account.Board;
         // 외부 필드는 camelCase, Unity가 읽는 모델 내부는 PascalCase로 유지한다.
-        object inventory = new { board.Cards, board.CardPoints, board.AllCardPoint, board.Potions, board.RecoveryVersion };
+        object inventory = new { board.Cards, board.CardPoints, board.AllCardPoint, board.Potions, board.Potions30, board.Potions50, board.Potions100, board.RecoveryVersion };
         if (name == "cards")
         {
             return Results.Json(new { revision, inventory }, SnapshotFields);
@@ -191,9 +191,10 @@ internal sealed class AccountStore
         }
         if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
         {
-            bool differentPack = CardPack.IsCommand(cmd.Kind) &&
+            bool growth = cmd.Kind is "upgrade" or "salvage" or "fuse";
+            bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind == "heal" || growth) &&
                 (account.LastFirst != cmd.First || account.LastSecond != cmd.Second);
-            if (differentPack || (cmd.Kind == "heal" && account.LastFirst != cmd.First))
+            if (differentSelection || (growth && account.LastOption != cmd.Option))
             {
                 return Results.Conflict();
             }
@@ -257,7 +258,14 @@ internal sealed class AccountStore
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
-        supportsPacks = true, potions = account.Board.Potions, actionUtc = account.LastSeen,
+        supportsPacks = true, potions = account.Board.Potions, account.Board.Potions30, account.Board.Potions50,
+        account.Board.Potions100, actionUtc = account.LastSeen,
+        healed = account.LastKind == "heal" ? new
+        {
+            account.Board.Cards[account.LastFirst].RemainingHealth,
+            account.Board.Cards[account.LastFirst].RecoveryEndUtc,
+            account.Board.Cards[account.LastFirst].RecoveryMaxHealth
+        } : null,
         pack = account.LastKind is "open" or "lobby" or "packBuy" or "packPick" or "packSkip"
             ? account.Pack?.PublicState() : null,
         account.LastRequest, allCardPoint = account.Board.AllCardPoint, idleWaves = account.Board.IdleWaves

@@ -126,7 +126,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _sortMenu.Bind(_field.CardIcons, ShowFirstInventoryRow);
         _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
         _inventoryScroll.onValueChanged.AddListener(position => RefreshInventoryList(false));
-        _sandScroll.onValueChanged.AddListener(position => RefreshSandRows(false));
         _tagInput.onValueChanged.AddListener(OnTagQueryChanged);
         _user = UserDataManager.Instance;
         if (_user != null)
@@ -153,7 +152,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>로딩에서 준비한 원화와 언어별 문구를 비활성 페이지까지 한 번 연결한다.</summary>
     private void BindArtwork()
     {
-        LagoonUI.Surface(_previewTrait.image, _previewTrait.image.color);
         foreach (UnitCard card in _shop.Cards)
         {
             LagoonUI.Surface(card.TraitInfo.image, card.TraitInfo.image.color);
@@ -166,6 +164,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             caption.Label.text = LocalizationManager.Text(caption.Key);
         }
+        LagoonUI.Surface(_healthTrack, _healthTrack.color);
+        LagoonUI.Surface(_healthFill, _healthFill.color);
         BindAtlas(_navigationArt, "LobbyNavigation");
         BindAtlas(new RawImage[] { _lifeIcon, _goldIcon, _gemIcon }, "LobbyResourceBar");
         BindAtlas(_detailArt, "LobbyCardDetailIcons");
@@ -427,7 +427,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _shownSand = sand;
             _inventorySand.text = sand.ToString("N0", CultureInfo.InvariantCulture);
-            _detailGoldenSand.text = _inventorySand.text;
+            _detailGoldenSand.text = LocalizationManager.Text("inv.sand_balance", LocalizationManager.Text("currency.all_card_point"), _inventorySand.text);
         }
         int gold = _field.Board.Gold;
         if (gold != _barGold)
@@ -473,11 +473,15 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _placementHint.text = _field.GetPlacementHint();
         }
-        if (_detailCard != null)
+        // 매초 전투 저장을 시작하거나 마칠 때는 미리보기를 다시 만들지 않는다.
+        if (_growthOverlay.gameObject.activeSelf && !_growthComplete)
         {
-            RefreshDetailRecall();
+            _growthConfirm.interactable = ready && _growthAllowed;
         }
-        RefreshOpenPreview();
+        if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete)
+        {
+            _fusionConfirm.interactable = ready && _fusionAllowed;
+        }
     }
 
     /// <summary>도감의 <paramref name="slot"/>번째 카드에서 미보유 유닛도 특성을 확인한다.</summary>
@@ -627,11 +631,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _shownRosterVersion = _field.Board.RosterVersion;
         if (tab == 1)
         {
-            if (_itemsPanel.activeSelf)
-            {
-                RefreshSandBalances();
-            }
-            else
+            if (!_itemsPanel.activeSelf)
             {
                 RefreshInventoryList(true);
             }

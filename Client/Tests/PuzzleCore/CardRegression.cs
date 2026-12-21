@@ -31,6 +31,9 @@ internal static class CardRegression
         CheckHaste(rules, true);
         CheckHaste(rules, false);
         CheckRecovery(rules);
+        Check(SpendingCosts.TryParse(File.ReadAllText(Path.Combine(dir, "SpendingCosts.xml")), out SpendingCosts costs, out error), error);
+        costs.Apply();
+        CheckPlacedMaterials(rules);
         foreach (string language in new[] { "ko", "en" })
         {
             // 두 문구에 예전 체력 자리표시자가 남으면 실제 화면에서도 서식 오류가 난다.
@@ -87,6 +90,36 @@ internal static class CardRegression
         }
     }
 
+    /// <summary><paramref name="rules"/>의 전투 중 배치 경고와 재료 소비 전후의 보유량·경로를 검증한다.</summary>
+    private static void CheckPlacedMaterials(LobbyStageRules rules)
+    {
+        Board board = new Board(rules, 1, null);
+        int direct = board.RouteLength;
+        int cell = board.Entrance + 5;
+        Place(board, cell, "Rabbit");
+        Place(board, cell + 1, "Rabbit");
+        LobbyCard first = board.CardAt(cell);
+        LobbyCard second = board.CardAt(cell + 1);
+        int total = board.Cards.Count;
+        int cost = SpendingCosts.Current.CardFusionGold;
+        board.Save.Gold = cost;
+        Check(board.Started && !board.Finished && board.RouteLength > direct, "합성 전 우회 경로");
+        Check(board.TryFuse(first, second) == null && !board.TrySalvage(first), "배치 경고 미확인");
+        board.Save.Gold = cost - 1;
+        Check(board.TryFuse(first, second, true) == null && board.CardAt(cell) == first &&
+            board.CardAt(cell + 1) == second && board.Cards.Count == total, "잔액 부족 시 두 배치 보존");
+        board.Save.Gold = cost;
+        LobbyCard result = board.TryFuse(first, second, true);
+        Check(result != null && result.Cell == -1 && board.Gold == 0 && board.Cards.Count == total - 1 &&
+            !board.HasUnit(cell) && !board.HasUnit(cell + 1) && board.RouteLength == direct, "배치 합성과 경로 복원");
+        Check(board.PlaceCard(cell, result) && board.TrySalvage(result, true), "합성 결과 재배치와 분해");
+        Check(!board.HasUnit(cell) && board.RouteLength == direct && !board.TrySalvage(result, true) &&
+            board.CardPointFor(result) == result.SalvageCardPoint, "분해 중복 방지와 경로 복원");
+        Place(board, cell, "Trap");
+        Check(board.TrySalvage(board.CardAt(cell), true) && !board.HasUnit(cell) &&
+            board.RouteLength == direct, "트랩 분해 후 통행 유지");
+    }
+
     /// <summary><paramref name="rules"/>에서 파괴·회수된 카드의 회복과 첫 클리어 보상을 확인한다.</summary>
     private static void CheckRecovery(LobbyStageRules rules)
     {
@@ -121,7 +154,17 @@ internal static class CardRegression
         rabbit.RemainingHealth++;
         Check(rabbit.HealthAt(1000) == half + 1 && rabbit.TotalHealth == beforeGrowth + 1 && rabbit.RecoveryEndUtc == end, "회복 중 강화");
         int stock = board.Save.Potions;
-        Check(board.TryHeal(rabbit, 1000) && !board.TryHeal(rabbit, 1000) && board.Save.Potions == stock - 1, "한 번만 치료");
+        Check(board.TryHeal(rabbit, 1000, 10) && rabbit.HealthAt(1000) == Math.Min(half + 11, rabbit.TotalHealth) &&
+            board.Save.Potions == stock - 1, "10 회복약의 실제 회복량과 차감");
+        if (rabbit.HealthAt(1000) < rabbit.TotalHealth)
+        {
+            Check(rabbit.RecoveryEndUtc < end && !board.PlaceCard(cell, rabbit, 1000), "남은 부상에 맞춘 대기 시간");
+            board.Save.Potions30 = 1;
+            Check(board.TryHeal(rabbit, 1000, 30) && board.Save.Potions30 == 0, "30 회복약 사용");
+        }
+        Check(!board.TryHeal(rabbit, 1000, 10) && board.Save.Potions == stock - 1, "완치 후 재사용 차단");
+        Check(LobbyUnit.Growth.ClearPotionPower(1) == 10 && LobbyUnit.Growth.ClearPotionPower(4) == 30 &&
+            LobbyUnit.Growth.ClearPotionPower(7) == 50 && LobbyUnit.Growth.ClearPotionPower(10) == 100, "최초 클리어 회복약 종류");
         rabbit.RemainingHealth = 0;
         rabbit.BeginRecovery(2000);
         Check(rabbit.RecoveryLeft(2000) == 1800 && rabbit.HealthAt(3799) < rabbit.TotalHealth, "전투 불능");

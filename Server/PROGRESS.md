@@ -44,7 +44,7 @@
 | 6 | AllCardPoint | all_CardPoint | AllCardPoint |
 | 7 | CardPoint | cardPoint/카드ID | CardPoint |
 
-- [숲의 회복약](../Client/docs/ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)은 인벤토리 수량으로 관리한다. 파괴·회수 승인 시 `ConfirmRecovery`로 기한을 확정한다. `TryHeal`은 부상 카드 한 장에만 한 개를 차감하며 승인 시점에 회복을 마친 장의 소모량은 0이다.
+- [숲의 회복약](../Client/docs/ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)은 +10·+30·+50·+100별로 저장한다. 기존 잔액은 +10이다. 파괴·회수 승인 시 `ConfirmRecovery`로 기한을 확정한다. `TryHeal`은 부상 카드 한 장에만 선택한 종류 한 개를 차감해 최대 체력까지 고정량을 더한다. 미배치 카드가 완전히 회복되지 않았으면 자연 회복 기한을 다시 계산한다. 승인 시점에 회복을 마친 장의 소모량은 0이다.
 - 공용 포인트는 카드 조회의 `inventory.AllCardPoint`와 행동 응답의 `allCardPoint`로 전달한다. 카드 종류별 포인트는 `inventory.CardPoints`에 저장한다. 보상에는 카드 종류 ID인 `unitKey`를 함께 보낸다. 같은 종류의 카드는 잔액을 공유한다.
 - 기존 공용 잔액 `GoldenSand`·`CardPoint`와 카드별 목록 `Sand`는 읽을 때 변환한다. 이력의 `goldenSand`와 대상 없는 옛 `cardPoint`는 6번, `sand/카드ID`는 7번이다. 새 지급표에는 개별 포인트의 대상이 필수다.
 - 콘텐츠에서 산출한 보상을 `ToAssetType()`으로 변환한 뒤 [Account.Credit](Account.cs)에 전달한다. 퍼즐 완주와 방치형 보상은 이 경로를 사용한다. 스테이지 처치·최초 클리어와 카드 분해는 [보드 잔액](../Client/Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)에 적립한다.

@@ -61,6 +61,16 @@ internal sealed class LobbyUnit
         public readonly int RecoverySeconds;
         public readonly int InitialPotions;
         public readonly int ClearPotions;
+        private readonly int _potionStageInterval;
+
+        /// <summary>첫 클리어 <paramref name="stage"/>에 지급하는 물약의 회복량을 구한다.</summary>
+        internal int ClearPotionPower(int stage) => ((stage - 1) / _potionStageInterval) switch
+        {
+            0 => 10,
+            1 => 30,
+            2 => 50,
+            _ => 100
+        };
 
         /// <summary><paramref name="row"/>의 보상·상한이 <paramref name="gradeCount"/>단계까지 안전한 정수인지 확인한다.</summary>
         internal GrowthRules(XElement row, int gradeCount)
@@ -68,6 +78,7 @@ internal sealed class LobbyUnit
             RecoverySeconds = Number(row, "recoverySeconds", 1, 86400);
             InitialPotions = Number(row, "initialPotions", 0, 10000);
             ClearPotions = Number(row, "clearPotions", 0, 10000);
+            _potionStageInterval = Number(row, "potionStageInterval", 1, 10000);
             CardPointPerGrade = Number(row, "cardPointPerGrade", 1, int.MaxValue / gradeCount);
             CapPerGrade = Number(row, "capPerGrade", 1, (int.MaxValue - MaxSupportedBonus - 1) / gradeCount);
         }

@@ -45,6 +45,10 @@ internal static class ServerProgress
         public int seed;
         public int allCardPoint;
         public int potions;
+        public int potions30;
+        public int potions50;
+        public int potions100;
+        public HealingState healed;
         public long actionUtc;
         public int idleWaves;
         public int puzzleGold;
@@ -52,6 +56,15 @@ internal static class ServerProgress
         public bool supportsPacks;
         public PackState pack;
         public Grant[] rewards;
+    }
+
+    /// <summary>서버가 물약을 적용한 직후의 체력과 남은 자연 회복 기준이다.</summary>
+    [Serializable]
+    private sealed class HealingState
+    {
+        public int remainingHealth;
+        public long recoveryEndUtc;
+        public int recoveryMaxHealth;
     }
 
     /// <summary>서버가 확정한 획득 목록과 마지막 직접 선택에서 공개된 다섯 장이다.</summary>
@@ -81,6 +94,9 @@ internal static class ServerProgress
         public List<LobbyDefenseBoard.CardPointBalance> CardPoints;
         public int AllCardPoint;
         public int Potions;
+        public int Potions30;
+        public int Potions50;
+        public int Potions100;
         public int RecoveryVersion;
     }
 
@@ -277,13 +293,22 @@ internal static class ServerProgress
             Board.Gold = result.user.freeGold + result.user.paidGold;
             Board.AllCardPoint = result.allCardPoint;
             Board.Potions = result.potions;
+            Board.Potions30 = result.potions30;
+            Board.Potions50 = result.potions50;
+            Board.Potions100 = result.potions100;
             if (sent.kind == "tick" || sent.kind == "recall")
             {
                 Board.ConfirmRecovery(result.actionUtc);
             }
             if (sent.kind == "heal")
             {
-                LobbyDefenseView.ConfirmHealing(sent.first);
+                HealingState state = result.healed;
+                if (state == null || (uint)sent.first >= Board.Cards.Count)
+                {
+                    Failed = NeedsReload = true;
+                    return;
+                }
+                LobbyDefenseView.ConfirmHealing(sent.first, state.remainingHealth, state.recoveryEndUtc, state.recoveryMaxHealth);
             }
             Board.IdleWaves = result.idleWaves;
         }
@@ -412,6 +437,9 @@ internal static class ServerProgress
         Board.CardPoints = snapshot.inventory.CardPoints;
         Board.AllCardPoint = snapshot.inventory.AllCardPoint;
         Board.Potions = snapshot.inventory.Potions;
+        Board.Potions30 = snapshot.inventory.Potions30;
+        Board.Potions50 = snapshot.inventory.Potions50;
+        Board.Potions100 = snapshot.inventory.Potions100;
         Board.RecoveryVersion = snapshot.inventory.RecoveryVersion;
         Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
         Motion = snapshot.motion;
