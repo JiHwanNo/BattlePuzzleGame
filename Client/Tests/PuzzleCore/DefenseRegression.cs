@@ -594,9 +594,20 @@ internal static class DefenseRegression
     {
         BattleDefenseSnapshot defense = CreateDefense(5, 30, 15);
         defense.Cards[0].Cell = 449;
+        if (defense.IsValid())
+        {
+            throw new InvalidOperationException("도착 구역에 카드가 허용됨");
+        }
+        defense.Version = 5;
+        if (!defense.IsValid())
+        {
+            throw new InvalidOperationException("기존 단일 출구 기록 복원 실패");
+        }
+        defense.Version = BattleDefenseSnapshot.CurrentVersion;
+        defense.Cards[0].Cell = 446;
         if (!defense.IsValid() || defense.Entrance != 210 || defense.Exit != 239)
         {
-            throw new InvalidOperationException("확장된 방어선의 마지막 칸 복원 실패");
+            throw new InvalidOperationException("확장된 방어선의 마지막 배치 칸 복원 실패");
         }
         ReplayData match = PlayMatch(29, 7, opponent, defense, out BattleDefenseResult player, out BattleDefenseResult rival);
         if (player.Spawned == 0 || rival.Spawned == 0)
@@ -615,7 +626,7 @@ internal static class DefenseRegression
         {
             throw new InvalidOperationException("전장을 벗어난 카드가 허용됨");
         }
-        defense.Cards[0].Cell = 449;
+        defense.Cards[0].Cell = 446;
         defense.Height = int.MaxValue;
         if (defense.IsValid())
         {
@@ -627,14 +638,17 @@ internal static class DefenseRegression
     private static BattleDefenseSnapshot CreateDefense(int archerAttack, int width = 20, int height = 10)
     {
         int entrance = width * ((height - 1) / 2);
+        const int zoneColumns = 3;
         return new BattleDefenseSnapshot
         {
             Version = BattleDefenseSnapshot.CurrentVersion,
+            SpawnZoneColumns = zoneColumns,
+            ExitZoneColumns = zoneColumns,
             Width = width,
             Height = height,
             Entrance = entrance,
             Exit = entrance + width - 1,
-            RouteLength = width + 1,
+            RouteLength = width - zoneColumns,
             Cards = new List<BattleDefenseSnapshot.PlacedCard>
             {
                 new BattleDefenseSnapshot.PlacedCard

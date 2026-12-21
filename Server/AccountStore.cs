@@ -2,7 +2,7 @@
 
 namespace PuzzleGame.Server;
 
-/// <summary>단일 테스트 계정의 행동을 순차 처리하고 계정·카드·진행·기록을 한 번에 교체한다.</summary>
+/// <summary>단일 테스트 계정의 요청을 순차 처리하고 변경된 저장 영역을 함께 확정한다.</summary>
 internal sealed class AccountStore
 {
     // 저장 형식과 달리 응답에는 읽기 전용 익명 타입의 속성도 포함한다.
@@ -14,9 +14,7 @@ internal sealed class AccountStore
     private readonly string _path;
     private readonly HistoryArchive _history;
     private readonly ILogger<AccountStore> _log;
-    private Account? _lastTick;
-    private DateTime _tickWriteTime;
-    private long _tickFileSize;
+    private AccountFiles? _lastTick;
 
     /// <summary><paramref name="environment"/>의 저장 경로와 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기, 데이터 버전을 대조할 <paramref name="rules"/>, <paramref name="log"/>를 연결한다.</summary>
     public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules, ILogger<AccountStore> log)
@@ -29,7 +27,7 @@ internal sealed class AccountStore
         _log = log;
     }
 
-    /// <summary><paramref name="request"/>의 등록 경로 <paramref name="name"/>로 조회하고 <paramref name="command"/> 변경만 직렬화한다.
+    /// <summary><paramref name="request"/>의 등록 경로 <paramref name="name"/>로 조회하고 <paramref name="command"/> 변경을 순차 처리한다.
     /// 이력은 <paramref name="offset"/>부터 <paramref name="limit"/>건까지 읽는다.</summary>
     internal async Task<IResult> Handle(HttpRequest request, string name, Command? command = null, int? offset = null, int? limit = null)
     {
@@ -38,10 +36,8 @@ internal sealed class AccountStore
         {
             return Results.BadRequest();
         }
-        if (command != null)
-        {
-            await _gate.WaitAsync(request.HttpContext.RequestAborted);
-        }
+        // 조회 중 두 번의 변경으로 같은 파일 번호를 재사용하지 않도록 읽기도 보호한다.
+        await _gate.WaitAsync(request.HttpContext.RequestAborted);
         try
         {
             PlayerProfile? profile = await _profiles.ReadAsync();
@@ -49,11 +45,13 @@ internal sealed class AccountStore
             {
                 return Results.StatusCode(503);
             }
-            Account? account = command == null ? null : TakeTickState(command);
-            if (account == null)
+            AccountFiles? files = command == null ? null : TakeTickState(command);
+            if (files == null)
             {
-                account = await LoadAsync();
+                files = new AccountFiles(_path);
+                await files.LoadAsync(command == null ? name : null);
             }
+            Account? account = files.State;
             if (account != null && account.Uid != profile.Uid)
             {
                 return Results.StatusCode(503);
@@ -68,7 +66,7 @@ internal sealed class AccountStore
                 }
                 return Read(name, account, profile, now, request.Query);
             }
-            return await Commit(command, profile, account, now);
+            return await Commit(command, profile, files, now);
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -77,31 +75,7 @@ internal sealed class AccountStore
         }
         finally
         {
-            if (command != null)
-            {
-                _gate.Release();
-            }
-        }
-    }
-
-    /// <summary>파일 교체와 동시에 조회해도 열린 시점의 진행 파일을 끝까지 읽는다. 최초 생성 전에는 null을 반환한다.</summary>
-    private async Task<Account?> LoadAsync()
-    {
-        try
-        {
-            await using FileStream stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            Account? account = await JsonSerializer.DeserializeAsync<Account>(stream, GameRules.Fields);
-            if (account == null || account.Board == null || account.Revision < 1 || account.Events == null ||
-                account.HistoryPages < 0 || account.HistoryPages > int.MaxValue / HistoryArchive.PageSize ||
-                (account.HistoryPages > 0 && account.HistoryId == Guid.Empty))
-            {
-                throw new InvalidDataException("계정 저장 형식 오류");
-            }
-            return account;
-        }
-        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return null;
+            _gate.Release();
         }
     }
 
@@ -161,26 +135,23 @@ internal sealed class AccountStore
     }
 
     /// <summary>쓰기 잠금 안에서 <paramref name="command"/>가 연속 전투 요청이면 직전에 저장한 계정을 한 번만 넘긴다.</summary>
-    private Account? TakeTickState(Command command)
+    private AccountFiles? TakeTickState(Command command)
     {
         // 다음 판정 중 거부되거나 저장에 실패해도 변경된 사본을 다시 쓰지 않는다.
-        Account? saved = _lastTick;
+        AccountFiles? saved = _lastTick;
         _lastTick = null;
-        if (saved == null || command.Kind != "tick" || saved.Revision != command.Revision || saved.Uid != command.Uid)
-        {
-            return null;
-        }
-        FileInfo file = new FileInfo(_path);
-        if (!file.Exists || file.LastWriteTimeUtc != _tickWriteTime || file.Length != _tickFileSize)
+        if (saved?.State == null || command.Kind != "tick" || saved.State.Revision != command.Revision ||
+            saved.State.Uid != command.Uid || !saved.Unchanged())
         {
             return null;
         }
         return saved;
     }
 
-    /// <summary><paramref name="cmd"/>를 <paramref name="profile"/>의 <paramref name="account"/> 사본에 적용하고 <paramref name="now"/> 기준으로 한 번만 확정한다.</summary>
-    private async Task<IResult> Commit(Command cmd, PlayerProfile profile, Account? account, long now)
+    /// <summary><paramref name="cmd"/>를 <paramref name="profile"/>의 <paramref name="files"/> 사본에 적용하고 <paramref name="now"/> 기준으로 한 번만 확정한다.</summary>
+    private async Task<IResult> Commit(Command cmd, PlayerProfile profile, AccountFiles files, long now)
     {
+        Account? account = files.State;
         if (cmd.Uid != profile.Uid || !Guid.TryParseExact(cmd.RequestId, "N", out _) || string.IsNullOrEmpty(cmd.Kind))
         {
             return Results.BadRequest();
@@ -219,6 +190,12 @@ internal sealed class AccountStore
             {
                 return Results.BadRequest();
             }
+            // 전장을 만들지 않는 첫 요청도 이관 전에 구형 좌표와 카드 번호를 검증한다.
+            else if (files.IsLegacy && (cmd.Kind == "heartbeat" || CardPack.IsCommand(cmd.Kind)) &&
+                !account.Board.TryRestoreLayout(_rules.Stages))
+            {
+                return Results.UnprocessableEntity();
+            }
             if (!_actions.Apply(account, cmd, now))
             {
                 return Results.UnprocessableEntity();
@@ -235,13 +212,11 @@ internal sealed class AccountStore
         }
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         await _history.ArchiveAsync(account);
-        await WriteAsync(_path, account);
+        await files.SaveAsync(account);
         if (cmd.Kind == "tick")
         {
-            FileInfo file = new FileInfo(_path);
-            _tickWriteTime = file.LastWriteTimeUtc;
-            _tickFileSize = file.Length;
-            _lastTick = account;
+            files.RememberFiles();
+            _lastTick = files;
         }
         return Receipt(account, profile, now);
     }

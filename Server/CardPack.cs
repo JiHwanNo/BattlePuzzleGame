@@ -39,14 +39,15 @@ internal sealed class CardPack
         }
     }
 
-    /// <summary>허용한 수량의 결제, 현재 팩 선택, 남은 팩 자동 선택, 결과 확인을 한 요청 단위로 처리한다.</summary>
-    internal static bool Apply(Account account, Command cmd)
+    /// <summary><paramref name="account"/>의 팩 명령 <paramref name="cmd"/>을 처리한다.
+    /// <paramref name="cardLimit"/>은 결제 전에 묶음 전체에 적용하며 이미 결제한 팩은 끝까지 지급한다.</summary>
+    internal static bool Apply(Account account, Command cmd, int cardLimit)
     {
         CardPack? pack = account.Pack;
         if (cmd.Kind == "packBuy")
         {
             if (pack != null || !SpendingCosts.Current.TryGetDrawCost(cmd.First, out int cost) ||
-                account.Board.Gold < cost || cmd.Second != 0)
+                cmd.First > cardLimit - account.Board.Cards.Count || account.Board.Gold < cost || cmd.Second != 0)
             {
                 return false;
             }

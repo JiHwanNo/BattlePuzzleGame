@@ -34,6 +34,9 @@ internal static class CardRegression
         Check(SpendingCosts.TryParse(File.ReadAllText(Path.Combine(dir, "SpendingCosts.xml")), out SpendingCosts costs, out error), error);
         costs.Apply();
         CheckPlacedMaterials(rules);
+        CheckRetry(rules, 4);
+        CheckRetry(rules, 5);
+        CheckBlockadeContact(rules);
         foreach (string language in new[] { "ko", "en" })
         {
             // 두 문구에 예전 체력 자리표시자가 남으면 실제 화면에서도 서식 오류가 난다.
@@ -229,6 +232,71 @@ internal static class CardRegression
         }
         Check(failed.Finished && !failed.Cleared && failed.IdleWaves == 0 && failed.Save.IdleTime > 0 &&
             failed.StartNextAttempt() && failed.Stage == 1, "돌파한 웨이브 적립 또는 재도전 오류");
+    }
+
+    /// <summary><paramref name="rules"/>에서 실패 후 <paramref name="idleSeconds"/>초 정비해도 트랩과 유령이 새 도전 기준으로 동작하는지 확인한다.</summary>
+    private static void CheckRetry(LobbyStageRules rules, int idleSeconds)
+    {
+        Board board = new Board(rules, 1, null);
+        int trap = board.Entrance + 3;
+        Place(board, trap, "TrapFire");
+        while (!board.Finished && board.RemainingTime > 0)
+        {
+            board.Tick();
+        }
+        Check(board.Save.Result == Board.StageResult.Breached, "불 트랩 단독 배치의 돌파 조건");
+        for (int second = 0; second < idleSeconds; second++)
+        {
+            board.Tick();
+        }
+        Check(!board.IsCharged(trap), "정비 중 불 트랩 발동 누락");
+        Place(board, board.Entrance + 10, "Prefab/LobbyRoster/BeaverLog");
+        Check(board.StartNextAttempt() && board.IsCharged(trap), $"정비 {idleSeconds}초 후 트랩 재충전 이월");
+        int gold = board.Gold;
+        while (!board.Finished && board.RemainingTime > 0)
+        {
+            board.Tick();
+            if (board.Save.StageTime == 4)
+            {
+                Check(!board.IsCharged(trap) && board.Gold == gold + rules.KillGold, "재도전 첫 적 처치 또는 재충전 누락");
+            }
+            if (board.Save.StageTime <= rules.GhostSpawnSeconds)
+            {
+                int expected = board.Save.StageTime == rules.GhostSpawnSeconds ? 1 : 0;
+                Check(board.Monsters.Count(enemy => enemy.Ghost) == expected, $"정비 {idleSeconds}초 후 유령 소환 시각 오류");
+            }
+        }
+        Check(board.Cleared, $"정비 {idleSeconds}초 후 같은 배치로 재도전 실패");
+    }
+
+    /// <summary><paramref name="rules"/>의 봉쇄 지점에서 산호게가 같은 초에 피해를 주고받으면 피격 동작을 우선하는지 확인한다.</summary>
+    private static void CheckBlockadeContact(LobbyStageRules rules)
+    {
+        Board board = new Board(rules, 1, null);
+        board.Save.Stage = 3;
+        board.Save.HighestClearedStage = 2;
+        int cell = board.Entrance + 4;
+        for (int row = 0; row < board.Height; row++)
+        {
+            int target = row * board.Width + 4;
+            Place(board, target, target == cell ? "Prefab/LobbyRoster/CrabCoral" : "Prefab/LobbyRoster/ArmadilloAmber");
+        }
+        LobbyCard crab = board.CardAt(cell);
+        Board.Monster first = board.Monsters[0];
+        for (int second = 0; second < 10; second++)
+        {
+            int health = crab.RemainingHealth;
+            int enemyHealth = first.Health;
+            board.Tick();
+            if (crab.RemainingHealth < health && first.Health < enemyHealth)
+            {
+                Board.UnitContact contact = board.ContactAt(cell);
+                Check(contact.Second == board.Seconds && contact.Defending && contact.Target == first,
+                    "같은 초의 근접 공격이 봉쇄 피격 동작을 덮어씀");
+                return;
+            }
+        }
+        Check(false, "산호게의 동시 공격과 피격 미발생");
     }
 
     /// <summary><paramref name="rules"/>에서 공격 유닛 <paramref name="unit"/>이 직접 피해와 연출 정보를 함께 남기는지 확인한다.</summary>

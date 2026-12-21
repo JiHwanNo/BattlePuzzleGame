@@ -124,6 +124,8 @@ internal sealed class Account
     public int FreeDia { get; set; }
     public int PaidDia { get; set; }
     public string[] Records { get; set; } = [];
+    /// <summary>규칙이 바뀌어 상대 기록이 사라져도 첫 판 안내를 반복하지 않도록 완주 여부를 보존한다.</summary>
+    public bool HasCompletedBattle { get; set; }
     public bool InRound { get; set; }
     public bool CanRetry { get; set; }
     public string? Opponent { get; set; }

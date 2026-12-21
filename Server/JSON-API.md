@@ -57,17 +57,17 @@
 | `data` | 문자열 | 기기가 읽은 XML로 계산한 버전. 서버와 다르면 412 |
 | `first`, `second`, `option` | 정수, 정수, 불리언 | 행동별 인자. 생략하면 0, 0, false |
 | `opponent`, `replay` | 문자열 또는 null | 입장 시 상대 입력 해시, 완주 시 내 기록을 JSON으로 직렬화한 문자열 |
-| `legacyBoard`, `legacyClock`, `legacyFullAt`, `legacyRecords` | 문자열, 문자열, 정수, 문자열 배열 | 계정 생성 시에만 사용하는 기기 이관 자료. 보드·비활성 시계·라이프 완충 시각·이전 기록 |
+| `legacyBoard`, `legacyClock`, `legacyFullAt`, `legacyRecords` | 문자열, 문자열, 정수, 문자열 배열 | 계정 생성 시에만 사용하는 기기 이관 자료. 보드·비활성 시계·라이프 완충 시각·이전 기록. 버전이 없는 자료에는 현재 한도를 적용한다. 버전 2·3 자료는 [기존 배치 기준](PROGRESS.md#첫-연결과-재시도)까지 보존하며 초과 시 422로 거부 |
 
 [행동 처리기](ProgressActions.cs)가 해석하는 값은 다음과 같다. 카드 인덱스는 마지막으로 동기화한 `inventory.Cards`의 0부터 시작하는 위치다.
 
 | kind | 인자와 처리 |
 |---|---|
 | `open` | 첫 생성 시 `option`은 탭 효과 설정. 기존 계정은 기록 호환성을 확인하고 미정산분을 반영 |
-| `packBuy` | `first`는 1·5·10 중 구매할 팩 수, `second`는 0. 단가 × 수량을 한 번 차감 |
+| `packBuy` | `first`는 1·5·10 중 구매할 팩 수, `second`는 0. 묶음 전체를 보관할 수 없으면 422로 거부하고, 가능하면 단가 × 수량을 한 번 차감 |
 | `packPick` | `first`는 0~4 중 한 자리, `second`는 선택 전 획득 수 |
 | `packSkip`, `packDone` | `first`는 0, `second`는 현재 획득 수. 5·10팩의 남은 수량 자동 개봉 또는 전체 지급 후 결과 확인 |
-| `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 합성은 `first`, `second`가 재료 카드 인덱스. 배치된 재료가 있으면 전투 중에도 경고를 확인한 `option=true`가 필요하다. |
+| `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 뽑기는 이미 결제하고 받지 않은 장수까지 합산해 한도 초과 시 422로 거부한다. 합성은 `first`, `second`가 재료 카드 인덱스. 배치된 재료가 있으면 전투 중에도 경고를 확인한 `option=true`가 필요하다. |
 | `heal` | `first`로 부상 카드, `second`로 10·30·50·100을 지정한다. 0은 이전 미배치 +10 요청이다. [치료 조건](../Client/docs/LOBBY-DEFENSE.md#카드-체력과-치료)을 확인하고 `potions`·`potions30`·`potions50`·`potions100`과 `healed`로 잔액과 체력·기한을 동기화한다. 요청 ID를 다른 인수에 재사용하면 409다. |
 | `salvage`, `recall` | `first` 카드 분해 또는 회수. 배치 카드 분해는 경고 확인 후 `option=true`로 요청한다. |
 | `upgrade` | `first` 카드, `second`는 공격 0·방어 1·체력 2, `option`은 공용 모래 보충 허용 |

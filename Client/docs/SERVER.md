@@ -17,6 +17,7 @@
 | 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsVerified`, `SetData`, `SetLoginData` |
 | 카드·배치, [회복약 잔액과 치료 승인](../../Server/JSON-API.md), 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `GetBalance`, `TakeRewards`, `Clear` |
 | 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
+| 로컬 계정의 유저·카드·디펜스 분리 저장과 복원 | [AccountFiles.cs](../../Server/AccountFiles.cs) · [AccountParts.cs](../../Server/AccountParts.cs) · [저장 형식](../../Server/STORAGE.md#파일과-조회-경로) | `LoadAsync`, `SaveAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
 | 서버와 공유하는 대전 판정·기록 재계산 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [ReplayRunner.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs) · [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `Verify`, `BattleVerdict`, `Advance`, `BuildSpec`, `TryCreate`, `ComputeInputHash`, `BattleDefenseResult` |
 
 로그인·연동은 [기존 DLL](../Assets/Plugins/PuzleBattleShared.dll)을 참조한다. 진행 API는 Unity 응답 필드와 [서버 계정 모델](../../Server/Account.cs)을 함께 관리한다.

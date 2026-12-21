@@ -32,16 +32,16 @@ internal static partial class DefenseRouteRegression
         Board board = new Board(rules, 11, null);
         int[] visits = new int[board.Width * board.Height];
         LobbyCard fire = new LobbyCard { UnitKey = "TrapFire" };
-        Require(board.PreviewCard(129, fire, out _) == 19 && board.TraceApproaches(true, visits, 129, fire) == 0 &&
+        Require(board.PreviewCard(129, fire, out _) == 17 && board.TraceApproaches(true, visits, 129, fire) == 0 &&
             visits[129] == 1 && visits[189] == 0, "후속 적의 트랩 통과 경로");
         board.Save.Result = Board.StageResult.Cleared;
         Require(board.ApproachCount == 6, "클리어 뒤 정비 시 다음 도전 경로 누락");
         board.Save.Result = Board.StageResult.Active;
         board.Save.Stage = 2;
-        Require(board.ApproachCount == 6 && board.PreviewCard(149, fire, out _) == 19 &&
+        Require(board.ApproachCount == 6 && board.PreviewCard(149, fire, out _) == 17 &&
             board.TraceApproaches(true, visits, 149, fire) == 0 && visits[149] == 1, "두 번째 웨이브의 여섯 번째 길 누락");
         LobbyCard rabbit = new LobbyCard { UnitKey = Rabbit };
-        Require(board.PreviewCard(69, rabbit, out _) == 19 && board.TraceApproaches(true, visits, 69, rabbit) == 4, "기본 공격 기회 안내");
+        Require(board.PreviewCard(69, rabbit, out _) == 17 && board.TraceApproaches(true, visits, 69, rabbit) == 4, "기본 공격 기회 안내");
         foreach (int column in new[] { 5, 8 })
         {
             board = new Board(rules, 11, null);
@@ -81,7 +81,7 @@ internal static partial class DefenseRouteRegression
                 Require(board.PlaceCard(89, board.Cards.Single(card => card.UnitKey == "Prefab/LobbyTurtle")) &&
                     board.PlaceCard(68, board.Cards.Single(card => card.UnitKey == Rabbit)) &&
                     board.PlaceCard(variant == 0 ? 129 : 148, board.Cards.Single(card => card.UnitKey == Trap)), "2스테이지 시작 배치");
-                foreach ((string key, int cell) in new[] { (Rabbit, 88), ("TrapWater", variant == 1 ? 159 : 158), ("TrapFire", variant == 1 ? 158 : 159) })
+                foreach ((string key, int cell) in new[] { (Rabbit, 88), ("TrapWater", variant == 1 ? 156 : 155), ("TrapFire", variant == 1 ? 155 : 156) })
                 {
                     LobbyCard card = new LobbyCard { UnitKey = key, Attack = 5, Defense = 5, Health = 5 };
                     board.Save.Cards.Add(card);

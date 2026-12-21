@@ -71,7 +71,10 @@ internal sealed class ProgressActions
                 legacy.AwardedPotions = 0;
                 legacy.Sprouts = new List<int>();
             }
-            if (legacy == null || !legacy.TryRestoreLayout(_rules.Stages))
+            int limit = legacy != null && boardJson.RootElement.TryGetProperty("Version", out _)
+                ? _rules.Stages.ImportCardLimit(legacy) : _rules.Stages.CardInventoryLimit;
+            if (legacy?.Cards == null || legacy.Cards.Count > limit ||
+                !legacy.TryRestoreLayout(_rules.Stages))
             {
                 throw new InvalidDataException("기존 방어 데이터를 확인하세요.");
             }
@@ -163,7 +166,7 @@ internal sealed class ProgressActions
         if (CardPack.IsCommand(cmd.Kind))
         {
             int balance = state.Gold;
-            return CardPack.Apply(account, cmd) && RecordAction(account, cmd, now, balance, true);
+            return CardPack.Apply(account, cmd, _rules.Stages.CardInventoryLimit) && RecordAction(account, cmd, now, balance, true);
         }
         // 기기 이관을 거치지 않는 기존 계정도 클라이언트와 같은 좌표로 복원한 뒤 전장을 만든다.
         if ((cmd.Kind == "open" || cmd.Kind == "lobby" || !state.MatchesLayout(_rules.Stages)) &&
@@ -325,7 +328,8 @@ internal sealed class ProgressActions
                 return true;
             case "draw":
                 account.Seed = Random.Shared.Next();
-                return board.Draw() != null;
+                int reservedCards = account.Pack == null ? 0 : account.Pack.Total - account.Pack.Won.Count;
+                return board.Draw(reservedCards) != null;
             case "fuse":
                 account.Seed = Random.Shared.Next();
                 return first != null && (uint)cmd.Second < cards.Count && board.TryFuse(first, cards[cmd.Second], cmd.Option) != null;

@@ -60,7 +60,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private int _previewShots;
     private bool _awaitingRangeConfirmation;
     internal bool AwaitingSiegeConfirmation { get; private set; }
-    private bool _keepSpawnHint;
+    private bool _keepZoneHint;
     private int? _confirmationPointer;
     private float _elapsed;
     private RectTransform _canvasRect;
@@ -526,8 +526,9 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         if (_session.GhostExitSecond == _session.Seconds && HasUnitArt(LobbyUnit.Ghost))
         {
-            int direction = MovementDirection(_session.GhostExitFrom, _session.Exit);
-            ShowActor(GetArt(LobbyUnit.Ghost), size, _session.Exit, null, "Special_", direction, _session.Seconds);
+            int arrival = _session.GhostExitFrom + 1;
+            int direction = MovementDirection(_session.GhostExitFrom, arrival);
+            ShowActor(GetArt(LobbyUnit.Ghost), size, arrival, null, "Special_", direction, _session.Seconds);
         }
     }
 
@@ -738,7 +739,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         if (cell != _selected)
         {
             _selected = cell;
-            _keepSpawnHint = false;
+            _keepZoneHint = false;
             _awaitingRangeConfirmation = false;
             Refresh();
         }
@@ -747,7 +748,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="eventData"/>의 포인터가 전장을 떠나면 탭한 스폰 칸의 안내와 확인 대기 중인 칸을 유지한다.</summary>
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (!AwaitingSiegeConfirmation && !_awaitingRangeConfirmation && !_keepSpawnHint)
+        if (!AwaitingSiegeConfirmation && !_awaitingRangeConfirmation && !_keepZoneHint)
         {
             PreviewCell(-1);
         }
@@ -775,10 +776,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         else if (_selectedCard != null || _moving >= 0)
         {
             PreviewCell(cell);
-            if (_session.IsSpawnCell(cell))
+            if (_session.IsSpawnCell(cell) || _session.IsExitCell(cell))
             {
                 // 터치 해제 뒤에도 배치 금지 이유를 읽을 수 있도록 선택한 표식을 유지한다.
-                _keepSpawnHint = true;
+                _keepZoneHint = true;
                 return;
             }
             if (PreviewNeedsSiegeConfirmation)
@@ -854,7 +855,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         if (_selected < 0)
         {
-            _keepSpawnHint = false;
+            _keepZoneHint = false;
         }
         _previewLength = LobbyDefenseBoard.InvalidPlacement;
         _previewAttackCells = -1;
@@ -935,7 +936,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             {
                 if (_session.IsSpawnCell(_selected))
                 {
-                    return LocalizationManager.Text("defense.hint_spawn_zone");
+                    return LocalizationManager.Text("defense.hint_spawn_zone", _session.SpawnColumnCount);
+                }
+                if (_session.IsExitCell(_selected))
+                {
+                    return LocalizationManager.Text("defense.hint_exit_zone", _session.ExitColumnCount);
                 }
                 return LocalizationManager.Text("defense.hint_blocked_cell");
             }
@@ -1024,7 +1029,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             DrawRoute(mesh, true, Honey);
         }
-        Tile(mesh, _session.Exit, 0.12f, new Color32(202, 159, 239, 255));
         if (_selected >= 0)
         {
             bool valid = _previewLength != LobbyDefenseBoard.InvalidPlacement;

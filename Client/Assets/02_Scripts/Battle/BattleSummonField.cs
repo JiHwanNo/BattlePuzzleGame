@@ -351,7 +351,7 @@ namespace Puzzle.Core
             distances = new int[cellCount];
             int[] nextCells = new int[cellCount];
             // 거리표를 완성한 뒤 탐색 큐를 각 칸의 다음 걸음을 저장하는 표로 재사용한다.
-            DefenseGridPath.FillDistances(defense.Width, defense.Exit, distances, nextCells, cell => blocked[cell], -1);
+            DefenseGridPath.FillDistances(defense.Width, defense.Exit, distances, nextCells, cell => blocked[cell], -1, defense.ExitColumns);
             for (int cell = 0; cell < cellCount; cell++)
             {
                 int next = DefenseGridPath.StepTowardExit(defense.Width, defense.Exit, distances, cell);
@@ -359,7 +359,7 @@ namespace Puzzle.Core
                 {
                     next = cell;
                 }
-                else if (next == defense.Exit)
+                else if (distances[next] == 0)
                 {
                     next = defense.Entrance;
                 }
@@ -729,14 +729,28 @@ namespace Puzzle.Core
             }
         }
 
-        /// <summary><paramref name="width"/>열 전장의 <paramref name="exit"/>에서 <paramref name="queue"/>로 역탐색해 <paramref name="distances"/>를 채운다.
+        /// <summary><paramref name="width"/>열 중 오른쪽 <paramref name="exitColumns"/>열(구버전은 <paramref name="exit"/> 한 칸)에서 <paramref name="queue"/>로 역탐색해 <paramref name="distances"/>를 채운다.
         /// <paramref name="blocksCell"/>의 캐릭터와 배치 미리보기 칸 <paramref name="extraBlocked"/>를 우회한다.</summary>
-        internal static void FillDistances(int width, int exit, int[] distances, int[] queue, Predicate<int> blocksCell, int extraBlocked)
+        internal static void FillDistances(int width, int exit, int[] distances, int[] queue, Predicate<int> blocksCell, int extraBlocked, int exitColumns)
         {
             Array.Fill(distances, -1);
-            distances[exit] = 0;
-            queue[0] = exit;
-            int tail = 1;
+            int tail = 0;
+            if (exitColumns == 0)
+            {
+                distances[exit] = 0;
+                queue[tail++] = exit;
+            }
+            else
+            {
+                for (int end = width; end <= distances.Length; end += width)
+                {
+                    for (int goal = end - exitColumns; goal < end; goal++)
+                    {
+                        distances[goal] = 0;
+                        queue[tail++] = goal;
+                    }
+                }
+            }
             for (int head = 0; head < tail; head++)
             {
                 int cell = queue[head];

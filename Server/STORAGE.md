@@ -17,20 +17,24 @@
 | 위치 | 보관 단위 | 읽는 곳 |
 |---|---|---|
 | `Data/player.json` | 초기 프로필 한 개 | [LocalProfileStore.ReadAsync](LocalProfileStore.cs) |
-| `App_Data/progress.json` | 계정 상태와 최근 이력 | [AccountStore.Handle](AccountStore.cs) · `GET /user/snapshot` |
+| `App_Data/progress.json` | 변경 번호, 재전송 정보와 영역별 확정본 | [AccountFiles.LoadAsync](AccountFiles.cs) · [AccountStore.Handle](AccountStore.cs) |
+| `App_Data/user.{번호}.json` | 재화, 라이프, 설정, 대전과 리플레이 | [UserData](AccountParts.cs) · `GET /user/identity`, `GET /user/replays` |
+| `App_Data/inventory.{번호}.json` | 낱장 번호와 성장 수치, 재료·회복약, 팩과 난수 시드 | [InventoryData](AccountParts.cs) · `GET /user/cards` |
+| `App_Data/defense.{번호}.json` | 전장 진행 `Board`와 장별 전투·회복 상태 `States` | [DefenseData](AccountParts.cs) · `GET /user/progress` |
+| `App_Data/recent.{번호}.json` | 최근 이력 배열 | `GET /user/history` |
 | `App_Data/History/{HistoryId}-{번호}.json` | 오래된 이력 256건씩, 번호는 0부터 시작 | [HistoryArchive.ReadAsync](HistoryArchive.cs) |
-| `Board.Cards[]`, `Board.CardPoints[]` | 카드 한 장, 종류별 재료 한 건 | `GET /user/cards` → `inventory` |
-| `Board`, `Board.Monsters[]` | 방어 진행도 한 개, 전장에 남은 적 한 기씩 | `GET /user/progress` → `defense` |
-| `Records[]` | 퍼즐별 최근 완주 기록 한 건씩 | `GET /user/replays` → `records` |
-| `Events[]`, `Events[].IdleRewards[]` | 누적 행동과 그때 지급한 보상 | `GET /user/history` → `events` |
 
 경로는 서버 콘텐츠 루트 기준이다. 저장소 루트에서 `dotnet run --project Server`로 실행하면 `Server/` 아래다. 조회만으로 진행도 파일이 생기지 않는다. 첫 `open`이 승인되면 생성되며 Git에서 제외된다.
 
-[AccountStore.Commit](AccountStore.cs)은 한 계정의 변경 요청만 순차 처리한다. 조회는 열린 시점의 파일을 끝까지 읽는다. 한 저장 폴더는 서버 한 개가 사용한다.
+[AccountStore.Handle](AccountStore.cs)은 한 계정의 조회와 변경을 순차 처리한다. 한 저장 폴더는 서버 한 개가 사용한다. 조회는 필요한 영역만 읽는다. 카드 조회에는 전투 상태를, 전장 조회에는 유저의 탭 설정을 합친다. 통합 조회는 같은 확정본의 세 영역을 합친다.
+
+[AccountFiles.SaveAsync](AccountFiles.cs)는 내용이 바뀐 영역만 0·1 중 현재 쓰지 않는 번호에 쓴다. 마지막에 `progress.json`을 교체해 승인된 변경 번호와 영역별 번호(`Slot`)·SHA-256(`Digest`)을 함께 확정한다. 내용 불일치, 누락 파일이나 잘못된 카드 연결은 503으로 거부한다. 첫 저장 중에는 확정 파일에 `Creating=true`를 남겨 실패 후 재시도를 허용한다. 분리 파일만 남고 확정 파일이 없으면 신규 생성도 막는다. 이전 통합 파일은 조회 시 유지하고 첫 변경 성공 시 `progress.json.legacy`로 보존한다.
+
+[InventoryData.Matches](AccountParts.cs)는 보유량·강화·재료·장별 번호를 대조해 일반 전투에서 인벤토리 직렬화를 건너뛴다. 배치·이동은 전장, 공격력 강화는 인벤토리, 배치 카드 분해는 두 영역을 갱신한다. 잔액이 바뀌면 유저 파일도 함께 갱신한다. 최근 이력과 공통 승인 정보는 게임 데이터와 별도로 관리한다.
 
 [HistoryArchive.ArchiveAsync](HistoryArchive.cs)는 기존 단일 파일을 포함해 변경 승인 시 256건 단위로 오래된 이력을 먼저 쓴다. `progress.json.next`를 `progress.json`으로 교체해야 새 묶음이 확정된다. 저장 도중 중단되면 이전 진행 파일이 가리키지 않는 묶음은 무시한다. **백업·복원할 때는 서버를 멈추고 App_Data 전체를 함께 옮긴다.** 분리한 이력을 모르는 구형 서버로 이 파일을 다시 저장하지 않는다.
 
-연속된 로비 `tick` 요청은 [AccountStore.TakeTickState](AccountStore.cs)에서 직전 저장에 성공한 계정을 한 번만 재사용한다. UID·변경 번호·파일 크기·수정 시각이 맞아야 하며, 다른 행동이나 판정 거부·저장 실패가 끼면 다음 요청은 파일을 다시 읽는다. 조회는 저장된 파일을 읽고 승인된 전투 진행은 매번 저장한다.
+연속된 로비 `tick` 요청은 [AccountStore.TakeTickState](AccountStore.cs)에서 직전 저장에 성공한 계정을 한 번만 재사용한다. UID·변경 번호·모든 확정 파일의 크기·수정 시각이 맞아야 하며, 다른 행동이나 판정 거부·저장 실패가 끼면 다음 요청은 파일을 다시 읽는다. 조회는 저장된 파일을 읽고 승인된 전투 진행은 매번 저장한다.
 
 ## 초기 계정과 현재 잔액
 
@@ -40,14 +44,14 @@
 |---|---|---|
 | `uid` | string | 저장된 `Uid`와 일치해야 한다 |
 | `nickname` | string | 매번 이 파일에서 표시 이름을 읽는다 |
-| `freeGold`, `paidGold` | int | 생성 시 기존 기기 골드와 합산해 `Board.Gold`에 저장하고 유료분은 `PaidGold`에도 기록 |
+| `freeGold`, `paidGold` | int | 생성 시 기존 기기 골드와 합산해 유저 파일의 `Gold`에 저장하고 유료분은 `PaidGold`에도 기록 |
 | `freeDia`, `paidDia` | int | 생성 시 `FreeDia`, `PaidDia`에 각각 복사 |
 
 이후 초기 파일의 재화 수치를 바꿔도 기존 잔액은 유지된다. 예를 들어 총 골드 105에 유료 골드 5라면 응답의 `freeGold`는 100이다.
 
 ## 계정
 
-[Account](Account.cs) 최상위 필드다. 시각은 Unix UTC 초이며 기간과 논리 틱은 별도로 표시한다.
+[Account](Account.cs)의 공용 모델을 아래처럼 나눠 보관한다. `progress.json`에는 형식 번호 `Format=1`, `User`·`Inventory`·`Defense`·`Recent` 참조와 UID, 변경 번호, 최근 요청 정보, `LastSeen`·`TickAt`, 직전 보상과 이력 묶음 번호가 들어간다. `Pack`·`Seed`는 인벤토리, 그 외 설정과 대전 정보는 유저 영역에 둔다. 시각은 Unix UTC 초이며 기간과 논리 틱은 별도로 표시한다.
 
 | 필드 | 형식 | 용도 |
 |---|---|---|
@@ -61,8 +65,9 @@
 | `Motion` | bool | 로비 탭 효과 사용 여부 |
 | `Seed` | int | 로비 카드 뽑기와 합성에 쓰는 난수 시드 |
 | `PaidGold`, `FreeDia`, `PaidDia` | int | 유료 골드, 무료 다이아, 유료 다이아 잔액 |
-| `Board` | Progress | 보유 카드, 총 골드, 방어 진행과 정산 대기분 |
+| `Gold` | int | 유저 파일의 무료·유료 골드 합계 |
 | `Records` | string[] | 완주 리플레이를 각각 JSON 문자열로 저장 |
+| `HasCompletedBattle` | bool | 기존 계정에 기록된 완주 여부를 유저 영역에 보존 |
 | `InRound`, `CanRetry` | bool | 경기 진행 여부, 직전 완주 후 무료 재도전 가능 여부 |
 | `Opponent` | string? | 입장 때 선택한 상대 리플레이 원문. 단독 경기는 null. 재도전까지 유지 |
 | `RoundStart` | long | 입장 또는 재도전 승인 시각 |
@@ -70,20 +75,17 @@
 | `RoundRule` | string? | 완주 시 확정한 규칙 주소. 같은 상대와 재도전할 때 유지 |
 | `Rewards`, `PuzzleGold` | Grant[], int | 마지막 행동에서 지급한 방치형 보상 목록과 퍼즐 완주 골드 |
 | `HistoryId`, `HistoryPages` | Guid, int | 이력 파일 집합의 ID와 확정된 묶음 수 |
-| `Events` | List&lt;History&gt; | 아직 분리하지 않은 최근 행동·정산·점수 이력. 저장 후 최대 255건 |
+| `recent` 파일의 배열 | List&lt;History&gt; | 아직 분리하지 않은 최근 행동·정산·점수 이력. 저장 후 최대 255건 |
 
 ## 방어 진행도
 
-[LobbyDefenseBoard.Progress](../Client/Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)의 `Board` 필드다. 조회 응답에서 `Gold`는 계정으로, 카드와 재료는 인벤토리로 분리된다. 이관 전용 필드와 정산 대기 틱·잔여 초는 서버에 남긴다.
+전장 파일의 `Board`는 [LobbyDefenseBoard.Progress](../Client/Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)에서 유저의 골드와 인벤토리 필드를 제외한 값이다. 이관 전용 필드와 정산 대기 틱·잔여 초는 서버에 남긴다.
 
 | 필드 | 형식 | 용도 |
 |---|---|---|
 | `Version` | int | 보드 저장 형식 버전. 1은 100×10, 2는 20×10, 3부터 열·행 수를 저장한다. |
-| `BoardWidth`, `BoardHeight` | int | 저장 당시 열·행 수. [전장 설정](../Client/docs/LOBBY-DEFENSE.md#3-보드와-배치-규칙)이 달라지면 좌표를 한 번 변환한다. |
-| `Gold` | int | 무료·유료 골드 합계 |
-| `Cards`, `CardPoints` | List&lt;LobbyCard&gt;, List&lt;CardPointBalance&gt; | 보유 카드와 카드 종류별 일반 별의 모래 |
-| `AllCardPoint` | int | 공용 황금 별의 모래 |
-| `Potions`, `Potions30`, `Potions50`, `Potions100`, `RecoveryVersion`, `AwardedPotions` | int | +10(기존 잔액)·+30·+50·+100 회복약 개수, 최초 지급 이관 여부(1이면 완료), 이번 첫 클리어로 받은 수량 |
+| `BoardWidth`, `BoardHeight`, `SpawnColumns`, `ExitColumns` | int | 저장 당시 열·행 수와 출현·도착 열 수. [전장 설정](../Client/docs/LOBBY-DEFENSE.md#3-보드와-배치-규칙)이 달라지면 좌표를 변환하고 전용 구역에 걸린 카드를 회수한다. |
+| `AwardedPotions` | int | 이번 첫 클리어로 받은 회복약 수량 |
 | `Sprouts` | List&lt;int&gt; | 현재 도전에서 새싹이 남은 셀 |
 | `Stage`, `HighestClearedStage` | int | 현재 스테이지와 최고 클리어 단계 |
 | `Started`, `HasWaveProgress` | bool | 방어 시작 여부와 웨이브 진행 형식 사용 여부 |
@@ -98,7 +100,9 @@
 
 ### 카드와 성장 재료
 
-`Board.Cards[]`의 [LobbyCard](../Client/Assets/02_Scripts/Lobby/LobbyUnit.cs)는 한 장당 한 원소다. 같은 종류를 여러 장 보유할 수 있다. 낱장 고유 ID가 없어 카드 행동은 해당 변경 번호의 배열 인덱스를 사용한다.
+인벤토리의 `Cards[]`는 한 장마다 고유한 `Id`(Guid), 종류와 보너스·강화량을 저장한다. 전장의 `States[]`는 같은 `Id`와 아래 표의 `Cell`부터 나오는 항목을 저장한다. 상태를 생략한 장은 미배치·완전 회복으로 복원한다. [LobbyCard](../Client/Assets/02_Scripts/Lobby/LobbyUnit.cs)와 공개 API는 기존대로 합친 정보를 쓰며 카드 행동은 해당 변경 번호의 배열 인덱스를 사용한다.
+
+인벤토리의 `AllCardPoint`는 공용 황금 별의 모래다. `Potions`·`Potions30`·`Potions50`·`Potions100`은 +10·+30·+50·+100 회복약 개수, `RecoveryVersion`은 최초 지급 이관 여부다(1이면 완료). 모두 int다.
 
 | 필드 | 형식 | 용도 |
 |---|---|---|
@@ -110,7 +114,7 @@
 | `Skill` | TraitState | 장별 사격 시각, 최근 표적, 연속 공격, 지원과 비축 상태 |
 | `RemainingHealth`, `ReadyAt` | int | 남은 체력, 트랩을 다시 쓸 수 있는 방어 누적 초 |
 
-`Board.CardPoints[]`는 종류별 `UnitKey`(string)와 `Amount`(int)를 보관한다. 예전 키의 변환은 [공용 보상 번호](PROGRESS.md#공용-보상-번호)를 따른다.
+인벤토리의 `CardPoints[]`는 종류별 `UnitKey`(string)와 `Amount`(int)를 보관한다. 예전 키의 변환은 [공용 보상 번호](PROGRESS.md#공용-보상-번호)를 따른다.
 
 ### 전장에 남은 적
 
@@ -151,7 +155,7 @@
 
 ## 행동과 경기 이력
 
-[History와 Grant](Account.cs)는 최근 `Events[]`와 분리한 이력 파일에서 같은 구조를 쓴다. [ProgressActions.Apply](ProgressActions.cs)는 단순 접속 갱신과 주요 상태 변화가 없는 전투 초를 생략하므로 이력의 변경 번호는 건너뛸 수 있다. 완주 시 [ContainsRecordAsync](HistoryArchive.cs)가 분리된 묶음의 기록 ID를 메모리에 색인한다. 서버 재시작 후 첫 완주에는 기존 묶음을 모두 읽는다.
+[History와 Grant](Account.cs)는 최근 이력 배열과 분리한 이력 파일에서 같은 구조를 쓴다. [ProgressActions.Apply](ProgressActions.cs)는 단순 접속 갱신과 주요 상태 변화가 없는 전투 초를 생략하므로 이력의 변경 번호는 건너뛸 수 있다. 완주 시 [ContainsRecordAsync](HistoryArchive.cs)가 분리된 묶음의 기록 ID를 메모리에 색인한다. 서버 재시작 후 첫 완주에는 기존 묶음을 모두 읽는다.
 
 | 이력 필드 | 형식 | 의미 |
 |---|---|---|

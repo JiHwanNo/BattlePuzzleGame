@@ -524,20 +524,24 @@ internal sealed partial class LobbyDefenseView
         return image;
     }
 
-    /// <summary><paramref name="mesh"/>에 몬스터가 출현하는 칸을 표시하고 후보 카드의 <paramref name="area"/>가 닿으면 금색으로 강조한다.</summary>
+    /// <summary><paramref name="mesh"/>에 출현·도착 구역을 표시하고 후보 카드의 <paramref name="area"/>가 닿는 출현 칸을 강조한다.</summary>
     private void DrawSpawnCells(VertexHelper mesh, Puzzle.Core.AttackArea area)
     {
         Rect board = rectTransform.rect;
         float cellWidth = board.width / Columns;
-        float edge = board.xMin + cellWidth * LobbyDefenseBoard.SpawnColumnCount;
+        float edge = board.xMin + cellWidth * _session.SpawnColumnCount;
         DrawRect(mesh, Rect.MinMaxRect(board.xMin, board.yMin, edge, board.yMax), new Color32(40, 146, 109, 95));
         DrawRect(mesh, Rect.MinMaxRect(edge - cellWidth * 0.045f, board.yMin, edge, board.yMax), DeepTeal);
+        float goal = board.xMax - cellWidth * _session.ExitColumnCount;
+        Color32 purple = new Color32(112, 65, 163, 255);
+        DrawRect(mesh, Rect.MinMaxRect(goal, board.yMin, board.xMax, board.yMax), new Color32(171, 108, 222, 120));
+        DrawRect(mesh, Rect.MinMaxRect(goal, board.yMin, goal + cellWidth * 0.045f, board.yMax), purple);
         Rect white = new Rect(0.01f, 0.02f, 0f, 0f);
         bool showRange = !area.IsEmpty && _previewLength != LobbyDefenseBoard.InvalidPlacement;
         for (int row = 0; row < Rows; row++)
         {
             int first = row * Columns;
-            int last = first + LobbyDefenseBoard.SpawnColumnCount - 1;
+            int last = first + _session.SpawnColumnCount - 1;
             if (showRange)
             {
                 for (int cell = first; cell <= last; cell++)
@@ -549,6 +553,7 @@ internal sealed partial class LobbyDefenseView
                 }
             }
             GroundDisc(mesh, last, 0.13f, 0.11f, DeepTeal, white, 3);
+            GroundDisc(mesh, first + Columns - _session.ExitColumnCount, 0.13f, 0.11f, purple, white, 3);
         }
     }
 

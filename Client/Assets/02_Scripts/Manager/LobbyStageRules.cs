@@ -15,6 +15,41 @@ internal sealed class LobbyStageRules
     internal int BoardWidth { get; }
     internal int BoardHeight { get; }
     internal int VisibleRows { get; }
+    /// <summary>전장의 왼쪽 출현 구역과 오른쪽 도착 구역에 예약한 열 수다.</summary>
+    internal int SpawnColumns { get; }
+    internal int ExitColumns { get; }
+    /// <summary>양쪽 몬스터 전용 구역을 제외한 전장의 최대 배치 수다.</summary>
+    internal int MaxPlacedCards => (BoardWidth - SpawnColumns - ExitColumns) * BoardHeight;
+    /// <summary>전장의 배치 가능 칸 수에 XML의 보유 비율을 적용한 정수 장수다.</summary>
+    internal int CardInventoryLimit { get; }
+    private readonly int _inventoryPercent;
+    private const int InventoryLimitExclusive = 10000;
+
+    /// <summary>이전 기기 저장본 <paramref name="saved"/>의 전장 크기로 이관 가능한 장수를 계산한다.
+    /// 도착 열을 기록하지 않던 버전은 단일 출구로 복원하고 신규 구매에는 현재 한도만 쓴다.</summary>
+    internal int ImportCardLimit(LobbyDefenseBoard.Progress saved)
+    {
+        int width = saved.Version == 2 ? BattleDefenseSnapshot.MinWidth : saved.BoardWidth;
+        int height = saved.Version == 2 ? BattleDefenseSnapshot.MinHeight : saved.BoardHeight;
+        if ((saved.Version != 2 && saved.Version != 3) || !BattleDefenseSnapshot.SupportsSize(width, height))
+        {
+            return CardInventoryLimit;
+        }
+        int slots;
+        if (saved.SpawnColumns == 0 && saved.ExitColumns == 0)
+        {
+            slots = (width - SpawnColumns) * height - 1;
+        }
+        else if (saved.SpawnColumns > 0 && saved.ExitColumns > 0 && saved.SpawnColumns < width - saved.ExitColumns)
+        {
+            slots = (width - saved.SpawnColumns - saved.ExitColumns) * height;
+        }
+        else
+        {
+            return CardInventoryLimit;
+        }
+        return Math.Clamp(slots * _inventoryPercent / 100, CardInventoryLimit, InventoryLimitExclusive - 1);
+    }
 
     /// <summary>방치형 보상 한 번에 지급하는 재화 한 종류와 수량이다.</summary>
     internal readonly struct IdleReward
@@ -167,6 +202,11 @@ internal sealed class LobbyStageRules
         BoardWidth = Number(board, "width", BattleDefenseSnapshot.MinWidth, BattleDefenseSnapshot.MaxWidth);
         BoardHeight = Number(board, "height", BattleDefenseSnapshot.MinHeight, BattleDefenseSnapshot.MaxHeight);
         VisibleRows = Number(board, "visibleRows", 5, BoardHeight);
+        SpawnColumns = Number(board, "spawnColumns", 1, BoardWidth - 2);
+        ExitColumns = Number(board, "exitColumns", 1, BoardWidth - SpawnColumns - 1);
+        // 모든 배치 카드를 보유할 수 있어야 하며 1만 장 이상이 되는 설정은 로딩 단계에서 거부한다.
+        _inventoryPercent = Number(board, "inventoryPercent", 100, (InventoryLimitExclusive * 100 - 1) / MaxPlacedCards);
+        CardInventoryLimit = MaxPlacedCards * _inventoryPercent / 100;
         int kindCount = Enum.GetValues(typeof(LobbyDefenseBoard.EnemyKind)).Length;
         _health = new int[kindCount];
         _attack = new int[kindCount];

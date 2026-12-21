@@ -52,6 +52,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
     private int _purchaseCount;
     private int _purchasePrice;
     private int _gold = -1;
+    private int _freeSlots = -1;
     private bool _locked;
     private bool _summary;
     private bool _awaiting;
@@ -130,25 +131,37 @@ internal sealed partial class ForestPackView : MonoBehaviour
             Content.anchoredPosition = safe.center - Root.rect.size * .5f;
             Content.localScale = Vector3.one * Mathf.Min(safe.width / 800f, safe.height / 1422f);
         }
-        if (Shop.activeSelf && _gold != _field.Board.Gold)
+        if (Shop.activeSelf && (_gold != _field.Board.Gold || _freeSlots != _field.Board.FreeCardSlots))
         {
             RefreshShop();
         }
     }
 
-    /// <summary>보유 골드로 묶음 전부를 살 수 있는 버튼만 활성화한다.</summary>
+    /// <summary>골드와 빈칸이 묶음 전체에 충분할 때만 구매를 허용하고 공간이 부족하면 남은 칸을 안내한다.</summary>
     private void RefreshShop()
     {
         _gold = _field.Board.Gold;
+        _freeSlots = _field.Board.FreeCardSlots;
         Balance.text = _gold.ToString("N0");
         for (int i = 0; i < Sizes.Length; i++)
         {
             bool valid = SpendingCosts.Current.TryGetDrawCost(Sizes[i], out int cost);
             Offers[i].text = LocalizationManager.Text("pack.buy", Sizes[i]);
             Prices[i].text = valid ? cost.ToString("N0") : "-";
-            Purchases[i].interactable = valid && cost <= _gold;
+            Purchases[i].interactable = valid && cost <= _gold && Sizes[i] <= _freeSlots;
         }
-        Guide.text = LocalizationManager.Text(Purchases[0].interactable ? "pack.guide" : "pack.poor");
+        if (_freeSlots == 0)
+        {
+            Guide.text = LocalizationManager.Text("pack.full", _field.Board.CardInventoryLimit);
+        }
+        else if (_freeSlots < Sizes[Sizes.Length - 1] && Purchases[0].interactable)
+        {
+            Guide.text = LocalizationManager.Text("pack.space", _freeSlots);
+        }
+        else
+        {
+            Guide.text = LocalizationManager.Text(Purchases[0].interactable ? "pack.guide" : "pack.poor");
+        }
     }
 
     /// <summary>구매 전 상점만 닫을 수 있다.</summary>
@@ -168,7 +181,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
     {
         if (_locked || _purchaseCount != 0 || Pack != null || !Shop.activeSelf ||
             !int.TryParse(value, out int count) || !SpendingCosts.Current.TryGetDrawCost(count, out int cost) ||
-            cost > _field.Board.Gold)
+            cost > _field.Board.Gold || count > _field.Board.FreeCardSlots)
         {
             return;
         }
@@ -284,7 +297,8 @@ internal sealed partial class ForestPackView : MonoBehaviour
         {
             yield break;
         }
-        if (kind == "packBuy" && (!SpendingCosts.Current.TryGetDrawCost(value, out int cost) || cost != _purchasePrice || board.Gold < cost))
+        if (kind == "packBuy" && (!SpendingCosts.Current.TryGetDrawCost(value, out int cost) ||
+            cost != _purchasePrice || board.Gold < cost || value > _field.Board.FreeCardSlots))
         {
             RefreshShop();
             yield break;

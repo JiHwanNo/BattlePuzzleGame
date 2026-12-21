@@ -254,8 +254,14 @@ namespace Puzzle.Core
     [Serializable]
     public sealed class BattleDefenseSnapshot
     {
-        /// <summary>버전 4부터 트랩 효과를, 버전 5부터 고유 특성을 함께 기록한다.</summary>
-        public const int CurrentVersion = 5;
+        /// <summary>버전 7부터 대전 시작 당시의 출현·도착 열 수를 기록한다.</summary>
+        public const int CurrentVersion = 7;
+        private const int Version6ZoneColumns = 3;
+        public int SpawnZoneColumns;
+        public int ExitZoneColumns;
+        /// <summary>버전 6은 양쪽 세 열, 그 이전 기록은 단일 출구 판정을 유지한다.</summary>
+        public int SpawnColumns => Version >= 7 ? SpawnZoneColumns : Version == 6 ? Version6ZoneColumns : 0;
+        public int ExitColumns => Version >= 7 ? ExitZoneColumns : Version == 6 ? Version6ZoneColumns : 0;
         public int Version;
         public int Width;
         public int Height;
@@ -338,6 +344,11 @@ namespace Puzzle.Core
             CanonicalText.Append(text, snapshot.Version);
             CanonicalText.Append(text, snapshot.Width);
             CanonicalText.Append(text, snapshot.Height);
+            if (snapshot.Version >= 7)
+            {
+                CanonicalText.Append(text, snapshot.SpawnZoneColumns);
+                CanonicalText.Append(text, snapshot.ExitZoneColumns);
+            }
             CanonicalText.Append(text, snapshot.Entrance);
             CanonicalText.Append(text, snapshot.Exit);
             CanonicalText.Append(text, snapshot.RouteLength);
@@ -409,11 +420,17 @@ namespace Puzzle.Core
             {
                 return false;
             }
+            if (Version >= 6 && (SpawnColumns < 1 || ExitColumns < 1 || SpawnColumns >= Width - ExitColumns ||
+                Entrance % Width != 0 || Exit % Width != Width - 1))
+            {
+                return false;
+            }
             HashSet<int> occupied = new HashSet<int>();
             foreach (PlacedCard card in Cards)
             {
                 if (card == null || string.IsNullOrEmpty(card.UnitKey) || card.Cell < 0 || card.Cell >= Width * Height ||
                     card.Cell == Entrance || card.Cell == Exit || !occupied.Add(card.Cell) || card.RemainingHealth <= 0 ||
+                    (card.Cell % Width < SpawnColumns || card.Cell % Width >= Width - ExitColumns) ||
                     card.RemainingHealth > card.MaxHealth || card.Attack < 0 || card.Defense < 0 || card.Range < 0 ||
                     card.StunSeconds < 0 || card.RechargeSeconds < 0 || card.RemainingRechargeSeconds < 0 ||
                     card.RemainingRechargeSeconds > card.RechargeSeconds)

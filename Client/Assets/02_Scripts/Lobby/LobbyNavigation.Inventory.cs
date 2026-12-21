@@ -452,7 +452,9 @@ internal sealed partial class LobbyNavigation
         if (refresh || layoutChanged)
         {
             _inventorySize = size;
-            _inventoryCount.text = count.ToString(CultureInfo.InvariantCulture);
+            _inventoryCount.text = ChoosingPartner || _selectedTags.Count > 0
+                ? count.ToString(CultureInfo.InvariantCulture)
+                : $"{count}/{_field.Board.CardInventoryLimit}";
             _emptyInventory.gameObject.SetActive(count == 0);
             float contentHeight = Mathf.Max(size.y, rows * step + InventoryGap);
             _inventoryContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);

@@ -21,7 +21,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="width"/>열, <paramref name="height"/>행에서 중앙 두 행 중 위쪽을 입구로 삼는다.</summary>
     private static int CentralCell(int width, int height) => (height - 1) / 2 * width;
 
-    public const int SpawnColumnCount = 3;
+    public int SpawnColumnCount => _rules.SpawnColumns;
+    public int ExitColumnCount => _rules.ExitColumns;
     public int SpawnCellCount => SpawnColumnCount * Height;
     private const int IdleSecondsPerUnit = ReturnReward.IdleSecondsPerUnit;
     private int Count => Width * Height;
@@ -66,10 +67,13 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public int Version = 2;
         public int BoardWidth;
         public int BoardHeight;
+        public int SpawnColumns;
+        public int ExitColumns;
 
         /// <summary>기존에 저장된 좌표를 <paramref name="rules"/>의 행과 열로 해석할 수 있는지 확인한다.</summary>
         internal bool MatchesLayout(LobbyStageRules rules) =>
-            Version == 3 && BoardWidth == rules.BoardWidth && BoardHeight == rules.BoardHeight;
+            Version == 3 && BoardWidth == rules.BoardWidth && BoardHeight == rules.BoardHeight &&
+            SpawnColumns == rules.SpawnColumns && ExitColumns == rules.ExitColumns;
         public List<LobbyCard> Cards = new List<LobbyCard>();
         public List<CardPointBalance> CardPoints = new List<CardPointBalance>();
         public int AllCardPoint;
@@ -249,14 +253,16 @@ internal sealed class LobbyDefenseBoard : ITraitField
             }
             int width = rules.BoardWidth;
             int height = rules.BoardHeight;
+            int exitStart = width - rules.ExitColumns;
             int entrance = CentralCell(width, height);
-            int exit = entrance + width - 1;
+            bool resized = savedWidth != width || savedHeight != height;
             foreach (LobbyCard card in Cards)
             {
-                if (card.Cell >= 0 && card.Cell % savedWidth < SpawnColumnCount)
+                if (card.Cell >= 0 && (card.Cell % savedWidth < rules.SpawnColumns || card.Cell % savedWidth >= exitStart))
                 {
                     card.Cell = -1;
                     card.Recover();
+                    card.ReadyAt = 0;
                 }
                 // 이전 미배치 카드는 체력 0으로도 저장됐다. 기존 유저에게 부상이나 추가 소모를 부과하지 않는다.
                 if (card.Cell < 0 && (RecoveryVersion == 0 || card.RecoveryEndUtc == 0))
@@ -273,7 +279,9 @@ internal sealed class LobbyDefenseBoard : ITraitField
             Version = 3;
             BoardWidth = width;
             BoardHeight = height;
-            if (savedWidth == width && savedHeight == height)
+            SpawnColumns = rules.SpawnColumns;
+            ExitColumns = rules.ExitColumns;
+            if (!resized && !Monsters.Exists(monster => monster.Cell % width >= exitStart))
             {
                 return true;
             }
@@ -301,7 +309,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 }
                 int column = card.Cell % savedWidth;
                 int cell = card.Cell / savedWidth * width + column;
-                if (column >= width || cell >= blocked.Length || cell == exit)
+                if (cell >= blocked.Length)
                 {
                     card.Cell = -1;
                     card.Recover();
@@ -313,17 +321,21 @@ internal sealed class LobbyDefenseBoard : ITraitField
             }
             foreach (Monster monster in Monsters)
             {
+                if (!resized && monster.Cell % width < exitStart)
+                {
+                    continue;
+                }
                 int column = Math.Min(monster.Cell % savedWidth, width - 1);
                 int row = Math.Min(monster.Cell / savedWidth, height - 1);
                 int target = row * width + column;
                 int current = target;
-                if (blocked[target] || target == exit)
+                if (blocked[target] || column >= exitStart)
                 {
                     // 새 출구나 방벽과 겹친 적은 가장 가까운 통행 칸에서 진행을 이어간다.
                     current = entrance;
                     for (int cell = 0; cell < blocked.Length; cell++)
                     {
-                        if (cell != exit && !blocked[cell] && Separation(cell, target, width) < Separation(current, target, width))
+                        if (cell % width < exitStart && !blocked[cell] && Separation(cell, target, width) < Separation(current, target, width))
                         {
                             current = cell;
                         }
@@ -507,6 +519,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
     private LobbyStageRules.Stage CurrentPlan => _rules.GetStage(Stage);
     public IReadOnlyList<Monster> Monsters => Save.Monsters;
     internal IReadOnlyList<LobbyCard> Cards => Save.Cards;
+    /// <summary>배치 여부와 관계없이 유닛과 시설을 합산한 카드 보유 한도다.</summary>
+    internal int CardInventoryLimit => _rules.CardInventoryLimit;
+    /// <summary>기존 초과 보유분을 유지하면서 추가 구매에 사용할 수 있는 칸 수다.</summary>
+    internal int FreeCardSlots => Math.Max(0, CardInventoryLimit - Save.Cards.Count);
     public int Gold => Save.Gold;
     public int Stage => Save.Stage;
     public bool Started => Save.Started;
@@ -558,13 +574,18 @@ internal sealed class LobbyDefenseBoard : ITraitField
     internal int GhostExitSecond { get; private set; } = -1;
     internal int GhostExitFrom { get; private set; }
 
-    /// <summary><paramref name="cell"/>의 유닛이 마지막으로 사격하거나 피격된 방향과 처치 여부를 반환한다.</summary>
+    /// <summary><paramref name="cell"/>의 연출용 교전 기록을 반환한다. 같은 초에는 근접 피격을 우선한다.</summary>
     public UnitContact ContactAt(int cell) => _contacts[cell];
 
     /// <summary><paramref name="unit"/>이 <paramref name="opponent"/>와 교전한 방향, 처치 <paramref name="finishingBlow"/>와
     /// 방어 동작 여부 <paramref name="defending"/>를 기록한다.</summary>
     private void RecordContact(int unit, Monster opponent, bool finishingBlow, bool defending = false)
     {
+        // 이동 단계에서 기록한 봉쇄 피격은 같은 초의 기본 공격으로 덮어쓰지 않는다.
+        if (!defending && _contacts[unit].Second == Seconds && _contacts[unit].Defending)
+        {
+            return;
+        }
         _contacts[unit] = new UnitContact
         {
             Second = Seconds,
@@ -596,6 +617,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             Save = new Progress
             {
                 HasWaveProgress = true, Version = 3, BoardWidth = Width, BoardHeight = Height,
+                SpawnColumns = SpawnColumnCount, ExitColumns = ExitColumnCount,
                 RecoveryVersion = 1, Potions = LobbyUnit.Growth.InitialPotions
             };
             foreach (LobbyUnit starter in LobbyUnit.Starters)
@@ -701,11 +723,11 @@ internal sealed class LobbyDefenseBoard : ITraitField
         Save.PendingPuzzleFrames += (long)Math.Min(frames, (ulong)(long.MaxValue - Save.PendingPuzzleFrames));
     }
 
-    /// <summary>골드가 충분하면 무작위 캐릭터 카드 한 장을 뽑아 인벤토리에 넣는다.</summary>
-    internal LobbyCard Draw()
+    /// <summary>결제한 팩의 미지급 수량 <paramref name="reservedCards"/>을 제외하고 한 칸이 더 있을 때만 한 장을 뽑는다.</summary>
+    internal LobbyCard Draw(int reservedCards = 0)
     {
         int cost = SpendingCosts.Current.CardDrawGold;
-        if (Gold < cost)
+        if (Gold < cost || reservedCards < 0 || FreeCardSlots <= reservedCards)
         {
             return null;
         }
@@ -987,18 +1009,22 @@ internal sealed class LobbyDefenseBoard : ITraitField
         Save.Escaped = 0;
         Save.StageTime = 0;
         Save.Spawned = 0;
-        ResetRoundSkills();
+        ResetRoundSkills(rechargeTraps: true);
         SpawnMonster(true);
         return true;
     }
 
-    /// <summary>새 전투의 시계에 맞춰 바닥 새싹과 유닛별 특성 시각을 초기화한다.</summary>
-    private void ResetRoundSkills()
+    /// <summary>새싹과 특성 시각을 초기화하고 새 도전에서만 <paramref name="rechargeTraps"/>로 배치한 트랩을 충전한다.</summary>
+    private void ResetRoundSkills(bool rechargeTraps)
     {
         Save.Sprouts.Clear();
         foreach (LobbyCard card in Save.Cards)
         {
             card.Skill = default;
+            if (rechargeTraps && card.Cell >= 0 && card.Unit.Role == Piece.Trap)
+            {
+                card.ReadyAt = Seconds;
+            }
         }
     }
 
@@ -1034,6 +1060,9 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="cell"/>이 몬스터 전용 스폰 칸인지 확인한다.</summary>
     internal bool IsSpawnCell(int cell) => cell >= 0 && cell < Count && cell % Width < SpawnColumnCount;
 
+    /// <summary><paramref name="cell"/>이 오른쪽 도착 구역 안에 있는지 확인한다.</summary>
+    internal bool IsExitCell(int cell) => cell >= 0 && cell < Count && cell % Width >= Width - ExitColumnCount;
+
     /// <summary><paramref name="from"/>에 선 유닛의 <paramref name="area"/>가 <paramref name="target"/> 칸에 닿는지 확인한다.</summary>
     internal bool InArea(AttackArea area, int from, int target) =>
         area.Contains(target % Width - from % Width, target / Width - from / Width);
@@ -1066,7 +1095,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     public int Preview(int cell, Piece piece = Piece.Archer)
     {
         PreviewCutsRoute = false;
-        if (cell < 0 || cell >= Count || IsSpawnCell(cell) || cell == Exit || HasUnit(cell))
+        if (cell < 0 || cell >= Count || IsSpawnCell(cell) || IsExitCell(cell) || HasUnit(cell))
         {
             return InvalidPlacement;
         }
@@ -1276,7 +1305,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="blocked"/>를 막은 출구 기준 거리표를 <paramref name="distances"/>에 채운다.</summary>
     private void FindDistances(int[] distances, int blocked)
     {
-        DefenseGridPath.FillDistances(Width, Exit, distances, _queue, _blocksRoute, blocked);
+        DefenseGridPath.FillDistances(Width, Exit, distances, _queue, _blocksRoute, blocked, ExitColumnCount);
     }
 
     /// <summary>현재 거리표와 배치 카드의 전투 값을 경기 전용 복사본에 기록한다.</summary>
@@ -1285,6 +1314,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
         BattleDefenseSnapshot field = new BattleDefenseSnapshot
         {
             Version = BattleDefenseSnapshot.CurrentVersion,
+            SpawnZoneColumns = SpawnColumnCount,
+            ExitZoneColumns = ExitColumnCount,
             Width = Width,
             Height = Height,
             Entrance = Entrance,
@@ -1366,7 +1397,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return;
         }
-        if (Seconds % _rules.GhostSpawnSeconds == 0)
+        if (Save.StageTime % _rules.GhostSpawnSeconds == 0)
         {
             Save.Monsters.Add(new Monster { Ghost = true, SpawnSecond = Seconds, Cell = Entrance, PreviousCell = Entrance, FacingCell = Entrance + 1 });
         }
@@ -1385,7 +1416,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             Array.Clear(_contacts, 0, _contacts.Length);
             GhostExitSecond = -1;
-            ResetRoundSkills();
+            ResetRoundSkills(rechargeTraps: false);
             SpawnMonster(true);
         }
         Save.IdleTime++;
@@ -1634,7 +1665,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 monster.SlowSteps--;
                 monster.SlowWait = monster.SlowSteps > 0;
             }
-            if (!monster.Ghost && next != Exit && next != monster.PreviousCell)
+            if (!monster.Ghost && !IsExitCell(next) && next != monster.PreviousCell)
             {
                 if (monster.Marks.Steps > 0)
                 {
@@ -1660,7 +1691,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                     monster.Cell = monster.PreviousCell;
                 }
             }
-            if (next == Exit)
+            if (IsExitCell(next))
             {
                 if (monster.Ghost)
                 {

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using Puzzle.Core;
 using Board = LobbyDefenseBoard;
 
@@ -23,6 +24,8 @@ internal static partial class DefenseRouteRegression
         {
             throw new InvalidOperationException(error);
         }
+        CheckZones(rules, battle.Defense);
+        CheckCustomZones(dir, battle.Defense);
         CheckPaths(rules, battle.Defense);
         CheckDetour(rules);
         CheckBlockade(rules);
@@ -70,25 +73,96 @@ internal static partial class DefenseRouteRegression
         }
     }
 
+    /// <summary><paramref name="dir"/>의 XML을 메모리에서 바꿔 비대칭 구역의 배치 수, 보유 한도와 <paramref name="battle"/>의 경로를 확인한다.</summary>
+    private static void CheckCustomZones(string dir, BattleDefenseRules battle)
+    {
+        XElement root = XElement.Load(Path.Combine(dir, "LobbyStageRules.xml"));
+        XElement layout = root.Element("DefenseBoard");
+        layout.SetAttributeValue("spawnColumns", 2);
+        layout.SetAttributeValue("exitColumns", 5);
+        layout.SetAttributeValue("inventoryPercent", 125);
+        Require(LobbyStageRules.TryParse(root.ToString(), out LobbyStageRules rules, out string error), error);
+        Board board = new Board(rules, 1, null);
+        int available = Enumerable.Range(0, board.Width * board.Height)
+            .Count(cell => board.Preview(cell, Board.Piece.Trap) != Board.InvalidPlacement);
+        Require(available == 130 && available == rules.MaxPlacedCards && board.CardInventoryLimit == 162 &&
+            board.SpawnCellCount == 20, "XML의 배치 칸과 보유 한도 불일치");
+        BattleDefenseSnapshot snapshot = board.CaptureDefense();
+        Require(snapshot.IsValid() && snapshot.SpawnColumns == 2 && snapshot.ExitColumns == 5, "전용 구역 기록 누락");
+        snapshot.SpawnZoneColumns++;
+        Require(!BattleDefenseSnapshot.HasSameContent(snapshot, board.CaptureDefense()), "다른 출현 구역을 같은 기록으로 판정");
+        snapshot.SpawnZoneColumns = 15;
+        Require(!snapshot.IsValid(), "배치 구역이 없는 기록 허용");
+        snapshot.Version = 6;
+        snapshot.RouteLength = 17;
+        Require(snapshot.IsValid() && snapshot.SpawnColumns == 3 && snapshot.ExitColumns == 3, "버전 6 구역 복원 실패");
+        Place(board, 3, 1, Wall);
+        Walk(board, battle, 15);
+        foreach ((string key, int value) in new[] { ("spawnColumns", 0), ("exitColumns", 18), ("inventoryPercent", 99), ("inventoryPercent", 8000) })
+        {
+            XElement invalid = new XElement(root);
+            invalid.Element("DefenseBoard").SetAttributeValue(key, value);
+            Require(!LobbyStageRules.TryParse(invalid.ToString(), out _, out _), $"잘못된 {key} 허용");
+        }
+    }
+
+    /// <summary><paramref name="rules"/>의 양쪽 세 열과 이전 배치 복구, <paramref name="battle"/>의 구버전 단일 출구를 확인한다.</summary>
+    private static void CheckZones(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        Require(rules.MaxPlacedCards == 140 && board.SpawnCellCount == 30, "전용 구역을 제외한 배치 수");
+        for (int row = 0; row < board.Height; row++)
+        {
+            int first = row * board.Width;
+            for (int column = 0; column < board.Width; column++)
+            {
+                int cell = first + column;
+                bool reserved = column < 3 || column >= 17;
+                Require(board.IsSpawnCell(cell) == (column < 3) && board.IsExitCell(cell) == (column >= 17), "전용 구역 경계");
+                Require((board.Preview(cell, Board.Piece.Trap) == Board.InvalidPlacement) == reserved, "트랩 배치 경계");
+                Require((board.Preview(cell, Board.Piece.Wall) == Board.InvalidPlacement) == reserved, "방벽 배치 경계");
+            }
+            Require(board.Next(first + 16, false) == first + 17 && board.Next(first + 17, false) == -1, "행별 도착 판정");
+        }
+        LobbyCard old = Place(board, 17, 2, Wall, 4);
+        old.Cell++;
+        board.Monsters[0].Cell = board.Width - 1;
+        Require(board.Save.TryRestoreLayout(rules) && old.Cell == -1 && old.Health == 4 &&
+            board.Monsters[0].Cell == board.Width - 4, "기존 도착 구역의 카드 회수와 적 위치 복원");
+        BattleDefenseSnapshot legacy = board.CaptureDefense();
+        legacy.Version = 5;
+        legacy.RouteLength = 19;
+        BattleSummonField field = new BattleSummonField(legacy, battle);
+        field.Advance(0, 1);
+        for (int step = 1; step <= 19; step++)
+        {
+            for (int tick = 0; tick < battle.ScoutStepFrames; tick++)
+            {
+                field.Advance(field.CurrentFrame + 1, 0);
+            }
+            Require(field.Monsters[0].Cell == legacy.Entrance + step % 19, "구버전 정찰병의 단일 출구 순환");
+        }
+    }
+
     /// <summary><paramref name="rules"/>의 20×10 전장에서 직선, 한 칸 우회, 굽은 길과 지그재그를
     /// <paramref name="battle"/>의 배틀 정찰병과 로비 첫 적이 실제로 걷게 한다.</summary>
     private static void CheckPaths(LobbyStageRules rules, BattleDefenseRules battle)
     {
         Board board = new Board(rules, 11, null);
-        Require(board.RouteLength == 19, "빈 전장 길이");
+        Require(board.RouteLength == 17, "빈 전장 길이");
         Place(board, 10, 1, Wall);
-        Walk(board, battle, 19);
+        Walk(board, battle, 17);
         board = new Board(rules, 11, null);
         Place(board, 10, 5, Wall);
-        Walk(board, battle, 21);
+        Walk(board, battle, 18);
         board = new Board(rules, 11, null);
         Barrier(board, 6, 1);
-        Walk(board, battle, 27);
+        Walk(board, battle, 21);
         board = new Board(rules, 11, null);
         Barrier(board, 6, 1);
         Barrier(board, 11, 10);
         Barrier(board, 16, 1);
-        Walk(board, battle, 45);
+        Walk(board, battle, 39);
     }
 
     /// <summary><paramref name="board"/>의 미리보기와 실제 이동을 <paramref name="length"/>걸음 대조하고
@@ -117,7 +191,7 @@ internal static partial class DefenseRouteRegression
             Require(field.Monsters[0].Cell == expected, $"배틀 이동 불일치 {length}걸음 중 {step}");
             cell = next;
         }
-        Require(cell == board.Exit && board.Save.Result == Board.StageResult.Breached, "로비 출구 도착");
+        Require(board.IsExitCell(cell) && board.Save.Result == Board.StageResult.Breached, "로비 출구 도착");
     }
 
     /// <summary><paramref name="rules"/>에서 적이 이동하는 도중 새 방벽을 만나면 우회로를 따르는지 검사한다.</summary>
@@ -131,14 +205,14 @@ internal static partial class DefenseRouteRegression
             board.Tick();
         }
         Place(board, 10, 5, Wall);
-        Require(!board.PreviewCutsRoute && board.RouteLength == 21, "열린 우회로를 봉쇄로 판정");
-        while (!board.Finished && board.Seconds < 22)
+        Require(!board.PreviewCutsRoute && board.RouteLength == 18, "열린 우회로를 봉쇄로 판정");
+        while (!board.Finished && board.Seconds < 19)
         {
             int next = board.Next(first.Cell, true);
             board.Tick();
             Require(first.Cell == next && !board.HasUnit(next) && first.StrikeSecond < 0, "전투 중 경로 갱신");
         }
-        Require(first.Cell == board.Exit && board.Seconds == 22, "우회 후 도착 시각");
+        Require(board.IsExitCell(first.Cell) && board.Seconds == 19, "우회 후 도착 시각");
     }
 
     /// <summary><paramref name="rules"/>의 전투 도중 마지막 통로를 막고 방벽 파괴 뒤 이동을 재개하는지 확인한다.</summary>
@@ -153,14 +227,14 @@ internal static partial class DefenseRouteRegression
         }
         Require(board.Preview(first.Cell) == Board.InvalidPlacement && board.Preview(first.Cell + 1) == Board.InvalidPlacement, "적과 다음 칸 예약");
         int gap = board.Entrance + 9;
-        Require(board.Preview(gap, Board.Piece.Trap) == 19 && !board.PreviewCutsRoute, "트랩의 잘못된 봉쇄 경고");
+        Require(board.Preview(gap, Board.Piece.Trap) == 17 && !board.PreviewCutsRoute, "트랩의 잘못된 봉쇄 경고");
         Require(board.Preview(gap, Board.Piece.Wall) == -1 && board.PreviewCutsRoute, "봉쇄 경고 누락");
         LobbyCard blocker = Place(board, 10, 5, Wall);
         while (board.Seconds < 90 && blocker.Cell >= 0)
         {
             board.Tick();
         }
-        Require(first.StrikeSecond > 0 && blocker.Cell < 0 && board.RouteLength == 19, "봉쇄 공격과 경로 복구");
+        Require(first.StrikeSecond > 0 && blocker.Cell < 0 && board.RouteLength == 17, "봉쇄 공격과 경로 복구");
         board.Tick();
         Require(first.Cell == gap, "파괴된 방벽 칸으로 이동 재개");
     }
@@ -177,7 +251,7 @@ internal static partial class DefenseRouteRegression
         for (int second = 1; second <= 19; second++)
         {
             board.Tick();
-            Require(board.RouteLength == 19 && board.CardAt(cell) == trap, "트랩이 통로를 차단하거나 사라짐");
+            Require(board.RouteLength == 17 && board.CardAt(cell) == trap, "트랩이 통로를 차단하거나 사라짐");
             Board.Monster first = board.Monsters[0];
             if (second == 10)
             {
@@ -295,7 +369,7 @@ internal static partial class DefenseRouteRegression
                 LobbyCard rabbit = board.Cards.Single(card => card.UnitKey == Rabbit);
                 LobbyCard trap = board.Cards.Single(card => card.UnitKey == Trap);
                 Require(board.PlaceCard(4 * board.Width + 9, turtle) && board.PlaceCard(3 * board.Width + 9, rabbit) &&
-                    board.PlaceCard((y - 1) * board.Width + x - 1, trap) && board.RouteLength == 21, "시작 카드 배치");
+                    board.PlaceCard((y - 1) * board.Width + x - 1, trap) && board.RouteLength == 18, "시작 카드 배치");
                 while (!board.Finished && board.RemainingTime > 0)
                 {
                     board.Tick();

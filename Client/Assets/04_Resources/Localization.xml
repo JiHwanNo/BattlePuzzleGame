@@ -251,6 +251,8 @@
   <Text key="pack.reveal" en="Reveal all" ko="모두 공개" />
   <Text key="pack.another" en="Next card" ko="다음 카드" />
   <Text key="pack.poor" en="Not enough gold" ko="골드가 부족해요" />
+  <Text key="pack.full" en="Limit of {0} cards. Fuse or salvage cards to make room." ko="보유 한도 {0}장에 도달했어요. 합성이나 분해로 칸을 비워 주세요." />
+  <Text key="pack.space" en="Available card slots: {0}" ko="카드를 {0}장 더 보유할 수 있어요." />
   <Text key="catalog.base_stats" en="Base  ATK {0} / DEF {1} / HP {2}" ko="기본  공 {0} · 방 {1} · 체 {2}" />
   <Text key="catalog.role_wall" en="Blocker" ko="길막" />
   <Text key="catalog.role_trap" en="Trap - {0}s recharge" ko="트랩 · 재충전 {0}초" />
@@ -358,7 +360,8 @@
   <Text key="defense.breached" en="Defense failed  -  breached" ko="방어 실패  ·  적 돌파" />
   <Text key="defense.timeout" en="Defense failed  -  time up" ko="방어 실패  ·  시간 초과" />
   <Text key="defense.hold" en="Hold off the rest" ko="남은 적 방어" />
-  <Text key="defense.hint_spawn_zone" en="Monster spawn zone - place from column 4" ko="몬스터 스폰 구역 · 4열부터 배치할 수 있습니다" />
+  <Text key="defense.hint_spawn_zone" en="Spawn zone - Reserved columns on the left: {0}" ko="몬스터 출현 구역 · 왼쪽 {0}열은 배치할 수 없습니다" />
+  <Text key="defense.hint_exit_zone" en="Arrival zone - Reserved columns on the right: {0}" ko="몬스터 도착 구역 · 오른쪽 {0}열은 배치할 수 없습니다" />
   <Text key="defense.hint_blocked_cell" en="You cannot place here" ko="이 칸에는 배치할 수 없습니다" />
   <Text key="defense.hint_siege" en="Path blocked - enemies attack your defenders" ko="통로 봉쇄 · 적이 방어 유닛을 공격합니다" />
   <Text key="defense.hint_no_reach" en="No cells in range - tap again to place" ko="공격 가능 0칸 · 같은 칸을 다시 누르면 배치" />
@@ -367,7 +370,7 @@
   <Text key="defense.hint_select_any" en="Select a card or a unit to move" ko="카드 또는 옮길 유닛을 선택하세요" />
   <Text key="defense.hint_select_card" en="Select a card to place" ko="배치할 카드를 선택하세요" />
   <Text key="defense.hint_swipe" en="Drag to pan - Pinch or scroll to zoom" ko="밀어서 이동 · 두 손가락이나 휠로 확대·축소" />
-  <Text key="defense.hint_pick_cell" en="Select an empty cell from column 4" ko="4열부터 배치할 빈 칸을 선택하세요" />
+  <Text key="defense.hint_pick_cell" en="Choose an empty cell between the two zones" ko="출현 구역과 도착 구역 사이의 빈 칸을 선택하세요" />
   <Text key="defense.first_reward" en="-  First reward +{0} gold" ko="·  최초 보상 +{0} 골드" />
   <Text key="defense.next_spawn" en="Next spawn in {0}s" ko="다음 소환 {0}초" />
   <Text key="defense.recharge" en="{0}s" ko="{0}초" />
