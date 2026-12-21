@@ -1,0 +1,2260 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>퍼즐 배틀 · 인게임 연출 보관함</title>
+    <style>
+      @font-face {
+        font-family: Pop;
+        src: url(../../Client/Assets/Resources/Font/Fredoka-SemiBold.ttf);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --a: #62f4d5;
+        --fg: #f4f6ff;
+        --muted: #98a7c3;
+        --edge: #ffffff1a;
+        --stage: min(calc((100dvh - 125px) * 0.5626), 39vw, 505px);
+      }
+      body {
+        margin: 0;
+        color: var(--fg);
+        background: #0c101c;
+        font:
+          15px/1.5 "Segoe UI",
+          "Malgun Gothic",
+          sans-serif;
+        letter-spacing: -0.035em;
+        min-height: 100vh;
+      }
+      body:before {
+        position: fixed;
+        inset: 0;
+        content: "";
+        background:
+          radial-gradient(
+            ellipse at 49% 45%,
+            color-mix(in srgb, var(--a) 14%, transparent),
+            transparent 54%
+          ),
+          radial-gradient(#ffffff0b 0.85px, transparent 1px);
+        background-size:
+          auto,
+          21px 21px;
+        pointer-events: none;
+        z-index: -1;
+      }
+      button {
+        cursor: pointer;
+        color: inherit;
+        outline-offset: 4px;
+        font: inherit;
+        letter-spacing: inherit;
+        border: none;
+        background: none;
+        padding: 0;
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--a);
+      }
+      button:hover {
+        background-color: #ffffff0b;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      header,
+      .h,
+      .tools,
+      .row,
+      .item,
+      .tag,
+      .head,
+      .stage,
+      .ctrl,
+      .speed,
+      .seg {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 74px;
+        justify-content: space-between;
+        padding: 0 clamp(20px, 4vw, 76px);
+        border-bottom: 1px solid #ffffff11;
+        background: #0e121eee;
+      }
+      .logo {
+        font: 23px Pop;
+        letter-spacing: 0.015em;
+        gap: 11px;
+      }
+      .logo svg {
+        color: var(--a);
+      }
+      .logo span {
+        font:
+          600 14px "Malgun Gothic",
+          sans-serif;
+        letter-spacing: -0.03em;
+        margin-left: 9px;
+        border-left: 1px solid #ffffff26;
+        padding-left: 20px;
+        color: #b2bed5;
+      }
+      .tools {
+        gap: 10px;
+      }
+      .tools button,
+      .small {
+        height: 38px;
+        min-width: 38px;
+        border-radius: 12px;
+        border: 1px solid var(--edge);
+        justify-content: center;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #cfdaee;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .tools button:first-child {
+        padding: 0 13px;
+      }
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(230px, 292px) var(--stage) minmax(
+            230px,
+            292px
+          );
+        gap: clamp(25px, 4vw, 76px);
+        justify-content: center;
+        align-items: center;
+        min-height: calc(100dvh - 74px);
+        padding: 20px 3vw 26px;
+      }
+      section {
+        min-width: 0;
+      }
+      .head {
+        justify-content: space-between;
+        margin-bottom: 19px;
+      }
+      h2 {
+        font-size: 21px;
+        letter-spacing: -0.055em;
+        margin: 0;
+        font-weight: 800;
+      }
+      .caps {
+        font: 13px Pop;
+        letter-spacing: 0.05em;
+        color: #8797b4;
+      }
+      #variants {
+        display: grid;
+        gap: 10px;
+      }
+      .item {
+        position: relative;
+        width: 100%;
+        padding: 12px 10px 12px 11px;
+        gap: 14px;
+        text-align: left;
+        border-radius: 18px;
+        background: #191f30;
+        border: 1px solid #ffffff0c;
+        transition:
+          background 0.2s,
+          border-color 0.2s;
+      }
+      .item:hover {
+        background: #232c40;
+      }
+      .item.on {
+        border-color: var(--a);
+        background: color-mix(in srgb, var(--a) 10%, #151e2e);
+        box-shadow: 0 4px 32px #0001;
+      }
+      .item canvas {
+        width: clamp(56px, 4.7vw, 70px);
+        aspect-ratio: 1;
+        flex-shrink: 0;
+        border-radius: 12px;
+        background: #0a1020;
+      }
+      .item strong {
+        display: block;
+        font-size: 16px;
+        letter-spacing: -0.04em;
+        font-weight: 750;
+      }
+      .item em {
+        font: 13px Pop;
+        color: #8493b1;
+        letter-spacing: 0.02em;
+        margin-right: 6px;
+      }
+      .item small {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+        color: #a9b8d1;
+      }
+      .item.on em {
+        color: var(--a);
+      }
+      .item.on:after {
+        content: "";
+        position: absolute;
+        right: 14px;
+        top: 17px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--a);
+        box-shadow: 0 0 10px var(--a);
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 17px 0 0;
+        gap: 8px;
+        justify-content: center;
+      }
+      .hint kbd {
+        font: 12px Pop;
+        color: #d2dcf6;
+        border: 1px solid var(--edge);
+        padding: 3px 6px;
+        border-radius: 6px;
+      }
+      .preview {
+        position: relative;
+        box-shadow:
+          0 0 0 1px #ffffff32,
+          0 0 0 7px #23293a,
+          0 0 0 8px #ffffff16,
+          0 27px 60px #03040a91,
+          0 0 80px color-mix(in srgb, var(--a) 9%, transparent);
+        border-radius: calc(var(--stage) * 0.066);
+        background: #123e49;
+        overflow: hidden;
+      }
+      #game {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 800/1422;
+        touch-action: manipulation;
+        user-select: none;
+        cursor: pointer;
+      }
+      #load {
+        position: absolute;
+        inset: 0;
+        background: #0b2432;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      #steps {
+        display: grid;
+        gap: 5px;
+      }
+      .stage {
+        width: 100%;
+        text-align: left;
+        gap: 13px;
+        position: relative;
+        border-radius: 12px;
+        padding: 11px 12px;
+        color: #a9b6d0;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      .stage span {
+        font: 14px Pop;
+        color: #7f90ad;
+        letter-spacing: 0.02em;
+        margin-left: auto;
+      }
+      .stage.on {
+        color: var(--a);
+        background: color-mix(in srgb, var(--a) 10%, transparent);
+      }
+      .stage.on span {
+        color: inherit;
+      }
+      .stage svg {
+        color: inherit;
+      }
+      #note {
+        min-height: 65px;
+        color: #b7c5de;
+        line-height: 1.7;
+        margin: 15px 3px 4px;
+        word-break: keep-all;
+        font-size: 14px;
+      }
+      .player {
+        margin-top: 12px;
+        border-top: 1px solid var(--edge);
+        padding: 21px 2px 0;
+      }
+      .row {
+        justify-content: space-between;
+      }
+      .time {
+        font: 16px Pop;
+        letter-spacing: 0.035em;
+      }
+      .time span {
+        color: #808eab;
+      }
+      .repeat {
+        font-size: 12px;
+        color: #93a0bb;
+        border-radius: 6px;
+        gap: 6px;
+        padding: 4px;
+      }
+      .repeat.on {
+        color: var(--a);
+      }
+      #seek {
+        appearance: none;
+        width: 100%;
+        height: 22px;
+        cursor: pointer;
+        display: block;
+        margin: 8px 0 14px;
+        background: transparent;
+        accent-color: var(--a);
+      }
+      #seek::-webkit-slider-runnable-track {
+        background: linear-gradient(
+          to right,
+          var(--a) var(--pct),
+          #303b52 var(--pct)
+        );
+        border-radius: 10px;
+        height: 5px;
+      }
+      #seek::-webkit-slider-thumb {
+        appearance: none;
+        width: 13px;
+        height: 13px;
+        margin-top: -4px;
+        background: var(--a);
+        border-radius: 50%;
+        box-shadow: 0 0 0 4px #ffffff17;
+      }
+      .ctrl {
+        gap: 10px;
+      }
+      .ctrl #play {
+        height: 44px;
+        min-width: 44px;
+        background: var(--a);
+        color: #0e1e2c;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      .ctrl .small {
+        border: none;
+        min-width: 28px;
+      }
+      .speed {
+        background: #161e30;
+        border: 1px solid var(--edge);
+        border-radius: 11px;
+        padding: 3px;
+        margin-left: auto;
+      }
+      .speed button {
+        min-width: 42px;
+        padding: 7px 5px;
+        border-radius: 8px;
+        color: #a6b2cd;
+        font: 14px Pop;
+        letter-spacing: 0.015em;
+      }
+      .speed .on {
+        background: #34425e;
+        color: white;
+      }
+      @media (min-width: 961px) and (max-height: 790px) {
+        header {
+          height: 58px;
+        }
+        main {
+          min-height: calc(100dvh - 58px);
+        }
+        :root {
+          --stage: min(calc((100dvh - 105px) * 0.5626), 36vw);
+        }
+        .item canvas {
+          width: 51px;
+        }
+        .item {
+          padding: 9px;
+        }
+        .stage {
+          padding: 8px 10px;
+        }
+        .head {
+          margin-bottom: 12px;
+        }
+        .hint {
+          margin-top: 10px;
+        }
+        .player {
+          padding-top: 12px;
+          margin-top: 4px;
+        }
+        #note {
+          min-height: 53px;
+          font-size: 13px;
+        }
+      }
+      @media (min-width: 961px) and (max-width: 1160px) {
+        main {
+          gap: 3vw;
+        }
+        .item {
+          gap: 8px;
+        }
+        .item canvas {
+          width: 50px;
+        }
+        .item.on:after {
+          display: none;
+        }
+        .item strong {
+          font-size: 15px;
+        }
+        .speed button {
+          min-width: 36px;
+        }
+      }
+      @media (max-width: 960px) {
+        :root {
+          --stage: min(50vw, calc((100dvh - 170px) * 0.5626), 420px);
+        }
+        header {
+          height: 58px;
+        }
+        .logo {
+          font-size: 18px;
+        }
+        main {
+          min-height: 0;
+          grid-template-columns: var(--stage) minmax(245px, 310px);
+          gap: 25px 4vw;
+          align-content: start;
+        }
+        .options {
+          grid-column: 1/-1;
+          grid-row: 1;
+        }
+        .options .head,
+        .options .hint,
+        .item small,
+        .item.on:after {
+          display: none;
+        }
+        #variants {
+          grid-template-columns: repeat(5, 1fr);
+          gap: 6px;
+        }
+        .item {
+          justify-content: center;
+          gap: 5px;
+          padding: 7px 2px;
+          border-radius: 10px;
+        }
+        .item strong {
+          font-size: 13px;
+        }
+        .item canvas {
+          width: 28px;
+          border-radius: 7px;
+        }
+        .item em {
+          display: none;
+        }
+        .stage {
+          padding: 8px 9px;
+        }
+        .player {
+          margin-top: 6px;
+          padding-top: 12px;
+        }
+      }
+      @media (max-width: 960px) and (min-width: 661px) and (max-height: 650px) {
+        :root {
+          --stage: min(42vw, calc((100dvh - 166px) * 0.5626));
+        }
+        .control .head,
+        .control .hint,
+        #note {
+          display: none;
+        }
+        .stage {
+          padding: 5px;
+        }
+      }
+      @media (max-width: 660px) {
+        :root {
+          --stage: min(91vw, calc((100dvh - 263px) * 0.5626));
+        }
+        header {
+          padding: 0 13px;
+          height: 52px;
+        }
+        .logo span {
+          display: none;
+        }
+        .tools button {
+          height: 32px;
+          min-width: 32px;
+        }
+        .logo {
+          font-size: 17px;
+        }
+        .logo svg {
+          width: 24px;
+        }
+        .tools {
+          gap: 6px;
+        }
+        .tools button:first-child {
+          font-size: 12px;
+          padding: 0 9px;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+          padding: 10px 10px 10px;
+        }
+        .options,
+        .control {
+          width: 100%;
+        }
+        .item {
+          flex-direction: column;
+          gap: 3px;
+          padding: 4px 0;
+        }
+        .item strong {
+          font-size: 11px;
+          white-space: nowrap;
+        }
+        .item canvas {
+          width: 28px;
+        }
+        .preview {
+          width: var(--stage);
+        }
+        .control .head,
+        .control .hint,
+        .stage span {
+          display: none;
+        }
+        .control {
+          display: flex;
+          flex-direction: column;
+        }
+        .player {
+          width: 100%;
+          margin: 0;
+          padding: 0;
+          border: 0;
+          order: 2;
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .player .row {
+          gap: 6px;
+        }
+        .time {
+          font-size: 13px;
+        }
+        .repeat {
+          font-size: 0;
+          gap: 0;
+        }
+        .speed button {
+          min-width: 34px;
+          font-size: 12px;
+        }
+        .ctrl {
+          gap: 6px;
+        }
+        .ctrl #play {
+          min-width: 34px;
+          height: 34px;
+        }
+        #seek {
+          order: -1;
+          margin: 2px 0 4px;
+        }
+        #steps {
+          grid-template-columns: repeat(5, 1fr);
+          gap: 1px;
+        }
+        .stage {
+          font-size: 11px;
+          gap: 4px;
+          padding: 7px 0;
+          justify-content: center;
+          white-space: nowrap;
+        }
+        .stage svg {
+          width: 15px;
+        }
+        #note {
+          display: none;
+        }
+      }
+      @media (max-width: 359px) {
+        .speed button {
+          min-width: 27px;
+          font-size: 11px;
+        }
+        .ctrl {
+          gap: 2px;
+        }
+        .item strong {
+          font-size: 10px;
+        }
+        .stage svg {
+          display: none;
+        }
+        .repeat {
+          padding: 0;
+        }
+        .tools {
+          gap: 4px;
+        }
+        .logo {
+          font-size: 14px;
+        }
+        .time {
+          font-size: 11px;
+        }
+      }
+      @media (max-height: 520px) {
+        :root {
+          --stage: 240px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div class="h logo">
+        <svg width="32" height="32" viewBox="0 0 32 32">
+          <g fill="currentColor">
+            <path d="M13 1Q14 12 26 15Q15 16 13 30Q10 17 0 15Q11 12 13 1Z" />
+            <path d="M26 0Q27 6 32 7Q27 8 26 14Q25 8 20 7Q25 6 26 0Z" />
+          </g>
+          <circle cx="25" cy="25" r="4" fill="white" /></svg
+        >PUZZLE BATTLE<span>인게임 연출 보관함</span>
+      </div>
+      <div class="tools">
+        <button id="sound" title="효과음 켜기"></button
+        ><button id="full" title="전체 화면" aria-label="전체 화면"></button>
+      </div>
+    </header>
+    <main>
+      <section class="options">
+        <div class="head">
+          <h2>연출 스타일</h2>
+          <span class="caps" id="counter">01 / 05</span>
+        </div>
+        <div id="variants"></div>
+        <div class="hint h"><kbd>1 – 5</kbd> 숫자 키로 스타일 전환</div>
+      </section>
+      <div class="preview">
+        <canvas
+          id="game"
+          width="800"
+          height="1422"
+          aria-label="터치로 블록 파괴 효과를 볼 수 있는 퍼즐 전투 미리보기"
+        ></canvas>
+        <div id="load">퍼즐을 준비하고 있어요…</div>
+      </div>
+      <section class="control">
+        <div class="head">
+          <h2>장면 선택</h2>
+          <span class="caps">20 SEC</span>
+        </div>
+        <div id="steps"></div>
+        <p id="note"></p>
+        <div class="player">
+          <div class="row">
+            <div class="time"><b id="time">00:00</b><span> / 00:20</span></div>
+            <button class="h repeat on" id="loop" title="반복 재생"></button>
+          </div>
+          <input
+            id="seek"
+            type="range"
+            min="0"
+            max="20"
+            step=".01"
+            value="0"
+            aria-label="장면 시간"
+          />
+          <div class="ctrl">
+            <button id="play" title="일시 정지"></button
+            ><button
+              id="reset"
+              class="small"
+              title="처음부터 재생"
+              aria-label="처음부터 재생"
+            ></button>
+            <div class="speed">
+              <button data-v=".25">0.25×</button
+              ><button data-v=".5">0.5×</button
+              ><button class="on" data-v="1">1×</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint h" id="tap"></div>
+      </section>
+    </main>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id),
+        G = $("game"),
+        C = G.getContext("2d", { alpha: false }),
+        W = 800,
+        H = 1422;
+      const icons = {
+        play: "M6 4L20 12L6 20Z",
+        pause: "M8 5V19M16 5V19",
+        reset: "M3 4V10H9M3 10A9 9 0 1 1 5 18",
+        loop: "M17 2L21 6L17 10M21 6H8Q3 6 3 11M7 22L3 18L7 14M3 18H16Q21 18 21 13",
+        full: "M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15",
+        mute: "M11 4L5 9H2V15H5L11 20ZM16 9L22 15M22 9L16 15",
+        sound: "M11 4L5 9H2V15H5L11 20ZM15 9Q18 12 15 15M18 5Q25 12 18 19",
+        tap: "M9 12V6A2 2 0 0 1 13 6V11L19 13Q22 14 20 18L18 22H10L4 15Q4 12 7 13L9 15ZM4 9A7 7 0 1 1 18 8",
+        a: "M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z",
+        b: "M2 8H10L6 16H2M10 17L15 7H22L17 17H10Z",
+        c: "M13 2C17 9 10 11 17 13L19 8C27 22 7 27 4 16Q3 12 7 8L8 13Q13 10 13 2Z",
+        d: "M13 2L4 14H11L10 22L20 9H13Z",
+        e: "M9 2H15M12 2V6M18 8L21 5M12 10V14L15 15M20 14A8 8 0 1 1 4 14A8 8 0 1 1 20 14",
+      };
+      function ico(key, size = 19) {
+        return (
+          '<svg width="' +
+          size +
+          '" height="' +
+          size +
+          '" viewBox="0 0 24 24" fill="' +
+          (key == "play" ? "currentColor" : "none") +
+          '" stroke="currentColor" stroke-width="' +
+          (key == "pause" ? 3.6 : 1.9) +
+          '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+          icons[key] +
+          '"/></svg>'
+        );
+      }
+      const modes = [
+        ["젤리 팝", "탱글한 반동과 물방울", "#65f6d5", "#ff86ab"],
+        ["별빛 궤적", "휘어지는 별똥별과 잔광", "#95c9ff", "#a48aff"],
+        ["오로라", "무지개 물결과 색종이", "#f7a3ee", "#67ffe4"],
+        ["전기 충격", "번개 줄기와 순간 섬광", "#71e6ff", "#726cff"],
+        ["골드 러시", "금빛 충격파와 불꽃", "#ffce6c", "#ff7028"],
+      ];
+      const cuts = [
+        [
+          "일반 매칭",
+          0,
+          "같은 색 세 칸이 터지고, 빈칸에 새 블록이 떨어집니다.",
+        ],
+        [
+          "연속 콤보",
+          3,
+          "연속으로 맞힐수록 숫자가 커지고 효과음이 한 음씩 올라갑니다.",
+        ],
+        [
+          "피버",
+          6,
+          "7콤보가 되면 피버가 시작됩니다. 7초간 두 배 점수가 표시됩니다.",
+        ],
+        [
+          "피벗",
+          11,
+          "금빛 테두리가 켜지고 매칭한 블록 주변 한 겹까지 터집니다.",
+        ],
+        [
+          "마지막 5초",
+          15,
+          "몬스터 소환이 끝나고 남은 시간에 맞춰 시계와 보드가 붉게 뜁니다.",
+        ],
+      ];
+      const T = Math.PI * 2,
+        cs = Math.cos,
+        sn = Math.sin,
+        pow = Math.pow,
+        clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)),
+        mix = (a, b, k) => a + (b - a) * k,
+        out = (k) => 1 - (1 - clamp(k)) ** 3,
+        rand = (n) => {
+          let a = Math.sin(n * 739.63 + 4.65) * 12345.678;
+          return a - Math.floor(a);
+        },
+        rgb = ["#ff6082", "#4dd6ff", "#ffac3e", "#8bef55", "#cd83ff"],
+        rain = [
+          "#ff6398",
+          "#ffd254",
+          "#92ff86",
+          "#65ecff",
+          "#9792ff",
+          "#ff85fc",
+        ],
+        I = {};
+      let ctx = C,
+        style = 0,
+        accent = modes[0][2],
+        second = modes[0][3],
+        t = 0,
+        playing = true,
+        loop = true,
+        speed = 1,
+        sound = false,
+        ac = null,
+        tab = -1,
+        start = 0,
+        last = 0,
+        testing = [],
+        ready = false;
+      function box(x, y, w, h, r, fill, stroke, line = 1) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = line;
+          ctx.stroke();
+        }
+      }
+      function line(x, y, u, v, col, width = 2) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(u, v);
+        ctx.stroke();
+      }
+      function grad(y, z, ...cols) {
+        let g = ctx.createLinearGradient(0, y, 0, z);
+        cols.forEach((x, i) => g.addColorStop(i / (cols.length - 1), x));
+        return g;
+      }
+      function disc(x, y, r, col) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(0, r), 0, T);
+        ctx.fill();
+      }
+      function glow(x, y, r, col, a = 1) {
+        if (r <= 0) return;
+        let g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, col);
+        g.addColorStop(1, col + "00");
+        ctx.save();
+        ctx.globalAlpha *= a;
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+        ctx.restore();
+      }
+      function star(x, y, r, col, spin = 0, n = 4) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(spin);
+        ctx.beginPath();
+        for (let j = 0; j < n * 2; j++) {
+          let a = (j * Math.PI) / n - 1.57,
+            z = j % 2 ? r * (n == 4 ? 0.26 : 0.53) : r;
+          ctx.lineTo(cs(a) * z, sn(a) * z);
+        }
+        ctx.closePath();
+        ctx.fillStyle = col;
+        ctx.fill();
+        ctx.restore();
+      }
+      function txt(
+        s,
+        x,
+        y,
+        size,
+        col = "#fff",
+        stroke = "#102745",
+        wd = 6,
+        k = 1,
+        tilt = 0,
+      ) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tilt);
+        ctx.scale(k, k);
+        ctx.font = size + 'px Pop, "Malgun Gothic", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = wd;
+          ctx.strokeText(s, 0, size * 0.045);
+        }
+        ctx.fillStyle = col;
+        ctx.fillText(s, 0, size * 0.045);
+        ctx.restore();
+      }
+      function img(id, x, y, w, h = w) {
+        ctx.drawImage(I[id], x - w / 2, y - h / 2, w, h);
+      }
+      function ring(x, y, r, c, thick = 3) {
+        if (r <= 0) return;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, T);
+        ctx.strokeStyle = c;
+        ctx.lineWidth = thick;
+        ctx.stroke();
+      }
+      function bolt(x, y, u, v, seed, w = 4) {
+        let dx = u - x,
+          dy = v - y;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let i = 1; i < 9; i++) {
+          let k = i / 9,
+            r = (rand(seed + i * 3) - 0.5) * 0.34;
+          ctx.lineTo(x + dx * k + dy * r, y + dy * k - dx * r);
+        }
+        ctx.lineTo(u, v);
+        ctx.lineJoin = "round";
+        ctx.lineWidth = w * 3;
+        ctx.strokeStyle = "#638aff9f";
+        ctx.stroke();
+        ctx.lineWidth = w;
+        ctx.strokeStyle = "#dfffff";
+        ctx.stroke();
+      }
+
+      // 같은 시각에는 다섯 스타일 모두 같은 타일과 전투 상황을 그린다.
+      const N = 8,
+        S = 94,
+        BY = 646,
+        BX = 24,
+        X = (j) => BX + ((j % 8) + 0.5) * S,
+        Y = (j) => BY + ((j >> 3) + 0.5) * S;
+      const times = [
+        0.52, 1.63, 2.73, 3.58, 4.44, 5.31, 6.18, 7.02, 7.87, 8.71, 9.55, 10.43,
+        11.28, 12.18, 13.1, 14, 14.9, 15.84, 16.77, 17.68, 18.61, 19.5,
+      ];
+      const fever = (a) => a >= 6.18 && a < 13.18,
+        pivot = (a) => a >= 11.28 && a < 17.2;
+      let seed = 716;
+      const rnd = (n) => Math.floor(rand(seed++) * n);
+      function initial() {
+        let z = [];
+        for (let j = 0; j < 64; j++) {
+          let c;
+          do c = rnd(5);
+          while (
+            (j % 8 >= 2 && z[j - 1] == c && z[j - 2] == c) ||
+            (j >= 16 && z[j - 8] == c && z[j - 16] == c)
+          );
+          z.push(c);
+        }
+        return z;
+      }
+      const events = [],
+        first = initial();
+      let grid = first,
+        pts = 38450;
+      function swaps(b) {
+        let list = [];
+        for (let i = 0; i < 64; i++)
+          for (let delta of [1, 8]) {
+            if (
+              (delta == 1 && i % 8 == 7) ||
+              i + delta >= 64 ||
+              b[i] == b[i + delta]
+            )
+              continue;
+            let temp = b.slice(),
+              j = i + delta;
+            [temp[i], temp[j]] = [temp[j], temp[i]];
+            let set = new Set();
+            for (let p of [i, j])
+              for (let d of [1, 8]) {
+                let cells = [p];
+                for (let s of [-d, d])
+                  for (
+                    let h = p + s;
+                    h >= 0 &&
+                    h < 64 &&
+                    (d == 8 || h >> 3 == p >> 3) &&
+                    temp[h] == temp[p];
+                    h += s
+                  )
+                    cells.push(h);
+                if (cells.length >= 3) cells.forEach((q) => set.add(q));
+              }
+            if (set.size >= 3) list.push({ i, j, temp, hit: [...set] });
+          }
+        return list;
+      }
+      function collapse(b, all) {
+        let next = [],
+          moving = [];
+        for (let x = 0; x < 8; x++) {
+          let y = 7;
+          for (let r = 7; r >= 0; r--) {
+            let index = x + r * 8;
+            if (!all.includes(index)) {
+              let j = y * 8 + x;
+              next[j] = b[index];
+              if (y > r) moving.push({ j, dist: y - r });
+              y--;
+            }
+          }
+          let add = y + 1;
+          for (; y >= 0; y--) {
+            let j = y * 8 + x;
+            next[j] = rnd(5);
+            moving.push({ j, dist: add });
+          }
+        }
+        return { next, moving };
+      }
+      function triples(b) {
+        let n = 0;
+        for (let j = 0; j < 64; j++)
+          if (
+            (j % 8 > 1 && b[j] == b[j - 1] && b[j] == b[j - 2]) ||
+            (j >= 16 && b[j] == b[j - 8] && b[j] == b[j - 16])
+          )
+            n++;
+        return n;
+      }
+      for (let no = 0; no < times.length; no++) {
+        let at = times[no],
+          choices = swaps(grid);
+        if (!choices.length) throw Error("no moves");
+        const quality = (q) =>
+          Math.abs(
+            q.hit.reduce((s, j) => s + (j % 8), 0) / q.hit.length - 3.5,
+          ) +
+          Math.abs(
+            q.hit.reduce((s, j) => s + (j >> 3), 0) / q.hit.length - 3.9,
+          ) *
+            0.67;
+        choices.sort((a, b) => quality(a) - quality(b));
+        let picked;
+        for (let attempt = 0; attempt < 90; attempt++) {
+          let opt =
+              choices[
+                attempt < 12
+                  ? rnd(Math.min(no ? 5 : 2, choices.length))
+                  : rnd(choices.length)
+              ],
+            { i, j, temp, hit } = opt;
+          let all = new Set(hit);
+          if (pivot(at))
+            for (let n of hit) {
+              if (n % 8 > 0) all.add(n - 1);
+              if (n % 8 < 7) all.add(n + 1);
+              if (n >= 8) all.add(n - 8);
+              if (n < 56) all.add(n + 8);
+            }
+          let dead = [...all],
+            { next, moving } = collapse(temp, dead),
+            penalty = triples(next);
+          if (!picked || picked.penalty > penalty)
+            picked = { i, j, temp, hit, dead, next, moving, penalty };
+          if (!penalty && swaps(next).length) break;
+        }
+        let { i, j, temp, hit, dead, next, moving } = picked;
+        let cx = hit.reduce((v, k) => v + X(k), 0) / hit.length,
+          cy = hit.reduce((v, k) => v + Y(k), 0) / hit.length;
+        let gain = (150 + no * 25) * dead.length * (fever(at) ? 2 : 1);
+        pts += gain;
+        events.push({
+          at,
+          no,
+          grid,
+          i,
+          j,
+          temp,
+          hit,
+          dead,
+          next,
+          moving,
+          cx,
+          cy,
+          gain,
+          pts,
+        });
+        grid = next;
+      }
+      function field(a) {
+        ctx.drawImage(I.grass, 0, 0, 800, 538);
+        ctx.fillStyle = "#00382919";
+        ctx.fillRect(0, 0, 800, 538);
+        for (let i = 0; i < 20; i++)
+          for (let j = 0; j < 10; j++)
+            if ((i + j) % 2)
+              box(102 + i * 29.8, 122 + j * 29.7, 29.8, 29.7, 3, "#fff9a013");
+        let path = [
+          [40, 280],
+          [207, 280],
+          [207, 198],
+          [440, 198],
+          [440, 332],
+          [603, 332],
+          [603, 280],
+          [752, 280],
+        ];
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        for (let [x, y] of path) ctx.lineTo(x, y);
+        for (let [width, col] of [
+          [43, "#8c59132c"],
+          [37, "#f5d99291"],
+          [3, "#fff6c992"],
+        ]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = width;
+          if (width == 3) ctx.setLineDash([6, 14]);
+          ctx.stroke();
+        }
+        ctx.restore();
+        function spot(f) {
+          f = clamp(f) * 980;
+          for (let i = 1; i < path.length; i++) {
+            let [x, y] = path[i - 1],
+              [u, v] = path[i],
+              d = Math.hypot(u - x, v - y);
+            if (f <= d) return [mix(x, u, f / d), mix(y, v, f / d)];
+            f -= d;
+          }
+          return [752, 280];
+        }
+        function shadow(x, y, w) {
+          ctx.fillStyle = "#32592a55";
+          ctx.beginPath();
+          ctx.ellipse(x, y, w, w * 0.34, 0, 0, T);
+          ctx.fill();
+        }
+        let enemies = [];
+        for (let i = 0; i < 9; i++) {
+          let f = ((i * 0.118 + a * 0.045) % 1.08) - 0.033;
+          if (f < 0 || f > 0.81 || (a > 15 && f < (a - 15) * 0.04)) continue;
+          let [x, y] = spot(f);
+          let h = Math.max(0, 1 - ((a * 1.5 + i * 0.6) % 1) * 6);
+          let size = i % 3 === 2 ? 55 : 47;
+          shadow(x, y + 9, 19);
+          ctx.drawImage(
+            I.raiders,
+            (i % 3) * 96,
+            0,
+            96,
+            96,
+            x - size * 0.5 - h * 3,
+            y - size + 13 + sn(a * 13 + i * 8) * 3,
+            size,
+            size,
+          );
+          box(x - 21, y - size + 5, 42, 7, 3, "#723724");
+          box(x - 20, y - size + 6, 40 * (1 - 0.92 * f), 5, 2, "#ff6759");
+          enemies.push([x, y - 12]);
+        }
+        for (let [n, x, y] of [
+          [0, 287, 256],
+          [1, 355, 162],
+          [2, 385, 355],
+          [3, 520, 273],
+          [4, 141, 211],
+          [5, 549, 382],
+        ]) {
+          let target = enemies.reduce(
+            (best, e) =>
+              Math.hypot(x - e[0], y - e[1]) <
+              Math.hypot(x - best[0], y - best[1])
+                ? e
+                : best,
+            [1200, 700],
+          );
+          let [u, v] = target,
+            d = Math.atan2(v - y, u - x),
+            f = (a * 1.45 + n * 0.28) % 1,
+            dir = (((Math.round((-d * 4) / Math.PI) + 2) % 8) + 8) % 8;
+          ctx.drawImage(I.ground, x - 19, y - 14, 38, 36);
+          shadow(x, y + 8, 21);
+          ctx.drawImage(
+            I.rabbit,
+            dir * 96,
+            (Math.floor(f * 4) % 4) * 96,
+            96,
+            96,
+            x - 32,
+            y - 47 + sn(f * T) * 1.5,
+            64,
+            64,
+          );
+          if (f > 0.43 && f < 0.9 && u < W) {
+            let p = (f - 0.43) / 0.47;
+            ctx.save();
+            ctx.translate(mix(x, u, p), mix(y - 14, v, p));
+            ctx.rotate(d);
+            ctx.drawImage(I.raiders, 0, 96, 96, 96, -19, -19, 38, 38);
+            ctx.restore();
+          }
+          if (f >= 0.9 && u < W) {
+            let r = 20 * (1 - (f - 0.9) * 10);
+            star(u, v, r, "#fff598", a, 6);
+            star(u, v, r * 0.63, "#fff", a, 5);
+          }
+        }
+        // 우상단 상대 보드
+        box(612, 16, 170, 199, 15, "#081f37ed", "#fffbd1cb", 4);
+        for (let i = 0; i < 64; i++) {
+          let col = i % 8,
+            r = i >> 3,
+            yy = a * 1.7 + col * 0.3;
+          img(
+            first[(i + (Math.floor(yy) % 8) * 8) % 64],
+            629 + 19.4 * col,
+            33 + 19.4 * r + Math.sin(yy * 6.28) * 1.5,
+            20,
+          );
+        }
+        txt(
+          Math.floor(36290 + Math.floor(a * 1.6) * 714).toLocaleString("en-US"),
+          697,
+          192,
+          29,
+          "#ffdf90",
+          "#092944",
+          3,
+        );
+        if (a > 15) {
+          box(242, 44, 316, 52, 26, "#502635db", "#ffd5a6", 2);
+          ctx.save();
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#fff3c3";
+          ctx.font = 'bold 25px "Malgun Gothic"';
+          ctx.fillText("소환 종료   ·   " + Math.ceil(20 - a) + "초", 400, 79);
+          ctx.restore();
+        }
+      }
+      function hud(a, e) {
+        let f = fever(a),
+          p = pivot(a),
+          last = a >= 15,
+          pulse = (1 + sn(12 * a)) * 0.5;
+        ctx.fillStyle = grad(521, 635, "#0e4c5e", "#09273d");
+        ctx.fillRect(0, 521, W, 121);
+        line(0, 522, 800, 522, "#8dede2", 4);
+        function pill(x, w, c) {
+          box(
+            x,
+            548,
+            w,
+            68,
+            34,
+            grad(548, 613, "#57d5cf", "#077881", "#073751"),
+            p ? "#ffda69" : c,
+            4,
+          );
+          box(x + 5, 553, w - 10, 58, 29, "#092e47");
+        }
+        pill(20, 239, last ? "#ff7672" : "#8ce8df");
+        img("clock", 49, 579, 59);
+        txt(
+          "0:" + String(Math.ceil(20 - a)).padStart(2, "0"),
+          162,
+          572,
+          34,
+          last ? "#ffaca5" : "#ebffff",
+          null,
+          0,
+          last ? 1 + pulse * 0.08 : 1,
+        );
+        box(85, 594, 145, 8, 4, "#416171");
+        box(
+          85,
+          594,
+          145 * clamp((20 - a) / 20),
+          8,
+          4,
+          last ? "#ff745e" : p ? "#ffcf3c" : "#48f9c7",
+        );
+        let k = p
+          ? clamp((17.2 - a) / 5.92)
+          : a < 11.28
+            ? 0.48 + a * 0.046
+            : 0.03 + (a - 17.2) * 0.08;
+        ctx.save();
+        ctx.translate(399, 580);
+        let pop = 1 + 0.12 * (1 - clamp((a - 11.28) / 0.35)) * (p ? 1 : 0);
+        ctx.scale(pop, pop);
+        ctx.drawImage(I.gauge, -131, -34, 262, 68);
+        box(
+          -98,
+          -13,
+          k * 218,
+          26,
+          13,
+          grad(
+            -13,
+            13,
+            ...(p
+              ? ["#fff299", "#ffb91b", "#fc760d"]
+              : ["#adffed", "#4af0d9", "#0aa89f"]),
+          ),
+        );
+        star(-113, -1, 24, "#ffcb31", 0, 5);
+        star(-114, -4, 14, "#fff69e", 0, 5);
+        ctx.restore();
+        pill(543, 236, "#ffc95f");
+        let since = e ? a - e.at : 1;
+        txt(
+          (e ? e.pts : 38450).toLocaleString("en-US"),
+          661,
+          578,
+          43,
+          p ? "#ffe774" : "#fffbe3",
+          null,
+          0,
+          1 + 0.16 * sn(Math.PI * clamp(since / 0.22)),
+        );
+        if (p) {
+          ctx.save();
+          ctx.globalAlpha = 0.5 + pulse * 0.4;
+          ctx.shadowColor = "#ffae15";
+          ctx.shadowBlur = 16;
+          for (let x of [34, 242, 292, 511, 562, 763])
+            star(x, 552, 12 + pulse * 7, "#fffbca", a);
+          ctx.restore();
+        }
+      }
+
+      function bubble(x, y, r, col) {
+        let g = ctx.createRadialGradient(
+          x - r * 0.32,
+          y - r * 0.46,
+          0.01,
+          x,
+          y,
+          r,
+        );
+        g.addColorStop(0, "#ffffff");
+        g.addColorStop(0.28, col);
+        g.addColorStop(0.75, col + "9a");
+        g.addColorStop(1, "#ffffffae");
+        disc(x, y, r, g);
+      }
+      function burst(x, y, u, color, id, power = 1) {
+        if (u < 0 || u > 1) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(power, power);
+        let left = 1 - u,
+          r = out(u),
+          s = style,
+          c = s == 0 ? color : s == 4 ? "#ffb52b" : accent;
+        if (u < 0.58) {
+          ctx.globalAlpha = pow(1 - u / 0.58, 2);
+          glow(0, 0, 90 + r * 45, c, 0.95);
+          glow(0, 0, 54, "#ffffff", 1);
+          ring(0, 0, 14 + r * 56, "#fffbea", 8 * left);
+          if (s == 2 || s == 4) ring(0, 0, 10 + r * 77, second, 6 * left);
+        }
+        ctx.globalAlpha = 1;
+        let n = [10, 11, 14, 7, 15][s];
+        for (let k = 0; k < n; k++) {
+          let d = T * (k / n + rand(id + k) * 0.08),
+            l = rand(k * 21 + id + 1),
+            dist = (30 + l * 65) * r,
+            dx = cs(d),
+            dy = sn(d),
+            z = (5 + l * 10) * pow(left, 0.8);
+          let px = dist * dx,
+            py = dist * dy + u * u * (s == 0 ? 69 : 22);
+          ctx.globalAlpha = clamp(left * 2.5);
+          if (s == 0) {
+            if (k % 3 == 2) star(px, py, z, "#fffbc1", u * 2);
+            else bubble(px, py, z, c);
+          }
+          if (s == 1) {
+            let a = d + u * 0.92;
+            px = cs(a) * dist;
+            py = sn(a) * dist;
+            ctx.lineWidth = 2 * left;
+            ctx.strokeStyle = "#e1fdff";
+            ctx.beginPath();
+            ctx.arc(0, 0, dist, a - 0.65 * left, a);
+            ctx.stroke();
+            star(
+              px,
+              py,
+              z,
+              k % 2 ? "#fff7b9" : "#c1fcff",
+              u * 3,
+              k % 3 ? 4 : 5,
+            );
+          }
+          if (s == 2) {
+            ctx.save();
+            ctx.translate(px * 1.27, py * 1.2);
+            ctx.rotate(d + u * 9);
+            box(-z * 0.4, -z, z * 0.8, 2 * z, 2, rain[k % 6]);
+            ctx.restore();
+          }
+          if (s == 3) {
+            if (u < 0.58 && k % 2 == 0) {
+              ctx.globalAlpha = 1 - u / 0.58;
+              bolt(0, 0, px * 1.6, py * 1.6, k + Math.floor(u * 20), 4);
+            } else {
+              star(px, py, z * 0.8, "#a7ffff", d);
+            }
+          }
+          if (s == 4) {
+            ctx.save();
+            ctx.rotate(d);
+            box(
+              dist * 0.96,
+              -z * 0.24,
+              (15 + l * 55) * left,
+              z * 0.5,
+              z * 0.25,
+              k % 2 ? "#ffe04d" : "#fff9c6",
+            );
+            ctx.restore();
+            if (k % 3 == 0) star(px, py, z, "#fff", u);
+          }
+        }
+        ctx.restore();
+      }
+      function worldFX(a) {
+        let f = fever(a),
+          p = pivot(a),
+          end = a >= 15;
+        if (!p && !f && !end) return;
+        let c = end ? "#ff6554" : p ? "#ffcf44" : accent;
+        ctx.save();
+        let pulse = (sn(a * (end ? T : T * 1.48)) + 1) * 0.5;
+        ctx.beginPath();
+        ctx.roundRect(14, 637, 772, 770, 24);
+        ctx.shadowColor = c;
+        ctx.shadowBlur = 18 + 18 * pulse;
+        ctx.lineWidth = 7 + 4 * pulse;
+        ctx.strokeStyle = c;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        if (style == 2 && f) {
+          let g = ctx.createLinearGradient(0, 680, 800, 1390);
+          for (let i = 0; i <= 12; i++)
+            g.addColorStop(i / 12, rain[(i + Math.floor(a * 4)) % 6]);
+          ctx.strokeStyle = g;
+          ctx.stroke();
+        }
+        if (p) {
+          box(21, 644, 758, 756, 16, null, "#fff498", 3);
+        }
+        for (let k = 0; k < 44; k++) {
+          let v = ((k / 44 + a * 0.12) % 1) * 4,
+            j = v | 0,
+            x = j == 0 ? v : j == 1 ? 1 : j == 2 ? 3 - v : 0,
+            y = j == 0 ? 0 : j == 1 ? v - 1 : j == 2 ? 1 : 4 - v;
+          let px = 14 + x * 772,
+            py = 637 + y * 770,
+            rad = 4 + 7 * (1 + sn(k * 7 + a * 9)) * 0.5;
+          if (style == 3 && k % 5 == 0)
+            bolt(
+              px,
+              py,
+              px + (x - 0.5) * -55,
+              py + (y - 0.5) * -65,
+              k + Math.floor(a * 18),
+              2.5,
+            );
+          if (style == 4) {
+            glow(px, py, rad * 3, "#ff8d00");
+            star(px, py, rad * 1.7, "#ffe17b", a + k);
+          }
+          if (style == 0) bubble(px, py, rad, k % 2 ? c : "#fffaaa");
+          else
+            star(
+              px,
+              py,
+              rad,
+              style == 2 ? rain[k % 6] : "#ffffde",
+              k + a * 1.5,
+              style == 1 ? 5 : 4,
+            );
+        }
+        if (f) {
+          let fg = ctx.createLinearGradient(0, 0, W, 0);
+          rain.forEach((z, n) => fg.addColorStop(n / 5, z));
+          ctx.globalAlpha = 0.94;
+          box(18, 628, 764, 5, 2, "#163753");
+          box(18, 628, 764 * clamp((13.18 - a) / 7), 5, 2, fg);
+        }
+        ctx.restore();
+      }
+      function fly(e, u) {
+        if (e.at >= 15 || u < 0 || u > 1) return;
+        let count = style == 1 ? 4 : 1;
+        if (style == 3 && u > 0.24 && u < 0.44) {
+          ctx.save();
+          ctx.globalAlpha = (0.44 - u) * 3;
+          bolt(e.cx, e.cy, 695, 145, Math.floor(u * 20), 4);
+          ctx.restore();
+        }
+        for (let j = 0; j < count; j++) {
+          let q = clamp(u * 1.28 - 0.09 * j);
+          if (q == 0 || q == 1) continue;
+          let c =
+            style == 2
+              ? rain[j * 2]
+              : style == 4
+                ? "#ffc438"
+                : style == 0
+                  ? rgb[e.temp[e.hit[0]]]
+                  : accent;
+          function pos(v) {
+            return [
+              mix(e.cx, 695, v) +
+                sn(v * 3.14) * (-200 + 110 * j + 80 * sn(e.no)),
+              mix(e.cy, 145, v) - sn(v * 3.14) * 104,
+            ];
+          }
+          ctx.save();
+          ctx.globalAlpha = clamp(q * 6) * clamp((1 - q) * 12);
+          for (let k = 13; k >= 0; k--) {
+            let [x, y] = pos(Math.max(0.001, q - k * 0.012));
+            let rr = (14 - k) * 0.72;
+            if (style == 2) c = rain[k % 6];
+            disc(x, y, rr, k <= 2 ? "#ffffed" : c + "cc");
+            if (k == 0) {
+              glow(x, y, 36, c);
+              star(x, y, 21, "#fff", q * 8, style == 1 ? 5 : 4);
+            }
+          }
+          ctx.restore();
+        }
+      }
+      function scoreBurst(e, u) {
+        let k =
+            (1 + 0.36 * sn(Math.PI * clamp(u / 0.25))) *
+            clamp(u * 18) *
+            clamp((1 - u) * 3),
+          x = e.cx,
+          y = e.cy - 25 - 88 * out(u);
+        if (u < 0 || u >= 1) return;
+        ctx.save();
+        ctx.globalAlpha = clamp(4 - 4 * u);
+        txt(
+          "+" + e.gain.toLocaleString("en-US"),
+          x,
+          y,
+          fever(e.at) ? 51 : 44,
+          fever(e.at) ? "#fff893" : "white",
+          "#1c2d54",
+          9,
+          k,
+          -0.09,
+        );
+        ctx.restore();
+      }
+      function title(s, y, dt, life) {
+        if (dt < 0 || dt > life) return;
+        let q = clamp(dt / life),
+          k = clamp(dt * 6.5),
+          size = s.length > 7 ? 82 : 111;
+        k =
+          (1 + (k - 1) ** 3 * 2.7 + (k - 1) ** 2 * 1.7) *
+          (1 + 0.036 * sn(q * T * 2));
+        ctx.save();
+        ctx.translate(400, y - 32 * q);
+        ctx.scale(k, k);
+        ctx.rotate(-0.075);
+        ctx.globalAlpha = clamp((1 - q) * 4);
+        let col = s[0] == "T" ? "#ff875c" : s[0] == "P" ? "#ffbd3e" : accent;
+        glow(0, 0, 300, col, 0.6);
+        for (let j = 0; j < 24; j++) {
+          let a = (j * T) / 24,
+            l = rand(j) * 80 + 60;
+          ctx.save();
+          ctx.scale(1, 0.51);
+          ctx.rotate(a);
+          ctx.fillStyle = j % 2 ? "#fffcc76a" : col + "92";
+          ctx.beginPath();
+          ctx.moveTo(70, 0);
+          ctx.lineTo(125 + l + 45 * q, -10);
+          ctx.lineTo(125 + l + 45 * q, 10);
+          ctx.fill();
+          ctx.restore();
+        }
+        if (style == 0) {
+          for (let i = 0; i < 9; i++) {
+            let a = i * 2.4;
+            bubble(
+              cs(a) * 240,
+              sn(a) * 73,
+              12 + 9 * sn(a + q * 8),
+              i % 2 ? col : "#ff98a8",
+            );
+          }
+        }
+        if (style == 1) {
+          ctx.save();
+          ctx.scale(1, 0.32);
+          ctx.beginPath();
+          ctx.arc(0, 0, 286, q * 9, q * 9 + 5.8);
+          ctx.strokeStyle = "#c0f3ff";
+          ctx.lineWidth = 9;
+          ctx.stroke();
+          star(cs(q * 9) * 286, sn(q * 9) * 286, 28, "#fff8c4", q * 6);
+          ctx.restore();
+        }
+        if (style == 2) {
+          for (let z = 0; z < 6; z++) {
+            ctx.save();
+            ctx.scale(1, 0.48);
+            ctx.beginPath();
+            ctx.arc(0, 72, 248 + z * 11, 3.42, 6.06);
+            ctx.lineWidth = 11;
+            ctx.strokeStyle = rain[z];
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        if (style == 3) {
+          for (let i = 0; i < 4; i++)
+            bolt(
+              0,
+              0,
+              i % 2 ? 315 : -315,
+              i % 3 == 0 ? 89 : -89,
+              i + Math.floor(q * 21),
+              6,
+            );
+        }
+        if (style == 4) {
+          for (let i = -1; i < 2; i += 2)
+            for (let j = 0; j < 4; j++) {
+              ctx.save();
+              ctx.scale(i, 1);
+              ctx.fillStyle = j % 2 ? "#ffc229" : "#fff2a0";
+              ctx.beginPath();
+              ctx.moveTo(146, -20 + j * 16);
+              ctx.lineTo(323 - j * 18, -86 + j * 30);
+              ctx.lineTo(270 - j * 12, -44 + j * 25);
+              ctx.lineTo(136, 28 + j * 17);
+              ctx.fill();
+              ctx.restore();
+            }
+        }
+        ctx.transform(1, 0, [-0.04, -0.1, -0.06, -0.2, -0.15][style], 1, 0, 0);
+        txt(s, 0, 11, size, "#192444", "#152345", 21);
+        txt(s, 0, 3, size, "#ffbd3b", "#fff", 14);
+        txt(
+          s,
+          0,
+          0,
+          size,
+          grad(-size * 0.39, size * 0.38, "#ffffff", "#fffde8", col),
+          "#233052",
+          8,
+        );
+        for (let j = 0; j < 9; j++) {
+          let a = j * 2.4;
+          star(
+            cs(a) * 285,
+            sn(a) * 89,
+            10 + 8 * sn(a + q * 8),
+            "#fffbd0",
+            a + q * 5,
+          );
+        }
+        ctx.restore();
+      }
+      function board(a, e, next) {
+        let dt = e ? a - e.at : 1,
+          pre = next ? next.at - a : 1,
+          sh = dt < 0.22 ? Math.sin(dt * 124) * (1 - dt / 0.22) : 0,
+          f = fever(a),
+          p = pivot(a);
+        let punch =
+          sh *
+          (style == 4 ? 7 : style == 3 ? 5 : style == 0 ? 1.2 : 0) *
+          (p ? 1.28 : 1);
+        ctx.save();
+        ctx.translate(punch * 0.55, punch);
+        box(0, 633, 800, 789, 0, grad(630, 1410, "#0b4b5b", "#062036"));
+        box(13, 635, 774, 774, 26, "#052d40", "#379f9f", 5);
+        let b = !e ? first : dt < 0.21 ? e.temp : e.next;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(21, 643, 758, 758, 16);
+        ctx.clip();
+        for (let n = 0; n < 64; n++) img("cell", X(n), Y(n), 94);
+        if (p || f) box(20, 642, 760, 760, 15, f ? "#120d46b5" : "#45251dad");
+        if (style == 2 && f) {
+          ctx.save();
+          ctx.globalAlpha = 0.24;
+          for (let j = 0; j < 6; j++) {
+            ctx.beginPath();
+            ctx.moveTo(-50, 740 + j * 106);
+            ctx.bezierCurveTo(
+              370,
+              440 + sn(a * 4) * 140 + j * 106,
+              320,
+              1040 + j * 106,
+              860,
+              740 + j * 106,
+            );
+            ctx.lineWidth = 96;
+            ctx.strokeStyle = rain[j];
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        let draw = (j, x, y, k, scaleY = 1) => {
+          if (k > 0) {
+            let d = 95 * k;
+            img(b[j], x, y, d, d * scaleY);
+          }
+        };
+        for (let j = 0; j < 64; j++) {
+          let x = X(j),
+            y = Y(j),
+            k = 1,
+            sy = 1;
+          if (next && pre <= 0.26 && [next.i, next.j].includes(j)) {
+            let q = clamp(1 - pre / 0.22),
+              dest = j === next.i ? next.j : next.i;
+            k = 1 + 0.18 * sn(q * Math.PI);
+            x = mix(x, X(dest), out(q));
+            y = mix(y, Y(dest), out(q));
+            glow(x, y, 66, "#ffffa9", 0.85);
+          }
+          if (e && dt < 0.21 && e.dead.includes(j)) {
+            let v = clamp((dt - (e.hit.includes(j) ? 0 : 0.065)) / 0.135);
+            k = (1 - v ** 2) * (1 + 0.23 * sn(Math.PI * v));
+            sy = 1 - 0.2 * sn(v * Math.PI);
+          }
+          if (e && dt >= 0.21 && dt < 0.68) {
+            let m = e.moving.find((q) => q.j == j);
+            if (m) {
+              let q = clamp((dt - 0.21) / (0.205 + 0.038 * m.dist));
+              y -= m.dist * S * (1 - q * q);
+              let landing = sn(
+                clamp((dt - 0.415 - 0.038 * m.dist) / 0.13) * Math.PI,
+              );
+              y += landing * 5;
+              sy = 1 - 0.14 * landing;
+              k = 1 + 0.05 * landing;
+            }
+          }
+          for (let h of testing)
+            if (h.js.includes(j)) {
+              let time = (performance.now() - h.at) / h.duration;
+              let v = sn(clamp(time / 0.22) * Math.PI),
+                bump = sn(clamp((time - 0.37) / 0.29) * Math.PI);
+              k *=
+                1 +
+                0.16 * v -
+                0.95 * sn(clamp((time - 0.08) / 0.42) * Math.PI) +
+                0.08 * bump;
+              sy *= 1 - 0.18 * v + 0.12 * bump;
+            }
+          draw(j, x, y, k, sy);
+        }
+        ctx.restore();
+        worldFX(a);
+        if (e && dt < 0.84) {
+          let boosted = pivot(e.at);
+          if (boosted && dt < 0.54) {
+            let q = dt / 0.54;
+            ctx.save();
+            ctx.globalAlpha = 1 - q;
+            ring(e.cx, e.cy, 19 + out(q) * 240, "#ffec88", 16 * (1 - q));
+            ring(e.cx, e.cy, 10 + out(q) * 207, "#fffde2", 4);
+            ctx.restore();
+          }
+          if (style == 3 && dt < 0.35) {
+            for (let j of e.dead)
+              bolt(
+                e.cx,
+                e.cy,
+                X(j),
+                Y(j),
+                Math.floor(dt * 25) + j,
+                5 * (1 - dt / 0.35),
+              );
+          }
+          for (let n of e.dead) {
+            let core = e.hit.includes(n);
+            burst(
+              X(n),
+              Y(n),
+              (dt - (core ? 0 : 0.065)) / (core ? 0.56 : 0.42),
+              rgb[e.temp[n]],
+              n + e.no * 64,
+              core ? 1.05 : 0.74,
+            );
+          }
+          scoreBurst(e, dt / 0.81);
+        }
+        ctx.restore();
+      }
+      function render(a) {
+        ctx = C;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        let i = times.findLastIndex((time) => time <= a),
+          e = events[i],
+          next = events[i + 1];
+        field(a);
+        hud(a, e);
+        board(a, e, next);
+        if (e) {
+          let dt = a - e.at;
+          if (e.at < 15) fly(e, dt / 0.79);
+          if (e.no >= 1 && dt < 0.95) {
+            let k =
+              0.91 +
+              Math.min(e.no, 9) * 0.016 +
+              0.19 * sn(Math.PI * clamp(dt / 0.23));
+            ctx.save();
+            ctx.globalAlpha = clamp((0.95 - dt) * 6);
+            ctx.translate(400, 453);
+            ctx.rotate(-0.075);
+            ctx.scale(k, k);
+            let col = fever(a) ? "#fff47b" : accent;
+            if (e.no >= 3) {
+              let power = clamp((e.no - 2) / 5);
+              for (let z = 0; z < 6; z++) {
+                let s = z % 2 ? 1 : -1;
+                star(
+                  s * (157 + z * 7),
+                  -28 + sn(z * 9 + a * 6) * 26,
+                  (6 + 5 * sn(a * 9 + z)) * power,
+                  style == 2 ? rain[z] : col,
+                  a * 2,
+                );
+              }
+            }
+            txt("COMBO", -38, 4, 42, "#ffffff", "#123656", 10);
+            txt(String(e.no + 1), 91, -2, 76, col, "#123656", 12);
+            if (fever(a)) txt("×2", 166, 11, 37, "#ff8bc5", "#34234b", 7);
+            ctx.restore();
+          }
+        }
+        for (let test of testing) {
+          let u = (performance.now() - test.at) / test.duration;
+          if (u <= 1) {
+            for (let j of test.js) {
+              burst(X(j), Y(j), u, rgb[test.b[j]], j, 1.25);
+            }
+            if (u < 0.65)
+              txt(
+                "+450",
+                X(test.js[1]),
+                Y(test.js[1]) - 100 * u,
+                50,
+                "#fff",
+                "#232745",
+                9,
+                1 - u * 0.7,
+              );
+          }
+        }
+        testing = testing.filter(
+          (h) => performance.now() - h.at < h.duration + 30,
+        );
+        title("FEVER!", 758, a - 6.18, 1.02);
+        title("PIVOT!", 788, a - 11.28, 0.96);
+        if (a > 15 && a < 19.99) {
+          let rem = Math.ceil(20 - a),
+            dt = a % 1;
+          txt(
+            String(rem),
+            400,
+            133,
+            70,
+            "#ffeb85",
+            "#983448",
+            10,
+            1 + 0.4 * (1 - clamp(dt * 3)),
+          );
+        }
+        if (a >= 19.98) title("TIME UP!", 832, 0.42, 1.2);
+      }
+
+      function tone(
+        freq,
+        dur = 0.11,
+        vol = 0.044,
+        type = "sine",
+        delay = 0,
+        slide = 1.2,
+      ) {
+        if (!ac || !sound) return;
+        let o = ac.createOscillator(),
+          g = ac.createGain(),
+          z = ac.currentTime + delay;
+        o.type = type;
+        o.frequency.setValueAtTime(freq, z);
+        o.frequency.exponentialRampToValueAtTime(freq * slide, z + dur);
+        g.gain.setValueAtTime(0.0001, z);
+        g.gain.exponentialRampToValueAtTime(vol, z + 0.007);
+        g.gain.exponentialRampToValueAtTime(0.0001, z + dur);
+        o.connect(g).connect(ac.destination);
+        o.start(z);
+        o.stop(z + dur + 0.01);
+      }
+      function playHit(n) {
+        if (!sound) return;
+        let f =
+          [294, 330, 370, 440, 494, 587, 660, 740][Math.min(n, 7)] *
+          (style == 1 ? 1.4 : style == 4 ? 0.75 : 1);
+        tone(
+          f,
+          0.19,
+          0.1,
+          style == 3 ? "triangle" : "sine",
+          0,
+          [1.8, 1.04, 1.1, 2.2, 0.65][style],
+        );
+        tone(f * 1.51, 0.21, 0.044, "sine", 0.044);
+        tone(132, 0.12, 0.105, "sine", 0, 0.43);
+        if (n == 6 || n == 12)
+          [1, 1.25, 1.5, 2, 2.5].forEach((x, j) =>
+            tone(392 * x, 0.37, 0.075, "triangle", j * 0.065, 1.002),
+          );
+      }
+      function choose(i, initial = false) {
+        style = i;
+        accent = modes[i][2];
+        second = modes[i][3];
+        document.documentElement.style.setProperty("--a", accent);
+        document.querySelectorAll(".item").forEach((el, j) => {
+          el.classList.toggle("on", j == i);
+          el.setAttribute("aria-pressed", j == i);
+        });
+        $("counter").textContent = "0" + (i + 1) + " / 05";
+        testing = [];
+        if (!initial && ready) {
+          if (playing) {
+            let from = cuts[tab][1],
+              hit = events.findLast((e) => e.at <= t && e.at >= from);
+            t = hit ? Math.max(from, hit.at - 0.25) : from;
+            last = performance.now();
+          }
+          sync();
+          render(t);
+        }
+      }
+      function setup() {
+        modes.forEach(([name, desc, col, other], i) => {
+          let el = document.createElement("button");
+          el.className = "item";
+          el.innerHTML =
+            '<canvas width="156" height="156"></canvas><div><strong><em>0' +
+            (i + 1) +
+            "</em>" +
+            name +
+            "</strong><small>" +
+            desc +
+            "</small></div>";
+          el.onclick = () => choose(i);
+          $("variants").appendChild(el);
+          ctx = el.firstChild.getContext("2d");
+          style = i;
+          accent = col;
+          second = other;
+          let color = [0, 1, 4, 1, 2][i];
+          box(
+            0,
+            0,
+            156,
+            156,
+            8,
+            grad(
+              0,
+              156,
+              ["#361d42", "#101844", "#331c55", "#0a2755", "#49210a"][i],
+              "#10152b",
+            ),
+          );
+          glow(78, 80, 80, col, 0.44);
+          if (i == 2) {
+            for (let k = 0; k < 6; k++) {
+              ctx.beginPath();
+              ctx.arc(84, 77, 42 + 5 * k, 2.4, 6);
+              ctx.lineWidth = 5;
+              ctx.strokeStyle = rain[k];
+              ctx.stroke();
+            }
+          }
+          if (i == 1) {
+            for (let j = 0; j < 3; j++) {
+              line(66 + j * 22, 74, 4 + j * 12, 162, col, 6 - j);
+              star(14 + j * 19, 110 + j * 8, 11, "#fff7a9", 0.42);
+            }
+          }
+          if (i == 4) {
+            ring(78, 78, 52, "#ffad48", 5);
+            ring(78, 78, 66, "#ffdc5b", 2);
+          }
+          burst(78, 78, 0.39, rgb[color], 7 + i);
+          img(color, 78, 79, 88);
+          star(109, 46, 21, "#fff9b4", 0.17);
+          star(39, 99, 12, "#fff", 0.3);
+        });
+        ctx = C;
+        cuts.forEach(([name, val], i) => {
+          let el = document.createElement("button");
+          el.className = "stage";
+          el.innerHTML =
+            ico("abcde"[i], 20) +
+            name +
+            "<span>00:" +
+            String(val).padStart(2, "0") +
+            "</span>";
+          el.onclick = () => {
+            go(val);
+            setPlay(true);
+          };
+          $("steps").appendChild(el);
+        });
+        $("full").innerHTML = ico("full");
+        $("full").onclick = async () => {
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+          } catch (e) {
+            $("full").title = "F11 전체 화면";
+          }
+        };
+        $("loop").innerHTML = ico("loop", 16) + "반복";
+        $("loop").onclick = () => {
+          $("loop").classList.toggle("on", (loop = !loop));
+          $("loop").setAttribute("aria-pressed", loop);
+        };
+        $("sound").innerHTML = ico("mute") + "소리 끔";
+        $("sound").onclick = () => {
+          sound = !sound;
+          if (sound) {
+            ac ??= new AudioContext();
+            ac.resume();
+            playHit(0);
+          }
+          $("sound").innerHTML =
+            ico(sound ? "sound" : "mute") + (sound ? "소리 켬" : "소리 끔");
+          $("sound").title = sound ? "효과음 끄기" : "효과음 켜기";
+          $("sound").setAttribute("aria-pressed", sound);
+        };
+        $("tap").innerHTML = ico("tap", 17) + "보드를 눌러 효과를 확인하세요";
+        $("play").onclick = () => {
+          if (t >= 20) go(0);
+          setPlay(!playing);
+        };
+        $("reset").innerHTML = ico("reset");
+        $("reset").onclick = () => {
+          go(0);
+          setPlay(true);
+        };
+        $("seek").oninput = (e) => {
+          setPlay(false);
+          go(+e.target.value);
+        };
+        document.querySelectorAll("[data-v]").forEach(
+          (el) =>
+            (el.onclick = () => {
+              speed = +el.dataset.v;
+              document
+                .querySelectorAll("[data-v]")
+                .forEach((o) => o.classList.toggle("on", o == el));
+            }),
+        );
+        document.addEventListener("keydown", (e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
+          if ("12345".includes(e.key) && +e.key) choose(+e.key - 1);
+          if (e.code == "Space" && !e.target.matches("button:focus-visible")) {
+            e.preventDefault();
+            $("play").click();
+          }
+          if (e.key == "ArrowLeft" || e.key == "ArrowRight") {
+            e.preventDefault();
+            go(clamp(t + (e.key == "ArrowRight" ? 0.1 : -0.1), 0, 20));
+            setPlay(false);
+          }
+        });
+        G.addEventListener("pointerdown", (e) => {
+          let rect = G.getBoundingClientRect(),
+            x = (((e.clientX - rect.left) * 800) / rect.width - BX) / S,
+            y = (((e.clientY - rect.top) * H) / rect.height - BY) / S;
+          if (y < 0 || y >= 8 || x < 0 || x >= 8) return;
+          let j = Math.floor(y) * 8 + clamp(Math.floor(x), 1, 6),
+            b = events.findLast((o) => o.at <= t)?.next || first;
+          testing.push({
+            at: performance.now(),
+            duration: 610 / speed,
+            js: [j - 1, j, j + 1],
+            b,
+          });
+          if (testing.length > 4) testing.shift();
+          playHit(2);
+        });
+      }
+      function sync() {
+        let i = cuts.findLastIndex(([name, start]) => t >= start);
+        if (i !== tab) {
+          tab = i;
+          document.querySelectorAll(".stage").forEach((el, i) => {
+            el.classList.toggle("on", i == tab);
+            el.setAttribute("aria-pressed", i == tab);
+          });
+          $("note").textContent = cuts[tab][2];
+        }
+        let tt = "00:" + String(Math.floor(t)).padStart(2, "0");
+        if ($("time").textContent !== tt) $("time").textContent = tt;
+        $("seek").value = t;
+        $("seek").style.setProperty("--pct", t * 5 + "%");
+      }
+      function go(time) {
+        t = time;
+        testing = [];
+        sync();
+        if (ready) render(t);
+      }
+      function setPlay(v) {
+        playing = v;
+        last = performance.now();
+        $("play").innerHTML = ico(playing ? "pause" : "play", 22);
+        $("play").title = playing ? "일시 정지" : "재생";
+        $("play").setAttribute("aria-label", $("play").title);
+      }
+      let hold = 0;
+      function tick(now) {
+        let dt = clamp((now - last) * 0.001, 0, 0.1);
+        last = now;
+        if (playing && !document.hidden) {
+          let old = t;
+          t = Math.min(20, t + dt * speed);
+          if (old < 20 && t >= 20) {
+            hold = 0;
+            tone(367, 0.5, 0.07);
+            tone(554, 0.6, 0.09, "sine", 0.11);
+          }
+          if (t >= 20) {
+            hold += dt;
+            if (!loop) {
+              render(20);
+              setPlay(false);
+            } else if (hold > 0.9) t = 0;
+          }
+          if (sound) {
+            for (let e of events) if (e.at > old && e.at <= t) playHit(e.no);
+            if (t >= 15 && Math.floor(t) > Math.floor(old))
+              tone(840, 0.12, 0.052, "sine", 0, 0.96);
+          }
+          sync();
+        }
+        if (playing || testing.length || (t === 20 && hold < 1.2)) render(t);
+        requestAnimationFrame(tick);
+      }
+      const data = {
+        3: "../../Client/Assets/04_Resources/Ingame/Block/Block_100-4.png",
+        gauge: "../../Client/Assets/04_Resources/Images/PivotGaugeFrame.png",
+        4: "../../Client/Assets/04_Resources/Ingame/Block/Block_100-5.png",
+        grass: "../../Client/Assets/04_Resources/Images/LobbyBrookMeadow.png",
+        raiders: "../../Client/Assets/04_Resources/Images/LobbyRaiders.png",
+        2: "../../Client/Assets/04_Resources/Ingame/Block/Block_100-3.png",
+        1: "../../Client/Assets/04_Resources/Ingame/Block/Block_100-2.png",
+        clock: "../../Client/Assets/04_Resources/Images/InventoryClock.png",
+        0: "../../Client/Assets/04_Resources/Ingame/Block/Block_100-1.png",
+        rabbit: "../../Client/Assets/04_Resources/Images/LobbyArcher8Way.png",
+        cell: "../../Client/Assets/04_Resources/Images/LagoonSquare.png",
+        ground: "../../Client/Assets/04_Resources/Images/LobbyBrookGround.png",
+      };
+      async function init() {
+        await Promise.all([
+          document.fonts.load("34px Pop"),
+          ...Object.entries(data).map(async ([id, src]) => {
+            let pic = new Image();
+            pic.src = src;
+            await pic.decode();
+            I[id] = pic;
+            if (
+              id == "clock" ||
+              id == "rabbit" ||
+              id == "grass" ||
+              id == "raiders" ||
+              id == "cell"
+            ) {
+              let s = document.createElement("canvas");
+              s.width = {
+                clock: 94,
+                rabbit: 768,
+                raiders: 288,
+                grass: 800,
+                cell: 96,
+              }[id];
+              s.height = Math.round((s.width * pic.height) / pic.width);
+              let b = s.getContext("2d");
+              b.imageSmoothingQuality = "high";
+              b.drawImage(pic, 0, 0, s.width, s.height);
+              I[id] = s;
+            }
+          }),
+        ]);
+        setup();
+        choose(1, true);
+        ready = true;
+        go(0);
+        setPlay(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+        $("load").remove();
+        requestAnimationFrame(tick);
+      }
+      init().catch((e) => {
+        $("load").textContent = "시안을 열 수 없습니다. " + e.message;
+        console.error(e);
+      });
+    </script>
+  </body>
+</html>
