@@ -128,6 +128,7 @@ internal static class ServerProgress
         Main.Instance != null && !Main.Instance.IsMovingScene && !Main.Instance.IsAppInactive;
     internal static int Seed { get; private set; }
     internal static long FullAt { get; private set; }
+    internal static int ExtraLives { get; private set; }
     /// <summary>현재 리그의 종료 시각(UTC 초). 일정이 없는 응답에서는 0이다.</summary>
     internal static long LeagueEndsAtUtc { get; private set; }
     internal static long Now => _serverUtc + (long)(Time.realtimeSinceStartupAsDouble - _receivedAt);
@@ -143,6 +144,7 @@ internal static class ServerProgress
         SupportsPacks = false;
         Pack = null;
         FullAt = 0;
+        ExtraLives = 0;
         LeagueEndsAtUtc = 0;
         _serverUtc = 0;
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
@@ -251,6 +253,7 @@ internal static class ServerProgress
         _serverUtc = result.user.serverUtc;
         LeagueEndsAtUtc = result.leagueEndsAtUtc;
         FullAt = result.user.fullAtUtc;
+        ExtraLives = Math.Max(0, result.user.lives - PlayerLives.Capacity);
         _receivedAt = Time.realtimeSinceStartupAsDouble;
         Seed = result.seed;
         SupportsPacks = result.supportsPacks;
@@ -489,7 +492,6 @@ internal static class ServerProgress
             bool capped = asset switch
             {
                 AssetType.FreeGold or AssetType.PaidGold => Board.Gold == int.MaxValue,
-                AssetType.Life => GetBalance(asset) == PlayerLives.Capacity,
                 _ => GetBalance(asset, grant.unitKey) == int.MaxValue
             };
             if (!rules.IsValidIdleGrant(Math.Max(1, Board.HighestClearedStage), grant.currency, grant.amount, grant.unitKey, capped))

@@ -1148,6 +1148,40 @@ class LocalApiTests(unittest.TestCase):
         self.action("upgrade", first=0, second=0)
         self.assertEqual(self.get("cards")["inventory"]["CardPoints"][0]["Amount"], 0)
 
+    def test_life_overflow_and_recharge(self):
+        """충전 중 받은 보상이 한도를 넘으면 재접속 뒤에도 초과분부터 소모한다."""
+        app = self.copy_test_app("LifeRewards")
+        self.rules_root = app / "Rules"
+        path = self.rules_root / "LobbyStageRules.xml"
+        table = ElementTree.parse(path)
+        table.find("Stages")[0].set("idleWaves", "60")
+        table.find("Stages")[0].set("idleReward", "lives:3")
+        table.write(path, encoding="utf-8")
+        self.start_server(app / DLL.name)
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, HighestClearedStage=1,
+                     HasWaveProgress=True, HasAwayBaseline=True, IdleWaveSeconds=60)
+        opened = self.action("open", legacyBoard=json.dumps(board), legacyFullAt=self.get("identity")["serverUtc"] + 600,
+                             legacyClock=json.dumps(dict(SinceUtc=0, TotalSeconds=3600)))
+        self.assertEqual(opened["user"]["lives"], 4)
+        old = self.part("User")
+        old.pop("ExtraLives", None)
+        self.write_part("User", old)
+        receipt = self.action("claim")
+        self.assertEqual(receipt["rewards"], [dict(currency=5, amount=3)])
+        self.assertEqual(self.part("User")["ExtraLives"], 2)
+        self.assertEqual(self.get("history")["events"][-1]["lives"], 7)
+        self.stop_server()
+        self.start_server(app / DLL.name)
+        for remaining in (7, 6, 5):
+            user = self.get("identity")
+            self.assertEqual((user["lives"], user["nextLifeAtUtc"]), (remaining, 0))
+            self.assertEqual(self.action("enter")["user"]["lives"], remaining - 1)
+            self.action("lobby")
+        user = self.get("identity")
+        self.assertEqual(user["lives"], 4)
+        self.assertEqual(user["nextLifeAtUtc"], user["fullAtUtc"])
+        self.assertGreater(user["nextLifeAtUtc"] - user["serverUtc"], 1790)
+
     def test_idle_all_card_point_by_stage(self):
         self.action("open")
         path = self.root / "App_Data/progress.json"

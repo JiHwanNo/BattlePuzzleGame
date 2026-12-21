@@ -236,11 +236,10 @@ internal sealed class ProgressActions
                 {
                     account.RoundRule = null;
                     int cost = SpendingCosts.Current.PuzzleEntryLives;
-                    if (PlayerLives.Remaining(account.FullAt, now, out _) < cost)
+                    if (!account.TrySpendLives(cost, now))
                     {
                         return false;
                     }
-                    account.FullAt = Math.Max(account.FullAt, now) + cost * PlayerLives.RechargeSeconds;
                     account.Opponent = string.IsNullOrEmpty(cmd.Opponent) ? null :
                         _rules.Matches.FindOpponent(account, cmd.Opponent);
                     if (!string.IsNullOrEmpty(cmd.Opponent) && account.Opponent == null)
@@ -304,7 +303,7 @@ internal sealed class ProgressActions
             }
             account.Events.Add(new History(account.Revision, now, cmd.Kind, state.Gold, state.Stage,
                 state.Gold - oldGold, account.PaidGold, account.FreeDia, account.PaidDia, unit, cmd.First, cmd.Second,
-                PlayerLives.Remaining(account.FullAt, now, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore,
+                PlayerLives.Remaining(account.FullAt, now, account.ExtraLives, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore,
                 cmd.Kind == "packSkip" ? account.Pack!.Won.Skip(cmd.Second).Select(card => card.UnitKey).ToArray() : null));
         }
         return true;

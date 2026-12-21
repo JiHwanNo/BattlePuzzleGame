@@ -55,9 +55,11 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private int _barGold = -1;
     private bool? _canSubmitCard;
     private int _barLives = -1;
+    private int _barSecondsToNextLife = -1;
     private UserDataManager _user;
-    private double _nextLifeCheck;
     [SerializeField] private TMP_Text _lifeAmount;
+    [SerializeField] private Image _lifeTimerBadge;
+    [SerializeField] private TMP_Text _lifeTimer;
     [SerializeField] private TMP_Text _goldAmount;
     [SerializeField] private RectTransform _returnReward;
     private Sprite _cardPointSprite;
@@ -164,6 +166,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             caption.Label.text = LocalizationManager.Text(caption.Key);
         }
+        LagoonUI.Surface(_lifeTimerBadge, _lifeTimerBadge.color);
         LagoonUI.Surface(_healthTrack, _healthTrack.color);
         LagoonUI.Surface(_healthFill, _healthFill.color);
         BindAtlas(_navigationArt, "LobbyNavigation");
@@ -417,7 +420,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary>로컬 보상·소비를 반영하고, 저장된 라이프 충전 시각은 초당 한 번만 확인한다.</summary>
+    /// <summary>로컬 보상·소비와 서버 기준 라이프 회복을 상단 바에 반영한다.</summary>
     private void RefreshResources()
     {
         UpdateRecovery();
@@ -440,15 +443,37 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             ShowRewardPage();
         }
-        if (now >= _nextLifeCheck)
+        RefreshLives();
+    }
+
+    /// <summary>라이프 잔량과 충전 배지를 각각 갱신한다. 자연 충전 한도 이상이면 배지를 숨긴다.</summary>
+    private void RefreshLives()
+    {
+        int lives = PlayerLives.GetRemaining(out int seconds);
+        if (lives != _barLives)
         {
-            _nextLifeCheck = now + 1d;
-            int lives = PlayerLives.GetRemaining(out _);
-            if (lives != _barLives)
-            {
-                _barLives = lives;
-                _lifeAmount.text = $"{lives}/{PlayerLives.Capacity}";
-            }
+            _barLives = lives;
+            _lifeAmount.text = $"{lives}/{PlayerLives.Capacity}";
+        }
+        if (seconds == _barSecondsToNextLife)
+        {
+            return;
+        }
+
+        bool charging = seconds > 0;
+        if (_lifeTimerBadge.gameObject.activeSelf != charging)
+        {
+            _lifeTimerBadge.gameObject.SetActive(charging);
+            // 평소에는 다른 재화와 줄을 맞추고, 충전 중에는 하트와 배지 사이에 숫자를 둔다.
+            RectTransform amount = _lifeAmount.rectTransform;
+            RectTransform gold = _goldAmount.rectTransform;
+            float lift = charging ? 2f / 160f : 0f;
+            amount.SetAnchors(amount.anchorMin.x, gold.anchorMin.y + lift, amount.anchorMax.x, gold.anchorMax.y + lift);
+        }
+        _barSecondsToNextLife = seconds;
+        if (charging)
+        {
+            _lifeTimer.SetText("<mspace=0.6em>{0:00}:{1:00}</mspace>", seconds / 60, seconds % 60);
         }
     }
 

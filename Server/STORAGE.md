@@ -61,7 +61,8 @@
 | `LastFirst`, `LastSecond` | int | 팩·회복·성장 요청의 인자를 비교한다. 강화의 모래 보충과 분해·합성의 배치 확인은 별도 `LastOption`(bool)으로 저장한다. 자동 개봉 이력의 `DrawnUnitKeys`에는 해당 요청으로 획득한 카드 ID를 순서대로 남긴다. |
 | `LastRequest`, `LastKind` | string | 가장 최근에 승인한 요청 ID와 행동 이름 |
 | `LastSeen`, `AwaySince`, `TickAt` | long | 마지막 행동, 비활성 시작(0이면 미설정), 방어 진행 시간 검사 기준 |
-| `FullAt` | long | 라이프 완충 시각. 현재 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |
+| `FullAt` | long | 라이프 완충 시각. 초과분과 합친 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |
+| `ExtraLives` | int | 자연 충전 한도를 넘긴 라이프 보상 수량. 누락된 이전 저장본은 0으로 읽는다. |
 | `Motion` | bool | 로비 탭 효과 사용 여부 |
 | `Seed` | int | 로비 카드 뽑기와 합성에 쓰는 난수 시드 |
 | `PaidGold`, `FreeDia`, `PaidDia` | int | 유료 골드, 무료 다이아, 유료 다이아 잔액 |
