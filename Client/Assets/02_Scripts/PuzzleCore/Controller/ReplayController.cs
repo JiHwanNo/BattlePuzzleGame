@@ -180,6 +180,11 @@ public class ReplayController : MonoBehaviour
 
         // 시드·구형 규칙 적용과 보드·피벗 생성은 서버 검증과 같은 재생기가 맡는다.
         GameSpec replaySpec = ReplayRunner.BuildSpec(replayData, rule, blocks, stageData);
+        if (replaySpec.mode == GameMode.Battle && !replaySpec.HasOnlyBasicBattleBlocks())
+        {
+            Debug.LogError("[ReplayController] 대전 기록에 기본 블럭 외의 데이터가 있습니다.");
+            return;
+        }
         _runner = ReplayRunner.TryCreate(replayData, replaySpec, out string error);
         if (_runner == null)
         {

@@ -475,8 +475,16 @@
   <Text key="game.result_tutorial" en="Tutorial complete - {0} pts" ko="튜토리얼 종료 · {0}점" />
   <Text key="game.result_unverified" en="Battle over - my score {0}&#10;Opponent record unverified - no win or loss" ko="대전 종료 · 내 점수 {0}&#10;상대 기록 확인 실패 · 승패 비교 제외" />
   <Text key="game.result_scores" en="{0}&#10;My score {1} : Opponent {2}" ko="{0}&#10;내 점수 {1} : 상대 점수 {2}" />
-  <Text key="game.result_final" en="{0}&#10;My final {1} : Opponent final {2}&#10;{3}&#10;{4}" ko="{0}&#10;내 최종 {1} : 상대 최종 {2}&#10;{3}&#10;{4}" />
-  <Text key="game.score_detail" en="{0} - puzzle {1} - scouts left {2} - penalty {3}" ko="{0} · 퍼즐 {1} · 남은 정찰병 {2}마리 · 감점 {3}" />
+  <Text key="result.counting" en="Tallying scores" ko="결과 집계 중" />
+  <Text key="result.checking" en="{0} - Checking scores" ko="{0} · 점수 확인 중" />
+  <Text key="result.mode" en="{0} results" ko="{0} 대결 결과" />
+  <Text key="result.puzzle" en="Puzzle score" ko="퍼즐 점수" />
+  <Text key="result.scouts" en="Scouts left" ko="남은 정찰병" />
+  <Text key="result.count" en="{0}" ko="{0}마리" />
+  <Text key="result.per_scout" en="-{0} per scout" ko="한 마리당 -{0}점" />
+  <Text key="result.no_defense" en="No penalty" ko="감점 없음" />
+  <Text key="result.total" en="Final score" ko="최종 점수" />
+  <Text key="result.lobby" en="Lobby" ko="로비로" />
   <Text key="game.goal_score" en="Score {0} / {1}" ko="점수 {0} / {1}" />
   <Text key="game.block_id" en="Block {0}" ko="블록 {0}" />
   <Text key="replay.failed" en="Could not load the replay" ko="리플레이를 불러오지 못했습니다" />

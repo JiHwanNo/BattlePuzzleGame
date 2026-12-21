@@ -20,6 +20,9 @@ internal sealed class GameRules
     private readonly Dictionary<string, string> _rules = new Dictionary<string, string>();
     private readonly Dictionary<string, string> _fingerprints = new Dictionary<string, string>();
     private readonly string _stage;
+    private readonly Lazy<LocalBattleMatches> _matches;
+    /// <summary>첫 일반 매칭 때 연습 상대를 한 번 생성하고 서버 세션 동안 재사용한다.</summary>
+    internal LocalBattleMatches Matches => _matches.Value;
     // 단일 계정의 마지막 검증본만 유지한다. 서버 재시작이나 저장 내용 변경 시 다시 재생한다.
     private string[] _validatedRecords = [];
 
@@ -55,6 +58,7 @@ internal sealed class GameRules
             _rules.Add(key, rule);
             _fingerprints.Add(key, GameDataVersion.BattleFingerprint(rule, _stage));
         }
+        _matches = new Lazy<LocalBattleMatches>(() => new LocalBattleMatches(this, _rules.Keys, _stage, _scoring.Defense));
     }
 
     /// <summary>빌드에 포함된 고정 규칙 <paramref name="name"/>을 읽는다.</summary>
@@ -73,7 +77,7 @@ internal sealed class GameRules
     }
 
     /// <summary>기록 <paramref name="record"/>에 들어 있는 임의의 규칙 대신 서버의 대전 사양을 사용한다.</summary>
-    private GameSpec Build(ReplayData record)
+    internal GameSpec Build(ReplayData record)
     {
         if (!_rules.TryGetValue(record.ruleAddress, out string? rule) || record.stageAddress != "Stage")
         {
@@ -82,6 +86,10 @@ internal sealed class GameRules
         GameRuleContainer data = JsonSerializer.Deserialize<GameRuleContainer>(rule, Fields)!;
         StageData stage = JsonSerializer.Deserialize<StageData>(_stage, Fields)!;
         GameSpec spec = ReplayRunner.BuildSpec(record, data.rule, data.blocks, stage);
+        if (!spec.HasOnlyBasicBattleBlocks())
+        {
+            throw new InvalidDataException($"대전에는 기본 블럭만 사용할 수 있습니다. {record.ruleAddress}");
+        }
         spec.pivotSettings = data.pivotSettings.CopyValidated();
         spec.RuleFingerprint = _fingerprints[record.ruleAddress];
         return spec;

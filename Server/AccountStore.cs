@@ -81,7 +81,7 @@ internal sealed class AccountStore
 
     /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="name"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.
     /// <paramref name="query"/>로 매칭 프로필 포함과 로비의 기록 제외를 선택한다.</summary>
-    private static IResult Read(string name, Account? account, PlayerProfile profile, long now, IQueryCollection query)
+    private IResult Read(string name, Account? account, PlayerProfile profile, long now, IQueryCollection query)
     {
         if (name == "identity")
         {
@@ -98,13 +98,22 @@ internal sealed class AccountStore
         }
         if (name == "replays")
         {
-            // 로컬 서버는 이 계정의 완주 기록만 보유한다.
             if (query["match"] == "1")
             {
+                string[] records = [];
+                bool practice = false;
+                if (account.HasCompletedBattle)
+                {
+                    records = [_rules.Matches.Draw(account.Records, out practice)];
+                }
                 return Results.Ok(new
                 {
-                    account.Revision, account.Records,
-                    opponent = new { profile.Nickname, profile.LeagueRank }
+                    account.Revision, records,
+                    opponent = new
+                    {
+                        nickname = practice ? "CPU" : profile.Nickname,
+                        leagueRank = practice ? null : profile.LeagueRank
+                    }
                 });
             }
             return Results.Ok(new { account.Revision, account.Records });
@@ -205,6 +214,10 @@ internal sealed class AccountStore
         {
             _log.LogWarning("진행 요청 거부 {Type}", error.GetType().Name);
             return Results.UnprocessableEntity();
+        }
+        if (cmd.Kind == "open" && !account.HasCompletedBattle && account.HistoryPages > 0)
+        {
+            account.HasCompletedBattle = await _history.HasBattleAsync(account);
         }
         if (cmd.Kind == "finish" && await _history.ContainsRecordAsync(account, account.Events[^1].RecordId!))
         {

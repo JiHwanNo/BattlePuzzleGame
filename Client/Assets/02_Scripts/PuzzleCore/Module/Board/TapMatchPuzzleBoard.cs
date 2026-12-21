@@ -572,8 +572,12 @@ namespace Puzzle.Core
         }
 
         /// <summary> 현재 입력 규칙으로 매칭 가능한 조작이 있는지 확인합니다. </summary>
-        private bool HasPossibleMoves()
+        private bool HasPossibleMoves() => TryFindTap(out _);
+
+        /// <summary>같은 색 이웃이 있어 탭으로 터뜨릴 수 있는 첫 <paramref name="position"/>을 찾는다.</summary>
+        internal bool TryFindTap(out GridPos position)
         {
+            position = default;
             for (int y = 0; y < Height; y++)
             {
                 for (int x = 0; x < Width; x++)
@@ -590,6 +594,7 @@ namespace Puzzle.Core
                     {
                         if (id == GetBlockIdAt(new GridPos(x, y) + _adjacentDirs[i]))
                         {
+                            position = new GridPos(x, y);
                             return true;
                         }
                     }

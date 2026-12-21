@@ -11,7 +11,7 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| 입력, 게임 루프, HUD 배지와 종료 결과 카드 | [PuzzleGameController.cs](../../02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `PrepareRound`, `WaitForRoundStart`, `TryPause`, `SetBoardsPaused`, `HasReleasedPointer`, `ResumePlay`, `CanDismissLoadingScreen`, `Update`, `UpdatePointer`, `SelectBlock`, `EndPointer`, `FixedUpdate`, `ConfirmRoundResult`, `SaveReplay`, `GetBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
+| 입력, 게임 루프, HUD 배지와 종료 결과 카드 | [PuzzleGameController.cs](../../02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `PrepareRound`, `WaitForRoundStart`, `TryPause`, `SetBoardsPaused`, `HasReleasedPointer`, `ResumePlay`, `CanDismissLoadingScreen`, `Update`, `UpdatePointer`, `SelectBlock`, `EndPointer`, `FixedUpdate`, `ConfirmRoundResult`, `SaveReplay`, `ShowBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
 | 보드 공통 계약 | [IPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/IPuzzleBoard.cs) | `IPuzzleBoard`, `SwapActions`, `BoardViewAction.SwapSorted`, `BoardViewAction.FetchSorted` |
 | 3매치 스왑·매칭·낙하·셔플 | [ThreeMatchPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/ThreeMatchPuzzleBoard.cs) | `ProcessSwapInput`, `FindMatches`, `HasPossibleMoves`, `WouldMatch`, `ProcessFallingAndFilling`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `MatchTargetsExpanding` |
 | 드래그 링크 성립 기준·연결·해제·낙하·매칭 대상 확장 | [LinkPuzzleBoard.cs](../../02_Scripts/PuzzleCore/Module/Board/LinkPuzzleBoard.cs) | `MinimumLinkLength`, `Input`, `InputEnd`(큐 등록), `FixedUpdate`, `UpdateState`, `ProcessFallingAndFilling`, `FillFromGenerator`, `HasEmptyCell`, `MatchTargetsExpanding` |
@@ -143,4 +143,4 @@ Finish
 **목표 종류**: `Score` (점수 달성), `CollectBlock` (특정 블럭 수집).
 - 알 수 없는 목표 종류도 미달성으로 판정한다. 현재 플레이용 Rule에는 지원하는 목표만 사용한다.
 
-개별 스테이지는 청록색 조작 안내, 민트색 시간, 레몬색 점수 배지를 쓴다. 배틀은 보드 위에 시계·피벗·점수를 모으고 첫 기록 튜토리얼은 보드를 안전 영역 하단에 둔다. 종료하면 HUD를 닫고 민트색 결과 카드에 점수와 재도전·복귀 버튼을 표시한다. [뷰 동기화와 리플레이·대전](../../../docs/INGAME-VIEW-AND-BATTLE.md#스테이지와-90초-대전)
+개별 스테이지는 청록색 조작 안내, 민트색 시간, 레몬색 점수 배지를 쓴다. 배틀은 보드 위에 시계·피벗·점수를 모으고 첫 기록 튜토리얼은 보드를 안전 영역 하단에 둔다. 대결에서는 종료한 전장과 보드 위에 [점수 막대](../../Resources/Prefab/UI/Popup/BattleResult.prefab)와 재도전·복귀 버튼을 표시한다. 첫 기록과 스테이지에는 민트색 결과 카드를 쓴다. [뷰 동기화와 리플레이·대전](../../../docs/INGAME-VIEW-AND-BATTLE.md#스테이지와-90초-대전)

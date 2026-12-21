@@ -7,7 +7,7 @@
 | 단계 | 호출 경로와 데이터 |
 |---|---|
 | 앱 시작 | `TitleScene`에서 시작한다. `Main.AutoCreate()`가 공용 `SharedScene`을 추가 로드하고, `TitleMain.Start()`의 연출이 끝나면 `Main.MoveScene`이 `LoadingScene`을 거쳐 `LobbyScene`으로 이동한다. |
-| 로비 참여하기 | `LobbyMain.OnClickPlay`가 `PopupBattle`을 연다. `GET /user/replays?match=1`의 후보에서 `LobbyMain.PrepareBattle`이 최신 호환 기록의 규칙과 맵을 복원한다. 상대가 없으면 탭 매치 첫 기록 도전을 준비한다. 결과 표시 후 `StageInjection.SetPreparedBattle`로 같은 사양과 기록을 전달하고 입장을 예약한다. 필수 보드와 스프라이트가 준비되면 라이프를 차감한다. |
+| 로비 참여하기 | `LobbyMain.OnClickPlay`가 `PopupBattle`을 연다. `GET /user/replays?match=1`의 후보에서 `LobbyMain.PrepareBattle`이 최신 호환 기록의 규칙과 맵을 복원한다. 빈 목록만 탭 매치 첫 판으로 처리하며 복원 실패 시 입장을 중단한다. 매칭 공개 후 `StageInjection.SetPreparedBattle`로 사양·기록과 결과창에 쓸 상대 이름·등급을 전달하고 입장을 예약한다. 필수 보드와 스프라이트가 준비되면 라이프를 차감한다. |
 | 스테이지 준비 | `PopupReady.SpinAndStart`의 슬롯 연출이 끝나면 `PrepareSelectedGame`이 선택한 규칙으로 `StageInjection.MakeGameSpec`을 호출한다. |
 | 게임 씬 | `PuzzleGameController.Start`가 주입된 `GameSpec`에 새 시드를 부여해 내 보드를 초기화하고 뷰를 그린다. 상대 기록이 있으면 `ReplayController`가 해당 기록의 시드와 입력을 같은 논리 틱에 재생한다. |
 | 종료 | 90초 배틀을 완주하면 `PuzzleGameController`가 해당 퍼즐의 최신 기록을 교체하고 결과를 표시한다. `OnClickRetry`는 같은 규칙·맵·상대를 유지하며 내 보드는 새 시드로 시작한다. `OnClickLobby`는 로비로 돌아간다. |

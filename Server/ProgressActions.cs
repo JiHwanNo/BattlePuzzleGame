@@ -193,6 +193,7 @@ internal sealed class ProgressActions
                 if (cmd.Kind == "open")
                 {
                     account.Records = _rules.CompatibleRecords(account.Records);
+                    account.HasCompletedBattle |= account.Records.Length > 0 || account.Events.Any(entry => entry.Kind == "finish");
                 }
                 else
                 {
@@ -241,7 +242,7 @@ internal sealed class ProgressActions
                     }
                     account.FullAt = Math.Max(account.FullAt, now) + cost * PlayerLives.RechargeSeconds;
                     account.Opponent = string.IsNullOrEmpty(cmd.Opponent) ? null :
-                        account.Records.FirstOrDefault(text => GameRules.Parse(text).ComputeInputHash() == cmd.Opponent);
+                        _rules.Matches.FindOpponent(account, cmd.Opponent);
                     if (!string.IsNullOrEmpty(cmd.Opponent) && account.Opponent == null)
                     {
                         return false;
@@ -259,6 +260,7 @@ internal sealed class ProgressActions
                     return false;
                 }
                 (id, score, opponentScore) = _rules.Verify(account, board, cmd.Replay);
+                account.HasCompletedBattle = true;
                 board.RecordPuzzleRound(GameSpec.BattleFrameCount);
                 account.InRound = false;
                 account.CanRetry = true;

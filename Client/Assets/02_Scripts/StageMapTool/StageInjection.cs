@@ -37,6 +37,11 @@ public class StageInjection
     /// <summary> 상대방 리플레이 데이터 (null이면 리플레이 없음) </summary>
     private ReplayData _replayData;
 
+    /// <summary>매칭 화면에서 공개한 상대 이름과 등급을 같은 상대와 재도전할 때까지 유지한다.</summary>
+    internal string OpponentName { get; private set; }
+    /// <summary>상대 프로필에 표시한 리그 등급이다.</summary>
+    internal string OpponentRank { get; private set; }
+
     // 같은 판의 준비 실패 후 재시도에는 비용을 유지하고, 다른 사양이나 무료 재도전으로 넘기지 않는다.
     private GameSpec _pendingEntry;
 
@@ -228,6 +233,12 @@ public class StageInjection
             spec.pivotSettings = ruleContainer.pivotSettings;
             if (mode == GameMode.Battle)
             {
+                if (!spec.HasOnlyBasicBattleBlocks())
+                {
+                    Debug.LogError($"[StageInjection] 대전에는 기본 블럭만 사용할 수 있습니다: {ruleAddress} / {stageAddress}");
+                    spec = null;
+                    return false;
+                }
                 if (spec.pivotSettings == null)
                 {
                     Debug.LogError($"[StageInjection] 대전 피벗 설정이 없습니다: {ruleAddress} / pivotSettings");
@@ -299,9 +310,12 @@ public class StageInjection
         return true;
     }
 
-    /// <summary><paramref name="opponent"/>와 같은 맵 또는 상대가 없을 때 첫 판으로 준비한 <paramref name="spec"/>을 게임 씬에 전달한다.</summary>
-    internal void SetPreparedBattle(ReplayData opponent, GameSpec spec)
+    /// <summary>상대 <paramref name="opponent"/>와 경기 사양 <paramref name="spec"/>을 게임 씬에 전달한다.
+    /// <paramref name="name"/>과 <paramref name="rank"/>는 결과 화면용이며 기록에는 저장하지 않는다.</summary>
+    internal void SetPreparedBattle(ReplayData opponent, GameSpec spec, string name, string rank)
     {
+        OpponentName = opponent == null ? null : name;
+        OpponentRank = opponent == null ? null : rank;
         _ruleAddress = opponent == null ? FirstBattleRule : opponent.ruleAddress;
         _stageAddress = opponent == null ? "Stage" : opponent.stageAddress;
         _gameSpec = spec;

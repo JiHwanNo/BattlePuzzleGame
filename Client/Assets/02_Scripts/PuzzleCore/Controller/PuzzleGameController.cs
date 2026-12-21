@@ -46,6 +46,7 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary> 상대 기록이 있는 대전인지 여부입니다. </summary>
     private ReplayData _opponent;
     [SerializeField] private GameObject _resultPanel;
+    [SerializeField] private BattleResultView _battleResult;
     [SerializeField] private PopupPause _pause;
     [SerializeField] private TMP_Text _summaryText;
     /// <summary>게임 데이터에서 읽어 이번 경기의 양쪽 전장과 완주 기록에 적용하는 정찰병 수치입니다.</summary>
@@ -522,17 +523,18 @@ public class PuzzleGameController : MonoBehaviour
         {
             yield return null;
         }
-        string summary = _mode == GameMode.Battle ? GetBattleResult() :
-            LocalizationManager.Text("game.result_stage", LocalizationManager.Text(_board.Objective.IsAllObjectivesCleared() ? "game.stage_clear" : "game.time_up"), _board.Objective.CurrentScore);
-        if (_mode == GameMode.Battle && ServerProgress.RoundActive && !SaveReplay())
+        if (_mode != GameMode.Battle)
         {
-            summary += "\n" + LocalizationManager.Text("game.replay_save_failed");
+            string stage = _board.Objective.IsAllObjectivesCleared() ? "game.stage_clear" : "game.time_up";
+            ShowRoundResult(LocalizationManager.Text("game.result_stage", LocalizationManager.Text(stage), _board.Objective.CurrentScore));
+            yield break;
         }
+        bool saveFailed = ServerProgress.RoundActive && !SaveReplay();
         while (Main.Instance.IsAppInactive)
         {
             yield return null;
         }
-        ShowRoundResult(summary);
+        ShowBattleResult(saveFailed);
     }
 
     /// <summary>
@@ -554,41 +556,43 @@ public class PuzzleGameController : MonoBehaviour
         }
     }
 
-    /// <summary> 공통 제한 시간이 끝난 뒤 점수와 승패를 표시합니다. </summary>
-    private string GetBattleResult()
+    /// <summary>검증한 경기만 막대로 비교한다. <paramref name="saveFailed"/>이면 결과에 기록 저장 실패를 함께 알린다.</summary>
+    private void ShowBattleResult(bool saveFailed)
     {
         int score = _board.Objective.CurrentScore;
-        string result;
-        if (_opponent == null)
-        {
-            result = LocalizationManager.Text("game.result_tutorial", score);
-        }
-        else if (replayController == null || !replayController.HasValidResult ||
+        if (_opponent == null || replayController == null || !replayController.HasValidResult ||
             !replayController.HasCompatibleBattleRules(_pivotSettings))
         {
-            result = LocalizationManager.Text("game.result_unverified", score);
+            string key = _opponent == null ? "game.result_tutorial" : "game.result_unverified";
+            ShowRoundResult(LocalizationManager.Text(key, score) + SaveWarning(saveFailed));
+            return;
         }
-        else if (_playerField == null)
+
+        bool hasDefense = _playerField != null && _opponentField != null;
+        BattleScore mine = new BattleScore(score, hasDefense ? _playerField.SurvivorCount : 0, _scoutSurvivorPenalty);
+        BattleScore theirs = new BattleScore(replayController.CurrentScore, hasDefense ? _opponentField.SurvivorCount : 0, _scoutSurvivorPenalty);
+        if (saveFailed)
         {
-            // 방어선 기록이 없는 대전은 감점 없이 퍼즐 점수만 비교한다.
-            int opponentScore = replayController.CurrentScore;
-            string verdict = score > opponentScore ? LocalizationManager.Text("game.win") : (score < opponentScore ? LocalizationManager.Text("game.lose") : LocalizationManager.Text("game.draw"));
-            result = LocalizationManager.Text("game.result_scores", verdict, score, opponentScore);
-        }
-        else
-        {
-            BattleScore mine = new BattleScore(score, _playerField.SurvivorCount, _scoutSurvivorPenalty);
-            BattleScore theirs = new BattleScore(replayController.CurrentScore, _opponentField.SurvivorCount, _scoutSurvivorPenalty);
             int outcome = mine.CompareTo(theirs);
-            string verdict = outcome > 0 ? LocalizationManager.Text("game.win") : (outcome < 0 ? LocalizationManager.Text("game.lose") : LocalizationManager.Text("game.draw"));
-            result = LocalizationManager.Text("game.result_final", verdict, mine.FinalScore, theirs.FinalScore, DescribeBattleScore(LocalizationManager.Text("game.me"), mine), DescribeBattleScore(LocalizationManager.Text("game.opponent"), theirs));
+            string verdict = outcome == 0 ? "game.draw" : "game.lose";
+            if (outcome > 0)
+            {
+                verdict = "game.win";
+            }
+            ShowRoundResult(LocalizationManager.Text("game.result_scores", LocalizationManager.Text(verdict),
+                mine.FinalScore, theirs.FinalScore) + SaveWarning(true));
+            return;
         }
-        return result;
+
+        // 90초 종료 시점의 전장과 보드를 결과창 뒤에 유지한다.
+        boardView.InputEnabled = false;
+        _resultText.gameObject.SetActive(false);
+        _battleResult.Show(this, _opponent.RecordedPuzzleType, mine, theirs, hasDefense ? _scoutSurvivorPenalty : -1);
     }
 
-    /// <summary><paramref name="owner"/>의 <paramref name="score"/>를 퍼즐 점수, 남은 정찰병 수와 감점으로 풀어 한 줄로 적는다.</summary>
-    private static string DescribeBattleScore(string owner, BattleScore score) =>
-        LocalizationManager.Text("game.score_detail", owner, score.PuzzleScore, score.Survivors, score.Penalty);
+    /// <summary>저장 요청을 만들지 못한 경우에만 <paramref name="failed"/>에 따라 한 줄을 덧붙인다.</summary>
+    private static string SaveWarning(bool failed) =>
+        failed ? "\n" + LocalizationManager.Text("game.replay_save_failed") : string.Empty;
 
     /// <summary>같은 맵과 상대 기록으로 게임 씬에 다시 진입해 새 판을 시작한다.</summary>
     [UnityEngine.Scripting.Preserve]

@@ -66,6 +66,24 @@ internal static class UIPrefabValidation
                         {
                             throw new InvalidOperationException("게임 화면에 공용 패널 프리팹이 없습니다.");
                         }
+                        BattleResultView result = (BattleResultView)scene.FindProperty("_battleResult").objectReferenceValue;
+                        Check(result);
+                        BattleVictoryBurst burst = result.GetComponentInChildren<BattleVictoryBurst>(true);
+                        Check(burst);
+                        if (burst.enabled || burst.raycastTarget)
+                        {
+                            throw new InvalidOperationException("승리 효과의 초기 표시와 입력을 꺼야 합니다.");
+                        }
+                        Canvas resultCanvas = result.GetComponent<Canvas>();
+                        if (resultCanvas == null || !resultCanvas.overrideSorting || resultCanvas.sortingLayerName != "Popup" ||
+                            result.GetComponent<GraphicRaycaster>() == null || result.GetComponentsInChildren<BattleScoreBars>(true).Length != 3)
+                        {
+                            throw new InvalidOperationException("대결 결과창의 팝업 레이어, 버튼 입력과 점수 막대 세 줄을 확인하세요.");
+                        }
+                        if (result.gameObject.activeSelf)
+                        {
+                            throw new InvalidOperationException("경기가 끝날 때까지 대결 결과창을 숨겨야 합니다.");
+                        }
                         PopupPause pause = (PopupPause)scene.FindProperty("_pause").objectReferenceValue;
                         Check(pause);
                         using SerializedObject pauseView = new SerializedObject(pause);

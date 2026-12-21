@@ -66,6 +66,47 @@ namespace Puzzle.Core
         /// <summary>현재 대전 규칙에서 마지막 틱에 확정된 매칭을 종료 전에 처리하는지 나타낸다.</summary>
         internal bool ScoresFinalBattleTick => mode == GameMode.Battle && !UseLegacyFinalTickScoring;
 
+        /// <summary>대전 규칙과 초기 배치, 생성기가 기믹 없는 기본 블럭만 사용하는지 검사한다.</summary>
+        /// <returns>정의와 맵의 모든 블럭 참조가 대전용 기본 블럭이면 참이다.</returns>
+        public bool HasOnlyBasicBattleBlocks()
+        {
+            if (blocks == null || blocks.Count == 0 || stageData == null || stageData.cells == null)
+            {
+                return false;
+            }
+
+            DestroyType expected = rule.puzzleType == PuzzleType.TapMatch ? DestroyType.Splash : DestroyType.Three_Match;
+            HashSet<string> ids = new HashSet<string>();
+            foreach (BlockData block in blocks)
+            {
+                if (block == null || block.blockId is not ("100-1" or "100-2" or "100-3" or "100-4" or "100-5") ||
+                    !ids.Add(block.blockId) || block.life != 1 || block.destroyType != expected ||
+                    (block.gimmickIds != null && block.gimmickIds.Count > 0))
+                {
+                    return false;
+                }
+            }
+
+            foreach (CellData cell in stageData.cells)
+            {
+                if (cell == null || (!string.IsNullOrEmpty(cell.block_id) && !ids.Contains(cell.block_id)))
+                {
+                    return false;
+                }
+                if (cell.generator_block_ids != null)
+                {
+                    foreach (string id in cell.generator_block_ids)
+                    {
+                        if (!ids.Contains(id))
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
         /// <summary> blockId → BlockData 빠른 조회용 캐시 (최초 GetBlock 호출 시 구축) </summary>
         [NonSerialized]
         private Dictionary<string, BlockData> _blockCache;

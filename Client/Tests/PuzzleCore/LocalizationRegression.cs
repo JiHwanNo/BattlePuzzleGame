@@ -18,6 +18,15 @@ internal static class LocalizationRegression
         }
         LocalizationTable.Language korean = table.Find("ko");
         CheckPauseGuide(table);
+        foreach (string key in new[]
+        {
+            "result.counting", "result.checking", "result.mode", "result.puzzle", "result.scouts", "result.count",
+            "result.per_scout", "result.no_defense", "result.total", "result.lobby", "defense.retry",
+            "game.win", "game.lose", "game.draw"
+        })
+        {
+            CheckTranslation(table, key);
+        }
         if (table.DefaultCode != "en" || table.Languages.Count != 2 || korean == null || korean.FontPack != "Font_Ko" ||
             table.Find("en").FontPack != null || table.KeyCount == 0)
         {
@@ -199,7 +208,7 @@ internal static class LocalizationRegression
         string english = table.Get("en", key);
         if (string.IsNullOrWhiteSpace(key) || korean == key || english == key || korean == english)
         {
-            throw new InvalidOperationException($"일시정지 문구의 한국어 또는 영어 번역 누락 {key}");
+            throw new InvalidOperationException($"게임 문구의 한국어 또는 영어 번역 누락 {key}");
         }
     }
 

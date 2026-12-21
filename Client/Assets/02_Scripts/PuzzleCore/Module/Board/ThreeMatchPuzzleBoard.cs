@@ -830,17 +830,28 @@ namespace Puzzle.Core
         }
 
         /// <summary>매칭이 없는 배치에서 오른쪽과 위쪽 교환을 한 번씩 확인한다.</summary>
-        internal bool HasPossibleMoves()
+        internal bool HasPossibleMoves() => TryFindSwap(out _, out _);
+
+        /// <summary>매칭을 만드는 첫 교환의 두 좌표를 <paramref name="from"/>과 <paramref name="to"/>에 반환한다.</summary>
+        internal bool TryFindSwap(out GridPos from, out GridPos to)
         {
+            from = default;
+            to = default;
             for (int y = 0; y < Height; y++)
             {
                 for (int x = 0; x < Width; x++)
                 {
                     GridPos pos = new GridPos(x, y);
                     PuzzleCell cell = GetCell(pos);
-                    if (CanSwap(cell) && (WouldMatch(cell, GetCell(pos + GridPos.Right)) ||
-                        WouldMatch(cell, GetCell(pos + GridPos.Up))))
+                    if (!CanSwap(cell))
                     {
+                        continue;
+                    }
+                    bool right = WouldMatch(cell, GetCell(pos + GridPos.Right));
+                    if (right || WouldMatch(cell, GetCell(pos + GridPos.Up)))
+                    {
+                        from = pos;
+                        to = pos + (right ? GridPos.Right : GridPos.Up);
                         return true;
                     }
                 }

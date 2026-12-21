@@ -436,7 +436,7 @@ namespace Puzzle.Core
 
         /// <summary><paramref name="center"/> 양쪽의 <paramref name="first"/>와 <paramref name="second"/>를 찾습니다.
         /// <paramref name="sameColor"/>가 참이면 현재 입력으로 연결할 수 있는 같은 색만 검사합니다.</summary>
-        private bool TryFindLink(bool sameColor, out PuzzleCell center, out PuzzleCell first, out PuzzleCell second)
+        internal bool TryFindLink(bool sameColor, out PuzzleCell center, out PuzzleCell first, out PuzzleCell second)
         {
             center = null;
             first = null;

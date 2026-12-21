@@ -21,8 +21,8 @@
 | 보드 구성·셀 선택·표시 갱신 | [StageMapBoardView.cs](../Assets/02_Scripts/StageMapTool/Runtime/StageMapBoardView.cs) · [StageMapCellView.cs](../Assets/02_Scripts/StageMapTool/Runtime/StageMapCellView.cs) | `Build`, `RefreshCell`, `Bind`, `OnCellClicked` |
 | 맵 JSON 저장소와 규칙 블럭 목록 | [StageMapJsonRepository.cs](../Assets/02_Scripts/StageMapTool/Core/StageMapJsonRepository.cs) · [StageMapRuleProvider.cs](../Assets/02_Scripts/StageMapTool/Core/StageMapRuleProvider.cs) | `LoadOrCreate`, `SaveToResources`, `LoadBlocks` |
 | 맵 정규화와 저장 검증·오류 수집 | [StageMapNormalizer.cs](../Assets/02_Scripts/StageMapTool/Core/StageMapNormalizer.cs) · [StageMapValidator.cs](../Assets/02_Scripts/StageMapTool/Core/StageMapValidator.cs) · [StageMapValidationResult.cs](../Assets/02_Scripts/StageMapTool/Core/StageMapValidationResult.cs) | `TryNormalize`, `Validate`, `AddError`, `AddWarning` |
-| Rule/Stage 로드·사양 병합·대전 상대 전달 | [StageInjection.cs](../Assets/02_Scripts/StageMapTool/StageInjection.cs) | `MakeGameSpec`, `MakeGameSpecFromData`, `TryBuildRuleSpec`, `TryResolveStage`, `SetPreparedBattle`, `TryRequestPaidEntry`, `TryConfirmBattleEntry`, `GetGameSpec`, `SetReplayData` |
-| 게임 사양·스테이지·셀 데이터 정의 | [GameSpec.cs](../Assets/02_Scripts/PuzzleCore/Module/GameSpec.cs) | `GameSpec`, `GameSpec.mode`, `GameSpec.pivotSettings`, `UseLegacyAutomaticCombos`, `UseRecordedBattleDuration`, `UseLegacyNumericRules`, `UseLegacyFinalTickScoring`, `ScoresFinalBattleTick`, `UseLegacyLinkLayout`, `BattleFrameCount`, `StageData`, `HasValidCoordinates`, `CellData`, `GetBlock` |
+| Rule/Stage 로드·사양 병합·대전 상대 전달 | [StageInjection.cs](../Assets/02_Scripts/StageMapTool/StageInjection.cs) | `MakeGameSpec`, `MakeGameSpecFromData`, `TryBuildRuleSpec`, `TryResolveStage`, `SetPreparedBattle`, `OpponentName`, `OpponentRank`, `TryRequestPaidEntry`, `TryConfirmBattleEntry`, `GetGameSpec`, `SetReplayData` |
+| 게임 사양·스테이지·셀 데이터와 대전 기본 블럭 검증 | [GameSpec.cs](../Assets/02_Scripts/PuzzleCore/Module/GameSpec.cs) | `GameSpec`, `GameSpec.mode`, `GameSpec.pivotSettings`, `UseLegacyAutomaticCombos`, `UseRecordedBattleDuration`, `UseLegacyNumericRules`, `UseLegacyFinalTickScoring`, `ScoresFinalBattleTick`, `UseLegacyLinkLayout`, `BattleFrameCount`, `StageData`, `HasValidCoordinates`, `CellData`, `GetBlock`, `HasOnlyBasicBattleBlocks` |
 | 규칙·블럭·목표 데이터, enum, 좌표, 입력 기록 | [PuzzleDefine.cs](../Assets/02_Scripts/PuzzleCore/Module/PuzzleDefine.cs) | `GameRuleContainer`, `RuleData`, `BlockData`, `ObjectiveData`, `GridPos`, `InputRecord`, `InputEndRecord` |
 | 리플레이 저장 형식과 방어선 호환 | [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `ReplayData`, `BattleDefenseSnapshot`, `SupportsSize`, `PlacedCard`, `GetAttackIntervalFrames`, `GetAttackArea`, `IsCompleteBattleRecord`, `HasCompatibleBattleRules`, `ComputeInputHash`, `BattleDefenseResult`, `HasSameContent`, `puzzleType`, `RecordedPuzzleType`, `pivotSettings`, `comboRuleVersion`, `numericRuleVersion` |
 | Rule JSON 및 리플레이에 보관하는 피벗 충전·소모·회복 규칙 | [PivotSettings.cs](../Assets/02_Scripts/Battle/Pivot/PivotSettings.cs) | `Capacity`, `DrainCapacity`, `RefillPercentPerRapidCombo`, `IsValid`, `CopyValidated`, `HasSameRules` |
@@ -116,7 +116,7 @@ GameSpec
 [규칙과 스테이지 데이터](RULES-AND-STAGES.md)에서 상세 내용을 확인한다.
 
 ## ReplayData JSON 구조
-서버는 검증을 마친 90초 대전 기록을 퍼즐별로 한 개씩 보관한다. `TryLoadLatest`는 서버에서 받은 기록을 최신순으로 읽는다.
+서버는 검증을 마친 90초 대전 기록을 퍼즐별로 한 개씩 보관한다. `TryLoadLatest`는 [매칭 응답](../../Server/JSON-API.md#리플레이와-이력)을 서버 순서대로 읽는다. 연습 상대는 개인 기록에 저장하지 않는다.
 
 서버에 진행도가 없을 때만 `TryReadLegacy`가 기존 `replay_*.json`에서 퍼즐별 최신 완주 기록을 읽는다. 에디터에서는 `Assets/05_Table/Replay/`, 빌드는 `Application.persistentDataPath/Replay/`를 사용한다. 원본은 보존한다.
 

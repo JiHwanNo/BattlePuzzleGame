@@ -26,7 +26,7 @@ public sealed class PopupBattle : PopupHandler
 
     /// <summary>로비 프로필과 같은 닉네임·등급 두 줄을 표시한다.</summary>
     [Serializable]
-    private sealed class ProfileView
+    internal sealed class ProfileView
     {
         public RectTransform Root;
         public TMP_Text Name;
@@ -148,7 +148,7 @@ public sealed class PopupBattle : PopupHandler
             yield break;
         }
         StageInjection stage = StageInjection.Instance;
-        stage.SetPreparedBattle(opponent, battle);
+        stage.SetPreparedBattle(opponent, battle, _opponent.Name.text, _opponent.Rank.text);
         if (!stage.TryRequestPaidEntry())
         {
             ShowFailure("ready.need_lives");

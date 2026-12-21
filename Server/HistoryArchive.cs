@@ -57,8 +57,8 @@ internal sealed class HistoryArchive
         return entries;
     }
 
-    /// <summary>쓰기 잠금 안에서 <paramref name="account"/>의 새 묶음만 색인하고 <paramref name="recordId"/>의 중복을 검사한다.</summary>
-    internal async Task<bool> ContainsRecordAsync(Account account, string recordId)
+    /// <summary>쓰기 잠금 안에서 <paramref name="account"/>의 새 묶음에 있는 완주 기록 ID를 색인한다.</summary>
+    private async Task IndexRecordsAsync(Account account)
     {
         if (_indexedId != account.HistoryId || _indexedPages > account.HistoryPages)
         {
@@ -78,6 +78,19 @@ internal sealed class HistoryArchive
             }
             _indexedPages++;
         }
+    }
+
+    /// <summary>구버전 <paramref name="account"/>의 완주 이력이 별도 묶음에만 남았는지 확인한다.</summary>
+    internal async Task<bool> HasBattleAsync(Account account)
+    {
+        await IndexRecordsAsync(account);
+        return _recordIds.Count > 0;
+    }
+
+    /// <summary><paramref name="account"/>에 이미 승인한 <paramref name="recordId"/>가 있는지 확인한다.</summary>
+    internal async Task<bool> ContainsRecordAsync(Account account, string recordId)
+    {
+        await IndexRecordsAsync(account);
         return _recordIds.Contains(recordId);
     }
 

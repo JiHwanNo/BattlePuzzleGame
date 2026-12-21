@@ -136,7 +136,7 @@
 
 ## 리플레이와 이력
 
-`GET /user/replays?match=1`은 같은 응답에 기록 소유자의 공개 프로필 `opponent.nickname`과 `opponent.leagueRank`를 추가한다. 등급이 비어 있으면 미배치로 표시한다. 로컬 서버는 동일한 테스트 계정의 완주 기록만 돌려준다. 조회는 라이프를 차감하지 않는다.
+`GET /user/replays?match=1`은 `revision`, `records`, `opponent`를 반환한다. 첫 판은 빈 배열, 일반 대전은 [서버가 선택한 모드](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)의 기록 한 건이다. `opponent.nickname`과 `opponent.leagueRank`는 개인 기록이면 해당 프로필, 연습 상대면 `CPU`와 null이다. 매칭 조회는 다음 모드를 뽑지만 라이프와 `revision`은 그대로 유지한다.
 
 `GET /user/replays`는 첫 `open` 이후 퍼즐별 최신 기록을 최신순으로 최대 세 건 반환한다. 처음 연결할 때 호환되는 기기 기록을 이관했다면 서버에서 아직 완주한 적이 없어도 해당 기록이 보인다. 이관한 기록도 완주한 기록도 없으면 아래처럼 빈 배열을 받는다.
 

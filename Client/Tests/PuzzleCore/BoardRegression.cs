@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
 using Battle.Pivot;
 using Puzzle.Core;
 
@@ -11,6 +13,7 @@ internal static class BoardRegression
     {
         foreach (PuzzleType type in new[] { PuzzleType.ThreeMatch, PuzzleType.Link, PuzzleType.TapMatch })
         {
+            CheckBattleBlocks(type);
             CheckInitialFill(type);
             CheckNoMoves(type);
             CheckActionBuffers(type);
@@ -18,6 +21,7 @@ internal static class BoardRegression
             CheckFinalTick(type, GameMode.Battle, false);
             CheckFinalTick(type, GameMode.Battle, true);
         }
+        Console.WriteLine("대전 세 모드의 기본 블럭과 특수 블럭 차단 검증 통과");
         CheckLocalSwaps();
         CheckBlockFactory();
         CheckOpeningRewards(false);
@@ -36,6 +40,54 @@ internal static class BoardRegression
         Console.WriteLine("문구 표의 언어·폰트 팩 규칙과 잘못된 표 거부 검증 통과");
         Console.WriteLine("방어 판정의 실시간·재계산 일치와 기록 변조 검출 검증 통과");
         Console.WriteLine("초기 배치·연쇄·피벗·리플레이 호환, 마지막 틱, 연출 목록과 재초기화 검증 통과");
+    }
+
+    /// <summary>실제 <paramref name="type"/> 규칙과 대전 맵을 로드하고 특수 블럭 유입 경로를 검사한다.</summary>
+    private static void CheckBattleBlocks(PuzzleType type)
+    {
+        JsonSerializerOptions options = new JsonSerializerOptions { IncludeFields = true };
+        string file = type == PuzzleType.Link ? "LinkMatchRule.json" : type + "Rule.json";
+        GameRuleContainer data = JsonSerializer.Deserialize<GameRuleContainer>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)), options);
+        GameSpec spec = new GameSpec
+        {
+            mode = GameMode.Battle,
+            rule = data.rule,
+            blocks = data.blocks,
+            stageData = JsonSerializer.Deserialize<StageData>(
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Stage.json")), options)
+        };
+        if (spec.rule.puzzleType != type || spec.blocks.Count != 5 || !spec.HasOnlyBasicBattleBlocks())
+        {
+            throw new Exception($"{type} 대전용 기본 블럭 규칙 오류");
+        }
+        IPuzzleBoard board = CreateBoard(type);
+        board.Initialize(spec);
+        foreach (CellData cell in spec.stageData.cells)
+        {
+            Block block = board.GetCell(new GridPos(cell.x, cell.y)).Block;
+            if (block == null || block.HasGimmicks || spec.GetBlock(block.GetBlockId()) == null)
+            {
+                throw new Exception($"{type} 대전 초기 보드에 기본 블럭 외의 데이터가 있습니다.");
+            }
+        }
+
+        BlockData first = spec.blocks[0];
+        first.gimmickIds = new List<string> { "Bomb" };
+        bool accepted = spec.HasOnlyBasicBattleBlocks();
+        first.gimmickIds = null;
+        spec.blocks.Add(new BlockData { blockId = "200-1", destroyType = first.destroyType, life = 1 });
+        accepted |= spec.HasOnlyBasicBattleBlocks();
+        spec.blocks.RemoveAt(spec.blocks.Count - 1);
+        CellData generator = spec.stageData.cells.Find(cell => cell.generator_block_ids != null && cell.generator_block_ids.Count > 0);
+        generator.generator_block_ids.Add("200-1");
+        accepted |= spec.HasOnlyBasicBattleBlocks();
+        generator.generator_block_ids.Remove("200-1");
+        generator.block_id = "200-1";
+        if (accepted || spec.HasOnlyBasicBattleBlocks())
+        {
+            throw new Exception($"{type} 대전에 특수 블럭이 허용되었습니다.");
+        }
     }
 
     /// <summary><paramref name="type"/>의 <paramref name="rows"/>행을 아래부터 채운다. <paramref name="generate"/>가 참이면 각 칸은 같은 색만 다시 생성한다.</summary>

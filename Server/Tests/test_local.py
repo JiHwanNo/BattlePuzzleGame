@@ -915,7 +915,9 @@ class LocalApiTests(unittest.TestCase):
         for _ in range(2):
             self.action("open")
             migrated = json.loads(self.get("replays")["records"][0])
-            match = self.get("replays?match=1")
+            matches = [self.get("replays?match=1") for _ in range(3)]
+            self.assertEqual({json.loads(item["records"][0])["puzzleType"] for item in matches}, {1, 2, 3})
+            match = next(item for item in matches if json.loads(item["records"][0])["puzzleType"] == 3)
             self.assertEqual(json.loads(match["records"][0]), migrated)
             self.assertEqual(match["opponent"]["nickname"], self.player["nickname"])
             snapshot = self.get("snapshot")
@@ -928,6 +930,45 @@ class LocalApiTests(unittest.TestCase):
         path.write_text(json.dumps(data))
         self.action("open")
         self.assertEqual(self.get("replays")["records"], [])
+        self.assertEqual(self.get("replays?match=1")["opponent"]["nickname"], "CPU")
+
+    def test_local_match_rotation(self):
+        """구버전 계정의 완주 이력만 남아도 세 모드를 제공하고 연습 기록은 개인 기록에 넣지 않는다."""
+        self.action("open")
+        self.action("enter")
+        self.shift_clock(RoundStart=90)
+        self.action("finish", replay=json.dumps(self.solo("completed")))
+        self.action("lobby")
+        path = self.root / "App_Data/progress.json"
+        data = self.legacy_account()
+        data.pop("HasCompletedBattle")
+        data["Records"] = [json.dumps(dict(self.solo("completed"), ruleFingerprint="f" * 64))]
+        path.write_text(json.dumps(data))
+        self.action("open")
+        identity = self.get("identity")
+        previous = None
+        for _ in range(3):
+            modes = set()
+            for _ in range(3):
+                response = self.get("replays?match=1")
+                self.assertEqual(len(response["records"]), 1)
+                record = json.loads(response["records"][0])
+                self.assertEqual(response["opponent"]["nickname"], "CPU")
+                self.assertEqual(record["frameCount"], 4500)
+                self.assertGreater(record["finalScore"], 0)
+                self.assertTrue(record["inputs"] and record["inputEnds"] and record["playerDefense"]["Cards"])
+                self.assertNotEqual(previous, record["puzzleType"])
+                previous = record["puzzleType"]
+                modes.add(previous)
+            self.assertEqual(modes, {1, 2, 3})
+        self.assertEqual(self.get("replays")["records"], [])
+        self.assertEqual(self.get("snapshot")["records"], [])
+        self.action("enter", 422, opponent="0" * 64)
+        self.assertEqual(self.get("identity")["revision"], identity["revision"])
+        self.assertEqual(self.get("identity")["lives"], identity["lives"])
+        self.action("enter", opponent=record["recordId"])
+        self.assertEqual(json.loads(self.part("User")["Opponent"]), record)
+        self.assertEqual(self.get("identity")["lives"], identity["lives"] - 1)
 
     def test_routes_and_snapshot(self):
         self.assertEqual(self.request("/user/snapshot")[0], 409)
@@ -979,6 +1020,8 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(self.get(f"history?offset={offset}&limit=5")["events"], events[offset:offset + 5])
         for query in ("offset=-1", "limit=0", "limit=1001"):
             self.assertEqual(self.request("/user/history?" + query)[0], 400)
+        self.action("open")
+        self.assertEqual(self.get("replays?match=1")["opponent"]["nickname"], "CPU")
         self.action("enter")
         self.shift_clock(RoundStart=90)
         self.action("finish", 422, replay=json.dumps(self.solo("archived")))

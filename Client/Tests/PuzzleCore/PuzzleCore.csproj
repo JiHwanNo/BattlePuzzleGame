@@ -16,7 +16,7 @@
     <Compile Include="$(Scripts)/Lobby/LobbyDefenseBoard.cs;$(Scripts)/Lobby/LobbyUnit.cs;$(Scripts)/Lobby/PlayerLives.cs" />
     <Compile Include="$(Scripts)/Manager/LobbyStageRules.cs;$(Scripts)/Manager/SpendingCosts.cs;$(Scripts)/Manager/BattleScoreRules.cs" />
     <Content Include="../../Assets/04_Resources/GameData/LobbyStageRules.xml;../../Assets/04_Resources/GameData/BattleScoreRules.xml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../../Assets/05_Table/Rule/*MatchRule.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/05_Table/Rule/*MatchRule.json;../../Assets/05_Table/Stage/Stage.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../Assets/04_Resources/Localization.xml" Link="Localization.xml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab" Link="PopupPause.prefab" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../Assets/04_Resources/GameData/SpendingCosts.xml" Link="SpendingCosts.xml" CopyToOutputDirectory="PreserveNewest" />

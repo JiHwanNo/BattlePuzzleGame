@@ -78,17 +78,6 @@
       "inputType": [ "Swap", "Touch" ],
       "destroyType": 2,
       "life": 1
-    },
-    {
-      "_comment": "테스트용 원형 폭탄 (파괴 시 주변 반경 2칸 파괴)",
-      "blockId": "200-1",
-      "inputType": [ "Swap", "Touch" ],
-      "_inputType_info": "조작 방법 (문자열 목록). Swap, Link, Touch 조합 — 기믹과 무관",
-      "destroyType": 51,
-      "_destroyType_info": "51: Bomb",
-      "life": 1,
-      "gimmickIds": [ "Bomb" ],
-      "_gimmickIds_info": "연동할 기믹 id 목록 (문자열). Bomb = 원형 폭탄"
     }
   ]
 }

@@ -66,10 +66,10 @@
 | `Seed` | int | 로비 카드 뽑기와 합성에 쓰는 난수 시드 |
 | `PaidGold`, `FreeDia`, `PaidDia` | int | 유료 골드, 무료 다이아, 유료 다이아 잔액 |
 | `Gold` | int | 유저 파일의 무료·유료 골드 합계 |
-| `Records` | string[] | 완주 리플레이를 각각 JSON 문자열로 저장 |
-| `HasCompletedBattle` | bool | 기존 계정에 기록된 완주 여부를 유저 영역에 보존 |
+| `Records` | string[] | 개인 완주 리플레이를 각각 JSON 문자열로 저장. 연습 상대는 제외 |
+| `HasCompletedBattle` | bool | 서버 완주 또는 호환 기록 이관 시 유지. 기존 계정은 `open`에서 최근 이력과 [보관 이력](HistoryArchive.cs)으로도 복원 |
 | `InRound`, `CanRetry` | bool | 경기 진행 여부, 직전 완주 후 무료 재도전 가능 여부 |
-| `Opponent` | string? | 입장 때 선택한 상대 리플레이 원문. 단독 경기는 null. 재도전까지 유지 |
+| `Opponent` | string? | 입장 때 선택한 개인 또는 연습 상대의 리플레이 원문. 단독 경기는 null. 재도전까지 유지 |
 | `RoundStart` | long | 입장 또는 재도전 승인 시각 |
 | `RoundPausedSeconds` | long | 경기 중 복귀할 때마다 합산한 정지 시간. 다음 입장·재도전·로비 복귀 때 초기화 |
 | `RoundRule` | string? | 완주 시 확정한 규칙 주소. 같은 상대와 재도전할 때 유지 |

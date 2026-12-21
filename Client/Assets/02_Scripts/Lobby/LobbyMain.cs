@@ -83,7 +83,7 @@ public class LobbyMain : MonoBehaviour
     }
 
     /// <summary><paramref name="records"/>에서 최신 호환 <paramref name="opponent"/>와 대전 <paramref name="battle"/>을 찾는다.
-    /// 호환 기록이 없으면 첫 판을 준비한다. 팝업 취소 시 게임 씬에 사양을 남기지 않는다.</summary>
+    /// 빈 응답만 첫 판으로 준비한다. 상대를 복원할 수 없으면 입장 전에 실패한다.</summary>
     internal static bool PrepareBattle(ReplayData[] records, out ReplayData opponent, out GameSpec battle)
     {
         opponent = null;
@@ -115,6 +115,10 @@ public class LobbyMain : MonoBehaviour
             opponent = candidate;
             battle = spec;
             return true;
+        }
+        if (records.Length != 0)
+        {
+            return false;
         }
         if (!StageInjection.TryBuildRuleSpec(StageInjection.FirstBattleRule, "Stage", GameMode.Battle, null, out battle))
         {
