@@ -25,6 +25,10 @@ internal sealed class PuzzleSkins : ScriptableObject
     internal Style Select(bool block, int step)
     {
         Style[] list = block ? _blocks : _tiles;
+        if (list == null || list.Length == 0)
+        {
+            return new Style { Key = block ? "skin.jelly" : "skin.lagoon" };
+        }
         string key = block ? BlockKey : TileKey;
         string saved = PlayerPrefs.GetString(key, "");
         int index = 0;

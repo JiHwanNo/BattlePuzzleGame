@@ -23,14 +23,18 @@ internal sealed partial class JellyPopView : MaskableGraphic
         internal float Start;
     }
 
-    private readonly PopData[] _pops = new PopData[64];
+    private const int Capacity = 64;
+    private readonly PopData[] _pops = new PopData[Capacity];
     private readonly AudioClip[] _tones = new AudioClip[8];
     private PopData[] _labels;
     private Vector2 _group;
     private int _count;
     private int _write;
     private int _slot;
-    private int _lastScore;
+    private int _gain;
+    private ObjectiveManager.BlockScore _reward;
+    private bool _expanded;
+    private bool _wasBusy;
     private int _matches;
     private int _second = -1;
     private float _now;
@@ -67,10 +71,13 @@ internal sealed partial class JellyPopView : MaskableGraphic
         PrepareTones();
     }
 
-    /// <summary>실제 파괴된 <paramref name="position"/> 칸의 <paramref name="id"/> 색상을 순환 버퍼에 남긴다.</summary>
-    internal void Pop(GridPos position, string id)
+    /// <summary>파괴 액션 <paramref name="action"/>의 득점과 좌표를 함께 받아 연쇄의 각 단계를 구분한다.</summary>
+    internal void Pop(in BoardViewAction action)
     {
-        int index = id switch
+        _gain += action.score.Gain;
+        _reward = action.score;
+        _expanded |= action.expanded;
+        int index = action.blockData.GetBlockId() switch
         {
             "100-1" => 0,
             "100-2" => 1,
@@ -78,15 +85,15 @@ internal sealed partial class JellyPopView : MaskableGraphic
             "100-4" => 3,
             _ => 4
         };
-        Vector2 cell = _view.GetLocalPos(position) / _view.cellSize;
+        Vector2 cell = _view.GetLocalPos(action.position) / _view.cellSize;
         _pops[_write] = new PopData { Cell = cell, Color = _colors[index], Start = _now };
         _write = (_write + 1) % _pops.Length;
         _group += cell;
         _count++;
     }
 
-    /// <summary>파괴가 실제로 재생될 때 <paramref name="objective"/>에서 증가한 점수만 한 번 표시한다.</summary>
-    internal void EndGroup(ObjectiveManager objective)
+    /// <summary>같은 틱과 순서에 묶인 파괴 점수만 합쳐 한 번 표시한다.</summary>
+    internal void EndGroup()
     {
         if (_count == 0)
         {
@@ -95,39 +102,70 @@ internal sealed partial class JellyPopView : MaskableGraphic
         Vector2 center = _group / _count;
         _count = 0;
         _group = Vector2.zero;
-        int gain = objective.CurrentScore - _lastScore;
-        _lastScore = objective.CurrentScore;
+        int gain = _gain;
+        _gain = 0;
+        bool expanded = _expanded;
+        _expanded = false;
         if (gain <= 0)
         {
             return;
         }
         _points[_slot].SetText("+{0}", gain);
-        _points[_slot].color = objective.IsFeverTime ? new Color32(255, 241, 99, 255) : Color.white;
+        _points[_slot].color = _reward.Fever ? new Color32(255, 241, 99, 255) : Color.white;
         _labels[_slot].Start = _now;
         _labels[_slot].Cell = center;
         _labels[_slot].Color = _pops[(_write + _pops.Length - 1) % _pops.Length].Color;
         _slot = (_slot + 1) % _points.Length;
-        if (_matches != objective.TotalPlayerMatches)
+        if (_matches != _reward.PlayerMatches)
         {
-            _matches = objective.TotalPlayerMatches;
-            if (objective.ComboCount >= 2)
+            _matches = _reward.PlayerMatches;
+            if (_reward.Combo >= 2)
             {
                 _comboAt = _now;
-                _combo.SetText(objective.IsFeverTime ? "FEVER  x2" : "COMBO  {0}", objective.ComboCount);
+                _combo.SetText(_reward.Fever ? "FEVER  x2" : "COMBO  {0}", _reward.Combo);
             }
         }
-        if (_pivot)
+        if (expanded)
         {
             _wave = center;
             _waveAt = _now;
         }
-        _speaker.PlayOneShot(_tones[Mathf.Clamp(objective.ComboCount, 0, 7)]);
+        _speaker.PlayOneShot(_tones[Mathf.Min((int)_reward.Combo, _tones.Length - 1)]);
     }
 
     /// <summary>상태는 <paramref name="objective"/>와 <paramref name="pivot"/>을 읽고 화면 시간만 <paramref name="delta"/>만큼 진행한다.</summary>
     internal void Tick(ObjectiveManager objective, bool pivot, float delta)
     {
         _now += delta;
+        bool fever = objective.IsFeverTime;
+        bool enterPivot = pivot && !_pivot;
+        bool enterFever = fever && _feverLeft <= 0;
+        if (enterPivot || enterFever)
+        {
+            _banner.text = enterPivot ? "PIVOT!" : "FEVER!";
+            if (pivot && fever && (enterPivot && enterFever || _now - _bannerAt < .9f))
+            {
+                _banner.text = "PIVOT + FEVER!";
+            }
+            _bannerAt = _now;
+            _banner.color = enterPivot ? Gold : Mint;
+            _speaker.PlayOneShot(_tones[7]);
+        }
+        _pivot = pivot;
+        _feverLeft = fever ? (float)objective.FeverTimerFrames / ObjectiveManager.FEVER_TIME_LIMIT : 0f;
+        int seconds = objective.RemainingSeconds;
+        bool ending = _score != null && seconds > 0 && seconds <= 5;
+        float bannerAge = (_now - _bannerAt) / .9f;
+        int recent = (_write + _pops.Length - 1) % _pops.Length;
+        bool flying = _pops[recent].Color.a > 0 && _now - _pops[recent].Start < .68f;
+        bool draw = pivot || fever || ending || bannerAge < 1f || flying;
+        bool busy = draw || _now - _comboAt < .95f;
+        // 마지막 한 프레임은 남은 메시와 문자를 지운다. 대기 중에는 좌표 변환도 필요 없다.
+        if (!busy && !_wasBusy)
+        {
+            return;
+        }
+        _wasBusy = busy;
         Vector3 root = _view.transform.position;
         Vector2 screen = _camera.WorldToScreenPoint(root);
         RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screen, null, out _origin);
@@ -139,33 +177,19 @@ internal sealed partial class JellyPopView : MaskableGraphic
             center.y -= _cell * .25f;
         }
         _bounds = new Rect(center - _size * (.5f * _cell), _size * _cell);
-        bool fever = objective.IsFeverTime;
-        bool enterPivot = pivot && !_pivot;
-        bool enterFever = fever && _feverLeft <= 0;
-        if (enterPivot || enterFever)
-        {
-            _bannerAt = _now;
-            _banner.text = enterPivot ? "PIVOT!" : "FEVER!";
-            _banner.color = enterPivot ? Gold : Mint;
-            _speaker.PlayOneShot(_tones[7]);
-        }
-        _pivot = pivot;
-        _feverLeft = fever ? (float)objective.FeverTimerFrames / ObjectiveManager.FEVER_TIME_LIMIT : 0f;
-        int seconds = objective.RemainingSeconds;
-        if (_score != null)
+        if (flying && _score != null)
         {
             Vector2 target = RectTransformUtility.WorldToScreenPoint(null, _score.TransformPoint(_score.rect.center));
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, target, null, out _target);
         }
-        bool ending = _score != null && seconds > 0 && seconds <= 5;
         if (ending && _second != seconds)
         {
             _second = seconds;
             _seconds.SetText("{0}", seconds);
         }
-        float pulse = 1f - Mathf.Repeat(objective.RemainingTime, 1f);
-        Place(_seconds, new Vector2(center.x, _bounds.yMax - 1.55f * _cell), ending && _now - _bannerAt >= .9f ? pulse : 2f, 1.05f);
-        float bannerAge = (_now - _bannerAt) / .9f;
+        float pulse = seconds - objective.RemainingTime;
+        float countdownX = bannerAge < 1f ? _bounds.xMin + _cell * .55f : center.x;
+        Place(_seconds, new Vector2(countdownX, _bounds.yMax - .64f * _cell), ending ? pulse : 2f, .92f);
         Place(_banner, BannerPosition(), bannerAge, 1f);
         float comboY = Mathf.Min(rectTransform.rect.yMax - 38f, _bounds.yMax + 1.55f * _cell);
         Place(_combo, new Vector2(center.x, comboY), (_now - _comboAt) / .95f, .83f);
@@ -174,11 +198,10 @@ internal sealed partial class JellyPopView : MaskableGraphic
             float age = (_now - _labels[i].Start) / .68f;
             Vector2 pos = _origin + _cell * _labels[i].Cell;
             pos.y += _cell * (.22f + Mathf.Clamp01(age) * .87f);
+            pos.y = Mathf.Min(pos.y, _bounds.yMax - .3f * _cell);
             pos.x = Mathf.Clamp(pos.x, _bounds.xMin + _cell, _bounds.xMax - _cell);
             Place(_points[i], pos, age, .76f);
         }
-        int recent = (_write + _pops.Length - 1) % _pops.Length;
-        bool draw = pivot || fever || ending || bannerAge < 1f || _now - _pops[recent].Start < .68f;
         if (draw || _drawn)
         {
             SetVerticesDirty();

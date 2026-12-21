@@ -111,21 +111,31 @@ public class PuzzleBoardView : MonoBehaviour
     private Material _originalBlock;
     private Material _originalTile;
 
-    /// <summary>기존 칸과 현재 블록에만 선택 재질을 덮고 새로 생성되는 뷰에도 같은 재질을 전달한다.</summary>
-    internal void RefreshSkins()
+    /// <summary>선택이 바뀐 종류만 갱신하고 도움말의 블록 그림도 바꿔야 하는지 반환한다.</summary>
+    internal bool RefreshSkins()
     {
-        BlockFinish = _skins != null ? _skins.Selected(true).Finish : null;
-        TileFinish = _skins != null ? _skins.Selected(false).Finish : null;
-        BlockFinish = BlockFinish != null ? BlockFinish : _originalBlock;
-        TileFinish = TileFinish != null ? TileFinish : _originalTile;
-        foreach (PuzzleBlockView block in _blockViews.Values)
+        Material block = _skins != null ? _skins.Selected(true).Finish : null;
+        Material tile = _skins != null ? _skins.Selected(false).Finish : null;
+        block = block != null ? block : _originalBlock;
+        tile = tile != null ? tile : _originalTile;
+        bool blockChanged = BlockFinish != block;
+        if (blockChanged)
         {
-            block.SpriteRenderer.sharedMaterial = BlockFinish;
+            BlockFinish = block;
+            foreach (PuzzleBlockView current in _blockViews.Values)
+            {
+                current.SpriteRenderer.sharedMaterial = block;
+            }
         }
-        foreach (PuzzleCellView cell in _cellViews.Values)
+        if (TileFinish != tile)
         {
-            cell.SpriteRenderer.sharedMaterial = TileFinish;
+            TileFinish = tile;
+            foreach (PuzzleCellView cell in _cellViews.Values)
+            {
+                cell.SpriteRenderer.sharedMaterial = tile;
+            }
         }
+        return blockChanged;
     }
 
     private const int MaxMatchFragments = 24;
@@ -1341,9 +1351,9 @@ public class PuzzleBoardView : MonoBehaviour
                     ExecuteSingleAction(_tempOtherActions[i], onComplete);
                 }
 
-                if (Jelly != null)
+                if (Jelly != null && Jelly.isActiveAndEnabled)
                 {
-                    Jelly.EndGroup(_board.Objective);
+                    Jelly.EndGroup();
                 }
                 while (completedCount < totalCount)
                 {
@@ -1453,7 +1463,10 @@ public class PuzzleBoardView : MonoBehaviour
                 _blockViews.Remove(action.position);
                 if (Jelly != null)
                 {
-                    Jelly.Pop(action.position, view.GetBlockData().GetBlockId());
+                    if (Jelly.isActiveAndEnabled)
+                    {
+                        Jelly.Pop(action);
+                    }
                 }
                 else
                 {

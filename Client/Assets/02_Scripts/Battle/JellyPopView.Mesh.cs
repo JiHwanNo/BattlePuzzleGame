@@ -7,6 +7,10 @@ internal sealed partial class JellyPopView
     private static readonly Color Mint = new Color32(110, 255, 220, 255);
     private static readonly Color Gold = new Color32(255, 210, 54, 255);
     private const float Circle = Mathf.PI * 2f;
+    private static readonly Vector2[] Droplets = Directions(10);
+    private static readonly Vector2[] Rim = Directions(24);
+    private static readonly Vector2[] Rays = Directions(18);
+    private static readonly Vector2[] Spray = Directions(9, Capacity);
     private bool _ending;
 
     /// <summary>살아 있는 효과만 <paramref name="mesh"/>에 그린다. 최대 64개 블록에서 정점 수를 제한한다.</summary>
@@ -49,9 +53,9 @@ internal sealed partial class JellyPopView
             Vector2 center = BannerPosition();
             for (int i = 0; i < 18; i++)
             {
-                float angle = i * Circle / 18f;
-                Vector2 tip = Vector2.Scale(Direction(angle), new Vector2(2.65f, .96f)) * _cell;
-                Vector2 offset = _cell * .14f * Direction(angle + Mathf.PI * .5f);
+                Vector2 ray = Rays[i];
+                Vector2 tip = Vector2.Scale(ray, new Vector2(2.65f, .96f)) * _cell;
+                Vector2 offset = _cell * .14f * new Vector2(-ray.y, ray.x);
                 Color light = Fade(_banner.color, (1f - banner) * .68f);
                 Triangle(mesh, center, center + tip - offset, center + tip + offset, light);
                 if (i % 2 == 0)
@@ -101,9 +105,8 @@ internal sealed partial class JellyPopView
         }
         for (int i = 0; i < 9; i++)
         {
-            float angle = seed * 1.72f + Circle * i / 9f;
             float variation = (i * 13 + seed * 7) % 17 / 17f;
-            Vector2 d = Direction(angle) * (spread * (.45f + variation * .65f));
+            Vector2 d = Spray[seed * 9 + i] * (spread * (.45f + variation * .65f));
             d.y += .35f * age - .96f * age * age;
             Vector2 pos = center + d * _cell;
             float size = _cell * (.075f + .086f * variation) * left;
@@ -167,7 +170,7 @@ internal sealed partial class JellyPopView
         mesh.AddVert(p + new Vector2(-r * .25f, r * .3f), Color.Lerp(tint, Color.white, .65f), Vector2.zero);
         for (int i = 0; i < 10; i++)
         {
-            mesh.AddVert(p + Direction(i * Circle / 10) * r, tint, Vector2.zero);
+            mesh.AddVert(p + Droplets[i] * r, tint, Vector2.zero);
             mesh.AddTriangle(start, start + 1 + (i + 1) % 10, start + i + 1);
         }
         Spark(mesh, p + new Vector2(-r * .32f, r * .43f), r * .42f, Color.white);
@@ -180,7 +183,7 @@ internal sealed partial class JellyPopView
         int start = mesh.currentVertCount;
         for (int i = 0; i <= 24; i++)
         {
-            Vector2 d = Direction(i * Circle / 24f);
+            Vector2 d = Rim[i % Rim.Length];
             mesh.AddVert(p + d * r, tint, Vector2.zero);
             mesh.AddVert(p + d * (r + width), tint, Vector2.zero);
             if (i > 0)
@@ -197,18 +200,28 @@ internal sealed partial class JellyPopView
     {
         Vector2 x = Vector2.right * r;
         Vector2 y = Vector2.up * r;
-        Triangle(mesh, p + y, p + x * .32f, p - y, tint);
-        Triangle(mesh, p + y, p - y, p - x * .32f, tint);
-        Triangle(mesh, p - x, p + y * .32f, p + x, tint);
-        Triangle(mesh, p - x, p + x, p - y * .32f, tint);
+        FourCorners(mesh, p + y, p + x * .32f, p - y, p - x * .32f, tint);
+        FourCorners(mesh, p - x, p + y * .32f, p + x, p - y * .32f, tint);
     }
 
     /// <summary><paramref name="mesh"/>에 중심 <paramref name="p"/>, 크기 <paramref name="size"/>인 <paramref name="tint"/> 사각형을 그린다.</summary>
     private static void Quad(VertexHelper mesh, Vector2 p, Vector2 size, Color tint)
     {
         Vector2 d = size * .5f;
-        Triangle(mesh, p - d, p + new Vector2(-d.x, d.y), p + d, tint);
-        Triangle(mesh, p - d, p + d, p + new Vector2(d.x, -d.y), tint);
+        FourCorners(mesh, p - d, p + new Vector2(-d.x, d.y), p + d, p + new Vector2(d.x, -d.y), tint);
+    }
+
+    /// <summary><paramref name="mesh"/>에 네 꼭짓점 <paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>, <paramref name="d"/>를
+    /// <paramref name="tint"/> 색으로 한 번씩만 넣어 두 삼각형이 대각선을 공유하게 한다.</summary>
+    private static void FourCorners(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 tint)
+    {
+        int start = mesh.currentVertCount;
+        mesh.AddVert(a, tint, Vector2.zero);
+        mesh.AddVert(b, tint, Vector2.zero);
+        mesh.AddVert(c, tint, Vector2.zero);
+        mesh.AddVert(d, tint, Vector2.zero);
+        mesh.AddTriangle(start, start + 1, start + 2);
+        mesh.AddTriangle(start, start + 2, start + 3);
     }
 
     /// <summary><paramref name="mesh"/>에 <paramref name="a"/>, <paramref name="b"/>, <paramref name="c"/>로
@@ -222,8 +235,20 @@ internal sealed partial class JellyPopView
         mesh.AddTriangle(start, start + 1, start + 2);
     }
 
-    /// <summary><paramref name="angle"/> 라디안에 해당하는 단위 방향이다.</summary>
-    private static Vector2 Direction(float angle) => new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+    /// <summary>원을 <paramref name="count"/>등분한 방향을 <paramref name="variants"/>개의 회전 각도별로 한 번씩 계산한다.</summary>
+    private static Vector2[] Directions(int count, int variants = 1)
+    {
+        Vector2[] result = new Vector2[count * variants];
+        for (int seed = 0; seed < variants; seed++)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float angle = seed * 1.72f + Circle * i / count;
+                result[seed * count + i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            }
+        }
+        return result;
+    }
 
     /// <summary><paramref name="tint"/>에 지정한 <paramref name="alpha"/>를 적용한다.</summary>
     private static Color Fade(Color tint, float alpha) => new Color(tint.r, tint.g, tint.b, alpha);

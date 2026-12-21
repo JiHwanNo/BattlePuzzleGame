@@ -17,8 +17,12 @@ namespace Puzzle.Core
         public GridPos position;
         /// <summary> 이동 시 목적지 좌표 </summary>
         public GridPos targetPosition;
+        /// <summary>주변 칸까지 확장된 매칭인지 표시한다.</summary>
+        internal bool expanded;
         /// <summary> 생성하거나 파괴한 블럭으로, 파괴 시점의 폭탄 기믹도 포함합니다. </summary>
         public Block blockData;
+        /// <summary>이 파괴의 점수와 콤보. 이동이나 생성에는 사용하지 않는다.</summary>
+        internal ObjectiveManager.BlockScore score;
 
         /// <summary><paramref name="pending"/>이 비면 빈 배열을 공유하고, 연출이 있으면 틱과 순서로 정렬한 목록의 소유권을 넘긴다.</summary>
         internal static IReadOnlyList<BoardViewAction> FetchSorted(ref List<BoardViewAction> pending)

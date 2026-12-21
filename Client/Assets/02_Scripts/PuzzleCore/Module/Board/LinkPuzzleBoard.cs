@@ -373,12 +373,14 @@ namespace Puzzle.Core
                 {
                     Block destroyed = cell.Block;
                     destroyed.SetState(BlockState.Matched);
-                    Objective.OnBlockDestroyed(destroyed.GetBlockId());
+                    ObjectiveManager.BlockScore score = Objective.OnBlockDestroyed(destroyed.GetBlockId());
                     cell.Block = null;
 
                     AddView(new BoardViewAction
                     {
                         type = ViewType.Destroy,
+                        score = score,
+                        expanded = _matchTargets.Count > _linkPath.Count,
                         blockData = destroyed,
                         frame = (uint)_frameCount,
                         position = pos

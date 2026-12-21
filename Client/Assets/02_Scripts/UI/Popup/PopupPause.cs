@@ -104,18 +104,21 @@ internal sealed class PopupPause : MonoBehaviour
         RefreshLayout();
     }
 
-    /// <summary>모든 조작 예시에 실제 보드와 같은 블록을 연결한다.</summary>
-    private void BindExamples()
+    /// <summary>모든 예시에 보드의 블록을 연결한다. <paramref name="materialOnly"/>이면 원화를 다시 읽지 않는다.</summary>
+    private void BindExamples(bool materialOnly = false)
     {
         Material material = _picker.BlockMaterial;
         foreach (Blocks group in _blocks)
         {
-            Sprite sprite = AssetManager.Instance.LoadAsset<Sprite>(group.Address);
+            Sprite sprite = materialOnly ? null : AssetManager.Instance.LoadAsset<Sprite>(group.Address);
             foreach (Image cell in group.Cells)
             {
-                cell.sprite = sprite;
                 cell.material = material;
-                cell.enabled = sprite != null;
+                if (!materialOnly)
+                {
+                    cell.sprite = sprite;
+                    cell.enabled = sprite != null;
+                }
             }
         }
     }
@@ -279,8 +282,10 @@ internal sealed class PopupPause : MonoBehaviour
         {
             return;
         }
-        _game.boardView.RefreshSkins();
-        BindExamples();
+        if (_game.boardView.RefreshSkins())
+        {
+            BindExamples(true);
+        }
         _stylePanel.SetActive(false);
         _guide.SetActive(true);
     }

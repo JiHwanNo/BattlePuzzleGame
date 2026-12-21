@@ -21,6 +21,8 @@ internal static class UIPrefabValidation
     public static void Run()
     {
         CheckFieldSkins();
+        PuzzleSkins skins = AssetDatabase.LoadAssetAtPath<PuzzleSkins>("Assets/04_Resources/PuzzleSkins.asset");
+        CheckPuzzleSkins(skins);
         int count = 0;
         foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { "Assets/01_Scenes" }))
         {
@@ -33,6 +35,12 @@ internal static class UIPrefabValidation
                     foreach (PuzzleSkinPicker picker in root.GetComponentsInChildren<PuzzleSkinPicker>(true))
                     {
                         Check(picker);
+                        using SerializedObject previewSkin = new SerializedObject(picker);
+                        if (previewSkin.FindProperty("_skins").objectReferenceValue != skins ||
+                            previewSkin.FindProperty("_blocks").arraySize != previewSkin.FindProperty("_tiles").arraySize)
+                        {
+                            throw new InvalidOperationException("미리보기의 스킨 목록과 블록·타일 개수를 확인하세요.");
+                        }
                     }
                     foreach (CameraController camera in root.GetComponentsInChildren<CameraController>(true))
                     {
@@ -105,7 +113,7 @@ internal static class UIPrefabValidation
                         JellyPopView jelly = (JellyPopView)scene.FindProperty("_jellyPrefab").objectReferenceValue;
                         Check(jelly);
                         using SerializedObject puzzle = new SerializedObject(game.boardView);
-                        if (jelly.raycastTarget || puzzle.FindProperty("_skins").objectReferenceValue == null)
+                        if (jelly.raycastTarget || puzzle.FindProperty("_skins").objectReferenceValue != skins)
                         {
                             throw new InvalidOperationException("젤리 팝의 입력 차단과 보드 스킨 연결을 확인하세요.");
                         }
@@ -166,6 +174,35 @@ internal static class UIPrefabValidation
         GameObject cell = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/01_Scenes/ToolPrefab/MapCell.prefab");
         count += CheckButtons(cell);
         Debug.Log($"[UI] 씬과 프리팹 참조 검사 통과, 버튼 {count}개");
+    }
+
+    /// <summary><paramref name="skins"/>의 각 목록에서 기본 원화와 개별 저장 키, 추가 스킨의 재질을 확인한다.</summary>
+    private static void CheckPuzzleSkins(PuzzleSkins skins)
+    {
+        if (skins == null)
+        {
+            throw new InvalidOperationException("퍼즐 스킨 목록이 없습니다.");
+        }
+        using SerializedObject source = new SerializedObject(skins);
+        foreach (string name in new[] { "_blocks", "_tiles" })
+        {
+            SerializedProperty styles = source.FindProperty(name);
+            if (styles.arraySize == 0)
+            {
+                throw new InvalidOperationException($"기본 퍼즐 스킨이 없습니다. {name}");
+            }
+            System.Collections.Generic.HashSet<string> keys = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < styles.arraySize; i++)
+            {
+                SerializedProperty style = styles.GetArrayElementAtIndex(i);
+                string key = style.FindPropertyRelative("Key").stringValue;
+                bool hasMaterial = style.FindPropertyRelative("Finish").objectReferenceValue != null;
+                if (string.IsNullOrWhiteSpace(key) || !keys.Add(key) || hasMaterial != (i > 0))
+                {
+                    throw new InvalidOperationException($"퍼즐 스킨의 저장 키와 재질을 확인하세요. {name} {i}");
+                }
+            }
+        }
     }
 
     /// <summary>기본 전장과 추가 스킨의 고유 ID, 등록 주소, 지면과 원화 규격을 검사한다.</summary>

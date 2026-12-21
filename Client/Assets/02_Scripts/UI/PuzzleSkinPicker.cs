@@ -17,6 +17,7 @@ internal sealed class PuzzleSkinPicker : MonoBehaviour
     [SerializeField] private Image _surface;
     internal Material BlockMaterial => _skins.Selected(true).Finish;
     private bool _prepared;
+    private bool[] _loading;
     private string _tileAddress = "squareCell";
 
     /// <summary>현재 경기의 <paramref name="hex"/>에 따라 예시 타일도 같은 모양을 쓴다.</summary>
@@ -33,10 +34,18 @@ internal sealed class PuzzleSkinPicker : MonoBehaviour
             {
                 LagoonUI.Surface(image, image.color);
             }
-            for (int i = 0; i < _blocks.Length; i++)
+            _loading = new bool[_blocks.Length + 1];
+        }
+        // 타일은 한 번만 읽어 공유하고, 실패한 요청은 다시 열었을 때만 재시도한다.
+        if (_tiles[0].sprite == null && !_loading[_blocks.Length])
+        {
+            LoadExample(_blocks.Length, _tileAddress);
+        }
+        for (int i = 0; i < _blocks.Length; i++)
+        {
+            if (_blocks[i].sprite == null && !_loading[i])
             {
-                LoadExample(_tiles[i], _tileAddress);
-                LoadExample(_blocks[i], "Block_100-" + (i + 1));
+                LoadExample(i, "Block_100-" + (i + 1));
             }
         }
         _blockTitle.text = LocalizationManager.Text("skin.block");
@@ -45,23 +54,49 @@ internal sealed class PuzzleSkinPicker : MonoBehaviour
         Refresh(false, 0);
     }
 
-    /// <summary>대상 <paramref name="image"/>가 남아 있을 때만 <paramref name="address"/>의 원화를 표시한다.</summary>
-    private static void LoadExample(Image image, string address)
+    /// <summary><paramref name="index"/>의 블록 또는 마지막 슬롯의 공통 타일에 <paramref name="address"/> 원화를 요청한다.</summary>
+    private void LoadExample(int index, string address)
     {
-        image.enabled = false;
+        bool tile = index == _blocks.Length;
+        _loading[index] = true;
+        if (tile)
+        {
+            foreach (Image image in _tiles)
+            {
+                image.enabled = false;
+            }
+        }
+        else
+        {
+            _blocks[index].enabled = false;
+        }
         AssetManager.Instance.LoadAssetAsync(new AssetManager.AssetArguments<Sprite>
         {
             address = address,
-            successCallback = Apply
+            successCallback = Apply,
+            failedCallback = () => Apply(null)
         });
 
         /// <summary>미리보기의 <paramref name="sprite"/>를 설정한다.</summary>
         void Apply(Sprite sprite)
         {
-            if (image != null && sprite != null)
+            _loading[index] = false;
+            if (this == null || sprite == null)
             {
-                image.sprite = sprite;
-                image.enabled = true;
+                return;
+            }
+            if (tile)
+            {
+                foreach (Image image in _tiles)
+                {
+                    image.sprite = sprite;
+                    image.enabled = true;
+                }
+            }
+            else
+            {
+                _blocks[index].sprite = sprite;
+                _blocks[index].enabled = true;
             }
         }
     }

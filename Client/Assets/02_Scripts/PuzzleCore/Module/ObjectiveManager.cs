@@ -10,6 +10,24 @@ namespace Puzzle.Core
     /// </summary>
     public class ObjectiveManager
     {
+        /// <summary>연쇄가 먼저 진행돼도 각 블럭이 실제로 얻은 점수와 당시 콤보를 보존한다.</summary>
+        public readonly struct BlockScore
+        {
+            public readonly int Gain;
+            public readonly int PlayerMatches;
+            public readonly byte Combo;
+            public readonly bool Fever;
+
+            /// <summary><paramref name="objective"/>의 득점 직후 상태와 직전 점수 <paramref name="previous"/>의 차이를 기록한다.</summary>
+            internal BlockScore(ObjectiveManager objective, int previous)
+            {
+                Gain = unchecked(objective.CurrentScore - previous);
+                PlayerMatches = objective.TotalPlayerMatches;
+                Combo = (byte)objective.ComboCount;
+                Fever = objective.IsFeverTime;
+            }
+        }
+
         /// <summary> 현재 스테이지에서 획득한 총 점수 </summary>
         public int CurrentScore { get; private set; }
 
@@ -228,12 +246,14 @@ namespace Puzzle.Core
         /// </summary>
         /// <param name="blockId">파괴된 블럭의 고유 아이디</param>
         /// <param name="score">해당 블럭 파괴로 얻는 기본 점수 (기본값 10점)</param>
-        public void OnBlockDestroyed(string blockId, int score = 10)
+        /// <returns>해당 블럭 하나가 올린 점수와 매칭 상태.</returns>
+        public BlockScore OnBlockDestroyed(string blockId, int score = 10)
         {
             if (score < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(score), "파괴 점수는 음수일 수 없습니다.");
             }
+            int previous = CurrentScore;
             TotalDestroyedBlocks = (int)Math.Min(int.MaxValue, (long)TotalDestroyedBlocks + 1);
             if (IsResolvingOpening)
             {
@@ -252,7 +272,7 @@ namespace Puzzle.Core
             }
             if (string.IsNullOrEmpty(blockId))
             {
-                return;
+                return new BlockScore(this, previous);
             }
 
             // 2. 특정 블럭 수집 카운트 갱신
@@ -264,6 +284,7 @@ namespace Puzzle.Core
             {
                 _currentCounts[blockId] = 1;
             }
+            return new BlockScore(this, previous);
         }
 
         /// <summary> 기존 리플레이에서만 실수 배율과 정수 절삭 결과를 복원합니다. </summary>

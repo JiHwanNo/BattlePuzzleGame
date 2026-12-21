@@ -24,6 +24,7 @@ internal static class BoardRegression
         Console.WriteLine("대전 세 모드의 기본 블럭과 특수 블럭 차단 검증 통과");
         CheckLocalSwaps();
         CheckBlockFactory();
+        CheckDelayedScores();
         CheckOpeningRewards(false);
         CheckOpeningRewards(true);
         CheckReplayCompatibility();
@@ -354,6 +355,53 @@ internal static class BoardRegression
         }
     }
 
+    /// <summary>교환과 낙하 연쇄를 한꺼번에 꺼내도 두 파괴 그룹의 득점과 콤보가 따로 남는지 확인한다.</summary>
+    private static void CheckDelayedScores()
+    {
+        GameSpec spec = CreateSpec(PuzzleType.ThreeMatch, true, "AAB", "BBA");
+        spec.mode = GameMode.Battle;
+        foreach (CellData cell in spec.stageData.cells)
+        {
+            cell.generator_block_ids[0] = "A";
+        }
+        ThreeMatchPuzzleBoard board = new ThreeMatchPuzzleBoard();
+        board.Initialize(spec);
+        board.FixedUpdate();
+        board.Input(new GridPos(2, 0));
+        board.Input(new GridPos(2, 1));
+        board.InputEnd();
+        for (int tick = 0; tick < 3; tick++)
+        {
+            board.FixedUpdate();
+        }
+        Dictionary<uint, int> gains = new Dictionary<uint, int>();
+        foreach (BoardViewAction action in board.FetchActions())
+        {
+            if (action.type != ViewType.Destroy)
+            {
+                continue;
+            }
+            if (action.score.PlayerMatches != 1 || action.score.Combo != 1 || action.score.Fever || action.expanded)
+            {
+                throw new InvalidOperationException("연쇄가 첫 조작의 콤보를 바꿨습니다.");
+            }
+            gains.TryGetValue(action.frame, out int total);
+            gains[action.frame] = total + action.score.Gain;
+        }
+        if (gains.Count != 2 || gains.ContainsValue(0) || board.Objective.CurrentScore != 120)
+        {
+            throw new InvalidOperationException($"연쇄 득점 누락. 파괴 그룹 {gains.Count}, 합계 {board.Objective.CurrentScore}");
+        }
+        foreach (int gain in gains.Values)
+        {
+            if (gain != 60)
+            {
+                throw new InvalidOperationException($"연쇄 득점이 다른 파괴 그룹에 합산됐습니다. {gain}");
+            }
+        }
+        Console.WriteLine("3매치 교환·낙하 연쇄의 지연 재생 득점 검증 통과");
+    }
+
     /// <summary>생존 정찰병 감점, 0점 하한과 동점 시 생존 수·퍼즐 점수 순의 판정을 확인한다.</summary>
     private static void CheckBattleScore()
     {
@@ -445,6 +493,15 @@ internal static class BoardRegression
             throw new InvalidOperationException($"{mode} {type} 구형={legacy} 마지막 틱 점수 오류");
         }
         IReadOnlyList<BoardViewAction> actions = board.FetchActions();
+        int displayed = 0;
+        foreach (BoardViewAction action in actions)
+        {
+            displayed += action.score.Gain;
+        }
+        if (displayed != expected)
+        {
+            throw new InvalidOperationException($"{type} 마지막 틱의 연출과 판정 점수가 다릅니다.");
+        }
         IReadOnlyList<BoardViewAction> empty = board.FetchActions();
         if (empty.Count != 0 || !ReferenceEquals(empty, board.FetchActions()) || (expected > 0 && actions.Count == 0))
         {

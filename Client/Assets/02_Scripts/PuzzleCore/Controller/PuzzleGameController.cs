@@ -260,7 +260,7 @@ public class PuzzleGameController : MonoBehaviour
         _opponentField = _simulation.OpponentField;
         BuildHudSurfaces();
         boardView.Jelly = Instantiate(_jellyPrefab, _hud.transform, false);
-        boardView.Jelly.Bind(boardView, _mainCamera, _board, _battleHud?.View.ScoreSlot);
+        boardView.Jelly.Bind(boardView, _mainCamera, _board, _battleHud != null ? _battleHud.View.ScoreSlot : null);
         UpdateTimerUI();
         UpdateScoreUI();
         _resultText.gameObject.SetActive(false);
@@ -500,6 +500,7 @@ public class PuzzleGameController : MonoBehaviour
         if (_board.State == BoardState.Finish)
         {
             _pause.HideTrigger();
+            boardView.Jelly.gameObject.SetActive(false);
             _isInitialized = false;
             if (_board is ThreeMatchPuzzleBoard threeMatch && threeMatch.HasUnresolvableCascade)
             {

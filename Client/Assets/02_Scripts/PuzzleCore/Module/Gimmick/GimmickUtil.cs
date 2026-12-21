@@ -33,9 +33,10 @@
             }
 
             Block destroyed = cell.Block;
+            ObjectiveManager.BlockScore score = default;
             if (board.Objective != null)
             {
-                board.Objective.OnBlockDestroyed(destroyed.GetBlockId());
+                score = board.Objective.OnBlockDestroyed(destroyed.GetBlockId());
             }
 
             // 먼저 비워 재진입(중복 파괴/무한 연쇄)을 차단
@@ -45,6 +46,7 @@
             board.AddView(new BoardViewAction
             {
                 type = ViewType.Destroy,
+                score = score,
                 blockData = destroyed,
                 position = pos
             });
