@@ -27,7 +27,7 @@
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
 ```
 
-`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임과 선택 항목인 `leagueRank`는 첫 접속부터 초기 계정 파일에서 읽는다. 라이프가 가득 찼으면 `nextLifeAtUtc`는 0이다.
+`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임과 선택 항목인 `leagueRank`는 첫 접속부터 초기 계정 파일에서 읽는다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
 
 ```json
 {

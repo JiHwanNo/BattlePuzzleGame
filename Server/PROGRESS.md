@@ -53,11 +53,11 @@
 
 - [CardPack.Apply](CardPack.cs)는 전장 재구성 없이 구매·수동 선택·남은 팩 자동 선택·결과 확인을 처리한다. [RecordAction](ProgressActions.cs)은 일반 행동과 팩의 유료 골드 정산·진행 번호·이력 저장을 공통으로 처리한다. [보유 한도](../Client/docs/LOBBY-CARDS.md#상점-카드-팩-개봉)는 결제 전 수량 전체로 검사한다. 한 장 뽑기는 결제한 팩에서 받을 장수를 남겨 둔다. 미공개 후보는 서버에서 확정하고 지급한 장만 인벤토리에 추가한다. [팩 요청과 응답](JSON-API.md)
 - `draw`, `fuse`, `salvage`, `upgrade`, `place`, `recall`, `heal`, `move`, `next`, `tick`, `motion`은 서버의 [공용 모델](Engine/PuzzleGame.Engine.csproj)과 비용표를 사용한다. 공용 코드·XML·퍼즐 규칙 변경 후 서버를 다시 빌드하고 실행한다.
-- `enter`에서 라이프를 차감한다. 상대 해시가 있으면 [FindOpponent](LocalBattleMatches.cs)가 개인 기록과 해당 기록이 없는 모드의 연습 상대 중 일치하는 원문을 보관한다. 알 수 없는 해시는 거절하고 비어 있으면 단독 경기로 시작한다. 내 퍼즐 시드는 클라이언트가 정한다.
+- `enter`에서 [TrySpendLives](Account.cs)가 초과분부터 차감한다. 자연 충전 한도 아래로 내려갈 때 충전을 시작하고 이미 충전 중이면 남은 시간을 유지한다. 상대 해시가 있으면 [FindOpponent](LocalBattleMatches.cs)가 개인 기록과 해당 기록이 없는 모드의 연습 상대 중 일치하는 원문을 보관한다. 알 수 없는 해시는 거절하고 비어 있으면 단독 경기로 시작한다. 내 퍼즐 시드는 클라이언트가 정한다.
 - `finish`에서 [완주 검증](GameRules.cs)을 통과하면 퍼즐별 최신 기록을 교체하고 감점 후 점수를 이력에 남긴다. 이미 승인한 기록 ID는 최신 기록에서 빠져도 이력으로 확인해 거부한다. 승패는 클라이언트가 판정한다. 완주 후 `retry`는 같은 상대·규칙으로 무료다. 결과 화면에서는 카드·배치 변경 및 새 유료 입장을 거부한다. `lobby`는 완주 보상을 정산하고 재도전 권한을 끝낸다.
 - 서버는 입장·재도전부터 `pause`와 `resume` 사이의 시간을 모두 빼고 90초가 지나야 완주를 승인한다. 정지 시간 차감에는 방치 보상의 8시간 상한을 적용하지 않는다. 새 완주 기록은 [공용 지문](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)이 필수다. 서버와 Unity를 함께 갱신한다.
 - `pause`, `resume`, `heartbeat`로 비활성 구간과 최근 접속을 확인한다. 방치형 보상은 웨이브 단위로 쌓는다. 도전이 끝나면 [자동 방어](../Client/docs/LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 같은 `tick`에서 이어간다. 웨이브를 처치하면 하나씩, 비활성 구간은 최고 클리어 단계를 깬 배치의 웨이브당 평균 시간(`IdleWaveSeconds`)마다 하나씩 `IdleWaves`에 더하고 `idleMaxHours`·`idleMaxWaves`에서 멈춘다. `claim`은 [로비 스테이지 규칙 XML](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml)에서 최고 클리어 단계의 `idleWaves`마다 `idleReward`를 적립하고 남은 웨이브를 이월한다. 받을 것이 없으면 거절한다.
-- 한 단계에 `idleReward="freeGold:10 paidGold:1 freeDia:2 paidDia:1 lives:1 all_CardPoint:3 cardPoint/Rabbit:2"`처럼 여러 재화를 공백으로 연결할 수 있다. 같은 보상과 카드 ID 조합은 한 번만 지정한다. 잔액 한도와 라이프 최대치를 적용하고 실제 증가량만 응답과 이력에 남긴다. 현재 게임 설정은 황금 별의 모래만 지급한다.
+- 한 단계에 `idleReward="freeGold:10 paidGold:1 freeDia:2 paidDia:1 lives:1 all_CardPoint:3 cardPoint/Rabbit:2"`처럼 여러 재화를 공백으로 연결할 수 있다. 같은 보상과 카드 ID 조합은 한 번만 지정한다. [Credit](Account.cs)은 자연 충전 한도를 넘은 라이프도 지급한다. 각 재화의 실제 증가량만 응답과 이력에 남긴다. 현재 게임 설정은 황금 별의 모래만 지급한다.
 - 모든 행동 요청의 `data`는 클라이언트가 읽은 [게임 데이터 XML](../Client/Assets/04_Resources/GameData)의 버전 값이다. 서버가 읽은 값과 다르면 계정을 바꾸지 않고 HTTP 412를 반환한다. 서버 값은 `/health`의 `dataVersion`으로 확인한다.
 
 테스트 계정은 인증이나 기기별 격리가 없다. 로컬 검증은 규칙 재계산과 중복 지급 방지 범위이며, 실제 사용자 인증·공식 매칭·여러 서버의 동시 갱신은 지원하지 않는다.

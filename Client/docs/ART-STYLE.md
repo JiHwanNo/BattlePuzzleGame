@@ -37,7 +37,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 인게임 HUD·결과 | 보드 위에 민트 테두리의 시계와 시간 막대, 별 장식 피벗, 금색 테두리 안에 가운데 정렬한 크림색 점수를 한 줄로 맞춘다. 점수에는 재화 아이콘을 붙이지 않는다. 시간과 점수의 바탕은 [로비 재화 캡슐](../Assets/04_Resources/Images/LobbyResourceBar.png)을 쓴다. [대결 결과창](../Assets/Resources/Prefab/UI/Popup/BattleResult.prefab)은 매칭의 양쪽 프로필과 VS, 짙은 청록 패널을 쓴다. 프로필 위에 승리는 금빛, 패배는 푸른빛 그라데이션으로 크게 표시하고 [짙은 남색 외곽선과 그림자](../Assets/Resources/Font/BattleVerdict.mat)로 글자를 전장과 구분한다. 승리할 때만 제목 뒤에서 금빛 광선과 별빛이 퍼지고 양쪽에서 색종이가 터진다. 내 막대는 청록색, 상대 막대는 주황색이며 승자의 최종 점수는 노란색으로 강조한다. 스테이지 결과 카드는 민트색이다. 재도전은 노랑, 로비 복귀는 하늘색이다. | [GameScene](../Assets/01_Scenes/GameScene.unity) · [피벗 게이지](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) |
 | 로비 디펜스 | 배치 모드의 격자는 빈 셀을 잔디, 배치된 셀을 흙으로 그린다. 일반 전투에서는 격자를 숨기고 같은 칸의 흙 발판에 유닛을 표시한다. 현재 경로는 청록색 `#1DA9B9`, 배치 미리보기는 금색 `#FFDC55`으로 구별한다. 적은 정찰 여우·병사 멧돼지·호위 오소리로 구분하며, 왼쪽 출현 세 열에 녹색 띠, 오른쪽 도착 세 열에 보라색 띠를 깔고 안쪽 경계에 방향 화살표를 둔다. 배치 후보 사수의 사거리가 닿는 스폰 칸은 금색으로 표시한다. | [로비 디펜스 기획](LOBBY-DEFENSE.md) |
 
-로비 아이콘은 [라군 젤리 A안](art/LobbyUI-LagoonJelly.png)의 둥근 모서리와 반사광을 따른다. [하단 탭](../Assets/Resources/Prefab/UI/Lobby/BottomNavigation.prefab)은 선택한 아이콘과 받침을 강조한다. [상단 바](../Assets/Resources/Prefab/UI/Lobby/ResourceBar.prefab) 한 줄에 프로필과 세 재화를 놓고 각 메달 아래에 잔량을 표시한다. [재화 바 아틀라스](../Assets/04_Resources/Images/LobbyResourceBar.png)
+로비 아이콘은 [라군 젤리 A안](art/LobbyUI-LagoonJelly.png)의 둥근 모서리와 반사광을 따른다. [하단 탭](../Assets/Resources/Prefab/UI/Lobby/BottomNavigation.prefab)은 선택한 아이콘과 받침을 강조한다. [상단 바](../Assets/Resources/Prefab/UI/Lobby/ResourceBar.prefab) 한 줄에 프로필과 세 재화를 놓고 각 메달 아래에 잔량을 표시한다. 자연 충전 중에는 하트 칸 하단에 분홍색 배지를 걸치고 남은 시간을 크림색 숫자로 표시한다. 배지가 보일 때만 잔량을 골드·잼보다 기준 해상도에서 2px 올려 하트와 배지 사이의 여백을 맞춘다. [재화 바 아틀라스](../Assets/04_Resources/Images/LobbyResourceBar.png)
 
 ### 전장 스킨 추가
 

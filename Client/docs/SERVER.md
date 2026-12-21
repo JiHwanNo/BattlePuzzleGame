@@ -15,7 +15,7 @@
 | 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ApplyAccount`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
 | 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsVerified`, `SetData`, `SetLoginData` |
-| 카드·배치, [회복약 잔액과 치료 승인](../../Server/JSON-API.md), 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `GetBalance`, `TakeRewards`, `Clear` |
+| 카드·배치, [회복약 잔액과 치료 승인](../../Server/JSON-API.md), 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `ExtraLives`, `GetBalance`, `TakeRewards`, `Clear` |
 | 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
 | 로컬 계정의 유저·카드·디펜스 분리 저장과 복원 | [AccountFiles.cs](../../Server/AccountFiles.cs) · [AccountParts.cs](../../Server/AccountParts.cs) · [저장 형식](../../Server/STORAGE.md#파일과-조회-경로) | `LoadAsync`, `SaveAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
 | 로컬 대전 모드 추첨·연습 상대 생성·기본 블럭과 입장 검증 | [LocalBattleMatches.cs](../../Server/LocalBattleMatches.cs) · [HistoryArchive.cs](../../Server/HistoryArchive.cs) · [GameRules.cs](../../Server/GameRules.cs) · [AccountStore.cs](../../Server/AccountStore.cs) · [ProgressActions.cs](../../Server/ProgressActions.cs) | `Draw`, `CreatePractice`, `PlayMove`, `FindOpponent`, `Matches`, `Build`, `Read`, `Apply`, `HasBattleAsync`, `IndexRecordsAsync` |
@@ -121,7 +121,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ### IdentityLayer
 
-- `UserProfile`은 UID·닉네임·리그 등급, 무료·유료 골드와 다이아, 라이프·충전 시각, 서버 시각과 변경 번호를 보관한다. `ServerProgress`는 같은 변경 번호의 카드와 진행도를 확인한 뒤 전장을 연다.
+- `UserProfile`은 UID·닉네임·리그 등급, 무료·유료 골드와 다이아, 라이프·충전 시각, 서버 시각과 변경 번호를 보관한다. `ServerProgress.ExtraLives`는 행동 응답의 총 라이프에서 [자연 충전 한도](ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)를 넘긴 수량이다. `ServerProgress`는 같은 변경 번호의 카드와 진행도를 확인한 뒤 전장을 연다.
 - `Request`는 동시 조회를 묶는다. 실패하면 `IsVerified`를 해제하고 실패 콜백을 호출한다. 마지막 프로필이 남아 있어도 진행 조건을 만족하지 않는다.
 - 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시하고 전장 스킨을 초기화한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 

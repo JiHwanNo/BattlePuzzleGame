@@ -118,6 +118,7 @@ internal sealed class Account
     public long AwaySince { get; set; }
     public long TickAt { get; set; }
     public long FullAt { get; set; }
+    public int ExtraLives { get; set; }
     public bool Motion { get; set; } = true;
     public int Seed { get; set; } = Random.Shared.Next();
     public int PaidGold { get; set; }
@@ -150,6 +151,22 @@ internal sealed class Account
         return true;
     }
 
+    /// <summary>서버 시각 <paramref name="now"/>에 입장 비용 <paramref name="cost"/>을 초과분부터 차감한다.</summary>
+    internal bool TrySpendLives(int cost, long now)
+    {
+        if (PlayerLives.Remaining(FullAt, now, ExtraLives, out _) < cost)
+        {
+            return false;
+        }
+        int extra = Math.Min(ExtraLives, cost);
+        ExtraLives -= extra;
+        if (cost > extra)
+        {
+            FullAt = Math.Max(FullAt, now) + (long)(cost - extra) * PlayerLives.RechargeSeconds;
+        }
+        return true;
+    }
+
     /// <summary>콘텐츠 공통으로 서버 시각 <paramref name="now"/>에 <paramref name="asset"/>를 <paramref name="amount"/>만큼 지급한다.
     /// 카드 재료에는 <paramref name="unitKey"/>를 지정하고 실제 증가량만 반환한다.</summary>
     internal int Credit(AssetType asset, long amount, long now, string? unitKey = null)
@@ -170,9 +187,14 @@ internal sealed class Account
                 PaidDia += count;
                 return count;
             case AssetType.Life:
-                int lives = PlayerLives.Remaining(FullAt, now, out _);
-                count = Math.Min(count, PlayerLives.Capacity - lives);
-                if (count > 0)
+                int lives = PlayerLives.Remaining(FullAt, now, ExtraLives, out _);
+                count = Math.Min(count, int.MaxValue - lives);
+                if (lives + count >= PlayerLives.Capacity)
+                {
+                    ExtraLives = lives + count - PlayerLives.Capacity;
+                    FullAt = 0;
+                }
+                else if (count > 0)
                 {
                     FullAt = Math.Max(now, FullAt - (long)count * PlayerLives.RechargeSeconds);
                 }
@@ -189,7 +211,7 @@ internal sealed class Account
     /// <summary>기본 정보 <paramref name="profile"/>와 서버 시각 <paramref name="now"/>를 이용해 보유 재화와 충전 시각을 반환한다.</summary>
     internal IdentityResponse Identity(PlayerProfile profile, long now)
     {
-        int lives = PlayerLives.Remaining(FullAt, now, out int next);
+        int lives = PlayerLives.Remaining(FullAt, now, ExtraLives, out int next);
         return new IdentityResponse(Uid, profile.Nickname, Board.Gold - PaidGold, PaidGold, FreeDia, PaidDia,
             lives, FullAt, next == 0 ? 0 : now + next, now, Revision, profile.LeagueRank);
     }
