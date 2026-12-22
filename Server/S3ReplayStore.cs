@@ -20,6 +20,7 @@ internal sealed class S3ReplayStore : IDisposable
     private readonly AmazonS3Client? _s3;
     private readonly string? _bucket;
     private readonly GameRules _rules;
+    private readonly Dictionary<PuzzleType, string?> _nextPage = new Dictionary<PuzzleType, string?>();
     internal bool Enabled => _s3 != null;
 
     /// <summary>게임 판정에 사용한 데이터 버전과 표시용 프로필을 검증된 기록과 함께 저장한다.</summary>
@@ -76,8 +77,8 @@ internal sealed class S3ReplayStore : IDisposable
             key.EndsWith(".json", StringComparison.Ordinal) && !key.AsSpan(folder.Length, 64).ContainsAnyExcept("0123456789abcdef");
     }
 
-    /// <summary><paramref name="mode"/>의 전체 페이지에서 <paramref name="uid"/> 본인을 제외하고 섞은 뒤
-    /// <paramref name="cancellation"/>이 취소되기 전까지 재생 가능한 상대 한 건을 찾는다.</summary>
+    /// <summary><paramref name="mode"/>의 목록을 모드별로 이어 읽고 <paramref name="uid"/> 본인을 제외하고 섞은 뒤
+    /// <paramref name="cancellation"/>이 취소되기 전까지 최대 열 건에서 재생 가능한 상대 한 건을 찾는다.</summary>
     internal async Task<ReplayMatch?> DrawAsync(string uid, PuzzleType mode, CancellationToken cancellation)
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -85,8 +86,12 @@ internal sealed class S3ReplayStore : IDisposable
         string folder = Prefix + mode + "/";
         string own = folder + FileName(uid);
         List<string> keys = [];
-        ListObjectsV2Request request = new ListObjectsV2Request { BucketName = _bucket, Prefix = folder };
-        do
+        ListObjectsV2Request request = new ListObjectsV2Request { BucketName = _bucket, Prefix = folder, MaxKeys = 128 };
+        lock (_nextPage)
+        {
+            request.ContinuationToken = _nextPage.GetValueOrDefault(mode);
+        }
+        for (int index = 0; index < 3; index++)
         {
             ListObjectsV2Response page = await _s3!.ListObjectsV2Async(request, timeout.Token);
             foreach (S3Object item in page.S3Objects ?? [])
@@ -97,9 +102,17 @@ internal sealed class S3ReplayStore : IDisposable
                 }
             }
             request.ContinuationToken = page.NextContinuationToken;
-        } while (!string.IsNullOrEmpty(request.ContinuationToken));
+            if (string.IsNullOrEmpty(request.ContinuationToken))
+            {
+                break;
+            }
+        }
+        lock (_nextPage)
+        {
+            _nextPage[mode] = request.ContinuationToken;
+        }
 
-        foreach (string key in keys.Shuffle())
+        foreach (string key in keys.Shuffle().Take(10))
         {
             try
             {
@@ -142,7 +155,7 @@ internal sealed class S3ReplayStore : IDisposable
         {
             return null;
         }
-        string[] valid = _rules.CompatibleRecords([text]);
+        string[] valid = _rules.ValidateRecords([text]);
         if (valid.Length != 1)
         {
             return null;

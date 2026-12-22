@@ -91,7 +91,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | 메서드 | 용도 |
 |--------|------|
 | `Initialize(baseUrl?)` | HTTP 클라이언트 생성 (기본 `localhost:7777`) |
-| `Get<TResponse>(endpoint, onSuccess, onFailed, cancellation = default)` | 선택적으로 취소 토큰을 전달한다. 매칭 팝업이 파괴되면 진행 중인 조회를 중단하고 콜백을 생략한다. |
+| `Get<TResponse>(endpoint, onSuccess, onFailed, cancellation = default)` | 선택적으로 취소 토큰을 전달한다. 로비가 파괴되면 진행 중인 조회를 중단하고 콜백을 생략한다. |
 | `Post<TRequest, TResponse>(endpoint, body, onSuccess, onFailed)` | POST 요청 |
 | `BaseUrl` | 현재 서버 URL |
 | `IsInitialized` | 클라이언트 생성 여부 |
@@ -138,7 +138,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | GET | `user/snapshot?replays=0` | — | `Snapshot` | `ServerProgress.LoadSnapshot()` |
 | GET | `user/cards` | — | `Snapshot.inventory` | `ServerProgress.LoadSnapshot()` |
 | GET | `user/progress` | — | `Snapshot.defense`, `motion` | `ServerProgress.LoadSnapshot()` |
-| GET | `user/replays?match=1` | — | `PopupBattle.MatchResponse` | `PopupBattle.Start()` |
+| GET | `user/replays?match=1&preview=1` | — | `PopupBattle.MatchResponse` | `LobbyMain.PrepareMatches()` |
 | POST | `user/actions` | `Command` | `Receipt` | `ServerProgress.Dispatch()` |
 | POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |
 | POST | `auth/link` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Link()` |
@@ -151,7 +151,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 서버는 제출된 시드와 입력으로 완주 기록을 다시 계산해 점수와 전장 결과를 대조한다. 입장 시 내 퍼즐 시드를 서버가 발급하거나 검증하지는 않는다. 판정 코드는 Unity에 의존하지 않으므로 [테스트 프로젝트](../Tests/PuzzleCore/PuzzleCore.csproj)처럼 `PuzzleCore/Module`, `Battle/Pivot`과 [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs), [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs), [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs)를 그대로 빌드해 쓴다. 클라이언트도 같은 엔진으로 경기를 진행하므로 판정을 한 곳에서만 고친다.
 
-1. [입장 처리](../../Server/ProgressActions.cs)는 클라이언트가 보낸 해시로 이 계정의 상대 기록을 찾아 보관한다. 상대 해시가 비어 있으면 기존 기록이 있어도 단독 경기를 허용한다. 완주 검증은 입장 때 보관한 상대를 사용한다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣고 서버 원문으로 `RuleFingerprint`를 계산한다.
+1. [입장 처리](../../Server/ProgressActions.cs)는 선조회 번호와 상대 입력 해시로 서버에 보관한 이 계정의 제안을 확인한다. 상대 해시가 비어 있으면 기존 기록이 있어도 단독 경기를 허용한다. 완주 검증은 입장 때 보관한 상대를 사용한다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣고 서버 원문으로 `RuleFingerprint`를 계산한다.
 2. 제출자 계정에 방어선이 있으면 `requiresPlayerDefense`를 true로 넘긴다. `BattleSimulation.Verify`는 먼저 두 퍼즐 기록만 0번 틱부터 재생해 전장마다 상대의 소환과 자기 피벗 전환을 기록하고, 이어 `BattleDefenseReplay`로 방어선과 소환·피벗 기록으로 각 전장을 따로 재생한 뒤 `BattleVerdict`를 돌려준다. 방어는 퍼즐 결과를 받기만 하고 퍼즐에 영향을 주지 않는다. `hasDefenseResult`가 true이고 검증을 마친 소환·피벗 기록은 신뢰할 수 있으므로, 이후 방어만 다시 계산하거나 보여 줄 때는 `BattleDefenseReplay.Run`만 쓴다. `Valid`가 아니면 해당 경기를 승패·보상 집계에서 제외한다.
 
 | 판정 | 거부 사유 |

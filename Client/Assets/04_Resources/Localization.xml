@@ -479,6 +479,7 @@
   <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
   <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
   <Text key="match.prepare" en="Getting ready..." ko="플레이 준비 중…" />
+  <Text key="match.retrying" en="Retrying..." ko="재연결 중…" />
   <Text key="match.title" en="Battle matchmaking" ko="배틀 매칭" />
   <Text key="match.searching" en="Searching" ko="탐색 중" />
   <Text key="match.choosing" en="Selecting mode..." ko="모드 선택 중" />

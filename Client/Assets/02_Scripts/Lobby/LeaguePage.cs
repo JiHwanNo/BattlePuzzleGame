@@ -188,6 +188,7 @@ internal sealed class LeaguePage : MonoBehaviour
         }
     }
 
+    internal bool MatchReady { private get; set; }
     internal Action Join { private get; set; }
     internal Action Close { private get; set; }
 
@@ -216,7 +217,7 @@ internal sealed class LeaguePage : MonoBehaviour
         {
             Refresh();
         }
-        _join.interactable = _hasLives && ServerProgress.CanAct;
+        _join.interactable = MatchReady && _hasLives && !ServerProgress.Failed;
         _collect.interactable = _available && ServerProgress.CanAct;
         if (_rays.gameObject.activeSelf && ServerProgress.Motion)
         {

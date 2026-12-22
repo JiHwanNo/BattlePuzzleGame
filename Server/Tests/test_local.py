@@ -963,6 +963,26 @@ class LocalApiTests(unittest.TestCase):
             ["dotnet", str(core / "bin/Debug/net10.0/PuzzleCore.dll"), "--league-match"],
             input=json.dumps([mine, opponent]), text=True))
 
+    def test_lobby_preview_opponent(self):
+        """같은 규칙의 상대도 이전 제안 번호와 다른 입력 해시는 거부하고 최신 제안만 소비한다."""
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        before = self.action("open")["user"]
+        first = self.get("replays?match=1&preview=1")
+        match = self.get("replays?match=1&preview=1")
+        self.assertEqual(before["revision"], self.get("identity")["revision"])
+        self.assertGreater(match["expiresUtc"], before["serverUtc"])
+        cpu = json.loads(match["records"][0])
+        mine = dict(cpu, recordId="preview", playerDefense=self.solo("empty")["playerDefense"])
+        opponent = self.duel(mine, cpu)["opponentInputHash"]
+        self.action("enter", 422, offerId=first["offerId"], opponent=opponent)
+        self.action("enter", 422, offerId=match["offerId"], opponent="wrong")
+        self.action("heartbeat")
+        entered = self.action("enter", offerId=match["offerId"], opponent=opponent)
+        self.assertEqual(entered["user"]["lives"], 4)
+        self.action("lobby")
+        self.action("enter", 422, offerId=match["offerId"], opponent=opponent)
+
     def test_s3_match(self):
         """두 계정이 한 버킷의 최신 기록을 교환하고 상대가 갱신해도 기존 원문으로 정산한다."""
         from replay_bucket import ReplayBucket
@@ -1005,6 +1025,24 @@ class LocalApiTests(unittest.TestCase):
         other.action("finish", replay=json.dumps(other.solo("second")))
         other.action("lobby")
         self.assertEqual(len(bucket.objects), 2)
+        # 조회가 지연돼도 로비 재진입이 먼저 끝나야 하며 이전 조회로 상대를 덮어쓰지 않는다.
+        bucket.list_started.clear()
+        bucket.allow_list.clear()
+        with ThreadPoolExecutor(1) as executor:
+            pending = executor.submit(other.request, "/user/replays?match=1&preview=1")
+            try:
+                self.assertTrue(bucket.list_started.wait(2))
+                other.action("lobby")
+            finally:
+                bucket.allow_list.set()
+            self.assertEqual(pending.result()[0], 409)
+        saved = bucket.objects
+        bucket.objects = {f"replays/v1/{mode}/{n:064x}.json": b"{}"
+                          for mode in ("TapMatch", "ThreeMatch", "Link") for n in range(10)}
+        bucket.list_count = 0
+        self.assertEqual(other.get("replays?match=1&preview=1")["opponent"]["nickname"], "CPU")
+        self.assertEqual(bucket.list_count, 3)
+        bucket.objects = saved
         bucket.deny = True
         self.assertEqual(other.request("/user/replays?match=1")[0], 503)
         bucket.deny = False

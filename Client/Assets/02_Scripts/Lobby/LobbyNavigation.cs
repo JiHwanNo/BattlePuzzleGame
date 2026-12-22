@@ -543,6 +543,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         RefreshCatalog(0);
     }
 
+    /// <summary>서버에서 받아 둔 상대가 있는지 리그 탭에 전달한다.</summary>
+    internal void SetMatchReady(bool ready) => _leaguePage.MatchReady = ready;
+
     private ForestPackView _packView;
     private AssetManager.PreloadBatch _packArt;
     private bool _openingPack;

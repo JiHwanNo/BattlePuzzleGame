@@ -10,15 +10,24 @@ public sealed class PopupBattle : PopupHandler
 {
     /// <summary>상대가 남긴 퍼즐별 최신 기록과 공개 프로필이다.</summary>
     [Serializable]
-    private sealed class MatchResponse
+    internal sealed class MatchResponse
     {
         public string[] records = null;
+        public string offerId = null;
+        public long expiresUtc = 0;
+        [NonSerialized] internal string Uid;
+        [NonSerialized] internal ReplayData Replay;
+        [NonSerialized] internal GameSpec Battle;
+
+        /// <summary>입장 준비 시간까지 유효한 현재 계정의 로비 기록만 사용한다.</summary>
+        internal bool IsReady => Battle != null && Uid == UserDataManager.Instance.Profile?.Uid &&
+            expiresUtc > ServerProgress.Now + 30;
         public OpponentProfile opponent = null;
     }
 
     /// <summary>상대 프로필 창에 표시할 서버 정보다.</summary>
     [Serializable]
-    private sealed class OpponentProfile
+    internal sealed class OpponentProfile
     {
         public string nickname = null;
         public string leagueRank = null;
@@ -35,7 +44,7 @@ public sealed class PopupBattle : PopupHandler
         /// <summary><paramref name="name"/>과 <paramref name="rank"/>를 표시하고 빈 등급을 미배치로 안내한다.</summary>
         public void Show(string name, string rank)
         {
-            Name.text = string.IsNullOrWhiteSpace(name) ? LocalizationManager.Text("lobby.player_default") : name;
+            LocalizationManager.ShowNickname(Name, name);
             Rank.text = LeagueData.LocalRank(rank);
         }
     }
@@ -68,6 +77,7 @@ public sealed class PopupBattle : PopupHandler
     [SerializeField] private TMP_Text _cost;
     [SerializeField] private RawImage _heart;
     private UILayout.Viewport _viewport;
+    internal MatchResponse Match { private get; set; }
     private int _active = -1;
     private bool _searching;
     private float _elapsed;
@@ -80,9 +90,7 @@ public sealed class PopupBattle : PopupHandler
     {
         UserProfile me = UserDataManager.Instance.Profile;
         InitializeView(me);
-        MatchResponse response = null;
-        yield return NetworkManager.Instance.Get<MatchResponse>("user/replays?match=1", data => response = data,
-            error => response = null, destroyCancellationToken);
+        MatchResponse response = Match;
         while ((_popup.IsAnimating || Main.Instance.IsAppInactive) && !Main.Instance.IsMovingScene)
         {
             yield return null;
@@ -92,12 +100,12 @@ public sealed class PopupBattle : PopupHandler
         {
             yield break;
         }
-        if (ServerProgress.Failed || response == null || !ReplayStorage.TryLoadLatest(response.records, out ReplayData[] records) ||
-            !LobbyMain.PrepareBattle(records, out ReplayData opponent, out GameSpec battle))
+        if (ServerProgress.Failed || response == null || !response.IsReady)
         {
             ShowFailure("match.failed");
             yield break;
         }
+        GameSpec battle = response.Battle;
         int index = Array.FindIndex(_modes, mode => mode.Type == battle.rule.puzzleType);
         if (index < 0)
         {
@@ -129,7 +137,7 @@ public sealed class PopupBattle : PopupHandler
             yield break;
         }
         UserProfile current = UserDataManager.Instance.Profile;
-        if (ServerProgress.Failed || current == null || me.Uid != current.Uid)
+        if (ServerProgress.Failed || current == null || me.Uid != current.Uid || !response.IsReady)
         {
             ShowFailure("match.failed");
             yield break;
@@ -140,7 +148,7 @@ public sealed class PopupBattle : PopupHandler
             yield break;
         }
         StageInjection stage = StageInjection.Instance;
-        stage.SetPreparedBattle(opponent, battle, _opponent.Name.text, _opponent.Rank.text);
+        stage.SetPreparedBattle(response.Replay, battle, _opponent.Name.text, _opponent.Rank.text, response.offerId);
         if (!stage.TryRequestPaidEntry())
         {
             ShowFailure("ready.need_lives");
@@ -152,7 +160,7 @@ public sealed class PopupBattle : PopupHandler
     /// <summary>닫기나 씬 이동이 시작된 팝업에서 늦은 응답으로 입장하지 않게 한다.</summary>
     private bool IsCurrent() => !_popup.IsAnimating && ReferenceEquals(DomainManager.Instance.Peek(), _popup) && !Main.Instance.IsMovingScene;
 
-    /// <summary>서버 응답을 기다리는 동안 상대 탐색과 모드 선택을 숨긴다.</summary>
+    /// <summary>팝업이 열리는 동안 상대 탐색과 모드 선택을 숨긴다.</summary>
     private void Awake()
     {
         _title.text = LocalizationManager.Text("match.prepare");
@@ -263,8 +271,8 @@ public sealed class PopupBattle : PopupHandler
     {
         _title.text = LocalizationManager.Text("match.error");
         _status.text = LocalizationManager.Text(key);
-        _opponent.Name.text = "—";
-        _opponent.Rank.text = "—";
+        _opponent.Name.text = "-";
+        _opponent.Rank.text = "-";
         _highlight.gameObject.SetActive(false);
         _check.gameObject.SetActive(false);
     }

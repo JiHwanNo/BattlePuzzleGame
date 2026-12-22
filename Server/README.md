@@ -68,7 +68,7 @@
 | `GET /user/cards` | [카드·성장·배치](AccountStore.cs) |
 | `GET /user/progress` | [스테이지·웨이브·탭 설정](AccountStore.cs) |
 | `GET /user/replays` | [퍼즐별 완주 기록](AccountStore.cs) · [일반 대전 상대 조회](JSON-API.md#리플레이와-이력) |
-| `GET /user/replays?match=1` | [매칭 응답](AccountStore.cs) · [모드별 상대 선택](LocalBattleMatches.cs) |
+| `GET /user/replays?match=1` · 로비 선조회는 `&preview=1` 추가 | [매칭 응답](AccountStore.cs) · [모드별 상대 선택](LocalBattleMatches.cs) |
 | `GET /user/history` | [행동·보상·경기 이력과 범위 조회](HistoryArchive.cs) |
 | `POST /user/actions` | [진행 요청](ProgressActions.cs) · [경기 검증](GameRules.cs) |
 

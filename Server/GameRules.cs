@@ -102,6 +102,13 @@ internal sealed class GameRules
         {
             return records;
         }
+        _validatedRecords = ValidateRecords(records);
+        return _validatedRecords;
+    }
+
+    /// <summary>원격 후보도 계정 전용 캐시를 읽거나 교체하지 않고 독립적으로 재생한다.</summary>
+    internal string[] ValidateRecords(string[] records)
+    {
         List<string> compatible = new List<string>();
         HashSet<PuzzleType> modes = new HashSet<PuzzleType>();
         foreach (string text in records)
@@ -145,8 +152,7 @@ internal sealed class GameRules
                 continue;
             }
         }
-        _validatedRecords = compatible.ToArray();
-        return _validatedRecords;
+        return compatible.ToArray();
     }
 
     /// <summary><paramref name="account"/>의 상대와 <paramref name="board"/>의 방어선으로 <paramref name="json"/>을 재생하고 최신 기록과 점수를 확정한다.</summary>

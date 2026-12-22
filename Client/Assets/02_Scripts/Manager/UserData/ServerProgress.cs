@@ -19,6 +19,7 @@ internal static class ServerProgress
         public int second;
         public bool option;
         public string opponent;
+        public string offerId;
         public string replay;
         public string legacyBoard;
         public long legacyFullAt;
@@ -186,9 +187,9 @@ internal static class ServerProgress
     }
 
     /// <summary>서버 행동 <paramref name="kind"/>과 대상 <paramref name="first"/>, <paramref name="second"/>, 선택값 <paramref name="option"/>,
-    /// 완주 기록 <paramref name="replay"/> 또는 상대 식별값 <paramref name="opponent"/>를 보낸다.</summary>
+    /// 완주 기록 <paramref name="replay"/> 또는 상대 식별값 <paramref name="opponent"/>와 선조회 번호 <paramref name="offerId"/>를 보낸다.</summary>
     internal static void Send(string kind, int first = 0, int second = 0, bool option = false,
-        string replay = null, string opponent = null)
+        string replay = null, string opponent = null, string offerId = null)
     {
         if (_pending != null || Busy || Failed)
         {
@@ -197,7 +198,7 @@ internal static class ServerProgress
         _pending = new Command
         {
             uid = _uid, revision = _version, requestId = Guid.NewGuid().ToString("N"), kind = kind,
-            first = first, second = second, option = option, replay = replay, opponent = opponent
+            first = first, second = second, option = option, replay = replay, opponent = opponent, offerId = offerId
         };
         if (kind == "open" && _version == 0)
         {
@@ -447,7 +448,7 @@ internal static class ServerProgress
         }
     }
 
-    /// <summary>카드와 전장을 한 변경 번호로 읽는다. 대전 기록은 참여할 때만 요청한다.</summary>
+    /// <summary>카드와 전장을 한 변경 번호로 읽는다. 매칭 기록은 로비 진입 후 별도로 요청한다.</summary>
     private static IEnumerator LoadSnapshot()
     {
         NetworkManager network = NetworkManager.Instance;

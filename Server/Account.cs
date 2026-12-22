@@ -26,6 +26,7 @@ internal sealed class Command
     public long LegacyFullAt { get; init; }
     public string[]? LegacyRecords { get; init; }
     public string? Opponent { get; init; }
+    public string? OfferId { get; init; }
 }
 
 /// <summary>한 종류의 보상과 지급량이다.</summary>

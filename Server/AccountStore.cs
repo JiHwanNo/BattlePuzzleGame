@@ -16,6 +16,8 @@ internal sealed class AccountStore
     private ReplayMatch? _offer;
     private string? _offeredTo;
     private long _offerUntil;
+    private string? _offerId;
+    private long _matchGeneration;
     private readonly string _path;
     private readonly HistoryArchive _history;
     private readonly ILogger<AccountStore> _log;
@@ -67,9 +69,9 @@ internal sealed class AccountStore
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (command == null)
             {
-                if (name == "replays" && request.Query["match"] == "1" && account != null && _replays.Enabled)
+                if (name == "replays" && request.Query["match"] == "1" && account != null)
                 {
-                    return await MatchAsync(account, now, request.HttpContext.RequestAborted);
+                    return await MatchAsync(account, profile, now, request.Query["preview"] == "1", request.HttpContext.RequestAborted);
                 }
                 if (name == "history" && account != null)
                 {
@@ -96,21 +98,47 @@ internal sealed class AccountStore
         }
     }
 
-    /// <summary><paramref name="account"/>에 제시할 상대를 <paramref name="now"/>부터 5분간 보관한다.
-    /// 매칭 취소 시 <paramref name="cancellation"/>으로 다운로드를 중단한다.</summary>
-    private async Task<IResult> MatchAsync(Account account, long now, CancellationToken cancellation)
+    /// <summary>로비 선조회는 제안만 보관하며 실제 비용은 입장 시 차감한다.</summary>
+    private async Task<IResult> MatchAsync(Account account, PlayerProfile profile, long now, bool preview, CancellationToken cancellation)
     {
+        long generation = ++_matchGeneration;
         _offer = null;
-        string practice = _rules.Matches.Draw([], out _);
+        _offerId = null;
+        string practice = _rules.Matches.Draw(_replays.Enabled ? [] : account.Records, out bool cpu);
         ReplayMatch? match = null;
-        if (account.HasCompletedBattle)
+        if (_replays.Enabled && account.HasCompletedBattle)
         {
-            match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation);
+            // 원격 조회 중에는 다른 계정 조회와 전장 저장을 허용한다. 바깥 finally와 잠금 짝을 맞춘다.
+            _gate.Release();
+            try
+            {
+                match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation);
+            }
+            finally
+            {
+                await _gate.WaitAsync();
+            }
+            cancellation.ThrowIfCancellationRequested();
+            if (generation != _matchGeneration || (await _profiles.ReadAsync())?.Uid != account.Uid)
+            {
+                return Results.Conflict();
+            }
+            now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
-        match ??= new ReplayMatch(practice, "CPU", null, false);
+        _offerUntil = now + 300;
+        match ??= cpu ? new ReplayMatch(practice, "CPU", null, false)
+            : new ReplayMatch(practice, profile.Nickname, account.Rank(profile, now), true);
         _offer = match;
         _offeredTo = account.Uid;
-        _offerUntil = now + 300;
+        if (preview)
+        {
+            _offerId = Guid.NewGuid().ToString("N");
+            return Results.Ok(new
+            {
+                account.Revision, records = new[] { match.Record }, offerId = _offerId, expiresUtc = _offerUntil,
+                opponent = new { match.Nickname, match.LeagueRank }
+            });
+        }
         return Results.Ok(new
         {
             account.Revision, records = new[] { match.Record },
@@ -137,19 +165,6 @@ internal sealed class AccountStore
         }
         if (name == "replays")
         {
-            if (query["match"] == "1")
-            {
-                string[] records = [_rules.Matches.Draw(account.Records, out bool practice)];
-                return Results.Ok(new
-                {
-                    account.Revision, records,
-                    opponent = new
-                    {
-                        nickname = practice ? "CPU" : profile.Nickname,
-                        leagueRank = practice ? null : account.Rank(profile, now)
-                    }
-                });
-            }
             return Results.Ok(new { account.Revision, account.Records });
         }
         long revision = account.Revision;
@@ -240,12 +255,13 @@ internal sealed class AccountStore
                 return Results.UnprocessableEntity();
             }
             ReplayMatch? selected = null;
-            if (cmd.Kind == "enter" && _replays.Enabled)
+            bool preview = !string.IsNullOrEmpty(cmd.OfferId);
+            if (cmd.Kind == "enter" && (preview || _replays.Enabled))
             {
-                if (account.HasCompletedBattle || !string.IsNullOrEmpty(cmd.Opponent))
+                if (preview || account.HasCompletedBattle || !string.IsNullOrEmpty(cmd.Opponent))
                 {
-                    if (_offer == null || _offeredTo != account.Uid || now >= _offerUntil ||
-                        GameRules.Parse(_offer.Record).ComputeInputHash() != cmd.Opponent)
+                    if (_offerId != (preview ? cmd.OfferId : null) || _offeredTo != account.Uid || now >= _offerUntil ||
+                        _offer == null || GameRules.Parse(_offer.Record).ComputeInputHash() != cmd.Opponent)
                     {
                         return Results.UnprocessableEntity();
                     }
@@ -277,8 +293,10 @@ internal sealed class AccountStore
             await _replays.UploadAsync(account, profile, now);
         }
         await files.SaveAsync(account);
-        if (cmd.Kind is "enter" or "open" or "lobby")
+        if (cmd.Kind is "enter" or "open" or "lobby" or "finish" or "retry")
         {
+            ++_matchGeneration;
+            _offerId = null;
             _offer = null;
         }
         if (cmd.Kind == "tick")

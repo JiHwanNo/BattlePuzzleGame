@@ -12,7 +12,7 @@
 | 로딩·로비 재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) · [StartupRetry.cs](../Assets/02_Scripts/UI/StartupRetry.cs) · [내장 버튼](../Assets/Resources/Prefab/UI/StartupRetry.prefab) | `WaitForLobbyRetry`, `Show`, `OnClickRetry`, `Requested` |
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
-| 로비 대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
+| 로비 대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `PrepareMatches`, `PrepareMatch`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
 | 하단 리그 아이콘과 모션 해제 시 목록 초상 | [LobbyFrameImporter.cs](../Assets/02_Scripts/Lobby/LobbyFrameImporter.cs) · [LobbyFrames.cs](../Assets/02_Scripts/Lobby/LobbyFrames.cs) · [탭](../Assets/Resources/Texture/UI/Lobby/LeagueTab.lobbyframes) · [초상 목록](../Assets/Resources/Texture/UI/Lobby/Catalog.lobbyframes) | `OnImportAsset`, `Bind` |
 | 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadResourceAsync`, `LoadGameObject`, `LoadGameObjectAsync`, `AddChecked`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
 | 모바일 설치 팩과 주소 우선순위 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` |
@@ -154,9 +154,9 @@ SharedScene의 메인 카메라는 `CameraController.MainCamera`로 참조한다
 로비 구성과 퍼즐 입장 조건은 [로비 사양서](LOBBY-DEFENSE.md#로비-화면과-탭)와 [인게임 사양서](INGAME-BATTLE.md#한-판의-진행)를 따른다.
 
 ```
-LobbyMain.OnClickPlay()
-  → PopupBattle에서 서버 기록 조회 및 양쪽 프로필 표시
-  → LobbyMain.PrepareBattle로 GameSpec과 상대 기록 준비 후 모드 공개
+LobbyMain.PrepareMatches()에서 서버 제안 한 건을 미리 조회
+  → PrepareMatch에서 규칙과 대전 상대를 복원해 로비 메모리에 보관
+  → OnClickPlay에서 PopupBattle로 전달하고 모드 공개
   → 입장 비용 확인·예약 후 Main.MoveScene(LobbyScene, GameScene)
 ```
 

@@ -1,6 +1,6 @@
 """AWS SDK의 실제 HTTP 요청을 로컬에서 받아 버킷 동작만 모의한다."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
+from threading import Event, Thread
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree as ET
 
@@ -10,6 +10,10 @@ class ReplayBucket:
         self.objects = {}
         self.puts = 0
         self.deny = False
+        self.list_started = Event()
+        self.allow_list = Event()
+        self.allow_list.set()
+        self.list_count = 0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.bucket = self
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
@@ -61,6 +65,9 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         objects = self.server.bucket.objects
         if "list-type" in query:
+            self.server.bucket.list_count += 1
+            self.server.bucket.list_started.set()
+            self.server.bucket.allow_list.wait(timeout=5)
             page = ET.Element("ListBucketResult", xmlns="http://s3.amazonaws.com/doc/2006-03-01/")
             keys = sorted(k for k in objects if k.startswith(query["prefix"][0]))
             index = int(query.get("continuation-token", ["0"])[0])
