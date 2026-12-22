@@ -382,6 +382,22 @@ internal sealed partial class LobbyNavigation
         PlayPreviewAttack();
     }
 
+    /// <summary>상세 초상을 누르면 특수 동작을, 돋보기 안에서는 공격을 다시 보여 준다.</summary>
+    [UnityEngine.Scripting.Preserve]
+    public void PlayDetailAction()
+    {
+        if (_detailClosing || _detailProgress < 1f)
+        {
+            return;
+        }
+        if (_attackPreview.gameObject.activeSelf)
+        {
+            PlayPreviewAttack();
+            return;
+        }
+        _detailPortrait.PlaySpecial(portraitClick: true);
+    }
+
     /// <summary>현재 유닛의 공격을 처음부터 보여 주고 다음 시연 시각을 예약한다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void PlayPreviewAttack()

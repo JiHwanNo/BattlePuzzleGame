@@ -283,7 +283,8 @@ function render(){
   ctx.fillStyle='rgba(92,44,11,.23)';
   ctx.beginPath();ctx.ellipse(x,ground+tile*.035,tile*.48,tile*.145,0,0,tau);ctx.fill();
   const dx=sin(dir*PI/4),dy=cos(dir*PI/4);
-  const combat=mode!=='idle'&&mode!=='walk';
+  const combat=mode!=='idle'&&mode!=='walk'&&!(original&&mode==='special');
+  const finishing=original&&mode==='attack';
   const impact=clamp01((elapsed-(mode==='special'&&!original?impactAt:.48))/.30);
   const recoil=combat?sin(impact*PI):0;
   const tx=x+dx*(min(size*1.26,w*.374)+recoil*5);
@@ -301,10 +302,10 @@ function render(){
   const lift=mode==='special'?20*arc(elapsed,.26,.51)+8*arc(elapsed,.51,.70):0;
   const gamePose={...base,y:base.y+lift};
   actor(ctx,x,y,size,original?gamePose:p,original);
-  if(mode==='special'&&original)sheetShot(x,y,size,tx,ty,dir);
+  if(finishing)sheetShot(x,y,size,tx,ty,dir);
   if(mode==='special'&&!behind&&!original)specialShot(x,y,size,tx,ty,p);
   // LobbyDefenseView.Combat.RenderProjectile의 발사·착탄 시각과 아틀라스 영역.
-  if(mode!=='special'&&combat&&elapsed>=.12&&elapsed<.78){
+  if(!finishing&&mode!=='special'&&combat&&elapsed>=.12&&elapsed<.78){
     const f=min(1,.2+.8*(elapsed-.12)/.36);
     const hit=elapsed>=.48;
     const s=tile*38/37.2*(hit ? .65+.95*impact : 1);
@@ -324,16 +325,16 @@ function render(){
   }
   $('#dir').textContent=['남','남동','동','북동','북','북서','서','남서'][dir];
 }
-// 특수 동작에서만 총구에 방울이 맺힌 뒤, 발사 순간의 위치에서 독립적으로 날아간다.
+// 이전 3D 시안의 특수 동작에만 쓰는 발사·착탄 시각이다.
 const release=.37;
 const impactAt=.98;
 const clamp01=v=>min(1,max(0,v));
 const arc=(t,start,end)=>sin(PI*clamp01((t-start)/(end-start)));
 // BattleHitGraphic의 총구 위치와 착탄 시각을 시트와 함께 검토한다.
-const tips=[[.229,-.037],[.282,-.027],[.316,.018],[.298,.076],[.258,.098],[-.298,.076],[-.316,.018],[-.282,-.027]];
+const tips=[[.113,-.174],[.328,-.131],[.392,-.069],[.358,-.012],[.380,.018],[-.358,-.012],[-.392,-.069],[-.328,-.131]];
 function sheetShot(x,y,size,tx,ty,dir){
-  if(elapsed<=.28||elapsed>=.78)return;
-  const [dx,dy]=tips[dir],travel=clamp01((elapsed-.28)/.20);
+  if(elapsed<=.16||elapsed>=.78)return;
+  const [dx,dy]=tips[dir],travel=clamp01((elapsed-.16)/.32);
   const r=size*(.085+.045*travel);
   if(elapsed<=.48){
     const sx=x+dx*size,sy=y-dy*size;
@@ -357,16 +358,23 @@ function fountain(c,x,y,r,opacity=1){
   c.save();
   c.globalAlpha=opacity;
   c.translate(x,y);c.scale(r,r);
-  const tint=c.createRadialGradient(-.21,-.25,.03,0,0,1);
-  tint.addColorStop(0,'#defffbdd');
-  tint.addColorStop(.54,'#65fff3c9');
-  tint.addColorStop(.84,'#10c5c9ee');
-  tint.addColorStop(1,'#86fff6');
+  const tint=original?c.createRadialGradient(0,0,0,0,0,1):c.createRadialGradient(-.21,-.25,.03,0,0,1);
+  if(original){
+    tint.addColorStop(0,'#a9faeceb');
+    tint.addColorStop(1,'#2db1b1f5');
+  }else{
+    tint.addColorStop(0,'#defffbdd');
+    tint.addColorStop(.54,'#65fff3c9');
+    tint.addColorStop(.84,'#10c5c9ee');
+    tint.addColorStop(1,'#86fff6');
+  }
   c.beginPath();c.arc(0,0,1,0,tau);
   c.fillStyle=tint;c.fill();
-  c.strokeStyle='#087e9b';c.lineWidth=.043;c.stroke();
   c.fillStyle='white';
   c.beginPath();c.ellipse(-.36,-.51,.28,.14,-.55,0,tau);c.fill();
+  if(original){c.restore();return;}
+  c.beginPath();c.arc(0,0,1,0,tau);
+  c.strokeStyle='#087e9b';c.lineWidth=.043;c.stroke();
   c.beginPath();c.arc(-.67,-.14,.075,0,tau);c.fill();
   c.beginPath();c.arc(0,0,.82,.45,1.48);
   c.lineWidth=.065;c.strokeStyle='#dafffb';c.lineCap='round';c.stroke();

@@ -110,6 +110,11 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     {
         if (_animator != null)
         {
+            if (_specialLeft > 0f)
+            {
+                _specialLeft = 0f;
+                _actor.anchoredPosition = Vector2.zero;
+            }
             _pendingState = _attackState;
             ApplyPendingState();
         }
@@ -138,11 +143,20 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         }
     }
 
-    /// <summary>선택한 카드의 특수 동작을 처음부터 한 번 재생한다.</summary>
-    internal void PlaySpecial()
+    /// <summary>특수 동작을 한 번 재생한다. 방울펭귄은 상세 초상을 직접 누른 경우(<paramref name="portraitClick"/>)에만 뛴다.</summary>
+    internal void PlaySpecial(bool portraitClick = false)
     {
         if (_animator != null)
         {
+            if (_unit.Trait == Puzzle.Core.UnitTrait.Bubble)
+            {
+                if (!portraitClick)
+                {
+                    return;
+                }
+                _specialLeft = LobbyUnitRig.PenguinJumpDuration;
+                _actor.anchoredPosition = Vector2.zero;
+            }
             _pendingState = _specialState;
             ApplyPendingState();
             return;
@@ -182,6 +196,12 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     /// <summary>비활성 프레임의 프리팹 애니메이터를 함께 멈춘다.</summary>
     private void OnDisable()
     {
+        if (_animator != null && _unit.Trait == Puzzle.Core.UnitTrait.Bubble)
+        {
+            _specialLeft = 0f;
+            _actor.anchoredPosition = Vector2.zero;
+            _pendingState = _idleState;
+        }
         if (_actor != null && gameObject.activeInHierarchy)
         {
             _actor.gameObject.SetActive(false);
@@ -204,7 +224,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         _actor.localScale = Vector3.one * Mathf.Max(0f, scale);
     }
 
-    /// <summary>활성 초상의 시트 호흡과 보석의 반짝임을 시간 배율과 독립적으로 재생한다.</summary>
+    /// <summary>활성 초상의 점프와 시트 호흡, 보석의 반짝임을 시간 배율과 독립적으로 재생한다.</summary>
     private void Update()
     {
         if (_pendingState != 0)
@@ -213,6 +233,12 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         }
         if (_sprite == null)
         {
+            if (_specialLeft > 0f && _pendingState == 0)
+            {
+                _specialLeft = Mathf.Max(0f, _specialLeft - Time.unscaledDeltaTime);
+                float height = LobbyUnitRig.PenguinJumpHeight(LobbyUnitRig.PenguinJumpDuration - _specialLeft);
+                _actor.anchoredPosition = Vector2.up * (_actor.localScale.y * height);
+            }
             return;
         }
         _breathTime += Time.unscaledDeltaTime;

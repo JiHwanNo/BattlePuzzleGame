@@ -137,11 +137,11 @@ internal sealed partial class LobbyDefenseView
         }
         BattleSummonField.Contact strike = _battle.Contacts[cell];
         BattleSummonField.CombatHit hit = _battle.LastHits[cell];
-        // 봉쇄 피격과 처치가 겹쳐도 물방울의 방향과 점프는 사격 시점을 따른다.
-        bool bubbleFinish = hit.HasHit && hit.Defeated && !hit.IsTrap &&
+        // 봉쇄 피격이 겹쳐도 방울펭귄은 표적을 향해 사격한다.
+        bool bubbleShot = hit.HasHit && !hit.IsTrap &&
             _battle.CurrentFrame - hit.Frame < GameSpec.LogicFramesPerSecond &&
             _battleUnits[cell] != null && _battleUnits[cell].Trait == UnitTrait.Bubble;
-        if (!bubbleFinish && strike.Frame > 0 && _battle.CurrentFrame - strike.Frame < GameSpec.LogicFramesPerSecond)
+        if (!bubbleShot && strike.Frame > 0 && _battle.CurrentFrame - strike.Frame < GameSpec.LogicFramesPerSecond)
         {
             // 로비와 같이 방어 동작을 우선하고, 끝나면 아직 진행 중인 사격 동작으로 돌아간다.
             _nextIdle = System.Math.Min(_nextIdle, strike.Frame + GameSpec.LogicFramesPerSecond);

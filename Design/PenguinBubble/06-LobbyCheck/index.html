@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>방울펭귄 05 · 로비 비교</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:"Malgun Gothic",sans-serif;color:#193e43;background:#eff3ed}
+body{margin:0;padding:20px}
+main{display:grid;gap:22px;grid-template-columns:254px auto;justify-content:center}
+aside{max-width:254px;padding:16px 0}
+h1{font-size:28px;letter-spacing:-1.2px;margin:6px 0 7px}
+em{font:700 12px Arial;color:#38766b;letter-spacing:2px}
+p{font-size:13px;color:#55696a;line-height:1.65;margin:6px 0 12px;word-break:keep-all}
+h2{font-size:14px;margin:19px 0 8px}
+nav{display:flex;flex-wrap:wrap;gap:5px}
+button,select{font:600 13px "Malgun Gothic",sans-serif;cursor:pointer;background:#fff;color:#355854;border:1px solid #d5e1db;border-radius:10px;padding:9px 10px}
+button:hover{border-color:#589085}
+button[aria-pressed=true]{background:#206557;color:white;border-color:#206557}
+#scenes button{width:100%;text-align:left;display:flex;justify-content:space-between}
+small{opacity:.82;font:500 13px Arial}
+select{width:100%}
+#screens{display:flex;gap:14px;justify-content:center;align-self:start}
+figure{margin:0;text-align:center}
+figcaption{height:36px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:bold}
+canvas{display:block;width:min(41vw,calc((100vw - 346px)/2),calc((100dvh - 94px)*800/1422),800px);border-radius:16px;box-shadow:0 4px 16px #20464515}
+body.full canvas{width:800px;border-radius:0}
+body.full main{justify-content:start}
+body.single #screens{gap:0}
+body.single:not(.full) canvas{width:min(calc(100vw - 345px),calc((100dvh - 94px)*800/1422),800px)}
+#info{border-top:1px solid #ccdcd6;margin-top:18px;padding-top:10px}
+#info strong{color:#285c55}
+@media(max-width:820px){
+body{padding:10px} main{display:flex;flex-direction:column;gap:10px} aside{max-width:none;padding:0} h1{font-size:20px} em,aside>p:first-of-type{display:none}
+#scenes button{width:auto} small{display:none}h2{font-size:12px;margin:6px 0}button,select{padding:6px 7px}
+canvas{width:calc(50vw - 17px);border-radius:8px} #screens{gap:8px}figcaption{font-size:12px}body.single:not(.full) canvas{width:calc(100vw - 20px)}body.full #screens{justify-content:start}#info{margin:5px 0;padding:2px}
+}
+</style>
+<main>
+<aside>
+<em>LOBBY　/　05</em>
+<h1>방울펭귄</h1>
+<p>실제 로비 UI와 시냇물 다리 원화로 구성한 정지 화면입니다. 가운데 펭귄을 불꽃여우와 서리고양이 사이에서 비교해 보세요.</p>
+<h2>전장</h2><nav id="scenes"></nav>
+<h2>왼쪽 비교 기준</h2>
+<select id="base"><option>기존 원화 · 대기</option><option selected>기존 원화 · 마무리</option><option>이전 5번 · 만화풍</option></select>
+<h2>오른쪽 시안</h2>
+<select id="pick"><option>01 윙크 마술사</option><option>02 아기 펭귄</option><option>03 클래식 쇼맨</option><option>04 모험가</option><option>05 그림책 펭귄 · 시안</option><option selected>05 게임 적용본 · 웃는 점프</option><option>05 게임 적용본 · 대기</option></select>
+<h2>보기</h2><nav id="views"></nav>
+<h2>표시 크기</h2><nav id="zoom"></nav>
+<p id="info" role="status">원화를 불러오고 있어요.</p>
+<p>숫자 1~5로 전장을 바꿀 수 있어요. 한 화면에서 스페이스바로 원화와 시안을 번갈아 볼 수 있습니다.</p>
+</aside>
+<section id="screens">
+<figure><figcaption>게임 원화 · 대기</figcaption><canvas width="800" height="1422"></canvas></figure>
+<figure><figcaption>05 그림책 펭귄</figcaption><canvas width="800" height="1422"></canvas></figure>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const figures=[...document.querySelectorAll('figure')], canvases=[...document.querySelectorAll('canvas')];
+const scenery=['일반 로비','전투 중 배치','기본 맵 전체','확장 맵 전체','아군 확대'];
+const sizes=['20 × 10','20 × 10','20 × 10','30 × 15','× 1.8'];
+let mode=0,view=0,full=0,loaded=false;
+const art={},asset='../../../Client/Assets/',img=asset+'04_Resources/Images/',unit=asset+'Resources/Texture/LobbyRoster/';
+const paths={lobby:'../Final/Lobby.png',meadow:img+'LobbyBrookMeadow.png',tile:img+'LobbyBrookGround.png',enemy:img+'LobbyRaiders.png',old:'../04-Cartoon/05.png'};
+for(const name of ['FoxSpark','CatFrost','PenguinBubble','SquirrelAcorn','BearHoney','SheepCloud','OwlMoon','FrogLily','PandaBamboo','BeeBolt','WalrusIce','ChickEgg'])paths[name]=unit+name+'.png';
+for(let i=1;i<=5;i++)paths['new'+i]='../05-SoftCartoon/0'+i+'.png';
+paths.previous='../07-Storybook/Previous.png';
+function controls(id,labels,active,choose){
+ const parent=el(id);
+ labels.forEach((text,i)=>{
+  const b=document.createElement('button');
+  b.innerHTML=text;
+  b.onclick=()=>{choose(i);render()};
+  parent.append(b);
+ });
+ parent.mark=()=>[...parent.children].forEach((b,i)=>b.setAttribute('aria-pressed',active()===i));
+}
+controls('scenes',scenery.map((s,i)=>s+'<small>'+sizes[i]+'</small>'),()=>mode,i=>mode=i);
+controls('views',['나란히','원화만','시안만'],()=>view,i=>view=i);
+controls('zoom',['화면 맞춤','원본 800 px'],()=>full,i=>full=i);
+el('base').onchange=el('pick').onchange=()=>render();
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT')return;
+ if(/^[1-5]$/.test(e.key))mode=Number(e.key)-1;
+ else if(e.code==='Space'){e.preventDefault();view=view===1?2:1}
+ else return;
+ render();
+});
+// 기본 로비의 세로 여백, 전체 보기 양쪽 지형 폭과 유닛 발 위치는 게임 뷰의 칸 단위를 따른다.
+function draw(canvas,trial){
+ const g=canvas.getContext('2d'),wide=mode===2||mode===3,big=mode===4;
+ const cols=mode===3?30:20,rows=cols/2,c=wide?800/(cols+394/88):big?108:729/12.3;
+ const w=cols*c,h=rows*c,unit=c/88;
+ const fx=wide?174*unit:400-(cols/2+.5)*c,fy=wide?650-h/2:big?650-3.5*c:286+1.4*c;
+ const mx=cols/2,my=wide?Math.floor(rows/2):3;
+ const sx=x=>fx+(x+.5)*c,sy=y=>fy+(y+.5)*c;
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ // UI는 프로젝트에 보관된 Unity 캡처를 사용하고 전장 안쪽만 게임 리소스로 배치한다.
+ g.drawImage(art.lobby,0,0);
+ g.save();g.beginPath();g.rect(0,286,800,729);g.clip();
+ function patch(x,y,a,b,l,t,r,d){g.drawImage(art.meadow,l,t,r-l,d-t,x,y,a,b)}
+ if(wide){
+  const top=Math.round(fy),bottom=Math.round(fy+h),a=Math.round(fx),b=Math.round(fx+w);
+  const upper=top-Math.round(230*unit),lower=bottom+Math.round(236*unit);
+  // 지면 바깥의 숲과 울타리 경계는 반사광이 끊기지 않게 이어 그린다.
+  patch(0,286,800,top-286,350,0,1150,146);
+  patch(0,bottom,800,1015-bottom,510,0,1310,143);
+  function fence(y,height,start,end,up){
+   const depth=Math.round(86*unit);
+   for(let i=0;i<height;i++){
+    g.globalAlpha=Math.min(1,(up?i:height-i)/depth);
+    patch(0,y+i,800,1,0,start+i*(end-start)/height,1536,start+(i+1)*(end-start)/height);
+   }
+   g.globalAlpha=1;
+  }
+  fence(upper,top-upper,0,230,true);
+  fence(bottom,lower-bottom,788,1024,false);
+  const ey=Math.round(sy(Math.floor((rows-1)/2)));
+  for(const [x,width,l,r,start,end] of [[0,a,0,174,470,600],[b,800-b,1316,1536,264,631]]){
+    const u=ey-Math.round((532-start)*unit),v=ey+Math.round((end-532)*unit);
+    patch(x,u,width,v-u,l,start,r,end);
+    for(const [low,high,p,q] of [[top,u,l?631:230,l?778:start],[v,bottom,end,788]]){
+      const n=Math.max(1,Math.round((high-low)/((q-p)*unit)));
+      for(let i=0;i<n;i++){
+        const startY=low+Math.round(i*(high-low)/n);
+        patch(x,startY,width,low+Math.round((i+1)*(high-low)/n)-startY,l,p,r,q);
+      }
+    }
+  }
+  patch(a,top,b-a,bottom-top,174,230,1316,788);
+ }else{
+  patch(fx,Math.round(fy),w,Math.round(fy+h)-Math.round(fy),174,230,1316,788);
+ }
+ const group=[[-2,0,'FoxSpark'],[0,0,'PenguinBubble'],[2,0,'CatFrost']];
+ if(mode>0&&!big)group.push([-3,3,'BearHoney'],[-1,3,'FrogLily'],[1,3,'SquirrelAcorn'],[3,3,'OwlMoon'],[4,0,'SheepCloud'],[-4,0,'PandaBamboo']);
+ if(wide)group.push([0,-3,'ChickEgg'],[3,-3,'WalrusIce'],[-3,-3,'BeeBolt']);
+ const side=1.92*c;
+ for(const [x,y] of group)g.drawImage(art.tile,sx(mx+x)-c/2,sy(my+y)-c/2,c,c);
+ for(const [x,y,id] of group.sort((a,b)=>a[1]-b[1])){
+  const left=sx(mx+x)-side/2,top=sy(my+y)-c*.76-side/2;
+  const isPenguin=id==='PenguinBubble';
+  if(isPenguin&&(trial?el('pick').selectedIndex<5:el('base').selectedIndex===2)){
+   const key=trial?'new'+(el('pick').selectedIndex+1):'old';
+   g.drawImage(art[key],left,top,side,side);
+  }else{
+   const row=isPenguin&&(trial?el('pick').selectedIndex===5:el('base').selectedIndex===1)?3:0;
+   g.drawImage(isPenguin&&!trial?art.previous:art[id],256,row*256,256,256,left,top,side,side);
+  }
+ }
+ if(mode>0&&!big){
+  const enemies=[[-5.7,1.15,0],[-4.2,1.2,1],[-2.7,1.1,2],[-1.2,1.2,0]];
+  if(wide)enemies.push([-7,1.45,2],[-8.3,1.5,1]);
+  for(const [x,y,i] of enemies)g.drawImage(art.enemy,256*i,0,256,256,sx(mx+x)-c*.62,sy(my+y)-c*1.04,c*1.24,c*1.24);
+ }
+ g.restore();return side;
+}
+function render(){
+ for(const id of ['scenes','views','zoom'])el(id).mark();
+ document.body.classList.toggle('single',view!==0);
+ document.body.classList.toggle('full',!!full);
+ figures.forEach((f,i)=>{
+   f.hidden=view!==0&&view!==i+1;
+   f.querySelector('figcaption').textContent=el(i?'pick':'base').selectedOptions[0].textContent;
+ });
+ if(!loaded)return;
+ const side=draw(canvases[0],false);draw(canvases[1],true);
+ el('info').innerHTML='<strong>800 × 1422 기준 · 캐릭터 영역 '+Math.round(side)+' px</strong><br>두 화면에 같은 배율을 적용했습니다. 5번은 카드 상세와 대기 중에 웃으며 뛰는 모습입니다.';
+}
+render();
+Promise.all(Object.entries(paths).map(async([k,url])=>{const im=new Image();im.src=url;await im.decode();art[k]=im})).then(()=>{loaded=true;render();document.body.dataset.ready='1'}).catch(e=>{el('info').textContent='원화를 읽지 못했습니다. 프로젝트 안에서 파일을 열어 주세요.';console.error(e)});
+</script>
+</html>

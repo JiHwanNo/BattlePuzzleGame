@@ -7,7 +7,7 @@
 전장 32~40px에서 유닛의 역할과 공격 방향을 알아보고, 카드 초상 90px에서 표정과 장비가 선명하게 보이도록 한다. 모델링과 렌더링은 제작 PC에서 진행한다. 게임에는 기존 2D 시트와 Unity 애니메이션을 사용한다.
 
 - **완료**　Unity 편집기에서 Blender Python API 연결을 확인하고, 저장된 모델의 구성과 한 프레임을 검사할 수 있다.
-- **방울펭귄**　[아군 비교](../../Design/PenguinBubble/UnityComparison/Close.png)에서 선택한 기존 원화와 작은 실크햇을 [게임 시트](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)에 반영했다. [Blender 모델](../../Design/PenguinBubble/PenguinBubble.blend)은 이전 비교 시안으로 보관한다.
+- **방울펭귄**　[그림책 5번](../../Design/PenguinBubble/05-SoftCartoon/05.png)의 색과 명암을 [로비에서 비교](../../Design/PenguinBubble/06-LobbyCheck/index.html)한 뒤 [게임 시트](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)에 반영했다. [Blender 모델](../../Design/PenguinBubble/PenguinBubble.blend)은 이전 비교 시안으로 보관한다.
 - **변경하지 않는 영역**　전투 판정, 발사 시점, 카드 능력치, 서버와 리플레이 데이터는 그대로 둔다.
 
 ## 편집기에서 사용하기
@@ -35,23 +35,27 @@
 | 모델 검사·단일 렌더 | [character_bridge.py](../Tools/Blender/character_bridge.py) | `main`, `render_preview` |
 | 회귀 검사 | [test_character_bridge.py](../Tools/Blender/test_character_bridge.py) | `CharacterBridgeTests` |
 | 게임의 8방향과 동작 선택 | [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [LobbyUnitRig.cs](../Assets/02_Scripts/Lobby/LobbyUnitRig.cs) | `ShowUnit`, `PoseState`, `AnimateRabbit`, `Load` |
-| 방울펭귄 마무리 사격 | [유닛 동작](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [로비](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) · [배틀](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) · [물방울](../Assets/02_Scripts/Battle/BattleHitGraphic.cs) | `AnimateShot`, `BeginEffect`, `ShowBubble`, `DrawBubble`, `AnimateUnits` |
+| 방울펭귄 사격과 대기 중 점프 | [유닛 동작](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [로비](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) · [배틀](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) · [물방울](../Assets/02_Scripts/Battle/BattleHitGraphic.cs) | `AnimateShot`, `BeginEffect`, `ShowBubble`, `DrawBubble`, `AnimateIdlePenguins` · [공통 높이](../Assets/02_Scripts/Lobby/LobbyUnitRig.cs) `PenguinJumpHeight` |
 
 ## 방울펭귄 게임 시트 재출력
 
-[기존 시트](../../Design/PenguinBubble/03/assets/original.png)와 [클래식 실크햇](../../Design/PenguinBubble/03/assets/1.png)을 [출력기](../../Design/PenguinBubble/pack.cjs)로 한 장에 배치한다. 기존 발 위치와 얼굴 크기를 유지하고 각 동작에 맞게 모자 중심과 기울기를 정한다. 별도 모자 오브젝트는 사용하지 않는다.
+[방향별 원화](../../Design/PenguinBubble/07-Storybook/)의 남·남동·동·북동·북 5장과 [동쪽 걷기](../../Design/PenguinBubble/07-Storybook/E-Walk.png)를 [출력기](../../Design/PenguinBubble/07-Storybook/pack.cjs)로 묶는다. 서쪽 세 방향은 반전하고, 256px 칸마다 발을 위에서 245px에 맞춘다. [동작 미리보기](../../Design/PenguinBubble/index.html)에서 게임 시트의 방향과 동작을 선택한다.
 
 Chrome과 Node.js가 있는 환경에서 저장소 루트 기준으로 실행한다. `playwright-core`가 이미 설치돼 있으면 첫 두 줄은 생략한다. 출력기는 32칸의 여백과 불투명 영역을 검사한다. 출력 후 [현재 게임 시트](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)와 대조한다.
 
 ```powershell
 npm install --prefix "$env:TEMP/penguin-tools" playwright-core@1.66.1
 $env:NODE_PATH = "$env:TEMP/penguin-tools/node_modules"
-node Design/PenguinBubble/pack.cjs "$env:TEMP/PenguinBubble.png"
+node Design/PenguinBubble/07-Storybook/pack.cjs "$env:TEMP/PenguinBubble.png"
 ```
 
-[특수 자세](../Assets/Resources/Animation/LobbyRoster/Special_SE.anim)가 0.24초에 나타나면 총구의 방울에서 0.28초에 탄이 출발해 0.48초에 착탄한다. 총구가 바뀌면 클립의 발 피벗·회전·크기를 반영해 `BattleHitGraphic.BubbleTips`와 [미리보기](../../Design/PenguinBubble/preview.js)의 `tips`를 함께 맞춘다.
+[공격 자세](../Assets/Resources/Animation/LobbyRoster/Attack_SE.anim)가 나타나는 0.16초에 총구에서 물방울이 출발해 0.48초에 착탄한다. 총구가 바뀌면 클립의 발 피벗·회전·크기를 반영해 `BattleHitGraphic.BubbleTips`와 [미리보기](../../Design/PenguinBubble/preview.js)의 `tips`를 함께 맞춘다.
 
-Unity 6000.3.14f1에서 프로젝트 복사본과 별도 테스트 서버를 사용해 [기본 배율](../../Design/PenguinBubble/Final/Lobby.png)과 [아군 확대](../../Design/PenguinBubble/Final/Team.png)를 확인했다. [로비 녹화](../../Design/PenguinBubble/Final/UnityLobby.mp4)는 첫 웨이브에 펭귄을 한 장 배치하고 초당 25프레임으로 진행한 화면이다. [마무리 사격 확대](../../Design/PenguinBubble/Final/BubbleSlow.mp4)는 0.5배속이다.
+[방울펭귄과 등불유령 녹화](../../Design/PenguinBubble/07-Storybook/IdleAttack.mp4)는 Unity 6000.3.14f1 복사본의 게임 뷰를 800×1422로 기록했다. 테스트용 로비에서 자동 배치와 입력으로 중앙의 처치 사격(7초), 오른쪽 위의 대기 점프(13초), 상세 초상 클릭(18초), 돋보기 사격(20초)을 확인했다. 24초부터는 거북이 벽의 빈칸으로 우회하는 등불유령과 완전히 막힌 벽을 공격하는 등불유령을 비교한다.
+
+점프와 사격을 분리하기 전의 [그림책 펭귄 로비 녹화](../../Design/PenguinBubble/07-Storybook/Lobby.mp4)는 Unity 6000.3.14f1 복사본의 800×1422 게임 뷰를 초당 25프레임으로 기록했다. 테스트 계정으로 방울펭귄·불꽃여우·서리고양이를 자동 배치하고 전장을 확대했다. 7초대에 [마무리 사격](../../Design/PenguinBubble/07-Storybook/Finish.png)이 나온다.
+
+[이전 실크햇 원화](../../Design/PenguinBubble/07-Storybook/Previous.png)는 Unity 6000.3.14f1에서 [기본 배율](../../Design/PenguinBubble/Final/Lobby.png)과 [아군 확대](../../Design/PenguinBubble/Final/Team.png)를 확인했다. [로비 녹화](../../Design/PenguinBubble/Final/UnityLobby.mp4)는 첫 웨이브에 펭귄을 한 장 배치하고 초당 25프레임으로 진행한 화면이다. [마무리 사격 확대](../../Design/PenguinBubble/Final/BubbleSlow.mp4)는 0.5배속이다.
 
 ## 이전 Blender 시안 재출력
 

@@ -13,6 +13,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private float FieldWidth => Columns * CellWidth;
     private float FieldHeight => Rows * CellWidth;
     private const int WestDirection = 6;
+    private const float GhostAttackDuration = .48f;
     private static LobbyDefenseBoard _session;
     private LobbyMainControls _controls;
     private Texture2D _archerSheet;
@@ -20,7 +21,9 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private readonly List<UnitArt> _loadedArt = new List<UnitArt>();
     private readonly List<FieldActor> _walkingGhosts = new List<FieldActor>();
     private readonly HashSet<int> _shownGhostCells = new HashSet<int>();
-    private readonly List<FieldActor> _celebratingPenguins = new List<FieldActor>();
+    private readonly List<FieldActor> _idlePenguins = new List<FieldActor>();
+    private readonly Puzzle.Core.PuzzleRandom _idleRandom = new Puzzle.Core.PuzzleRandom(System.Environment.TickCount);
+    private static readonly int _penguinSmile = Animator.StringToHash("Base Layer.Special_SW");
     private static readonly string[] _directions = { "S", "SE", "E", "NE", "N", "NW", "W", "SW" };
     private readonly List<RawImage> _unitIcons = new List<RawImage>();
     private readonly List<int> _visibleCells = new List<int>();
@@ -95,6 +98,9 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         public int Cell = -1;
         public int State;
         public int ActionSecond = -1;
+        public int WalkAfterAttack;
+        public double JumpAt;
+        public bool Jumping;
         public LobbyDefenseBoard.Monster Monster;
         public Vector2 Start;
         public Vector2 End;
@@ -429,7 +435,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     {
         _visibleCells.Clear();
         _walkingGhosts.Clear();
-        _celebratingPenguins.Clear();
+        _idlePenguins.Clear();
         foreach (UnitArt art in _loadedArt)
         {
             art.Used = 0;
@@ -489,20 +495,28 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             return;
         }
         AttackPose contact = GetAttackPose(cell);
+        bool penguin = unit.Trait == Puzzle.Core.UnitTrait.Bubble;
         int direction = DirectionIndex(contact.Aim);
         string pose = "Idle_";
-        int actionSecond = -1;
         if (contact.Age < 1f)
         {
             bool rangedFinish = unit.Role == LobbyDefenseBoard.Piece.Archer && contact.FinishingBlow;
-            pose = contact.Defending || rangedFinish ? "Special_" : "Attack_";
-            actionSecond = contact.Id;
+            if (penguin)
+            {
+                pose = contact.Defending ? "Idle_" : "Attack_";
+            }
+            else
+            {
+                pose = contact.Defending || rangedFinish ? "Special_" : "Attack_";
+            }
         }
+        // 전장을 가린 동안 같은 방향으로 다시 쏜 펭귄도 마지막 사격을 기준으로 점프를 다시 예약한다.
+        int actionSecond = penguin || contact.Age < 1f ? contact.Id : -1;
         FieldActor actor = ShowActor(GetArt(unit), size, cell, null, pose, direction, actionSecond);
-        if (unit.Trait == Puzzle.Core.UnitTrait.Bubble && contact.FinishingBlow && pose == "Special_")
+        if (penguin && !_placing && contact.Age >= 1f)
         {
             actor.Start = actor.Rect.anchoredPosition;
-            _celebratingPenguins.Add(actor);
+            _idlePenguins.Add(actor);
         }
     }
 
@@ -519,17 +533,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             {
                 continue;
             }
-            int direction = MovementDirection(ghost.PreviousCell, ghost.FacingCell);
-            string pose = "Walk_";
-            if (ghost.SpawnFrame == ghost.ActionFrame)
-            {
-                pose = "Special_";
-            }
-            else if (ghost.PreviousCell == ghost.Cell)
-            {
-                pose = "Attack_";
-            }
-            FieldActor actor = ShowActor(art, size, ghost.Cell, null, pose, direction, (int)ghost.ActionFrame);
+            // 소환 시에도 이전 칸과 현재 칸이 같다. 봉쇄 대상을 실제로 때린 걸음만 공격으로 표시한다.
+            bool strike = ghost.ActionFrame > ghost.SpawnFrame && ghost.PreviousCell == ghost.Cell && ghost.FacingCell >= 0;
+            int direction = MovementDirection(ghost.PreviousCell, ghost.FacingCell < 0 ? ghost.Cell + 1 : ghost.FacingCell);
+            FieldActor actor = ShowActor(art, size, ghost.Cell, null, strike ? "Attack_" : "Walk_", direction,
+                (int)ghost.ActionFrame, returnToWalk: strike);
             actor.Rect.SetAsFirstSibling();
             actor.Start = ActorCenter(ghost.PreviousCell, size) + hover;
             actor.End = ActorCenter(ghost.Cell, size) + hover;
@@ -547,37 +555,28 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
                 continue;
             }
             int direction = MovementDirection(monster.PreviousCell, monster.FacingCell);
-            string pose = "Walk_";
-            int actionSecond = -1;
-            if (monster.SpawnSecond == _session.Seconds)
-            {
-                pose = "Special_";
-                actionSecond = _session.Seconds;
-            }
-            else if (monster.StrikeSecond == _session.Seconds)
-            {
-                pose = "Attack_";
-                actionSecond = _session.Seconds;
-            }
-            FieldActor actor = ShowActor(GetArt(LobbyUnit.Ghost), size, monster.Cell, monster, pose, direction, actionSecond);
-            if (monster.Cell != monster.PreviousCell)
-            {
-                actor.Start = ActorCenter(monster.PreviousCell, size);
-                actor.End = ActorCenter(monster.Cell, size);
-                _walkingGhosts.Add(actor);
-            }
+            bool strike = monster.StrikeSecond == _session.Seconds;
+            FieldActor actor = ShowActor(GetArt(LobbyUnit.Ghost), size, monster.Cell, monster,
+                strike ? "Attack_" : "Walk_", direction, strike ? monster.StrikeSecond : -1, returnToWalk: strike);
+            actor.Start = ActorCenter(monster.PreviousCell, size);
+            actor.End = ActorCenter(monster.Cell, size);
+            _walkingGhosts.Add(actor);
         }
         if (_session.GhostExitSecond == _session.Seconds && HasUnitArt(LobbyUnit.Ghost))
         {
             int arrival = _session.GhostExitFrom + 1;
             int direction = MovementDirection(_session.GhostExitFrom, arrival);
-            ShowActor(GetArt(LobbyUnit.Ghost), size, arrival, null, "Special_", direction, _session.Seconds);
+            FieldActor actor = ShowActor(GetArt(LobbyUnit.Ghost), size, arrival, null, "Walk_", direction, _session.Seconds);
+            actor.Start = ActorCenter(_session.GhostExitFrom, size);
+            actor.End = ActorCenter(arrival, size);
+            _walkingGhosts.Add(actor);
         }
     }
 
     /// <summary><paramref name="art"/>의 <paramref name="size"/> 크기 배우를 <paramref name="cell"/>에 두고 <paramref name="monster"/> 또는 유닛이 표시할
-    /// <paramref name="pose"/>를 <paramref name="direction"/> 방향으로 재생하며 <paramref name="actionSecond"/>로 연속 타격을 구분한다.</summary>
-    private FieldActor ShowActor(UnitArt art, float size, int cell, LobbyDefenseBoard.Monster monster, string pose, int direction, int actionSecond)
+    /// <paramref name="pose"/>를 <paramref name="direction"/> 방향으로 재생한다. <paramref name="actionSecond"/>는 타격 시점, <paramref name="returnToWalk"/>는 공격 후 걷기 여부다.</summary>
+    private FieldActor ShowActor(UnitArt art, float size, int cell, LobbyDefenseBoard.Monster monster, string pose, int direction,
+        int actionSecond, bool returnToWalk = false)
     {
         if (art.Used == art.Actors.Count)
         {
@@ -593,8 +592,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         actor.Group.alpha = cell == _selected && monster == null ? 0.35f : 1f;
         int state = PoseState(pose, direction);
         bool changed = actor.Monster != monster || (monster == null && actor.Cell != cell);
-        if (changed || actor.State != state || actor.ActionSecond != actionSecond)
+        if (changed || actor.State != state || actor.ActionSecond != actionSecond || (_placing && actor.JumpAt > 0))
         {
+            actor.JumpAt = 0;
+            actor.Jumping = false;
+            actor.WalkAfterAttack = returnToWalk ? PoseState("Walk_", direction) : 0;
             actor.Animator.Play(state, 0, 0f);
             actor.State = state;
             actor.ActionSecond = actionSecond;
@@ -634,25 +636,61 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary><paramref name="pose"/> 동작과 <paramref name="direction"/> 방향에 해당하는 전장 배우의 애니메이션 상태를 구한다.</summary>
     internal static int PoseState(string pose, int direction) => Animator.StringToHash("Base Layer." + pose + _directions[direction]);
 
+    /// <summary>전투 난수와 별개로 대기 중인 방울펭귄마다 점프 시각을 정하고 착지하면 기존 방향을 복원한다.</summary>
+    private void AnimateIdlePenguins()
+    {
+        double now = _battle == null ? _session.Seconds + (double)_elapsed : BattleTime;
+        foreach (FieldActor penguin in _idlePenguins)
+        {
+            if (penguin.JumpAt == 0)
+            {
+                penguin.JumpAt = now + 8 + 6 * _idleRandom.NextDouble();
+            }
+            if (now < penguin.JumpAt)
+            {
+                continue;
+            }
+            if (!penguin.Jumping)
+            {
+                // 보드가 갱신돼도 대기 방향은 보존하고 웃는 동안에만 얼굴을 앞으로 돌린다.
+                penguin.Animator.Play(_penguinSmile, 0, 0f);
+                penguin.Jumping = true;
+                penguin.JumpAt = now;
+            }
+            float age = (float)(now - penguin.JumpAt);
+            if (age >= LobbyUnitRig.PenguinJumpDuration)
+            {
+                penguin.Animator.Play(penguin.State, 0, 0f);
+                penguin.Jumping = false;
+                penguin.JumpAt = 0;
+            }
+            float height = penguin.Rect.localScale.y * LobbyUnitRig.PenguinJumpHeight(age);
+            penguin.Rect.anchoredPosition = penguin.Start + Vector2.up * height;
+        }
+    }
+
     /// <summary>화면에 보이는 유닛만 마지막 교전 방향으로 움직이고 타격 후 같은 방향의 대기로 되돌린다.</summary>
     private void AnimateUnits()
     {
-        foreach (FieldActor penguin in _celebratingPenguins)
+        if (_idlePenguins.Count > 0)
         {
-            float age = _battle == null ? _elapsed :
-                (float)(_battle.CurrentFrame - (ulong)penguin.ActionSecond) / Puzzle.Core.GameSpec.LogicFramesPerSecond;
-            float leap = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.26f, .51f, age));
-            float hop = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.51f, .7f, age));
-            float height = penguin.Rect.localScale.y * (20f * leap + 8f * hop);
-            penguin.Rect.anchoredPosition = penguin.Start + Vector2.up * height;
+            AnimateIdlePenguins();
         }
         float progress = Mathf.Clamp01(_elapsed / 0.35f);
         foreach (FieldActor ghost in _walkingGhosts)
         {
+            float age = _elapsed;
             if (_battle != null)
             {
                 float ticks = _battle.CurrentFrame - (ulong)ghost.ActionSecond;
+                age = ticks / Puzzle.Core.GameSpec.LogicFramesPerSecond;
                 progress = Mathf.Clamp01(ticks / (.85f * _battle.StepFrames));
+            }
+            if (ghost.WalkAfterAttack != 0 && age >= GhostAttackDuration)
+            {
+                // 같은 타격의 보드 갱신으로 공격이 다시 시작되지 않도록 요청 상태는 그대로 둔다.
+                ghost.Animator.Play(ghost.WalkAfterAttack, 0, 0f);
+                ghost.WalkAfterAttack = 0;
             }
             ghost.Rect.anchoredPosition = Vector2.Lerp(ghost.Start, ghost.End, progress);
         }

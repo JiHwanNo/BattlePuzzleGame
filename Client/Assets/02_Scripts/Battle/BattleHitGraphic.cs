@@ -16,17 +16,17 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     private float _bubbleAge;
     private float _bubbleSize;
     private Vector2 _bubbleTarget;
-    // 0.24초에 특수 그림이 바뀌고 첫 점프를 시작한 뒤 총구의 방울을 날린다.
-    internal const float BubbleRelease = .28f;
+    // 공격 그림으로 바뀌는 순간 총구에서 물방울을 날린다.
+    internal const float BubbleRelease = .16f;
     private static readonly Vector2[] DropRing = BuildRing(16, Vector2.right, Vector2.up);
     private static readonly Vector2[] ShineRing = BuildRing(12, new Vector2(.25f, .15f), new Vector2(-.1f, .17f));
-    // 특수 자세의 회전과 발 피벗을 반영한 총구 방울 중심이다. 남쪽부터 8방향 순서다.
+    // Attack의 발사 시점 회전·크기와 발 피벗을 반영한 총구 중심이다. 남쪽부터 8방향 순서다.
     private static readonly Vector2[] BubbleTips =
     {
-        new Vector2(.229f, -.037f), new Vector2(.282f, -.027f),
-        new Vector2(.316f, .018f), new Vector2(.298f, .076f),
-        new Vector2(.258f, .098f), new Vector2(-.298f, .076f),
-        new Vector2(-.316f, .018f), new Vector2(-.282f, -.027f)
+        new Vector2(.113f, -.174f), new Vector2(.328f, -.131f),
+        new Vector2(.392f, -.069f), new Vector2(.358f, -.012f),
+        new Vector2(.380f, .018f), new Vector2(-.358f, -.012f),
+        new Vector2(-.392f, -.069f), new Vector2(-.328f, -.131f)
     };
     private Color _tint;
     private Vector2 _previous;
@@ -150,10 +150,10 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     private static void WaterDrop(VertexHelper mesh, Vector2 center, float radius)
     {
         int start = mesh.currentVertCount;
-        mesh.AddVert(center, new Color32(75, 230, 215, 235), Vector2.zero);
+        mesh.AddVert(center, new Color32(169, 250, 236, 235), Vector2.zero);
         foreach (Vector2 point in DropRing)
         {
-            mesh.AddVert(center + point * radius, new Color32(146, 255, 237, 235), Vector2.zero);
+            mesh.AddVert(center + point * radius, new Color32(45, 177, 177, 245), Vector2.zero);
         }
         for (int i = 0; i < DropRing.Length; i++)
         {
