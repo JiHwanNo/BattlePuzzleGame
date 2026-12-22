@@ -47,6 +47,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private static readonly Color Lemon = new Color32(255, 226, 91, 255);
 
     [Header("페이지와 재화")]
+    [SerializeField] private LeaguePage _leaguePage;
     [SerializeField] private CanvasGroup[] _pages = new CanvasGroup[5];
     [SerializeField] private RawImage[] _tabIcons = new RawImage[5];
     [SerializeField] private Image[] _marks = new Image[5];
@@ -119,9 +120,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         public Button Next;
     }
 
-    /// <summary>로비의 화면 준비가 끝나면 <paramref name="field"/>의 카드와 재화 변경을 프리팹에 연결한다.</summary>
-    internal void Bind(LobbyDefenseView field)
+    /// <summary>로비의 화면 준비가 끝나면 <paramref name="field"/>와 리그 참여 동작 <paramref name="join"/>을 탭에 연결한다.</summary>
+    internal void Bind(LobbyDefenseView field, Action join)
     {
+        _leaguePage.Join = join;
         _field = field;
         _motion = ServerProgress.Motion;
         BindArtwork();
@@ -372,8 +374,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         _profileName.text = profile == null || string.IsNullOrWhiteSpace(profile.Nickname)
             ? LocalizationManager.Text("lobby.player_default") : profile.Nickname;
-        _profileRank.text = profile == null || string.IsNullOrWhiteSpace(profile.LeagueRank)
-            ? LocalizationManager.Text("lobby.unranked") : profile.LeagueRank;
+        _profileRank.text = LeagueData.LocalRank(profile == null ? null : profile.LeagueRank);
+        LeagueData league = ServerProgress.League;
+        bool pending = league != null && league.PendingCount > 0;
+        _tabLabels[3].text = LocalizationManager.Text(pending ? "league.notice" : "league.tab");
         _gemAmount.text = profile == null ? "—" : profile.TotalDia.ToString("N0", CultureInfo.InvariantCulture);
     }
 

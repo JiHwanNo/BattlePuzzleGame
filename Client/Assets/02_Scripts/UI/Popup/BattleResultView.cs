@@ -91,6 +91,7 @@ public sealed class BattleResultView : MonoBehaviour
     private Vector2 _buttons;
     private float _time;
     private bool _revealed;
+    private bool _leagueShown;
 
     /// <summary><paramref name="controller"/>의 <paramref name="type"/> 대결에서 확정된 <paramref name="mine"/>과 <paramref name="theirs"/>를 표시한다.
     /// <paramref name="penalty"/>는 한 마리당 감점이며 방어선이 없는 구형 기록은 음수로 구분한다.</summary>
@@ -163,6 +164,22 @@ public sealed class BattleResultView : MonoBehaviour
     private void Update()
     {
         RefreshLayout();
+        // 결과 연출보다 완주 응답이 늦어도 이번 판의 확정값만 표시한다.
+        LeagueData.Change change = ServerProgress.LeagueChange;
+        if (_revealed && !_leagueShown && ServerProgress.CanRetry && ServerProgress.League != null)
+        {
+            _leagueShown = true;
+            _modeIcon.gameObject.SetActive(false);
+            if (change != null && change.season > 0)
+            {
+                string key = change.promoted ? "league.promoted" : "league.result";
+                _status.text = LocalizationManager.Text(key, LeagueData.LocalRank(change.rank), change.delta);
+            }
+            else
+            {
+                _status.text = LocalizationManager.Text("league.unranked");
+            }
+        }
         if (_time < EndTime && !Main.Instance.IsAppInactive)
         {
             _time = Mathf.Min(EndTime, _time + Time.unscaledDeltaTime);

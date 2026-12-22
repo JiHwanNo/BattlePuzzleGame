@@ -43,9 +43,12 @@ internal sealed class ProgressActions
             includePuzzle ? state.PendingPuzzleFrames : 0, Math.Min(board.IdleWaveSeconds, ReturnReward.IdleSecondsPerUnit));
         board.AddIdleWaves(result.IdleUnits);
         state.IdleRemainder = result.IdleRemainder;
-        account.PuzzleGold = account.Credit(RewardType.FreeGold.ToAssetType(), result.PuzzleGold, now);
         if (includePuzzle)
         {
+            // 구형 저장의 미정산 틱만 기존 비율로 환산한다. 새 완주 보상은 이미 골드로 확정했다.
+            long gold = result.PuzzleGold + account.PendingPuzzleGold;
+            account.PuzzleGold = account.Credit(RewardType.FreeGold.ToAssetType(), gold, now);
+            account.PendingPuzzleGold = 0;
             state.PendingPuzzleFrames = result.PendingPuzzleFrames;
         }
         account.AwaySince = 0;
@@ -154,6 +157,7 @@ internal sealed class ProgressActions
         {
             return false;
         }
+        account.League = BattleLeague.At(account.League, now);
         account.Rewards = [];
         account.PuzzleGold = 0;
         if (cmd.Kind == "heartbeat")
@@ -202,9 +206,17 @@ internal sealed class ProgressActions
                 account.InRound = false;
                 account.CanRetry = false;
                 account.Opponent = null;
+                account.Ranked = false;
+                account.Change = null;
                 account.RoundRule = null;
                 account.RoundPausedSeconds = 0;
                 Settle(account, board, now);
+                break;
+            case "leagueClaim":
+                if (!account.League.Claim(account, cmd.First, now))
+                {
+                    return false;
+                }
                 break;
             case "claim":
                 account.Rewards = ClaimIdle(account, board, now);
@@ -232,6 +244,8 @@ internal sealed class ProgressActions
                 break;
             case "enter":
             case "retry":
+                account.Ranked = false;
+                account.Change = null;
                 if (cmd.Kind == "enter")
                 {
                     account.RoundRule = null;
@@ -240,8 +254,10 @@ internal sealed class ProgressActions
                     {
                         return false;
                     }
+                    bool ranked = false;
                     account.Opponent = string.IsNullOrEmpty(cmd.Opponent) ? null :
-                        _rules.Matches.FindOpponent(account, cmd.Opponent);
+                        _rules.Matches.FindOpponent(account, cmd.Opponent, out ranked);
+                    account.Ranked = ranked;
                     if (!string.IsNullOrEmpty(cmd.Opponent) && account.Opponent == null)
                     {
                         return false;
@@ -258,9 +274,20 @@ internal sealed class ProgressActions
                 {
                     return false;
                 }
-                (id, score, opponentScore) = _rules.Verify(account, board, cmd.Replay);
+                int outcome;
+                // 새 입장은 규칙이 비어 있고 재도전은 직전 완주에서 검증한 퍼즐 규칙을 유지한다.
+                bool retry = account.RoundRule != null;
+                (id, score, opponentScore, outcome) = _rules.Verify(account, board, cmd.Replay);
+                if (account.Ranked && opponentScore.HasValue)
+                {
+                    account.League = account.League.Play(outcome, out LeagueChange change);
+                    account.Change = change;
+                }
+                account.Ranked = false;
                 account.HasCompletedBattle = true;
-                board.RecordPuzzleRound(GameSpec.BattleFrameCount);
+                SpendingCosts costs = SpendingCosts.Current;
+                int reward = retry ? costs.RetryGold : costs.FirstRoundGold;
+                account.PendingPuzzleGold += Math.Min(reward, int.MaxValue - account.PendingPuzzleGold);
                 account.InRound = false;
                 account.CanRetry = true;
                 break;
@@ -304,7 +331,9 @@ internal sealed class ProgressActions
             account.Events.Add(new History(account.Revision, now, cmd.Kind, state.Gold, state.Stage,
                 state.Gold - oldGold, account.PaidGold, account.FreeDia, account.PaidDia, unit, cmd.First, cmd.Second,
                 PlayerLives.Remaining(account.FullAt, now, account.ExtraLives, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore,
-                cmd.Kind == "packSkip" ? account.Pack!.Won.Skip(cmd.Second).Select(card => card.UnitKey).ToArray() : null));
+                cmd.Kind == "packSkip" ? account.Pack!.Won.Skip(cmd.Second).Select(card => card.UnitKey).ToArray() : null,
+                cmd.Kind == "finish" ? account.Change : null,
+                cmd.Kind == "leagueClaim" ? account.League!.History.Single(item => item.Season.Id == cmd.First).Reward : null));
         }
         return true;
     }

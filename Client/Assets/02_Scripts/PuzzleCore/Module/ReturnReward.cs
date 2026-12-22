@@ -6,12 +6,12 @@ namespace Puzzle.Core
     /// 기기와 서버가 같은 입력에서 같은 금액과 이월값을 얻으며, 보유 한도 적용과 저장은 호출한 쪽이 맡는다.</summary>
     internal readonly struct ReturnReward
     {
-        /// <summary>퍼즐 골드 1개에 필요한 완주 논리 틱 수다. 6초에 해당한다.</summary>
+        /// <summary>구형 저장에 남은 완주 틱을 변환하는 비율이다. 새 판은 완주 시점에 골드로 저장한다.</summary>
         internal const int PuzzleFramesPerGold = GameSpec.LogicFramesPerSecond * 6;
         /// <summary>다음 정산으로 넘기는 방치 초의 상한이다. 웨이브 하나로 인정하는 시간은 이보다 짧다.</summary>
         internal const int IdleSecondsPerUnit = 3600;
 
-        /// <summary>완주한 퍼즐 시간으로 지급할 골드다.</summary>
+        /// <summary>구형 저장의 미정산 퍼즐 시간으로 지급할 골드다.</summary>
         internal readonly long PuzzleGold;
         /// <summary>비활성 시간으로 구한 방치형 웨이브 수다. 한 단계도 클리어하지 않았으면 0이다.</summary>
         internal readonly long IdleUnits;

@@ -15,7 +15,7 @@
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
 | 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
-| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `AddChecked`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
+| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadGameObject`, `LoadGameObjectAsync`, `AddChecked`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
 | 모바일 설치 팩과 주소 우선순위 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` |
 | 오브젝트 풀 대여·반환·씬 전환 시 정리 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | `Get`, `Release`, `ClearIfCreated`, `Clear` |
 | 메인 카메라 접근·중복 처리 | [CameraController.cs](../Assets/02_Scripts/CameraController.cs) | `MainCamera` |
@@ -23,6 +23,7 @@
 | 세션에 적용한 게임 데이터 보관(대전 점수 규칙·로비 스테이지 규칙; 퍼즐 사양 로드는 StageInjection) | [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | `Awake`, `Apply`, `BattleScoreRules`, `LobbyStageRules` |
 | 공통 UI 매니저 틀 (스텁; 팝업/탭은 DomainManager) | [UIManager.cs](../Assets/02_Scripts/Manager/UIManager.cs) | `Awake` |
 | 언어 설정·텍스트와 폰트 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) · [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `Apply`, `SetLanguage`, `AttachFont`, `TryParse`, `Find`, `Get` |
+| [Blender 편집기 도구](BLENDER-CHARACTERS.md#콘텐츠와-c-매핑)와 프레임 표시 | [BlenderBridge.cs](../Assets/02_Scripts/Editor/BlenderBridge.cs) · [BlenderPreview.cs](../Assets/02_Scripts/Editor/BlenderPreview.cs) | `Check`, `Inspect`, `Preview`, `ShowFrame`, `ReleaseFrame` |
 | 로딩 중 콘텐츠 팩 설치와 적용 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) | `Install`, `ApplyStaged` |
 
 게임 씬의 Controller는 [INGAME.md](INGAME.md), 팝업/탭 매니저는 [UI.md](UI.md), 네트워크/유저 데이터 매니저는 [SERVER.md](SERVER.md)에 매핑되어 있습니다.
@@ -31,11 +32,12 @@
 
 | 씬 | 역할 | 메인 스크립트 |
 |----|------|-------------|
-| SharedScene | 영구 상주 (매니저, 카메라, EventSystem) | Main.cs |
+| [SharedScene](../Assets/01_Scenes/SharedScene.unity) | 영구 상주 (매니저, 카메라, EventSystem) | Main.cs |
 | [TitleScene](../Assets/01_Scenes/TitleScene.unity) | 짙은 초록 바탕에 텍스트 로고를 표시하는 동안 실행 환경 확인 | TitleMain.cs |
 | [LoadingScene](../Assets/01_Scenes/LoadingScene.unity) | 내장 캐릭터 장면과 하단 게이지를 표시하고 바로 아래에서 현재 작업을 안내 | LoadingScreen.cs |
-| LobbyScene | 방어 전장·하단 탭을 구성하고 플레이 입력으로 퍼즐 진입 준비 | LobbyMain.cs |
-| GameScene | 인게임 퍼즐 플레이 | PuzzleGameController.cs, ReplayController.cs |
+| [LobbyScene](../Assets/01_Scenes/LobbyScene.unity) | 방어 전장과 하단 탭, 참여하기를 통한 퍼즐 진입 준비 | LobbyMain.cs |
+| [GameScene](../Assets/01_Scenes/GameScene.unity) | 인게임 퍼즐 플레이 | PuzzleGameController.cs, ReplayController.cs |
+| [ToolScene](../Assets/01_Scenes/ToolScene.unity) | 에디터 전용 [스테이지 맵 편집과 테스트](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL.md) | StageMapToolController.cs |
 
 ## SharedScene (영구 상주)
 
@@ -82,6 +84,8 @@ Main.MoveScene(preScene, nextScene)
 | AssetManager | Addressables 에셋 로드/캐싱 | 아래 상세 |
 | PoolManager | 오브젝트 풀링 | 아래 상세 |
 | DomainManager | 팝업/탭 도메인 관리 | `UI.md` 참고 |
+| GameDataManager | 세션의 게임 데이터 버전·대전 점수·로비 스테이지 규칙 | [데이터 흐름](DATA.md#데이터-흐름) |
+| LocalizationManager | 언어 선택·문구 키 조회·폰트 연결 | [언어와 폰트](LOCALIZATION.md) |
 | CameraController | 메인 카메라 싱글톤 | `MainCamera` 정적 접근 |
 
 네트워크와 유저 데이터는 구현되어 있습니다. `NetworkManager` → `HttpNetworkClient`, `UserDataManager` → `IdentityLayer`의 API와 초기화 순서는 [SERVER.md](SERVER.md)를 참고하세요.
@@ -90,11 +94,7 @@ Main.MoveScene(preScene, nextScene)
 | 매니저 | 예정 역할 |
 |--------|----------|
 | SoundManager | 사운드 재생/정지 |
-| GameDataManager | 게임 설정 데이터 관리 |
 | UIManager | 공통 UI 연출 (토스트, 로딩 등) |
-| LocalizationManager | 언어 선택, 문구 표 조회, 언어 폰트 연결 |
-
-**스텁 매니저 패턴**: Awake에서 싱글톤 등록 + DontDestroyOnLoad. 구현 시 이 패턴 유지.
 
 ## AssetManager 상세
 

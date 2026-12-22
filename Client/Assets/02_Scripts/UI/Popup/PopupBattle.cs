@@ -36,7 +36,7 @@ public sealed class PopupBattle : PopupHandler
         public void Show(string name, string rank)
         {
             Name.text = string.IsNullOrWhiteSpace(name) ? LocalizationManager.Text("lobby.player_default") : name;
-            Rank.text = string.IsNullOrWhiteSpace(rank) ? LocalizationManager.Text("lobby.unranked") : rank;
+            Rank.text = LeagueData.LocalRank(rank);
         }
     }
 

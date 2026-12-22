@@ -147,14 +147,17 @@
 01_Scenes/    - SharedScene, TitleScene, LoadingScene, LobbyScene, GameScene, ToolScene
 02_Scripts/
   PuzzleCore/ - Module(보드 로직·데이터·리플레이 저장) / View / Controller
-  Battle/Pivot/ - 대전 피벗 규칙·세션·게이지 UI
+  Battle/     - 양쪽 전장 시뮬레이션, 상대 미리보기, HUD와 Pivot/
+  Editor/     - Blender 검사와 프레임 미리보기
+  StageMapTool/ - 규칙·스테이지 주입, 번호별 저장소, 편집 모델과 화면
   Manager/    - 시스템 매니저 전체
   Lobby/      - 로비 로직
   Title/      - 타이틀 로직
   UI/         - UI 컴포넌트
-Resources/Prefab/ - Puzzle/, UI/, LobbyRoster/, Tool/ 등 프리팹
-04_Resources/ - Ingame/Block/ 퍼즐 조각, Images/ 보드·게이지·UI 이미지, LobbyUnitCatalog.xml 카드 정의, SpendingCosts.xml 소비 비용, BattleScoreRules.xml 대전 점수 규칙, LobbyStageRules.xml 로비 스테이지 규칙
-05_Table/     - Rule/, Stage/, Replay/
+Resources/Prefab/ - Puzzle/, UI/, LobbyRoster/
+Resources/Stage/ - 맵 편집기가 저장하는 모드별 번호 스테이지
+04_Resources/ - Ingame/, Images/, Font/, Localization.xml, GameData/의 규칙·비용·카드 XML
+05_Table/     - Rule/, Stage/ (에디터의 기존 Replay/는 첫 이관 때만 조회)
 ```
 
 기능별 구현 시작 파일은 [작업 지도](MAP.md#작업별-빠른-경로)와 각 영역 문서의 **콘텐츠와 C# 매핑** 표에서 확인한다.

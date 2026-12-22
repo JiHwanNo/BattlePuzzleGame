@@ -8,13 +8,15 @@ namespace PuzzleGame.Server;
 /// <summary>유저의 재화와 설정, 대전 진행 및 기록을 보관한다.</summary>
 internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia, long FullAt, bool Motion,
     long AwaySince, string[] Records, bool HasCompletedBattle, bool InRound, bool CanRetry, string? Opponent,
-    string? RoundRule, long RoundStart, long RoundPausedSeconds, int ExtraLives = 0)
+    string? RoundRule, long RoundStart, long RoundPausedSeconds, int ExtraLives = 0,
+    BattleLeague? League = null, bool Ranked = false, LeagueChange? Change = null, int PendingPuzzleGold = 0)
 {
     /// <summary>현재 <paramref name="account"/>의 유저 정보를 추린다.</summary>
     internal static UserData Capture(Account account) => new UserData(account.Board.Gold, account.PaidGold,
         account.FreeDia, account.PaidDia, account.FullAt, account.Motion, account.AwaySince, account.Records,
         account.HasCompletedBattle, account.InRound, account.CanRetry, account.Opponent, account.RoundRule,
-        account.RoundStart, account.RoundPausedSeconds, account.ExtraLives);
+        account.RoundStart, account.RoundPausedSeconds, account.ExtraLives, account.League, account.Ranked, account.Change,
+        account.PendingPuzzleGold);
 
     /// <summary>읽은 값을 <paramref name="account"/>의 공용 판정 모델에 연결한다.</summary>
     internal void Restore(Account account)
@@ -29,6 +31,14 @@ internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia
             throw new InvalidDataException("라이프 초과 보유량 오류");
         }
         account.ExtraLives = ExtraLives;
+        account.League = League;
+        account.Ranked = Ranked;
+        account.Change = Change;
+        if (PendingPuzzleGold < 0)
+        {
+            throw new InvalidDataException("미정산 퍼즐 골드 오류");
+        }
+        account.PendingPuzzleGold = PendingPuzzleGold;
         account.Motion = Motion;
         account.AwaySince = AwaySince;
         account.Records = Records;

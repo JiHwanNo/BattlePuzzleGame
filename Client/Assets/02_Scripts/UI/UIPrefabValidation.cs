@@ -54,6 +54,7 @@ internal static class UIPrefabValidation
                         LobbyNavigation navigation = (LobbyNavigation)scene.FindProperty("_navigation").objectReferenceValue;
                         Check(navigation);
                         using SerializedObject lobby = new SerializedObject(navigation);
+                        Check((LeaguePage)lobby.FindProperty("_leaguePage").objectReferenceValue);
                         Check((InventorySortMenu)lobby.FindProperty("_sortMenu").objectReferenceValue);
                         CheckResourceTooltip((UIResourceTooltip)lobby.FindProperty("_resourceTip").objectReferenceValue);
                         CheckResourceBalance(lobby, "_sandButton", "_inventorySandIcon", "_inventorySand");

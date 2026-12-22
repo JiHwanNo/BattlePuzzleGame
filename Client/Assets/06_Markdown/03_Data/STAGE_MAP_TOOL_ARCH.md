@@ -1,7 +1,6 @@
 # 스테이지 맵 툴 아키텍처
 
-ToolScene(에디터 전용)의 스테이지 맵 편집기 아키텍처와 구현 순서.
-클래스 레퍼런스는 `DATA_STAGE.md`, 진행 상태/작업 메모는 `STAGE_MAP_TOOL.md` 참고.
+[ToolScene](../../01_Scenes/ToolScene.unity)에서 [편집 상태와 저장소](DATA_STAGE.md)를 거쳐 [스테이지를 실행](STAGE_MAP_TOOL.md)하는 흐름을 정리한다.
 
 ---
 
@@ -23,14 +22,14 @@ ToolScene(에디터 전용)의 스테이지 맵 편집기 아키텍처와 구현
 ```
 ToolScene (에디터 전용 씬)
 └─ StageMapToolController : MonoBehaviour          [Runtime]  UI 입력 → 상태/뷰 오케스트레이션
-   ├─ StageMapBoardView : MonoBehaviour            [Runtime]  ★신규 — StageData를 그리드로 렌더, 셀 클릭 발화
-   │   └─ StageMapCellView : MonoBehaviour         [Runtime]  ★신규 — 단일 셀 시각(타입/블럭/패널) + 클릭(x,y)
+   ├─ StageMapBoardView : MonoBehaviour            [Runtime]  StageData를 그리드로 렌더, 셀 클릭 발화
+   │   └─ StageMapCellView : MonoBehaviour         [Runtime]  단일 셀 시각(타입/블럭/패널) + 클릭(x,y)
    ├─ StageMapToolState                            [Core]     편집 상태 모델 (PuzzleType/StageId/Rule/StageData/Brush)
    ├─ StageMapCellBrush                            [Core]     칠할 값 (cellType/blockId/panelId/generatorIds)
    ├─ StageMapJsonRepository                       [Core]     StageData JSON Load/Save (UnityEditor 의존)
-   ├─ StageMapNormalizer                           [Core]     ★신규 — 저장 직전 내용 기준 정규화(trim)
+   ├─ StageMapNormalizer                           [Core]     저장 직전 내용 기준 정규화(trim)
    ├─ StageMapValidator → StageMapValidationResult [Core]     저장 전 정합성 검증
-   └─ StageMapRuleProvider                         [Core]     ★신규 — RuleAddress로 현재 규칙 BlockData 목록 로드
+   └─ StageMapRuleProvider                         [Core]     RuleAddress로 현재 규칙 BlockData 목록 로드
 ```
 
 | 레이어 | 책임 | 비고 |
@@ -47,13 +46,13 @@ ToolScene (에디터 전용 씬)
 
 ```
 [로드]   퍼즐타입/StageId 선택
-  → StageMapRuleProvider.Load(ruleAddress)        → List<BlockData> (블럭 팔레트·검증 공용)
+  → StageMapRuleProvider.LoadBlocks(ruleAddress)        → List<BlockData> (블럭 팔레트·검증 공용)
   → StageMapJsonRepository.LoadOrCreate(type, id) → StageData
-  → state.SetStage(stageData) → boardView.Build(stageData)
+  → state.SetStage(stageData) → boardView.Build(stageData, hexLayout)
 
 [편집]   빈 칸(+) 클릭 → state.CreateCell(x,y) (Normal 생성)
   → 생성된 셀 클릭 → boardView.Select(x,y) → 인스펙터 노출
-  → 인스펙터 값 변경(state.PaintCell 등) / 삭제(state.RemoveCell) → boardView.RefreshCell(x,y)
+  → 인스펙터 값 변경(state.SetCellType / state.SetBlockId) / 삭제(state.RemoveCell) → boardView.RefreshCell(x,y)
 
 [저장]   저장 버튼
   → normalizer.TryNormalize(stageData) → normalized (내용 bbox로 trim, 내부 빈칸 Close)
@@ -66,7 +65,7 @@ ToolScene (에디터 전용 씬)
 
 ---
 
-## 4. 전용 그리드 뷰 설계 (신규)
+## 4. 전용 그리드 뷰
 
 - `StageMapBoardView`
   - `Build(StageData, hexLayout)`: 기존 셀 뷰 제거 후 `stage_width × stage_height` **전체 격자(빈 칸 포함)**를 `StageMapCellView`로 생성·배치.
@@ -83,30 +82,26 @@ ToolScene (에디터 전용 씬)
 
 ---
 
-## 5. Rule 로드 설계 (신규)
+## 5. 규칙과 팔레트
 
-- `StageMapRuleProvider.Load(ruleAddress)` → 현재 규칙의 `List<BlockData>` 반환.
+- `StageMapRuleProvider.LoadBlocks(ruleAddress)` → 현재 규칙의 `List<BlockData>` 반환.
 - 사용처: ① 블럭 편집 팔레트(선택 가능한 blockId 목록) ② `StageMapValidator`의 `ruleBlocks` 인자.
-- 로드 경로: 프로젝트 규약(Addressables/`AssetManager`)을 따른다. 에디터 동기 로드가 필요하면 `05_Table/Rule/{ruleAddress}.json` 직접 로드를 폴백으로 둔다(택1은 구현 시 확정).
+- [StageMapRuleProvider](../../02_Scripts/StageMapTool/Core/StageMapRuleProvider.cs)가 `AssetManager.Instance.LoadAsset<TextAsset>(ruleAddress)`로 읽는다. 블럭 팔레트와 저장·테스트 검증이 같은 규칙을 사용한다.
 
----
+## 6. 저장과 테스트 플레이
 
-## 6. 구현 순서 (의존성 순)
+[컨트롤러](../../02_Scripts/StageMapTool/Runtime/StageMapToolController.cs)의 `TryNormalizeAndValidate`는 저장과 실행에서 공통으로 호출된다. 오류가 있으면 두 동작 모두 멈추고 경고는 콘솔에 남긴다.
 
-> 각 단계는 독립 동작·검증 가능한 단위. 1번부터 진행한다.
+| 버튼 | 검증 후 동작 |
+|---|---|
+| 저장 | `OnClickSave`가 `SaveToResources`로 선택한 모드와 파일 번호에 정규화된 JSON을 쓴다. |
+| 테스트 플레이 | `OnClickTestPlay`가 저장하지 않은 데이터도 `MakeGameSpecFromData`로 주입한다. 상대 기록을 비우고 `GameScene`으로 이동한다. |
+| 불러오기 | `OnClickLoad`가 현재 모드와 번호로 로드한다. 선택을 해제하고 스테이지 번호를 현재 슬롯에 맞춘 뒤 보드를 다시 만든다. |
 
-> 재설계(2026-06-19): 브러시 모델 → 선택+인스펙터 모델. 진행 상태는 `STAGE_MAP_TOOL.md` 참고.
-
-1. **Phase 1 — 기반 전환 (✅ 완료)**: 빈 격자(9×9, 전부 `+`) + `+`클릭→`CreateCell`(Normal) + 셀 선택(하이라이트) + Link 헥사 + 셀 간격. `StageMapBoardView.Build(stage,hex)`/`Select`, `StageMapCellView` 3-state, `state.CreateCell/RemoveCell`, `Repository.CreateEmptyStage`. 씬: `MapCell` 프리팹(+`Selection`), `CellRoot`(+`BoardBackground`), `BoardView`.
-2. **Phase 2 — 인스펙터 패널**: 선택 셀 편집 — ①셀 상태변화(Normal/Lock/Generator + 삭제→`+`) ②블럭ID ③판넬ID. `EditButtonPanelRoot` 활용, 기존 `OnClickCellType`/`Brush`/`PaintCell` 재활용.
-3. **Phase 2.5 — Rule 로드**: `StageMapRuleProvider` 작성 → 블럭 팔레트(`Brush.blockId`)·Generator 목록.
-4. **Phase 3 — 저장/로드/검증**: 저장 시 빈 칸→`Close` 9×9 채움 + `Validator.Validate` → `Repository.Save*`, StageId/Load/Save UI, 오류·경고 표시.
-5. **게임 실행 테스트 진입** — 편집 스테이지로 `StageInjection.MakeGameSpec(ruleAddress, puzzleType, stageId)` 호출해 플레이 검증.
-
----
+[씬 연결 상태](STAGE_MAP_TOOL_SCENE_SETUP.md) · [편집 절차](STAGE_MAP_TOOL.md)
 
 ## 7. 확장 지점
 
-- 새 셀 타입: `CellType` enum + 브러시 버튼 + `StageMapCellView` 시각 + `Validator` 규칙.
+- 새 셀 타입: `CellType` enum + 셀 상태 버튼 + `StageMapCellView` 시각 + `Validator` 규칙.
 - 새 검증 규칙: `StageMapValidator`에 `AddError`/`AddWarning` 추가(경고는 저장 비차단).
 - 저장 대상 추가: `StageMapJsonRepository`에 경로 메서드 추가(현재 Resources/다운로드 2종).

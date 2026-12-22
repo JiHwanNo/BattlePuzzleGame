@@ -48,7 +48,7 @@ public class LobbyMain : MonoBehaviour
         {
             if (_field.Initialize(_statusText, CameraController.MainCamera, _controls))
             {
-                _navigation.Bind(_field);
+                _navigation.Bind(_field, OnClickPlay);
                 _ready = true;
             }
         }

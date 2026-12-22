@@ -2,7 +2,7 @@
 
 [프로젝트 작업 지도](../../Client/docs/MAP.md) · [공통 규칙](../AGENTS.md) · [개발 규칙](../../Client/docs/DEVELOPMENT.md)
 
-Python 3.9 이상 표준 라이브러리로 실행한다. 예시는 저장소 루트에서 실행한다. 도구는 파일, Git 상태, Unity 설정을 변경하지 않으며 네트워크를 사용하지 않는다.
+Python 3.9 이상 표준 라이브러리로 실행한다. 예시는 저장소 루트에서 실행한다. 도구는 파일, Git 상태, Unity 설정을 변경하지 않으며 네트워크를 사용하지 않는다. Windows에서 Git이 링크를 일반 파일로 체크아웃하면 회귀 검사는 링크 대상의 존재와 Git 인덱스의 링크 형식·경로, 파일 내용을 함께 대조한다. 실제 링크가 필요한 도구의 자동 탐색은 별도로 확인한다.
 
 ## 1. 기능에서 원문 위치 찾기
 
@@ -14,7 +14,7 @@ python3 AI/Codex/context.py ExecuteBatchMovement --related --limit 8
 ```
 
 - [최상위 사양서](../../Client/docs/SPEC.md)가 연결한 영역 문서에서 일치하는 절을 찾는다. 제목 일치를 우선하며 범위는 다음 제목 직전까지다. 하위 절과 공통 규칙·미정 항목도 확인한다.
-- [구현 현황](../../Client/docs/IMPLEMENTATION.md), 작업 지도의 빠른 경로, UI·INGAME·DATA·SCENE·SERVER 문서의 매핑 표를 매번 조회한다. 결과 경로는 문서는 `Client/docs/`, C#은 `Client/Assets/02_Scripts/` 기준이다.
+- [구현 현황](../../Client/docs/IMPLEMENTATION.md), 작업 지도의 빠른 경로, UI·INGAME·DATA·SCENE·SERVER 문서의 매핑 표를 매번 조회한다. 서버 경로는 저장소 루트, 클라이언트 문서는 `Client/docs/`, C#은 `Client/Assets/02_Scripts/` 기준이다.
 - 대소문자 구분 없이 문자열을 찾는다. 영문 별칭은 inventory, lobby, replay, puzzle, loading, swap, server, identity다. 결과는 분류별 기본 5건이며 생략 수가 표시된다. 같은 파일과 연결된 행은 후보 3개까지 요약한다. `--related`로 상세를, `--direct`로 직접 결과만 본다.
 - `server`는 [서버 구현 현황](../../Server/README.md)과 클라이언트의 연동 위치를 찾는다. [API 표](../../Client/docs/SERVER.md#api-엔드포인트-목록)와 [서버 동작 표](../../Server/README.md#서버-동작)를 대조하여 경로별 호출 메서드와 로컬 구현 파일을 찾는다. `GET /health`는 서버에만 있고 로그인과 계정 연결은 클라이언트 규격만 있다. `identity`와 `서버 계정 확인`은 같은 계정 사양을 가리킨다.
 - 기본 출력 목표는 4,096바이트다. 초과 시 연관 요약과 분류별 건수를 줄이고 축소 사실을 표시한다. 각 분류의 첫 결과는 목표를 초과해도 유지한다. `--budget 0 --limit 20`으로 확대한다.
@@ -69,7 +69,7 @@ Codex가 도구 개선을 맡은 경우 실패 사례를 최소화해 [회귀 �
 
 ### 문서 검사 범위
 
-[문서 검사기](verify_docs.py)는 저장소 루트, Client 루트, Client/docs, Client/Assets/06_Markdown, AI, Server의 Markdown을 확인한다. 사양서는 최대 199행, 그 외는 200행이다. 로컬 인라인 링크와 제목 앵커, 영역별 매핑의 실제 C# 경로와 마지막 열의 코드 표기 심볼을 대조한다. 외부 사이트, 참조형 링크, 메서드 오버로드·소유 타입의 의미 분석은 지원하지 않는다. 진단은 원문으로 확인한다.
+[문서 검사기](verify_docs.py)는 저장소 루트, Client 루트, Client/docs, Client/Assets/06_Markdown, AI, Server의 Markdown을 확인한다. 사양서는 최대 199행, 그 외는 200행이다. 로컬 인라인 링크와 제목 앵커, 영역별 매핑의 실제 C# 경로와 마지막 열의 코드 표기 심볼을 대조한다. [클라이언트 코드 표](../../Client/docs/MAP.md#작업별-빠른-경로)는 `UI`, `INGAME`, `DATA`, `SCENE`, `SERVER`를 읽고 `Client/Assets/02_Scripts`의 선언과 비교한다. [서버 코드 표](../../Server/README.md#서버-코드-지도)는 `Server/*.cs`의 선언과 비교한다. `Design` 폴더, 외부 사이트, 참조형 링크와 오버로드는 별도로 확인한다. 진단은 원문으로 확인한다.
 
 ### 측정 기준
 

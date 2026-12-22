@@ -1,0 +1,12 @@
+{
+  "Start": 1100, "Step": 100, "Win": 25, "Loss": 10, "CarryPercent": 75,
+  "Tiers": [
+    { "Name": "Bronze",   "Gold": 2000,  "Dia": 50,   "Sand": 0 },
+    { "Name": "Silver",   "Gold": 5000,  "Dia": 100,  "Sand": 5 },
+    { "Name": "Gold",     "Gold": 10000, "Dia": 300,  "Sand": 15 },
+    { "Name": "Platinum", "Gold": 15000, "Dia": 500,  "Sand": 25 },
+    { "Name": "Diamond",  "Gold": 20000, "Dia": 700,  "Sand": 35 },
+    { "Name": "Master",   "Gold": 30000, "Dia": 900,  "Sand": 50 },
+    { "Name": "Champion", "Gold": 50000, "Dia": 1500, "Sand": 100 }
+  ]
+}

@@ -41,6 +41,7 @@
 |--------|------|
 | `StageMapToolController` | UI 입력을 상태 모듈에 연결하는 MonoBehaviour. `UIButtonGroup`으로 퍼즐 타입/편집 모드 선택 |
 
+- **저장과 테스트**　[씬에 연결된 버튼](STAGE_MAP_TOOL_SCENE_SETUP.md#3단계-저장과-테스트-플레이)에서 `OnClickSave`와 `OnClickTestPlay`가 같은 정규화·검증을 거친다. 파일로 쓰는 쪽은 저장뿐이다.
 - **퍼즐 타입 버튼**: `OnClickPuzzleType(val)` — 인덱스 `0:ThreeMatch, 1:TapMatch, 2:Link`. Rule 주소 `ThreeMatchRule/TapMatchRule/LinkMatchRule`. 맵 데이터가 없으면 `PlayerPrefs`의 마지막 선택값 복원.
 - **편집 모드 버튼**: `OnClickEditMode(val)` — `0:Cell, 1:Block, 2:Tile`. 선택 모드의 하위 패널만 활성화.
 

@@ -100,7 +100,9 @@ internal sealed class StoredGrantConverter : JsonConverter<Grant>
 internal sealed record History(long Revision, long Utc, string Kind, int Gold, int Stage,
     int GoldChange, int PaidGold, int FreeDia, int PaidDia, string? UnitKey, int First, int Second,
     int Lives, Grant[] IdleRewards, int PuzzleGold, string? RecordId, int? Score, int? OpponentScore,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? DrawnUnitKeys = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? DrawnUnitKeys = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeagueChange? League = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeagueTier? SeasonReward = null);
 
 /// <summary>로컬 테스트 계정의 진행 상태다. 공개 API는 용도별로 필요한 필드만 반환한다.</summary>
 internal sealed class Account
@@ -127,6 +129,9 @@ internal sealed class Account
     public string[] Records { get; set; } = [];
     /// <summary>규칙이 바뀌어 상대 기록이 사라져도 첫 판 안내를 반복하지 않도록 완주 여부를 보존한다.</summary>
     public bool HasCompletedBattle { get; set; }
+    public BattleLeague? League { get; set; }
+    public bool Ranked { get; set; }
+    public LeagueChange? Change { get; set; }
     public bool InRound { get; set; }
     public bool CanRetry { get; set; }
     public string? Opponent { get; set; }
@@ -134,6 +139,8 @@ internal sealed class Account
     public long RoundStart { get; set; }
     public long RoundPausedSeconds { get; set; }
     public Grant[] Rewards { get; set; } = [];
+    /// <summary>완주 시점에 확정한 골드다. 로비 정산 시 영수증에 실제 지급량을 남기고 비운다.</summary>
+    public int PendingPuzzleGold { get; set; }
     public int PuzzleGold { get; set; }
     public List<History> Events { get; set; } = [];
     public Guid HistoryId { get; set; }
@@ -208,11 +215,22 @@ internal sealed class Account
         }
     }
 
+    /// <summary>참가 전에는 초기 <paramref name="profile"/> 또는 미배치, 이후에는 <paramref name="now"/>의 시즌 등급을 표시한다.</summary>
+    internal string? Rank(PlayerProfile profile, long now)
+    {
+        BattleLeague league = BattleLeague.At(League, now);
+        if (league.Current.Games == 0 && league.History.Length == 0)
+        {
+            return profile.LeagueRank;
+        }
+        return league.Rules.Rank(league.Current.Points);
+    }
+
     /// <summary>기본 정보 <paramref name="profile"/>와 서버 시각 <paramref name="now"/>를 이용해 보유 재화와 충전 시각을 반환한다.</summary>
     internal IdentityResponse Identity(PlayerProfile profile, long now)
     {
         int lives = PlayerLives.Remaining(FullAt, now, ExtraLives, out int next);
         return new IdentityResponse(Uid, profile.Nickname, Board.Gold - PaidGold, PaidGold, FreeDia, PaidDia,
-            lives, FullAt, next == 0 ? 0 : now + next, now, Revision, profile.LeagueRank);
+            lives, FullAt, next == 0 ? 0 : now + next, now, Revision, Rank(profile, now));
     }
 }

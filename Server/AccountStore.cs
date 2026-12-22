@@ -112,7 +112,7 @@ internal sealed class AccountStore
                     opponent = new
                     {
                         nickname = practice ? "CPU" : profile.Nickname,
-                        leagueRank = practice ? null : profile.LeagueRank
+                        leagueRank = practice ? null : account.Rank(profile, now)
                     }
                 });
             }
@@ -172,7 +172,7 @@ internal sealed class AccountStore
         if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
         {
             bool growth = cmd.Kind is "upgrade" or "salvage" or "fuse";
-            bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind == "heal" || growth) &&
+            bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind is "heal" or "leagueClaim" || growth) &&
                 (account.LastFirst != cmd.First || account.LastSecond != cmd.Second);
             if (differentSelection || (growth && account.LastOption != cmd.Option))
             {
@@ -242,10 +242,18 @@ internal sealed class AccountStore
         File.Move(temp, path, true);
     }
 
+    /// <summary>시즌이 바뀌어도 <paramref name="account"/>의 성적과 같은 규칙을 한 응답으로 전달한다.</summary>
+    private static bool IncludesLeague(Account account) => account.League != null &&
+        account.LastKind is "open" or "lobby" or "finish" or "resume" or "leagueClaim" or "heartbeat";
+
     /// <summary>처리한 <paramref name="account"/>의 거래와 <paramref name="profile"/> 기본 정보를 <paramref name="now"/> 시각에 동기화한다.</summary>
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
+        leagueEndsAtUtc = account.League?.Current.EndUtc ?? 0,
+        league = IncludesLeague(account) ? new { account.League!.Current, account.League.History } : null,
+        leagueRules = IncludesLeague(account) ? account.League!.Rules : null,
+        leagueChange = account.LastKind == "finish" ? account.Change : null,
         supportsPacks = true, potions = account.Board.Potions, account.Board.Potions30, account.Board.Potions50,
         account.Board.Potions100, actionUtc = account.LastSeen,
         healed = account.LastKind == "heal" ? new

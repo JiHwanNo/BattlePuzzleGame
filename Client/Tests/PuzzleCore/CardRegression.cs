@@ -31,7 +31,15 @@ internal static class CardRegression
         CheckHaste(rules, true);
         CheckHaste(rules, false);
         CheckRecovery(rules);
-        Check(SpendingCosts.TryParse(File.ReadAllText(Path.Combine(dir, "SpendingCosts.xml")), out SpendingCosts costs, out error), error);
+        string prices = File.ReadAllText(Path.Combine(dir, "SpendingCosts.xml"));
+        Check(SpendingCosts.TryParse(prices, out SpendingCosts costs, out error), error);
+        System.Xml.Linq.XDocument table = System.Xml.Linq.XDocument.Parse(prices);
+        System.Xml.Linq.XElement reward = table.Root.Element("PuzzleReward");
+        reward.SetAttributeValue("retryGold", "-1");
+        Check(!SpendingCosts.TryParse(table.ToString(), out _, out _), "음수 완주 보상 거절");
+        reward.SetAttributeValue("retryGold", "0");
+        Check(SpendingCosts.TryParse(table.ToString(), out SpendingCosts free, out _) &&
+            free.RetryGold == 0 && free.LifeReferenceGold == costs.LifeReferenceGold, "무료 재도전 보상만 끄기");
         costs.Apply();
         CheckPlacedMaterials(rules);
         CheckRetry(rules, 4);

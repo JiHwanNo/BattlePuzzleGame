@@ -62,9 +62,10 @@ internal sealed class LocalBattleMatches
         return saved ?? _practice[mode];
     }
 
-    /// <summary>추첨을 반복하지 않고 <paramref name="account"/>의 현재 후보 중 <paramref name="hash"/>가 일치하는 상대를 고정한다.</summary>
-    internal string? FindOpponent(Account account, string hash)
+    /// <summary>추첨을 반복하지 않고 <paramref name="account"/>의 현재 후보 중 <paramref name="hash"/>가 일치하는 상대와 공식전 여부 <paramref name="ranked"/>를 고정한다.</summary>
+    internal string? FindOpponent(Account account, string hash, out bool ranked)
     {
+        ranked = false;
         if (!account.HasCompletedBattle)
         {
             return null;
@@ -75,6 +76,7 @@ internal sealed class LocalBattleMatches
             ReplayData saved = GameRules.Parse(text);
             if (saved.ComputeInputHash() == hash)
             {
+                ranked = true;
                 return text;
             }
             occupied.Add(saved.RecordedPuzzleType);

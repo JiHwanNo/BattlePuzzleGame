@@ -48,6 +48,18 @@ def spec_hits(matches):
     return [result for _, result in sorted(hits, key=lambda item: item[0])]
 
 
+def server_rows():
+    """서버 코드 지도의 파일과 심볼을 클라이언트와 같은 형식으로 반환한다."""
+    name = "Server/README.md"
+    active = False
+    for number, row in enumerate((ROOT / name).read_text(encoding="utf-8-sig").splitlines(), 1):
+        if row.startswith("## "):
+            active = row == "## 서버 코드 지도"
+        elif active and row.startswith("|") and "](" in row:
+            files = {f"Server/{target}" for _, target in LINK.findall(row) if target.endswith(".cs")}
+            yield f"{name}:{number}", row, files
+
+
 def mapping_rows():
     for name in ("MAP.md", "UI.md", "INGAME.md", "DATA.md", "SCENE.md", "SERVER.md"):
         for start, title, block in sections(name):
@@ -58,6 +70,7 @@ def mapping_rows():
                     files = {Path(target).name for _, target in LINK.findall(row)
                              if target.endswith(".cs")}
                     yield f"{name}:{number}", row, files
+    yield from server_rows()
 
 
 def api_routes():
@@ -220,7 +233,8 @@ def main():
     for label, entries in groups:
         results = []
         for location, row, _ in entries:
-            summary = LINK.sub(lambda m: m[2].removeprefix("../Assets/02_Scripts/"), row)
+            prefix = "Server/" if location.startswith("Server/") else ""
+            summary = LINK.sub(lambda m: prefix + m[2].removeprefix("../Assets/02_Scripts/"), row)
             results.append(f"{location} {summary.strip('| ').replace('`', '')}")
         output.append((label, results))
     print(compact(output, args.limit, args.budget))

@@ -51,6 +51,8 @@
 
 ## 계정
 
+[UserData](AccountParts.cs)는 `PendingPuzzleGold`(완주 시 확정한 미지급 골드, 정수), `League`(현재 시즌 `Current`, 그 시즌에 고정한 등급·보상·이월 규칙 `Rules`와 정산 배열 `History`), `Ranked`(진행 중인 공식전 여부), `Change`(결과용 등급 변동)를 저장한다. [시즌 전환](BattleLeague.cs) 때 종료 성적·등급·최고 등급과 보상표를 정산에 보존하고 수령 시 `Claimed`를 갱신한다.
+
 [Account](Account.cs)의 공용 모델을 아래처럼 나눠 보관한다. `progress.json`에는 형식 번호 `Format=1`, `User`·`Inventory`·`Defense`·`Recent` 참조와 UID, 변경 번호, 최근 요청 정보, `LastSeen`·`TickAt`, 직전 보상과 이력 묶음 번호가 들어간다. `Pack`·`Seed`는 인벤토리, 그 외 설정과 대전 정보는 유저 영역에 둔다. 시각은 Unix UTC 초이며 기간과 논리 틱은 별도로 표시한다.
 
 | 필드 | 형식 | 용도 |
@@ -97,7 +99,7 @@
 | `HasAwayBaseline`, `AccountedAwaySeconds` | bool, long | 기존 기기의 비활성 집계 기준과 이미 반영한 초 |
 | `IdleTime`, `IdleSpawned`, `IdleLastSpawnTime` | int | 도전 종료 뒤 자동 방어의 경과 초·누적 소환 수·최근 소환 초. 남은 적은 `Monsters`에 저장하고 새 도전이나 반복 시작 시 초기화 |
 | `IdleRemainder`, `IdleWaves`, `IdleWaveSeconds` | int | 이월 초, 미수령 웨이브 수, 최고 단계의 웨이브당 평균 초 |
-| `PendingPuzzleFrames` | long | 정산 전 완주 틱. [ReturnReward](../Client/Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 300틱당 1골드로 계산 |
+| `PendingPuzzleFrames` | long | 구형 저장의 미정산 완주 틱. [ReturnReward](../Client/Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 300틱당 1골드로 계산 |
 
 ### 카드와 성장 재료
 
@@ -167,4 +169,4 @@
 | `IdleRewards`, `PuzzleGold` | Grant[], int | 방치형 보상과 완주로 지급한 골드 |
 | `RecordId`, `Score`, `OpponentScore` | string?, int?, int? | 완주 기록 ID와 감점 후 양쪽 점수. 상대가 없으면 상대 점수는 null |
 
-`Grant`는 `Currency`(보상 번호), `Amount`(실제 증가량), 해당 시 `UnitKey`(카드 종류)를 담는다. 이력에는 승패, 상대 입력 원문, 시즌 등급을 따로 저장하지 않는다.
+`Grant`는 `Currency`(보상 번호), `Amount`(실제 증가량), 해당 시 `UnitKey`(카드 종류)를 담는다. 공식전의 등급 변동은 `League`, 시즌 보상 수령 내역은 `SeasonReward`에 남긴다. 상대 입력 원문은 이력에 보관하지 않는다.

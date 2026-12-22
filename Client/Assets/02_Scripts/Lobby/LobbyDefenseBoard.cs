@@ -160,7 +160,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public int IdleTime;
         public int IdleSpawned;
         public int IdleLastSpawnTime;
-        public long PendingPuzzleFrames;
+        /// <summary>구형 저장에서 아직 지급하지 않은 완주 틱을 가져온다. 새 판은 서버가 골드로 기록한다.</summary>
+        public long PendingPuzzleFrames = 0;
         public int Stage = 1;
         public int Spawned;
         public int Escaped;
@@ -715,12 +716,6 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 Save.IdleWaveSeconds = Math.Max(1, Save.StageTime / WaveCount);
             }
         }
-    }
-
-    /// <summary>완주한 퍼즐 한 판의 <paramref name="frames"/> 논리 틱을 다음 로비 정산에 합산한다.</summary>
-    internal void RecordPuzzleRound(ulong frames)
-    {
-        Save.PendingPuzzleFrames += (long)Math.Min(frames, (ulong)(long.MaxValue - Save.PendingPuzzleFrames));
     }
 
     /// <summary>결제한 팩의 미지급 수량 <paramref name="reservedCards"/>을 제외하고 한 칸이 더 있을 때만 한 장을 뽑는다.</summary>

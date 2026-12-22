@@ -4,7 +4,7 @@
 
 ## 데이터 흐름
 
-- 앱 시작 시 [카드 XML](../../04_Resources/GameData/LobbyUnitCatalog.xml)과 [소비 비용 XML](../../04_Resources/GameData/SpendingCosts.xml)을 읽는다. 고정 ID와 종류별 기본 능력치·역할·전투 시간·시작 지급·성장 규칙은 게임 데이터로 관리한다. 보유 장의 뽑기·강화 점수와 잔액은 유저 저장에서 복원한다. [필드와 저장 호환](../../../docs/DATA.md#데이터-흐름)
+- 첫 로비를 열기 전에 [대전 점수](../../04_Resources/GameData/BattleScoreRules.xml), [로비 전장](../../04_Resources/GameData/LobbyStageRules.xml), [카드 XML](../../04_Resources/GameData/LobbyUnitCatalog.xml)과 [소비 비용 XML](../../04_Resources/GameData/SpendingCosts.xml)을 읽는다. 고정 ID와 종류별 기본 능력치·역할·전투 시간·시작 지급·성장 규칙은 게임 데이터로 관리한다. 보유 장의 뽑기·강화 점수와 잔액은 유저 저장에서 복원한다. [필드와 저장 호환](../../../docs/DATA.md#데이터-흐름)
 - [StageInjection](../../02_Scripts/StageMapTool/StageInjection.cs)의 `MakeGameSpec(ruleAddress, stageAddress, mode)`는 규칙과 스테이지 주소를 받아 `GameSpec`을 구성한다. `mode`의 기본값은 Stage이며 대전은 Battle을 지정한다.
 - `MakeGameSpec(ruleAddress, puzzleType, stageId)`는 모드와 번호로 `StageStorage`에 스테이지를 요청한다. `MakeGameSpecFromData`는 맵 툴에서 정규화한 편집 데이터를 메모리로 주입한다.
 - 성공한 `GameSpec`은 `GetGameSpec()`로 인게임 컨트롤러에 전달한다. 로드 또는 검증 실패 시 반환값과 오류 로그를 확인한다.

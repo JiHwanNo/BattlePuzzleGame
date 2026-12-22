@@ -41,6 +41,9 @@ internal static class ServerProgress
     {
         public UserIdentity user;
         public long leagueEndsAtUtc;
+        public LeagueData league;
+        public LeagueData.Rules leagueRules;
+        public LeagueData.Change leagueChange;
         public string lastRequest;
         public int seed;
         public int allCardPoint;
@@ -129,6 +132,9 @@ internal static class ServerProgress
     internal static int Seed { get; private set; }
     internal static long FullAt { get; private set; }
     internal static int ExtraLives { get; private set; }
+    internal static LeagueData League { get; private set; }
+    internal static LeagueData.Rules LeagueRules { get; private set; }
+    internal static LeagueData.Change LeagueChange { get; private set; }
     /// <summary>현재 리그의 종료 시각(UTC 초). 일정이 없는 응답에서는 0이다.</summary>
     internal static long LeagueEndsAtUtc { get; private set; }
     internal static long Now => _serverUtc + (long)(Time.realtimeSinceStartupAsDouble - _receivedAt);
@@ -145,6 +151,9 @@ internal static class ServerProgress
         Pack = null;
         FullAt = 0;
         ExtraLives = 0;
+        League = null;
+        LeagueRules = null;
+        LeagueChange = null;
         LeagueEndsAtUtc = 0;
         _serverUtc = 0;
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
@@ -251,7 +260,27 @@ internal static class ServerProgress
         _version = result.user.revision;
         _supportsSnapshot = result.supportsSnapshot;
         _serverUtc = result.user.serverUtc;
-        LeagueEndsAtUtc = result.leagueEndsAtUtc;
+        if (result.leagueRules != null && result.leagueRules.tiers != null && result.leagueRules.tiers.Length > 0)
+        {
+            LeagueRules = result.leagueRules;
+        }
+        if (result.league != null && result.league.current != null && result.league.current.id > 0)
+        {
+            if (result.league.history == null)
+            {
+                result.league.history = Array.Empty<LeagueData.Settlement>();
+            }
+            League = result.league;
+            LeagueEndsAtUtc = result.leagueEndsAtUtc;
+        }
+        if (sent.kind == "enter" || sent.kind == "retry" || sent.kind == "lobby")
+        {
+            LeagueChange = null;
+        }
+        if (sent.kind == "finish")
+        {
+            LeagueChange = result.leagueChange;
+        }
         FullAt = result.user.fullAtUtc;
         ExtraLives = Math.Max(0, result.user.lives - PlayerLives.Capacity);
         _receivedAt = Time.realtimeSinceStartupAsDouble;

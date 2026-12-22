@@ -561,9 +561,9 @@ MonoBehaviour:
   - Label: {fileID: 6552060185785596213}
     Key: inv.no_match
   - Label: {fileID: 6373542334838221550}
-    Key: nav.pending
+    Key: league.title
   - Label: {fileID: 1913172787098367744}
-    Key: lobby.coming_soon
+    Key: league.title
   - Label: {fileID: 2543563638281521296}
     Key: nav.options
   - Label: {fileID: 2789301387954940028}
@@ -579,7 +579,7 @@ MonoBehaviour:
   - Label: {fileID: 2573377280194758120}
     Key: nav.main
   - Label: {fileID: 6179150151289354257}
-    Key: nav.pending
+    Key: league.tab
   - Label: {fileID: 1197505873497392690}
     Key: nav.options
   - Label: {fileID: 2075806701655721122}
@@ -632,6 +632,7 @@ MonoBehaviour:
     Key: siege.body
   - Label: {fileID: 3787414711534572483}
     Key: common.cancel
+  _leaguePage: {fileID: 4907032253409987361}
   _pages:
   - {fileID: 5802952515920008091}
   - {fileID: 8826555294756344970}
@@ -2867,7 +2868,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7305539685064595763, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
       propertyPath: m_Name
-      value: PendingPage
+      value: LeaguePage
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -6524,3 +6525,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &4907032253409987361 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4011281350762469281, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
+  m_PrefabInstance: {fileID: 4753198001528112567}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4547e12cdab54cb7bd918013026be611, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LeaguePage

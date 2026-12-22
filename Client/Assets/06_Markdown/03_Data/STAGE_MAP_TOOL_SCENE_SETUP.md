@@ -1,9 +1,6 @@
 # 스테이지 맵 툴 — Unity 에디터 수기 배선 가이드
 
-`ToolScene`에서 맵툴을 동작시키기 위해 **Unity 에디터에서 직접 해야 하는 작업**만 모았다.
-
-> **모델 전환(2026-06-19)**: 브러시 모델 → **선택+인스펙터 모델**(빈 격자에서 `+`로 셀 생성, 셀 선택해 인스펙터로 편집). 상세 `STAGE_MAP_TOOL.md`.
-> **1단계(그리드 뷰)는 완료**(프리팹/씬 배선 + 검증). 아래 1단계는 완료 기록으로 남기며, 2단계 이후는 신모델 기준으로 갱신함.
+[맵 툴](STAGE_MAP_TOOL.md)의 기존 연결과 추가 작업을 구분한다. 그리드와 인스펙터는 현재 씬을 복구하거나 참조를 교체할 때 이 순서로 확인한다.
 
 - 대상 씬: `Assets/01_Scenes/ToolScene.unity` (에디터 전용, `SceneEnum` 미등록)
 - 관련 아키텍처: `STAGE_MAP_TOOL_ARCH.md`
@@ -52,57 +49,25 @@
 
 ---
 
-## 2단계. 인스펙터 패널 배선 (Phase 2 — 미착수)
+## 2단계. 인스펙터 패널 배선
 
-> 모델 전환으로 "브러시 버튼"은 폐기. 대신 **셀을 선택하면 그 셀을 편집하는 인스펙터 패널**을 띄운다.
-> 셀 선택 시 `EditButtonPanelRoot`(빈 컨테이너) 아래 패널을 노출하고, 버튼은 **선택된 셀**의 값을 직접 바꾼다.
+[ToolScene](../../01_Scenes/ToolScene.unity)의 [StageMapToolController](../../02_Scripts/StageMapTool/Runtime/StageMapToolController.cs)를 선택한다. 아래 참조는 현재 씬에 연결돼 있다. 씬을 복구하거나 프리팹을 교체한 경우 확인한다.
 
-### 2-1. 편집 패널 3종 배치
-- `EditButtonPanelRoot` 아래 `_cellEditPanel` / `_blockEditPanel` / `_tileEditPanel` 3개 패널 생성(편집 모드 버튼이 하나만 토글).
-- 컨트롤러 동명 필드(`_cellEditPanel`/`_blockEditPanel`/`_tileEditPanel`)에 연결.
+| 참조 | 동작 |
+|---|---|
+| `_puzzleTypeButtonGroup`, `_editModeButtonGroup` | `OnClickPuzzleType`과 `OnClickEditMode`로 모드와 편집 대상을 선택한다. |
+| `_cellEditPanel`, `_blockEditPanel`, `_tileEditPanel` | 선택한 셀과 편집 모드에 따라 패널을 표시한다. 타일의 `panel_id` 편집은 후속 작업이다. |
+| `_cellTypeButtonGroup` | `OnClickCellType`으로 Normal·Lock·Generator를 바꾼다. `OnClickDeleteCell`은 셀을 지워 빈칸으로 돌린다. |
+| `_blockButtonPrefab`, `_blockPaletteContent` | `BuildBlockPalette`가 규칙의 블럭별 버튼을 만들고 `OnClickBlock`에 ID를 전달한다. |
 
-### 2-2. 셀 상태변화 버튼 (셀 편집 패널)
-- `Normal` / `Lock` / `Generator` / `삭제(→+)` 버튼. 콜백은 **선택된 셀**에 적용된다(`OnClickCellType` 재활용 + 삭제는 `RemoveCell`).
-- ⚠️ `CellType` 내부 값(Close=0, Normal=1, Lock=2, Generator=3)과 버튼 인덱스가 다름 → 컨트롤러 `BrushCellTypes` 매핑 사용.
-- `UIButtonGroup` + 컨트롤러 `_cellTypeButtonGroup` 연결(기존 코드 유지).
+## 3단계. 저장과 테스트 플레이
 
-### 2-3. 블럭 / 판넬 (Phase 2.5)
-- 블럭ID는 Rule 로드(`StageMapRuleProvider` 신규)로 팔레트 구성, 판넬ID는 우선 직접 입력/증감으로 시작.
+- **현재 연결**　`_stageIdLabel`과 `_statusText`에 파일 번호와 상태를 표시한다. `OnClickSave`, `OnClickLoad`, `OnClickTestPlay` 콜백이 씬에 있다.
+- **추가 연결 필요**　`OnClickStageIdPrev`와 `OnClickStageIdNext`는 컨트롤러에 선언돼 있지만 현재 씬과 프리팹에 해당 버튼 연결이 없다.
+- **생성기 제한**　생성 목록을 직접 편집하는 UI가 없다. `generator_block_ids`가 비어 있는 생성기는 검증에서 거부된다.
 
-### 2단계 검증
-> 셀을 선택한 상태에서 `Lock` → 그 셀이 파란색으로, `삭제` → 다시 `+`로 돌아가면 OK.
-> 선택 강조(노랑)와 인스펙터 표시가 선택 셀과 일치하면 완료.
+### 확인 순서
 
----
-
-## 3단계. 저장/로드/검증 UI 배선 (Phase 3 — 코드 ✅ 완료 / 배선 미착수)
-
-> 코드(`OnClickSave`/`OnClickLoad`/`OnClickStageIdPrev`/`OnClickStageIdNext` + `_stageIdLabel`/`_statusText`)는 컨트롤러에 추가됨. 아래 UI만 ToolScene에 배치·연결하면 동작.
-
-### 3-1. 스테이지 파일 패널 배치
-- 상단(또는 별도 패널)에 다음 UI를 둔다:
-  - **StageId 표시 라벨**(TMP_Text) → 컨트롤러 `_stageIdLabel`(STAGE FILE COMPONENT 헤더)에 연결. 시작 시 `Stage_001` 표시됨.
-  - **◀ / ▶ 버튼**(`UIButton`) → 콜백 `OnClickStageIdPrev` / `OnClickStageIdNext`(인자 불필요).
-  - **저장 버튼**(`UIButton`) → 콜백 `OnClickSave`.
-  - **불러오기 버튼**(`UIButton`) → 콜백 `OnClickLoad`.
-  - **상태 라벨**(TMP_Text) → 컨트롤러 `_statusText`에 연결. 저장/검증/로드 결과 메시지가 표시된다.
-
-### 3-2. 동작 규칙
-- **저장**: 찍은 셀의 바운딩 박스로 자동 trim → 검증 통과 시 `Resources/Stage/{모드}/Stage_NNN.json` 저장(에디터에서 `AssetDatabase.Refresh`). 검증 오류는 콘솔 + 상태 라벨에 건수 표시.
-- **불러오기**: 현재 퍼즐타입 + StageId의 저장 파일을 보드에 올린다. `Close` 칸은 `+`로 보이며 이어서 편집 가능.
-- ⚠️ **Generator 셀 주의**: 생성 목록(`generator_block_ids`) 편집 UI가 아직 없어, Generator 셀이 있으면 검증에서 막힌다(생성 목록 비어 있음). 현재는 Normal/Lock 셀 위주 스테이지부터 저장 가능.
-
-### 3단계 검증
-> 빈 격자 한쪽 구석에 셀 몇 개만 찍고 저장 → 저장된 JSON의 `stage_width/height`가 찍은 범위 크기와 같고 좌표가 (0,0)부터 시작하면 trim 정상. 불러오기 시 같은 모양이 보이면 OK. 게임 실행(`StageInjection`)에서 화면 중앙 출력 확인.
-
----
-
-## 참고: 아직 코드가 없는 다음 단계 (배선 불필요)
-
-| 단계 | 내용 | 선행 코드 |
-|------|------|-----------|
-| 4 | Generator 생성 목록(`generator_block_ids`) 편집 UI | 컨트롤러/패널 신규 |
-| 5 | 타일(`panel_id`) 편집 패널(`TileEditPanel`) | 컨트롤러/패널 신규 |
-| 6 | 편집 스테이지로 게임 실행 테스트 | `StageInjection.MakeGameSpec` 연동 |
-
-이후 단계는 코드부터 추가한 뒤 배선 항목을 본 문서에 이어서 정리한다.
+1. 빈 격자에 셀을 만들고 블럭을 바꾼다. 삭제하면 다시 `+`가 보인다.
+2. 저장 후 불러와 외곽 빈칸이 제거되고 내부 빈칸이 유지되는지 확인한다. 링크 모드는 열의 홀짝에 따른 이웃 관계도 비교한다.
+3. 다시 한 칸을 바꾸고 저장하지 않은 채 테스트한다. 게임 화면에 편집 중인 배치가 나타나고 기존 저장 파일은 유지돼야 한다. [호출 경로](STAGE_MAP_TOOL_ARCH.md#6-저장과-테스트-플레이)

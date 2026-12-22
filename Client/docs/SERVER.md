@@ -1,6 +1,6 @@
 # PuzleBattleGame 서버 통신 참고 문서
 
-클라이언트의 HTTP 요청과 공유 DTO를 설명한다. 서버 실행 가능 여부와 소스 위치는 [서버 구현 현황](../../Server/README.md)을 참고한다.
+클라이언트의 HTTP 요청과 공유 DTO를 설명한다. 계정 파일·매칭·시즌 집계의 소스 위치는 [서버 코드 지도](../../Server/README.md#서버-코드-지도)을 참고한다.
 
 ## 콘텐츠와 C# 매핑
 
@@ -14,11 +14,10 @@
 | UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs) | `CoGet`, `CoPost`, `Send`, `HandleResponse`, `BuildUrl` |
 | 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ApplyAccount`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
-| 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsVerified`, `SetData`, `SetLoginData` |
+| 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `SetLoginData` |
 | 카드·배치, [회복약 잔액과 치료 승인](../../Server/JSON-API.md), 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `ExtraLives`, `GetBalance`, `TakeRewards`, `Clear` |
 | 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
-| 로컬 계정의 유저·카드·디펜스 분리 저장과 복원 | [AccountFiles.cs](../../Server/AccountFiles.cs) · [AccountParts.cs](../../Server/AccountParts.cs) · [저장 형식](../../Server/STORAGE.md#파일과-조회-경로) | `LoadAsync`, `SaveAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
-| 로컬 대전 모드 추첨·연습 상대 생성·기본 블럭과 입장 검증 | [LocalBattleMatches.cs](../../Server/LocalBattleMatches.cs) · [HistoryArchive.cs](../../Server/HistoryArchive.cs) · [GameRules.cs](../../Server/GameRules.cs) · [AccountStore.cs](../../Server/AccountStore.cs) · [ProgressActions.cs](../../Server/ProgressActions.cs) | `Draw`, `CreatePractice`, `PlayMove`, `FindOpponent`, `Matches`, `Build`, `Read`, `Apply`, `HasBattleAsync`, `IndexRecordsAsync` |
+| 리그 성적·등급 이름·정산 내역 | [LeagueData.cs](../Assets/02_Scripts/Manager/UserData/LeagueData.cs) · [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `LeagueData`, `LocalRank`, `LeagueRules`, `LeagueChange`, `LeagueEndsAtUtc` |
 | 서버와 공유하는 대전 판정·기록 재계산 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [ReplayRunner.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs) · [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `Verify`, `BattleVerdict`, `Advance`, `BuildSpec`, `TryCreate`, `ComputeInputHash`, `BattleDefenseResult` |
 
 로그인·연동은 [기존 DLL](../Assets/Plugins/PuzleBattleShared.dll)을 참조한다. 진행 API는 Unity 응답 필드와 [서버 계정 모델](../../Server/Account.cs)을 함께 관리한다.
@@ -131,15 +130,15 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 [로컬 서버](../../Server/README.md#서버-동작)는 HTTP로 실행한다. [HTTPS JSON 요청과 응답](../../Server/JSON-API.md)과 [저장 필드 사전](../../Server/STORAGE.md)에서 전송 형식과 저장 키를 대조한다. 로그인·계정 연결은 클라이언트 호출 규격이며 로컬 서버에는 없다.
 
-| 메서드 | 경로 | 요청 DTO | 응답 DTO | 사용처 |
+아래는 Unity 호출부다. 통합 조회를 지원하지 않는 서버에서는 카드와 진행도를 나눠 읽는다. 매칭 응답에 상대 프로필이 없으면 현재 계정의 이름과 등급을 쓴다. 운영 확인용 `GET /health`와 `GET /user/history`는 [서버 경로 표](../../Server/README.md#서버-동작)에서 확인한다.
+
+| 메서드 | 경로 | 요청 DTO | 응답 DTO | Unity 호출부 |
 |---|---|---|---|---|
-| GET | `health` | — | `status`, `dataVersion` | 로컬 상태 확인 |
 | GET | `user/identity` | — | `UserIdentity` | `IdentityLayer.Request()` |
-| GET | `user/snapshot?replays=0` | — | `Snapshot` | `ServerProgress.LoadSnapshot()`에서 한 변경 번호로 카드와 진행도를 조회 |
-| GET | `user/cards` | — | `Snapshot.inventory` | 구형 서버에서만 개별 조회 |
-| GET | `user/progress` | — | `Snapshot.defense`, `motion` | 구형 서버에서만 개별 조회 |
-| GET | `user/replays?match=1` | — | `PopupBattle.MatchResponse` | [매칭 팝업](../Assets/02_Scripts/UI/Popup/PopupBattle.cs)에서 [추첨한 상대](INGAME-BATTLE.md#현재-승패와-기록)의 프로필과 기록을 조회한다. 프로필이 없는 구형 로컬 서버에서는 현재 계정의 이름과 등급을 쓴다. |
-| GET | `user/history` | `offset`, `limit` 선택 | `revision`, `events` | 행동·보상·점수 확인 |
+| GET | `user/snapshot?replays=0` | — | `Snapshot` | `ServerProgress.LoadSnapshot()` |
+| GET | `user/cards` | — | `Snapshot.inventory` | `ServerProgress.LoadSnapshot()` |
+| GET | `user/progress` | — | `Snapshot.defense`, `motion` | `ServerProgress.LoadSnapshot()` |
+| GET | `user/replays?match=1` | — | `PopupBattle.MatchResponse` | `PopupBattle.Start()` |
 | POST | `user/actions` | `Command` | `Receipt` | `ServerProgress.Dispatch()` |
 | POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |
 | POST | `auth/link` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Link()` |
@@ -164,11 +163,11 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | `DefenseMismatch` | 방어선이 있어야 하는 기록(첫 기록 포함)에 방어선이 없거나, 전투가 없는 기록에 소환 기록이 있거나, 소환 기록 도입 전에 저장한 방어 대전 기록이거나, 퍼즐에서 다시 센 소환 기록 또는 재계산한 전장별 소환·처치·생존 수·진행 검증값이 기록과 다르다. |
 | `OpponentReplayFailed` | 제출 기록은 재현됐지만 상대 기록이 서버 사양에서 재현되지 않았다. 부정이 아닌 무효 경기로 처리한다. |
 
-서버는 `Verify`가 돌려주는 생존 수로 [최종 점수](INGAME-BATTLE.md#피벗과-점수)를 계산해 이력에 저장한다. 승패와 동점 판정은 [클라이언트](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs)가 [BattleScore.CompareTo](../Assets/02_Scripts/PuzzleCore/Module/BattleScore.cs)로 처리한다. 서버의 승패 확정과 시즌 집계는 미구현이다. 방어선 버전 8부터 원거리 여부를 저장한다. 방어선 스냅샷 버전 7부터 기록에 저장한 출현·도착 구역 너비를 적용한다. 버전 6은 양쪽 각 세 열, 버전 5 이하는 단일 출구로 재생한다. 엔진은 받은 방어선의 [특성](LOBBY-CARDS.md#특성-발동과-수치)(스냅샷 버전 5부터), 능력치와 공격 셀(스냅샷 버전 3의 모양·도달 칸 수, 버전 2 이하는 사거리 마름모)을 그대로 쓰므로, 제출된 `playerDefense`가 유저의 보유 카드와 배치에서 나올 수 있는 값인지는 서버가 계정 데이터로 따로 확인한다. 정찰병 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml)에서 바꾸고 서버 데이터도 함께 배포한다. 판정 코드를 바꿀 때는 `BattleDefenseRules.CurrentVersion`을 올리고 지난 버전의 판정을 보존한다. 난수는 [PuzzleRandom](../Assets/02_Scripts/PuzzleCore/Module/PuzzleRandom.cs)의 정수 난수열이라 서버 런타임과 무관하게 같고, 테스트의 기준값으로 이식본을 확인할 수 있다.
+서버는 `Verify`가 돌려주는 생존 수로 [최종 점수](INGAME-BATTLE.md#피벗과-점수)를 계산해 이력에 저장한다. [서버](../../Server/GameRules.cs)와 [클라이언트](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs)는 [BattleScore](../Assets/02_Scripts/PuzzleCore/Module/BattleScore.cs)로 승패를 비교한다. [시즌 집계](LEAGUE.md#로컬-테스트-규칙)는 공식전만 반영한다. 방어선 버전 8부터 원거리 여부를 저장한다. 방어선 스냅샷 버전 7부터 기록에 저장한 출현·도착 구역 너비를 적용한다. 버전 6은 양쪽 각 세 열, 버전 5 이하는 단일 출구로 재생한다. 엔진은 받은 방어선의 [특성](LOBBY-CARDS.md#특성-발동과-수치)(스냅샷 버전 5부터), 능력치와 공격 셀(스냅샷 버전 3의 모양·도달 칸 수, 버전 2 이하는 사거리 마름모)을 그대로 쓰므로, 제출된 `playerDefense`가 유저의 보유 카드와 배치에서 나올 수 있는 값인지는 서버가 계정 데이터로 따로 확인한다. 정찰병 수치는 [대전 점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml)에서 바꾸고 서버 데이터도 함께 배포한다. 판정 코드를 바꿀 때는 `BattleDefenseRules.CurrentVersion`을 올리고 지난 버전의 판정을 보존한다. 난수는 [PuzzleRandom](../Assets/02_Scripts/PuzzleCore/Module/PuzzleRandom.cs)의 정수 난수열이라 서버 런타임과 무관하게 같고, 테스트의 기준값으로 이식본을 확인할 수 있다.
 
-**복귀 보상.** 지급 항목은 [공용 재화 번호](../../Server/PROGRESS.md#공용-보상-번호)와 실제 수량을 담는다. [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 완주 틱과 서버 기준 비활성 구간으로 퍼즐 골드와 방치형 웨이브 수를 계산한다. [서버 처리기](../../Server/ProgressActions.cs)가 [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)에서 최고 클리어 단계의 웨이브당 지급량을 읽어 적용하고 이월값과 이력을 저장한다. 클라이언트는 받은 방치형 보상을 `LobbyStageRules.IsValidIdleGrant`로 자기 게임 데이터와 다시 대조한다. 자리를 비운 시간은 재화가 아니라 방치형 웨이브로만 쌓이고, 재화는 `claim` 행동으로 수령할 때 적립해 응답의 `rewards`로 알린다. 쌓인 웨이브 수는 모든 응답의 `idleWaves`로 맞춘다.
+**복귀 보상.** 지급 항목은 [공용 재화 번호](../../Server/PROGRESS.md#공용-보상-번호)와 실제 수량을 담는다. [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 구형 저장의 완주 틱과 서버 기준 비활성 구간을 정산한다. 새 판은 [완주 때 확정한 골드](LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 합산한다. [서버 처리기](../../Server/ProgressActions.cs)가 [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)에서 최고 클리어 단계의 웨이브당 지급량을 읽어 적용하고 이월값과 이력을 저장한다. 클라이언트는 받은 방치형 보상을 `LobbyStageRules.IsValidIdleGrant`로 자기 게임 데이터와 다시 대조한다. 자리를 비운 시간은 재화가 아니라 방치형 웨이브로만 쌓이고, 재화는 `claim` 행동으로 수령할 때 적립해 응답의 `rewards`로 알린다. 쌓인 웨이브 수는 모든 응답의 `idleWaves`로 맞춘다.
 
-**게임 데이터 이중 확인.** 서버와 클라이언트는 같은 [게임 데이터 XML](../Assets/04_Resources/GameData)을 각자 읽는다. 클라이언트는 모든 행동 요청에 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 싣고, 서버는 자기 버전과 다르면 판정 없이 HTTP 412로 거절한다. 판정과 보상은 항상 서버 데이터로 계산한다. 거절되거나 받은 보상이 맞지 않으면 클라이언트는 새 `GameData` 팩을 받아 두고 재시작을 안내한다.
+**게임 데이터 이중 확인.** 서버와 클라이언트는 같은 [게임 데이터 XML](../Assets/04_Resources/GameData)을 각자 읽는다. 클라이언트는 모든 행동 요청에 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 싣고, 서버는 직전 승인 요청의 재전송 여부를 먼저 검사한다. 재전송이면 기존 영수증을 반환하고, 새 요청이면 버전이 다를 때 HTTP 412로 거절한다. 판정과 보상은 항상 서버 데이터로 계산한다. 거절되거나 받은 보상이 맞지 않으면 클라이언트는 새 `GameData` 팩을 받아 두고 재시작을 안내한다.
 
 ---
 

@@ -1,5 +1,7 @@
 # 작업 지도
 
+기획 검토는 [플레이 장면별 질문과 검증 기준](TODO.md)에서 시작한다.
+
 [게임 사양서](SPEC.md)에서 전체 흐름과 담당 사양을 읽고 [구현 현황](IMPLEMENTATION.md)을 대조한다. [문서 목록](README.md#문서-목록) · [Unity 기술 자료](../Assets/06_Markdown/MAP.md)
 
 ## 디버깅/최적화 시 필독
@@ -21,8 +23,8 @@
 | 카드 뽑기·합성·강화와 퍼즐 입장 비용 | [SpendingCosts.cs](../Assets/02_Scripts/Manager/SpendingCosts.cs) · [비용 XML](../Assets/04_Resources/GameData/SpendingCosts.xml) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 대전 종료 점수·생존 정찰병 감점 수치 | [점수 규칙 XML](../Assets/04_Resources/GameData/BattleScoreRules.xml) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 로비 전장 크기·적·스테이지 편성 수치 | [스테이지 규칙 XML](../Assets/04_Resources/GameData/LobbyStageRules.xml) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
-| 카드 ID·종류별 능력치·시작 지급·등급·회복·보유 카드 복원 | [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
-| 배틀 리그·시즌 정산 시안 | [팝업 9개 화면](../../Design/BattleLeague/index.html) | [작업 기록과 다음 결정 사항](LEAGUE.md) |
+| 카드 ID·종류별 능력치·시작 지급·등급·회복·보유 카드 복원 | [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) | [현재 수치](BALANCE.md#유닛) · [초기 후보](LOBBY-CARD-CANDIDATES.md) · [DATA.md](DATA.md#콘텐츠와-c-매핑) |
+| 배틀 리그·시즌 정산 | [리그 탭](../Assets/02_Scripts/Lobby/LeaguePage.cs) · [서버 집계](../../Server/BattleLeague.cs) | [로컬 테스트 규칙과 시안](LEAGUE.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도) |
 | 배틀 매칭·프로필·퍼즐 모드 공개 | [PopupBattle.cs](../Assets/02_Scripts/UI/Popup/PopupBattle.cs) | [UI.md](UI.md#준비-팝업의-플레이-진입) |
 | 스테이지 준비 팝업·슬롯·라이프 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | [보유 재화·콘텐츠 보상](../../Server/PROGRESS.md#공용-보상-번호), 카드·배치 동기화와 방치형 보상 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | [자리 비움과 복귀](LOBBY-DEFENSE.md#5-자리-비움과-복귀) |
@@ -97,7 +99,7 @@
 ## 소스 경로와 문서 관리 기준
 
 - 실제 프로젝트 경로는 저장소의 `Client/Assets/02_Scripts/`에서 시작합니다. `IPuzzleBoard.cs`는 `PuzzleCore/Module/Board/`, `PopupReady.cs`는 `UI/Popup/` 아래에 있습니다.
-- `Assets/02_Scripts/`의 C# 파일별 역할은 위에서 연결한 INGAME/DATA/UI/SCENE/SERVER의 코드 표에서 찾습니다. 파일명을 알고 있으면 해당 문서들에서 파일명으로 검색하세요.
+- `Assets/02_Scripts/`의 C# 파일별 역할은 위에서 연결한 INGAME/DATA/UI/SCENE/SERVER의 코드 표와 [편집기 도구](BLENDER-CHARACTERS.md#콘텐츠와-c-매핑)에서 찾습니다. 파일명을 알고 있으면 해당 문서들에서 파일명으로 검색하세요.
 - 하나의 파일에 여러 타입이 있을 수 있습니다. 예: `GameSpec.cs`에 `StageData`/`CellData`, `IGimmick.cs`에 `IGimmickHost`/`GimmickBase`가 함께 정의됩니다.
 - 플레이 규칙과 예정 콘텐츠는 [게임 사양서](SPEC.md), 현재 구현 위치는 각 영역의 코드 표, 과거 변경은 [변경 이력](CHANGELOG.md)에서 확인합니다.
 - 매 작업 완료 전 문서 영향을 점검합니다. 파일 추가·삭제·이동·이름 변경, 주요 타입/메서드 또는 책임·동작·데이터 구조 변경 시 담당 영역의 코드 표와 관련 본문을 같은 작업에서 갱신합니다. 작업 시작 파일이 달라지면 이 문서의 빠른 경로도 갱신합니다.

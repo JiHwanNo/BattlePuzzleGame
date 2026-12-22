@@ -1,6 +1,20 @@
 # PuzleBattleGame 변경 이력 (Changelog)
 
-최근 변경만 기록. 아키텍처/구조 정보는 각 참고 문서(`INGAME.md`, `DATA.md`, `SCENE.md`, `UI.md`) 참고.
+[현재 구현 현황](IMPLEMENTATION.md) · [코드 지도](MAP.md) · [Unity 과거 변경 기록](../Assets/06_Markdown/CHANGELOG.md)
+
+## 2026-12-22 — 작업본과 문서 정리
+
+- [완주 골드](LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 첫 판과 무료 재도전으로 나눠 설정한다. 무입력 완주도 기존 지급액을 유지한다. 시즌 정산은 계정에 저장한 해당 시즌의 규칙을 사용한다.
+
+- [배틀 방어선](INGAME-BATTLE.md#방어선-연동안)의 봉쇄 공격, 등불유령과 파괴 후 경로 갱신을 [리플레이 데이터](DATA.md#replaydata-json-구조)에 연결했다.
+- [로컬 리그 규칙](LEAGUE.md#로컬-테스트-규칙), 시즌별 정산과 [경기별 다시 보기 기획](LOBBY-TABS.md#시즌-대전-이력)을 구분했다.
+- [기획 검토 목록](TODO.md)과 [초기 카드 후보](LOBBY-CARD-CANDIDATES.md)를 분리했다. Unity 내부 안내는 [공통 문서](README.md)와 연결하고 맵 편집기의 저장·불러오기·테스트 배선을 대조했다.
+
+## 2026-12-17 ~ 12-21 — 플레이 피드백과 제작 도구
+
+- [플레이 테스트](PLAYTEST.md) 이후 카드 상세의 체력과 회복약 선택, 성장·합성 확인, 팩 개봉과 자동 방어를 보완했다. [라이프](ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)는 초과 보상량을 보존한다.
+- [로컬 매칭](INGAME-BATTLE.md#현재-승패와-기록)에 세 모드 순환과 연습 상대를 적용했다. 퍼즐의 연쇄 연출과 블록·보드 스킨 선택을 갱신했다.
+- [리그 화면 시안](../../Design/BattleLeague/README.md)과 [퍼즐 연출 시안](../../Design/BattleEffects/README.md)을 보관하고 [Blender 검사와 프레임 미리보기](BLENDER-CHARACTERS.md)를 추가했다.
 
 ---
 
@@ -26,7 +40,7 @@
 
 ## 2026-12-16 — 유닛 19종의 기본 공격을 카드 데이터로 연결
 
-- **공격 셀과 간격.** [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)에 종류별 공격 셀 모양과 네 방향 도달 칸 수, 틱 단위 공격 간격, [사양 초깃값](LOBBY-CARDS.md#유닛-카드-후보-20종과-시설-카드)의 능력치를 넣었다. 길만 막던 14종 중 13종도 열린 길의 적을 공격하고, 호박아르마딜로는 공격 없이 남는다.
+- **공격 셀과 간격.** [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)에 종류별 공격 셀 모양과 네 방향 도달 칸 수, 틱 단위 공격 간격, [사양 초깃값](LOBBY-CARD-CANDIDATES.md#초기-능력치와-특성)의 능력치를 넣었다. 길만 막던 14종 중 13종도 열린 길의 적을 공격하고, 호박아르마딜로는 공격 없이 남는다.
 - **같은 판정.** 로비와 배틀이 [AttackArea](../Assets/02_Scripts/PuzzleCore/Module/AttackArea.cs)로 표적 칸을 판정한다. 방어선 스냅샷은 버전 3에서 셀 모양을 기록하며, 버전 2 이하 기록은 사거리 마름모로 읽어 결과가 달라지지 않으므로 방어 규칙 버전은 1을 유지한다. 서버는 스냅샷 버전 3을 읽는 같은 엔진으로 올려야 한다.
 - **남은 작업.** 카드별 고유 특성, 근접 전용 타격 연출, 출시 명단 19종 확정.
 

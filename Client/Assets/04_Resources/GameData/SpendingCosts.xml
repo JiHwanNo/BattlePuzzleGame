@@ -9,4 +9,8 @@
   <CardUpgrade cardPoint="2" />
   <!-- 로비에서 퍼즐 한 판에 입장할 때 쓰는 라이프 -->
   <PuzzleEntry lives="1" />
+  <!-- 라이프 1개의 테스트 기준가다. 실제 판매와 완주 보상 자동 연동은 미정이다. -->
+  <Life referenceGold="150" />
+  <!-- 첫 입장과 무료 재도전의 완주 골드다. 0이면 해당 보상을 지급하지 않는다. -->
+  <PuzzleReward firstGold="15" retryGold="15" />
 </SpendingCosts>

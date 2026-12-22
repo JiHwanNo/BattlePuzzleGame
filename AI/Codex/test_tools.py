@@ -202,18 +202,32 @@ Test Run Failed.
 
 
 class AuditTests(unittest.TestCase):
+    def assert_project_link(self, name, expected):
+        """Windows의 core.symlinks=false에서는 체크아웃된 경로와 Git 링크 원본을 모두 검사한다."""
+        link = context.ROOT / name
+        target = (link.parent / expected).resolve(strict=True)
+        if link.is_symlink():
+            self.assertEqual(Path(os.readlink(link)).as_posix(), expected)
+            self.assertTrue(link.samefile(target))
+            return
+        self.assertEqual(os.name, "nt")
+        config = subprocess.check_output(["git", "config", "--bool", "core.symlinks"], cwd=context.ROOT)
+        self.assertEqual(config.strip(), b"false")
+        entry = subprocess.check_output(["git", "ls-files", "--stage", "--", name], cwd=context.ROOT)
+        self.assertTrue(entry.startswith(b"120000 "), entry)
+        original = subprocess.check_output(["git", "show", ":" + name], cwd=context.ROOT)
+        self.assertEqual(original, expected.encode())
+        self.assertEqual(link.read_bytes(), original)
+
     def test_ai_document_links(self):
         for name in ("AGENTS.md", "CLAUDE.md"):
-            link = context.ROOT / name
-            self.assertEqual(os.readlink(link), "AI/" + name)
-            self.assertTrue(link.samefile(context.ROOT / "AI" / name))
+            self.assert_project_link(name, "AI/" + name)
         entries = [(context.ROOT / name).resolve() for name in measure.ENTRY]
         self.assertEqual(entries.count(context.ROOT / "AI/AGENTS.md"), 1)
 
     def test_project_skill_links(self):
         skills = context.ROOT / "AI/Skills"
-        discovered = context.ROOT / ".agents/skills"
-        self.assertTrue(discovered.samefile(skills))
+        self.assert_project_link(".agents/skills", "../AI/Skills")
         self.assertTrue(any(skills.glob("*/SKILL.md")))
 
     def test_workspace_documents(self):
@@ -223,9 +237,18 @@ class AuditTests(unittest.TestCase):
             self.assertIn(name, documents)
 
     def test_all_sources_mapped(self):
-        sources = {p: verify_docs.symbols(p.read_text(encoding="utf-8-sig").splitlines())
-                   for p in methods.SCRIPTS.rglob("*.cs") if p.resolve() == p}
+        sources = verify_docs.mapped_sources()
         self.assertEqual(list(verify_docs.check_mapping(context.mapping_rows(), sources)), [])
+
+    def test_server_symbols(self):
+        for symbol, name in (("FindOpponent", "LocalBattleMatches"), ("IndexRecordsAsync", "HistoryArchive")):
+            result = run_tool("context.py", symbol, "--direct")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Server/README.md:", result.stdout)
+            self.assertIn(f"Server/{name}.cs", result.stdout)
+        row = "| 시즌 | [리그](BattleLeague.cs) | `MissingMethod` |"
+        issues = verify_docs.check_mapping([("Server/README.md:1", row, set())], verify_docs.mapped_sources())
+        self.assertIn("MissingMethod", next(issues))
 
     def test_missing_source_and_method(self):
         path = methods.SCRIPTS / "UI/UIButton.cs"

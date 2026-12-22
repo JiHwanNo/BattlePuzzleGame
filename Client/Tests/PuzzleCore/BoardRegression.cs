@@ -8,9 +8,14 @@ using Puzzle.Core;
 /// <summary>Unity 없이 실제 보드 모델에서 시간 경계, 자동 연쇄 복구와 연출 목록의 소유권을 검증한다.</summary>
 internal static class BoardRegression
 {
-    /// <summary>세 모드의 현재 규칙과 구형 배틀 판정을 확인하고 잘못된 결과는 예외로 알린다.</summary>
-    private static void Main()
+    /// <summary>세 모드의 판정을 확인한다. <paramref name="args"/>로 서버 검사용 대전 기록 생성을 선택할 수 있다.</summary>
+    private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--league-match")
+        {
+            WriteLeagueMatch();
+            return;
+        }
         foreach (PuzzleType type in new[] { PuzzleType.ThreeMatch, PuzzleType.Link, PuzzleType.TapMatch })
         {
             CheckBattleBlocks(type);
@@ -41,6 +46,54 @@ internal static class BoardRegression
         Console.WriteLine("문구 표의 언어·폰트 팩 규칙과 잘못된 표 거부 검증 통과");
         Console.WriteLine("방어 판정의 실시간·재계산 일치와 기록 변조 검출 검증 통과");
         Console.WriteLine("초기 배치·연쇄·피벗·리플레이 호환, 마지막 틱, 연출 목록과 재초기화 검증 통과");
+    }
+
+    /// <summary>표준 입력의 내 기록과 상대 기록을 실제 클라이언트 전투로 재생해 서버 제출용 기록을 만든다.</summary>
+    private static void WriteLeagueMatch()
+    {
+        JsonSerializerOptions options = new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyProperties = true };
+        ReplayData[] records = JsonSerializer.Deserialize<ReplayData[]>(Console.In.ReadToEnd(), options);
+        ReplayData mine = records[0];
+        ReplayData opponent = records[1];
+        using ReplayRunner player = OpenReplay(mine, options);
+        using ReplayRunner rival = OpenReplay(opponent, options);
+        string xml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "BattleScoreRules.xml"));
+        if (!BattleScoreRules.TryParse(xml, out BattleScoreRules scoring, out string error))
+        {
+            throw new InvalidDataException(error);
+        }
+        BattleSimulation battle = new BattleSimulation(player, rival, mine.playerDefense, opponent.playerDefense, scoring.Defense);
+        for (int frame = 0; frame < GameSpec.BattleFrameCount; frame++)
+        {
+            battle.Advance();
+        }
+        mine.opponentRecordId = opponent.recordId;
+        mine.opponentInputHash = opponent.ComputeInputHash();
+        mine.opponentDefense = opponent.playerDefense;
+        mine.playerFieldSummons = battle.PlayerFieldSummons;
+        mine.opponentFieldSummons = battle.OpponentFieldSummons;
+        mine.playerFieldResult = battle.PlayerField.Result;
+        mine.opponentFieldResult = battle.OpponentField.Result;
+        mine.hasDefenseResult = true;
+        Console.WriteLine(JsonSerializer.Serialize(mine, options));
+    }
+
+    /// <summary>테스트 데이터의 <paramref name="record"/>에 맞는 규칙과 맵을 <paramref name="options"/>로 읽어 재생한다.</summary>
+    private static ReplayRunner OpenReplay(ReplayData record, JsonSerializerOptions options)
+    {
+        string rule = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, record.ruleAddress + ".json"));
+        GameRuleContainer data = JsonSerializer.Deserialize<GameRuleContainer>(rule, options);
+        string map = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Stage.json"));
+        StageData stage = JsonSerializer.Deserialize<StageData>(map, options);
+        GameSpec spec = ReplayRunner.BuildSpec(record, data.rule, data.blocks, stage);
+        spec.RuleFingerprint = record.ruleFingerprint;
+        spec.pivotSettings = data.pivotSettings.CopyValidated();
+        ReplayRunner runner = ReplayRunner.TryCreate(record, spec, out string error);
+        if (runner == null)
+        {
+            throw new InvalidDataException(error);
+        }
+        return runner;
     }
 
     /// <summary>실제 <paramref name="type"/> 규칙과 대전 맵을 로드하고 특수 블럭 유입 경로를 검사한다.</summary>

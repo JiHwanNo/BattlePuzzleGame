@@ -71,7 +71,8 @@ def check_mapping(rows, sources):
     for loc, row, _ in rows:
         if loc.startswith("MAP.md:"):
             continue
-        paths = {(context.DOCS / target).resolve() for _, target in context.LINK.findall(row)
+        base = ROOT / "Server" if loc.startswith("Server/") else context.DOCS
+        paths = {(base / target).resolve() for _, target in context.LINK.findall(row)
                  if target.endswith(".cs")}
         if not paths:
             yield f"{loc} C# 파일 링크 없음"
@@ -88,6 +89,13 @@ def check_mapping(rows, sources):
         yield f"매핑 누락 {path.relative_to(ROOT)}"
 
 
+def mapped_sources():
+    """Unity 게임 스크립트와 로컬 서버의 수기 작성 소스만 검사한다."""
+    paths = [*methods.SCRIPTS.rglob("*.cs"), *(ROOT / "Server").glob("*.cs")]
+    return {p: symbols(p.read_text(encoding="utf-8-sig").splitlines())
+            for p in paths if p.is_file() and p.resolve() == p}
+
+
 def audit():
     files = {p: p.read_text(encoding="utf-8-sig").splitlines() for p in documents()
              if p.is_file() and p.resolve() == p}
@@ -98,8 +106,7 @@ def audit():
         if len(lines) > limit:
             problems.append(f"{path.relative_to(ROOT)} {len(lines)}행 (상한 {limit})")
         problems.extend(check_links(path, lines, headings))
-    sources = {p: symbols(p.read_text(encoding="utf-8-sig").splitlines())
-               for p in methods.SCRIPTS.rglob("*.cs") if p.resolve() == p}
+    sources = mapped_sources()
     problems.extend(check_mapping(context.mapping_rows(), sources))
     return len(files), len(sources), problems
 

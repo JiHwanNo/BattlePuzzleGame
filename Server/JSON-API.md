@@ -17,7 +17,7 @@
 | 1 | `GET /user/identity` | 계정과 현재 변경 번호 확인. 진행도 생성 전에는 0 |
 | 2 | `POST /user/actions` | 첫 연결 시 `open`, 그 뒤 한 번에 행동 하나씩 요청 |
 | 3 | `GET /user/snapshot?replays=0` | 최초 연결과 로비 복귀 시 마지막 성공 응답과 변경 번호가 같을 때 적용 |
-| 필요 시 | `GET /user/history` | 행동·보상·경기 점수 확인. 현재 Unity 로비의 시즌 이력 화면은 미구현 |
+| 필요 시 | `GET /user/history` | 행동·보상·경기 점수 확인. 리그 탭의 시즌별 성적은 행동 응답의 `league`에서 조회 |
 
 ## 서버 상태와 계정
 
@@ -27,7 +27,7 @@
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
 ```
 
-`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임과 선택 항목인 `leagueRank`는 첫 접속부터 초기 계정 파일에서 읽는다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
+`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 초기 계정에서 읽는다. `leagueRank`는 공식 경기와 지난 성적이 모두 없을 때 초기 계정 값을 쓰고 이후에는 현 시즌 점수에서 구한다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
 
 ```json
 {
@@ -54,7 +54,7 @@
 | `uid`, `kind` | 문자열 | 조회한 계정 ID와 행동 이름 |
 | `revision` | 정수 | 요청 직전 변경 번호. 최초 생성은 0 |
 | `requestId` | 문자열 | 행동마다 새 GUID의 N 형식 32자리. 통신 재시도 시 같은 값 사용 |
-| `data` | 문자열 | 기기가 읽은 XML로 계산한 버전. 서버와 다르면 412 |
+| `data` | 문자열 | 기기가 읽은 XML 버전. 직전 승인 건 재전송은 버전 검사 전에 영수증을 돌려준다. 새 요청은 불일치 시 412 |
 | `first`, `second`, `option` | 정수, 정수, 불리언 | 행동별 인자. 생략하면 0, 0, false |
 | `opponent`, `replay` | 문자열 또는 null | 입장 시 상대 입력 해시, 완주 시 내 기록을 JSON으로 직렬화한 문자열 |
 | `legacyBoard`, `legacyClock`, `legacyFullAt`, `legacyRecords` | 문자열, 문자열, 정수, 문자열 배열 | 계정 생성 시에만 사용하는 기기 이관 자료. 보드·비활성 시계·라이프 완충 시각·이전 기록. 버전이 없는 자료에는 현재 한도를 적용한다. 버전 2·3 자료는 [기존 배치 기준](PROGRESS.md#첫-연결과-재시도)까지 보존하며 초과 시 422로 거부 |
@@ -74,6 +74,7 @@
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
 | `tick`, `next`, `motion` | `first`초 진행(1~60), 다음 도전 시작, `option`으로 탭 효과 설정 |
 | `enter`, `retry` | `enter`는 라이프 차감과 상대 지정. `opponent`가 비면 단독 경기. `retry`는 직전 상대 유지 |
+| `leagueClaim` | `first`에 마감된 시즌 ID를 지정한다. [수령 조건](PROGRESS.md#시즌-성적과-보상)을 확인한 뒤 잔액과 수령 상태를 함께 갱신한다. |
 | `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
 | `pause`, `resume`, `heartbeat`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 수령 |
 
@@ -93,7 +94,14 @@
 }
 ```
 
-`seed`는 로비 뽑기·합성용이다. `puzzleGold`는 이번에 지급한 완주 골드다. `rewards`는 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 현재 응답에는 경기 점수·승패, `user.leagueRank`, `leagueEndsAtUtc`가 없다.
+`seed`는 로비 뽑기·합성용이다. `puzzleGold`는 이번에 지급한 완주 골드다. 첫 입장과 무료 재도전의 완주 금액은 각각 서버 게임 데이터로 정한다. `rewards`는 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 경기별 점수는 이력에서 확인한다.
+
+| 리그 응답 필드 | 포함 조건과 용도 |
+|---|---|
+| `user.leagueRank`, `leagueEndsAtUtc` | 프로필 등급과 현 시즌 종료 UTC 초. 등급이 없으면 미배치로 표시한다. |
+| `league` | `open`, `lobby`, `finish`, `resume`, `leagueClaim`, `heartbeat`에서 현재 성적과 지난 시즌 정산 내역을 받는다. |
+| `leagueRules` | `league`가 포함될 때마다 해당 시즌에 고정된 등급별 점수와 보상 규칙을 받는다. |
+| `leagueChange` | 공식전 `finish`에서 시즌 번호, 실제 점수 증감, 등급과 승급 여부를 받는다. 그 외에는 비어 있다. |
 
 ## 카드와 진행도
 

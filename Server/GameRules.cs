@@ -150,7 +150,7 @@ internal sealed class GameRules
     }
 
     /// <summary><paramref name="account"/>의 상대와 <paramref name="board"/>의 방어선으로 <paramref name="json"/>을 재생하고 최신 기록과 점수를 확정한다.</summary>
-    internal (string id, int score, int? opponentScore) Verify(Account account, LobbyDefenseBoard board, string json)
+    internal (string id, int score, int? opponentScore, int outcome) Verify(Account account, LobbyDefenseBoard board, string json)
     {
         ReplayData record = Parse(json);
         ReplayData? opponent = account.Opponent == null ? null : Parse(account.Opponent);
@@ -187,9 +187,12 @@ internal sealed class GameRules
         string validated = JsonSerializer.Serialize(record, Fields);
         account.RoundRule = record.ruleAddress;
         account.Records = retained.Prepend(validated).ToArray();
-        int score = new BattleScore(record.finalScore, player.Survivors, _scoring.SurvivorPenalty).FinalScore;
-        int? opponentScore = opponent == null ? null :
-            new BattleScore(opponent.finalScore, rival.Survivors, _scoring.SurvivorPenalty).FinalScore;
-        return (record.recordId, score, opponentScore);
+        BattleScore mine = new BattleScore(record.finalScore, player.Survivors, _scoring.SurvivorPenalty);
+        if (opponent == null)
+        {
+            return (record.recordId, mine.FinalScore, null, 0);
+        }
+        BattleScore theirs = new BattleScore(opponent.finalScore, rival.Survivors, _scoring.SurvivorPenalty);
+        return (record.recordId, mine.FinalScore, theirs.FinalScore, mine.CompareTo(theirs));
     }
 }

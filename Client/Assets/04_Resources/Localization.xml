@@ -216,6 +216,43 @@
   <Text key="lobby.unranked" en="Unranked" ko="미배치" />
   <Text key="lobby.join" en="Join" ko="참여하기" />
   <Text key="lobby.placement" en="Place" ko="배치" />
+  <Text key="league.title" en="Battle League" ko="배틀 리그" />
+  <Text key="league.notice" en="League !" ko="리그 !" />
+  <Text key="league.tab" en="League" ko="리그" />
+  <Text key="league.current_season" en="{0}  -  Season {1}" ko="{0}년  ·  시즌 {1}" />
+  <Text key="league.final" en="{0}  -  Season {1} results" ko="{0}년  ·  시즌 {1} 최종 결과" />
+  <Text key="league.current" en="Current season" ko="현재 시즌" />
+  <Text key="league.history" en="History  -  {0} unclaimed" ko="시즌 기록  ·  미수령 {0}" />
+  <Text key="league.table" en="Tier rewards" ko="등급별 보상" />
+  <Text key="league.back" en="Back to stats" ko="성적 보기" />
+  <Text key="league.score" en="{0}   -   {1:N0} LP" ko="{0}   ·   {1:N0}점" />
+  <Text key="league.top" en="Highest division reached" ko="최고 등급 달성" />
+  <Text key="league.next" en="{1:N0} LP to {0}" ko="{0}까지 {1:N0}점" />
+  <Text key="league.stats" en="{0} played   -   {1} W   {2} D   {3} L&#10;Win rate {4:0.#}%   -   Best streak {5}&#10;Peak   {6}" ko="{0}전   ·   {1}승   {2}무   {3}패&#10;승률 {4:0.#}%   ·   최고 {5}연승&#10;최고 등급   {6}" />
+  <Text key="league.placement" en="Last played {0} Q{1}   -   {2}&#10;Started at {3}" ko="최근 참여 {0}년 {1}분기   ·   {2}&#10;이번 시즌 배치 {3}" />
+  <Text key="league.qualify" en="Finish one ranked match this season to qualify for rewards." ko="이번 시즌 공식전 1판을 마치면 보상을 받을 수 있어요." />
+  <Text key="league.capacity" en="Spend some {0} before claiming." ko="{0} 보유 한도를 넘어요. 사용 후 다시 받아 주세요." />
+  <Text key="league.eligibility" en="Win +{0}   -   Draw 0   -   Loss -{1}&#10;Finish one ranked game to qualify.&#10;Tutorials, CPU games and retries are unranked." ko="승리 +{0}   ·   무승부 0   ·   패배 -{1}&#10;공식전 1판을 마치면 시즌 보상을 받아요.&#10;튜토리얼, CPU전, 재도전은 제외돼요." />
+  <Text key="league.join" en="Join battle" ko="참여하기" />
+  <Text key="league.claim" en="View reward" ko="보상 확인" />
+  <Text key="league.confirm" en="Claim reward" ko="보상 수령" />
+  <Text key="league.paid" en="Claimed" ko="수령 완료" />
+  <Text key="league.preview" en="Projected rewards&#10;{0:N0} Gold    -    {1:N0} Gems    -    {2:N0} Golden Sand" ko="예상 보상&#10;골드 {0:N0}    ·    잼 {1:N0}    ·    황금 별의 모래 {2:N0}" />
+  <Text key="league.reward" en="Final rewards&#10;{0:N0} Gold    -    {1:N0} Gems    -    {2:N0} Golden Sand" ko="확정 보상&#10;골드 {0:N0}    ·    잼 {1:N0}    ·    황금 별의 모래 {2:N0}" />
+  <Text key="league.record" en="Season record   {0} / {1}" ko="역대 시즌 기록   {0} / {1}" />
+  <Text key="league.columns" en="Tier   -   Gold   -   Gems   -   Golden Sand" ko="등급   ·   골드   ·   잼   ·   황금 별의 모래" />
+  <Text key="league.row" en="{0}   -   {1:N0}   -   {2:N0}   -   {3:N0}" ko="{0}   ·   {1:N0}   ·   {2:N0}   ·   {3:N0}" />
+  <Text key="league.unranked" en="Unranked match - no LP change" ko="연습 경기 · 리그 점수 변동 없음" />
+  <Text key="league.no_history" en="No past seasons" ko="지난 시즌 기록 없음" />
+  <Text key="league.promoted" en="Promoted!  {0}  {1:+0;-0;0} LP" ko="승급!  {0}  {1:+0;-0;0}점" />
+  <Text key="league.result" en="{0}  {1:+0;-0;0} LP" ko="{0}  {1:+0;-0;0}점" />
+  <Text key="league.bronze" en="Bronze" ko="브론즈" />
+  <Text key="league.silver" en="Silver" ko="실버" />
+  <Text key="league.gold" en="Gold" ko="골드" />
+  <Text key="league.platinum" en="Platinum" ko="플래티넘" />
+  <Text key="league.diamond" en="Diamond" ko="다이아" />
+  <Text key="league.master" en="Master" ko="마스터" />
+  <Text key="league.champion" en="Champion" ko="챔피언" />
   <Text key="lobby.league_pending" en="League schedule pending" ko="리그 일정 준비 중" />
   <Text key="lobby.league_days" en="League ends in {0}d {1:00}:{2:00}:{3:00}" ko="리그 종료까지 {0}일 {1:00}:{2:00}:{3:00}" />
   <Text key="lobby.league_hours" en="League ends in {0:00}:{1:00}:{2:00}" ko="리그 종료까지 {0:00}:{1:00}:{2:00}" />
