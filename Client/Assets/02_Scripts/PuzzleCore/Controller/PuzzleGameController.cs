@@ -28,6 +28,7 @@ public class PuzzleGameController : MonoBehaviour
     [SerializeField] private Image _platePrefab;
     [SerializeField] private BattleHudView _hudPrefab;
     [SerializeField] private BattleSummonFieldView _fieldPrefab;
+    [SerializeField] private LobbyMeadowImage _tutorialBackground;
     /// <summary> 남은 시간을 표시하는 텍스트 (인스펙터에서 연결) </summary>
     [SerializeField]
     private TMP_Text _timerText;
@@ -118,12 +119,20 @@ public class PuzzleGameController : MonoBehaviour
             AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
             art.Add<Sprite>("PivotGaugeFrame", "PivotGaugeFill");
             art.Add<Texture2D>("LobbyResourceBar");
-            if (_opponent == null)
+            if (_opponent == null && !StageInjection.Instance.IsTutorial)
             {
                 ShowStartError(LocalizationManager.Text("game.err_opponent_record"));
                 yield break;
             }
-            art.Add<Shader>("BattleReplayInk");
+            if (_opponent != null)
+            {
+                art.Add<Shader>("BattleReplayInk");
+            }
+            else
+            {
+                LobbyFieldSkin.Preload(art);
+                TutorialDemoView.Preload(art);
+            }
             if (spec.PlayerDefense != null && spec.OpponentDefense != null)
             {
                 LobbyDefenseView.PreloadField(art);
@@ -177,6 +186,9 @@ public class PuzzleGameController : MonoBehaviour
                 ShowStartError(LocalizationManager.Text("game.err_opponent_view"));
                 return;
             }
+        }
+        if (replayController != null && replayController.replayBoardView != null)
+        {
             replayController.replayBoardView.gameObject.SetActive(false);
         }
 
@@ -305,6 +317,10 @@ public class PuzzleGameController : MonoBehaviour
         }
         TMP_Text countdown = Instantiate(_resultText, _resultText.transform.parent, false);
         countdown.name = "BattleStartCountdown";
+        if (StageInjection.Instance.IsTutorial)
+        {
+            _battleHud.View.Tutorial.Show(StageInjection.Instance.GetGameSpec().rule.puzzleType);
+        }
         RectTransform rect = countdown.rectTransform;
         Vector2 center = new Vector2(0.5f, _playerField == null ? 0.5f : 0.3f);
         rect.anchorMin = rect.anchorMax = center;
@@ -417,7 +433,8 @@ public class PuzzleGameController : MonoBehaviour
         if (_mode == GameMode.Battle && boardView != null && _mainCamera != null &&
             _timerText != null && _scoreText != null && _resultText != null)
         {
-            _battleHud = new BattleHudLayout(_hudPrefab, _fieldPrefab, _timerText, _scoreText, _resultText, boardView, _mainCamera, _playerField != null);
+            _battleHud = new BattleHudLayout(_hudPrefab, _fieldPrefab, _timerText, _scoreText, _resultText,
+                boardView, _mainCamera, _playerField != null, _opponent != null, _tutorialBackground);
             _pivotGaugeView = new PivotGaugeView(_battleHud.View, _pivotSession.Mode);
             if (_playerField != null)
             {
@@ -492,6 +509,10 @@ public class PuzzleGameController : MonoBehaviour
         {
             return;
         }
+        if (StageInjection.Instance.IsTutorial)
+        {
+            _battleHud.View.Tutorial.Tick(Time.deltaTime);
+        }
         boardView.Jelly.Tick(_board.Objective, pivotActive, Time.deltaTime);
         if (_playerFieldView != null)
         {
@@ -501,6 +522,10 @@ public class PuzzleGameController : MonoBehaviour
         if (_board.State == BoardState.Finish)
         {
             _pause.HideTrigger();
+            if (StageInjection.Instance.IsTutorial)
+            {
+                _battleHud.View.Tutorial.Hide();
+            }
             boardView.Jelly.gameObject.SetActive(false);
             _isInitialized = false;
             if (_board is ThreeMatchPuzzleBoard threeMatch && threeMatch.HasUnresolvableCascade)
@@ -570,6 +595,18 @@ public class PuzzleGameController : MonoBehaviour
     private void ShowBattleResult(bool saveFailed)
     {
         int score = _board.Objective.CurrentScore;
+        if (StageInjection.Instance.IsTutorial)
+        {
+            if (saveFailed)
+            {
+                ShowRoundResult(LocalizationManager.Text("tutorial.score", score) + SaveWarning(true));
+                return;
+            }
+            _resultText.gameObject.SetActive(false);
+            _battleResult.ShowTutorial(this, StageInjection.Instance.GetGameSpec().rule.puzzleType, score);
+            SetBoardsPaused(true);
+            return;
+        }
         if (_opponent == null || replayController == null || !replayController.HasValidResult ||
             !replayController.HasCompatibleBattleRules(_pivotSettings))
         {

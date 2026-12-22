@@ -162,6 +162,8 @@ LobbyMain.PrepareMatches()에서 서버 제안 한 건을 미리 조회
 
 ### GameScene
 
+[개인 연습](INGAME-BATTLE.md#한-판의-진행)에서는 `BattleHudLayout`이 `TutorialScenery` 캔버스를 현재 메인 카메라에 연결한다. [LobbyMeadowImage.SetForest](../Assets/02_Scripts/Lobby/LobbyMeadowImage.cs)가 스킨의 나무만 반복해 시범과 퍼즐 뒤를 채운다. 대전과 스테이지에서는 이 이미지를 숨긴다.
+
 ```
 PuzzleGameController.Start()
   → StageInjection.GetGameSpec()

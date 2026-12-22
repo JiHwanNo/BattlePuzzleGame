@@ -121,6 +121,47 @@ public sealed class BattleResultView : MonoBehaviour
     private int _earnedPoints;
     private int _shownRoundGold = -1;
     private int _shownPendingGold = -1;
+    private bool _continueTutorial;
+    private bool _tutorial;
+
+    /// <summary><paramref name="controller"/>의 개인 기록 측정 결과로 <paramref name="type"/>과 <paramref name="score"/>만 표시한다.</summary>
+    internal void ShowTutorial(PuzzleGameController controller, PuzzleType type, int score)
+    {
+        gameObject.SetActive(true);
+        _controller = controller;
+        _tutorial = true;
+        _revealed = true;
+        _time = EndTime;
+        _overlay.alpha = 1f;
+        _player.Root.gameObject.SetActive(false);
+        _opponent.Root.gameObject.SetActive(false);
+        _versus.gameObject.SetActive(false);
+        _check.gameObject.SetActive(false);
+        _puzzle.Label.transform.parent.gameObject.SetActive(false);
+        _scouts.Label.transform.parent.gameObject.SetActive(false);
+        _final.Label.transform.parent.gameObject.SetActive(false);
+        _perScout.gameObject.SetActive(false);
+        foreach (Image spark in _sparks)
+        {
+            spark.gameObject.SetActive(false);
+        }
+        LagoonUI.Surface(_tray, _tray.color);
+        _tray.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 238f);
+        _tray.rectTransform.anchoredPosition = Vector2.up * 76f;
+        _title.rectTransform.anchoredPosition = Vector2.up * 60f;
+        _title.rectTransform.SetAsLastSibling();
+        _title.rectTransform.localScale = Vector3.one;
+        _title.text = LocalizationManager.Text("tutorial.score", Number(score, 1f));
+        _status.rectTransform.anchoredPosition = Vector2.up * 148f;
+        BindMode(type);
+        _modeIcon.gameObject.SetActive(false);
+        _status.text = LocalizationManager.Text("result.checking", _mode);
+        _settlement.gameObject.SetActive(false);
+        _actions.gameObject.SetActive(false);
+        _retry.text = LocalizationManager.Text("result.free_retry");
+        _lobby.text = LocalizationManager.Text("result.lobby");
+        RefreshLayout();
+    }
 
     /// <summary><paramref name="controller"/>의 <paramref name="type"/> 대결에서 확정된 <paramref name="mine"/>과 <paramref name="theirs"/>를 표시한다.
     /// <paramref name="penalty"/>는 한 마리당 감점이며 방어선이 없는 구형 기록은 음수로 구분한다.</summary>
@@ -224,17 +265,44 @@ public sealed class BattleResultView : MonoBehaviour
         if (ranked && ServerProgress.LeagueRules != null && ServerProgress.League != null &&
             change.season == ServerProgress.League.current.id)
         {
-            SetStatus("result.ranked");
-            ShowLeague(change);
-            return;
+            if (change.placementGames == 0 || ServerProgress.League.current.placed)
+            {
+                SetStatus(change.placementGames > 0 ? "result.placed" : "result.ranked");
+                ShowLeague(change);
+                return;
+            }
         }
 
         // 리그 패널이 없는 결과는 점수표 아래로 보상과 버튼을 함께 올린다.
         _resultContent.anchoredPosition = Vector2.down * 40f;
-        _settlement.anchoredPosition = Vector2.down * 292f;
-        _buttons = Vector2.down * 434f;
+        _settlement.anchoredPosition = Vector2.down * (_tutorial ? 126f : 292f);
+        _buttons = Vector2.down * (_tutorial ? 268f : 434f);
         ((RectTransform)_actions.transform).anchoredPosition = _buttons;
         _modeIcon.gameObject.SetActive(false);
+        LeagueData league = ServerProgress.League;
+        if (_tutorial && league != null)
+        {
+            _actions.alpha = 1f;
+            _actions.interactable = true;
+            _actions.gameObject.SetActive(true);
+            _status.text = LocalizationManager.Text("league.tutorial", league.tutorialGames);
+            _continueTutorial = league.InTutorial && PlayerLives.GetRemaining(out _) >= SpendingCosts.Current.PuzzleEntryLives;
+            if (_continueTutorial)
+            {
+                _retry.text = LocalizationManager.Text("tutorial.next");
+                _retryHint.text = LocalizationManager.Text("tutorial.cost", SpendingCosts.Current.PuzzleEntryLives);
+            }
+            else if (!league.InTutorial)
+            {
+                _status.text = LocalizationManager.Text("tutorial.done");
+            }
+            return;
+        }
+        if (ranked && change.placementGames > 0 && league != null)
+        {
+            _status.text = league.ProgressLabel();
+            return;
+        }
         _status.text = ranked ? LocalizationManager.Text("league.result", LeagueData.LocalRank(change.rank), change.delta) :
             LocalizationManager.Text(ServerProgress.IsRetry ? "result.rematch" : "league.unranked");
     }
@@ -493,9 +561,18 @@ public sealed class BattleResultView : MonoBehaviour
         return amount == "0" ? amount : "-" + amount;
     }
 
-    /// <summary>같은 상대와 새 판을 시작한다.</summary>
+    /// <summary>다음 튜토리얼은 로비에서 다음 퍼즐을 준비하고 일반 재도전은 같은 상대를 유지한다.</summary>
     [Preserve]
-    public void OnClickRetry() => _controller.OnClickRetry();
+    public void OnClickRetry()
+    {
+        if (_continueTutorial)
+        {
+            ServerProgress.ContinueTutorial = true;
+            _controller.OnClickLobby();
+            return;
+        }
+        _controller.OnClickRetry();
+    }
 
     /// <summary>정산을 마치고 로비로 이동한다.</summary>
     [Preserve]

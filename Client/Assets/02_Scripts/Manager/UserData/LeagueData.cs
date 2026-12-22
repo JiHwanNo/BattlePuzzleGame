@@ -46,6 +46,10 @@ internal sealed class LeagueData
         public int points;
         public int peak;
         public int games;
+        public bool joined;
+        public bool placed;
+        public int placementGames;
+        public int placementTarget;
         public int wins;
         public int draws;
         public int best;
@@ -70,11 +74,31 @@ internal sealed class LeagueData
         public int delta;
         public string rank;
         public bool promoted;
+        public int placementGames;
     }
 
     public Season current;
+    public int tutorialGames;
+    public Puzzle.Core.PuzzleType tutorialMode;
     public Settlement[] history;
 #pragma warning restore CS0649
+
+    internal bool InTutorial => !current.joined && tutorialGames >= 0 && tutorialGames < 3;
+    internal bool Placing => current.joined && !current.placed;
+
+    /// <summary>로비와 리그 탭에서 다음에 진행할 단계와 완료한 횟수를 표시한다.</summary>
+    internal string ProgressLabel()
+    {
+        if (InTutorial)
+        {
+            return LocalizationManager.Text("league.tutorial", tutorialGames);
+        }
+        if (!current.joined)
+        {
+            return LocalizationManager.Text("league.not_joined");
+        }
+        return LocalizationManager.Text("league.placing", current.placementGames, current.placementTarget);
+    }
 
     /// <summary>리그 탭과 시즌 기록에서 함께 안내할 미수령 건수다.</summary>
     internal int PendingCount

@@ -220,9 +220,9 @@ internal sealed class Account
     internal string? Rank(PlayerProfile profile, long now)
     {
         BattleLeague league = BattleLeague.At(League, now);
-        if (league.Current.Games == 0 && league.History.Length == 0)
+        if (!league.Current.Placed)
         {
-            return profile.LeagueRank;
+            return !league.Current.Joined && league.History.Length == 0 ? profile.LeagueRank : null;
         }
         return league.Rules.Rank(league.Current.Points);
     }

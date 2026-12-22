@@ -25,8 +25,8 @@
 | 로비 전장 크기·적·스테이지 편성 수치 | [스테이지 규칙 XML](../Assets/04_Resources/GameData/LobbyStageRules.xml) | [DATA.md](DATA.md#콘텐츠와-c-매핑) |
 | 로비 테스트 배치·단계별 밸런스 리뷰 | [단계별 측정](../Tests/PuzzleCore/LobbyBalance.cs) · [기준표 대조](../Tests/PuzzleCore/LobbyBalanceReview.cs) · [조건표 실행](../Tests/PuzzleCore/LobbyBalanceCases.cs) · [필수 기준 검증](../Tests/PuzzleCore/LobbyBalanceSuite.cs) | [배치도와 실행 방법](LOBBY-TEST.md) · [코드 매핑](LOBBY-TEST.md#콘텐츠와-c-매핑) · [밸런스 테스트 스킬](../../AI/Skills/balance-test/SKILL.md) |
 | 카드 ID·종류별 능력치·시작 지급·등급·회복·보유 카드 복원 | [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) | [현재 수치](BALANCE.md#유닛) · [초기 후보](LOBBY-CARD-CANDIDATES.md) · [DATA.md](DATA.md#콘텐츠와-c-매핑) |
-| 배틀 리그·시즌 정산 | [리그 탭](../Assets/02_Scripts/Lobby/LeaguePage.cs) · [서버 집계](../../Server/BattleLeague.cs) | [로컬 테스트 규칙과 시안](LEAGUE.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도) |
-| 배틀 매칭·프로필·퍼즐 모드 공개 | [PopupBattle.cs](../Assets/02_Scripts/UI/Popup/PopupBattle.cs) · [서버 매칭](../../Server/AccountStore.cs) · [S3 리플레이](../../Server/S3ReplayStore.cs) | [S3 설정](../../Server/README.md#s3-리플레이) · [UI.md](UI.md#준비-팝업의-플레이-진입) |
+| 세 모드 튜토리얼·리그 자동 참여·배치전·시즌 정산 | [조작 시범](../Assets/02_Scripts/Battle/TutorialDemoView.cs) · [리그 탭](../Assets/02_Scripts/Lobby/LeaguePage.cs) · [서버 집계](../../Server/BattleLeague.cs) | [로컬 테스트 규칙과 시안](LEAGUE.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도) |
+| 배틀 매칭·프로필·퍼즐 모드 공개 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) · [PopupBattle.cs](../Assets/02_Scripts/UI/Popup/PopupBattle.cs) · [서버 매칭](../../Server/AccountStore.cs) · [S3 리플레이](../../Server/S3ReplayStore.cs) | [S3 설정](../../Server/README.md#s3-리플레이) · [UI.md](UI.md#준비-팝업의-플레이-진입) |
 | 스테이지 준비 팝업·슬롯·라이프 | [PopupReady.cs](../Assets/02_Scripts/UI/Popup/PopupReady.cs) | [UI.md](UI.md#콘텐츠와-c-매핑) |
 | [보유 재화·콘텐츠 보상](../../Server/PROGRESS.md#공용-보상-번호), 카드·배치 동기화와 방치형 보상 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | [자리 비움과 복귀](LOBBY-DEFENSE.md#5-자리-비움과-복귀) |
 | 로비 대전 진입·확정한 방어선 복사 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | [UI.md](UI.md#준비-팝업의-플레이-진입) |

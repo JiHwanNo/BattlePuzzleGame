@@ -78,8 +78,8 @@ internal sealed class S3ReplayStore : IDisposable
     }
 
     /// <summary><paramref name="mode"/>의 목록을 모드별로 이어 읽고 <paramref name="uid"/> 본인을 제외하고 섞은 뒤
-    /// <paramref name="cancellation"/>이 취소되기 전까지 최대 열 건에서 재생 가능한 상대 한 건을 찾는다.</summary>
-    internal async Task<ReplayMatch?> DrawAsync(string uid, PuzzleType mode, CancellationToken cancellation)
+    /// 배치전은 <paramref name="target"/>에 가장 가까운 상대를 호환 후보 최대 다섯 명에서 찾는다.</summary>
+    internal async Task<ReplayMatch?> DrawAsync(string uid, PuzzleType mode, CancellationToken cancellation, int? target)
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromSeconds(7));
@@ -112,14 +112,31 @@ internal sealed class S3ReplayStore : IDisposable
             _nextPage[mode] = request.ContinuationToken;
         }
 
+        ReplayMatch? closest = null;
+        int distance = int.MaxValue;
+        int candidates = 0;
         foreach (string key in keys.Shuffle().Take(10))
         {
             try
             {
                 ReplayMatch? match = await DownloadAsync(key, mode, timeout.Token);
-                if (match != null)
+                if (match == null)
+                {
+                    continue;
+                }
+                if (!target.HasValue)
                 {
                     return match;
+                }
+                int gap = Math.Abs(GameRules.Parse(match.Record).finalScore - target.Value);
+                if (closest == null || gap < distance)
+                {
+                    distance = gap;
+                    closest = match;
+                }
+                if (++candidates >= 5 || distance == 0)
+                {
+                    break;
                 }
             }
             catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound && error.ErrorCode == "NoSuchKey")
@@ -131,7 +148,7 @@ internal sealed class S3ReplayStore : IDisposable
                 // 한 건의 손상된 JSON은 다른 상대 선택에 영향을 주지 않는다.
             }
         }
-        return null;
+        return closest;
     }
 
     /// <summary>서버가 고른 <paramref name="key"/>를 <paramref name="cancellation"/> 범위에서 읽어 <paramref name="mode"/>와 입력 재생 결과를 확인한다.</summary>

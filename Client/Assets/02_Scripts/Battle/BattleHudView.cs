@@ -19,6 +19,7 @@ internal sealed class BattleHudView : MonoBehaviour
     [SerializeField] internal RawImage[] Artwork;
     [SerializeField] internal Image[] Surfaces;
     [SerializeField] internal float NumberSpacing;
+    [SerializeField] internal TutorialDemoView Tutorial;
     private float[] _surfaceDensities;
     private float _referencePixelsPerUnit;
 

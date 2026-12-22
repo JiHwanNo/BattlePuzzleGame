@@ -45,6 +45,9 @@ public class StageInjection
     private GameSpec _pendingEntry;
     /// <summary>이번 유료 입장에만 사용하는 서버 매칭 제안 번호다.</summary>
     private string _offerId;
+    private GameSpec _tutorialSpec;
+    /// <summary>서버가 지정한 개인 기록 측정 판과 그 재도전만 허용한다.</summary>
+    internal bool IsTutorial => _gameSpec != null && _gameSpec == _tutorialSpec;
 
     /// <summary>로비에서 준비한 판의 입장 비용을 확인하고 보드가 준비될 때 차감하도록 예약한다.</summary>
     internal bool TryRequestPaidEntry()
@@ -313,6 +316,15 @@ public class StageInjection
         return true;
     }
 
+    /// <summary>튜토리얼 <paramref name="mode"/>에 대응하는 퍼즐 규칙 주소를 반환한다.</summary>
+    internal static string TutorialRule(PuzzleType mode) => mode switch
+    {
+        PuzzleType.TapMatch => "TapMatchRule",
+        PuzzleType.ThreeMatch => "ThreeMatchRule",
+        PuzzleType.Link => "LinkMatchRule",
+        _ => null
+    };
+
     /// <summary>선조회 번호 <paramref name="offerId"/>, 상대 <paramref name="opponent"/>와 경기 사양 <paramref name="spec"/>을 게임 씬에 전달한다.
     /// <paramref name="name"/>과 <paramref name="rank"/>는 결과 화면용이며 기록에는 저장하지 않는다.</summary>
     internal void SetPreparedBattle(ReplayData opponent, GameSpec spec, string name, string rank, string offerId)
@@ -320,8 +332,9 @@ public class StageInjection
         _offerId = offerId;
         OpponentName = name;
         OpponentRank = rank;
-        _ruleAddress = opponent.ruleAddress;
-        _stageAddress = opponent.stageAddress;
+        _tutorialSpec = opponent == null ? spec : null;
+        _ruleAddress = opponent == null ? TutorialRule(spec.rule.puzzleType) : opponent.ruleAddress;
+        _stageAddress = opponent == null ? "Stage" : opponent.stageAddress;
         _gameSpec = spec;
         _replayData = opponent;
     }

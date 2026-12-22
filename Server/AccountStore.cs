@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Amazon.Runtime;
+using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
@@ -14,6 +15,7 @@ internal sealed class AccountStore
     private readonly GameRules _rules;
     private readonly S3ReplayStore _replays;
     private ReplayMatch? _offer;
+    private PuzzleType _offeredTutorial;
     private string? _offeredTo;
     private long _offerUntil;
     private string? _offerId;
@@ -98,13 +100,39 @@ internal sealed class AccountStore
         }
     }
 
-    /// <summary>로비 선조회는 제안만 보관하며 실제 비용은 입장 시 차감한다.</summary>
+    /// <summary>로비 선조회는 참여 후의 시즌만 계산한다. 실제 가입과 비용 차감은 입장 시 확정한다.</summary>
     private async Task<IResult> MatchAsync(Account account, PlayerProfile profile, long now, bool preview, CancellationToken cancellation)
     {
         long generation = ++_matchGeneration;
         _offer = null;
+        _offeredTutorial = PuzzleType.None;
         _offerId = null;
-        string practice = _rules.Matches.Draw(_replays.Enabled ? [] : account.Records, out bool cpu);
+        BattleLeague? league = preview ? BattleLeague.At(account.League, now).Participate(account) : account.League;
+        string practice;
+        int? target = null;
+        bool cpu = true;
+        if (league?.InTutorial == true)
+        {
+            _offeredTutorial = league.TutorialMode;
+            _offeredTo = account.Uid;
+            _offerUntil = Math.Min(now + 300, league.Current.EndUtc);
+            _offerId = preview ? Guid.NewGuid().ToString("N") : null;
+            return Results.Ok(new
+            {
+                account.Revision, records = Array.Empty<string>(), opponent = (object?)null,
+                offerId = _offerId, expiresUtc = _offerUntil,
+                league = new { league.Current, tutorialGames = league.TutorialGames(account), league.TutorialMode }
+            });
+        }
+        if (league?.Current.Placing == true)
+        {
+            practice = _rules.Matches.DrawPlacement(league, out int score);
+            target = score;
+        }
+        else
+        {
+            practice = _rules.Matches.Draw(_replays.Enabled ? [] : account.Records, out cpu);
+        }
         ReplayMatch? match = null;
         if (_replays.Enabled && account.HasCompletedBattle)
         {
@@ -112,7 +140,7 @@ internal sealed class AccountStore
             _gate.Release();
             try
             {
-                match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation);
+                match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation, target);
             }
             finally
             {
@@ -125,7 +153,11 @@ internal sealed class AccountStore
             }
             now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
-        _offerUntil = now + 300;
+        _offerUntil = Math.Min(now + 300, league?.Current.EndUtc ?? long.MaxValue);
+        if (now >= _offerUntil)
+        {
+            return Results.Conflict();
+        }
         match ??= cpu ? new ReplayMatch(practice, "CPU", null, false)
             : new ReplayMatch(practice, profile.Nickname, account.Rank(profile, now), true);
         _offer = match;
@@ -136,6 +168,7 @@ internal sealed class AccountStore
             return Results.Ok(new
             {
                 account.Revision, records = new[] { match.Record }, offerId = _offerId, expiresUtc = _offerUntil,
+                league = new { league!.Current, tutorialGames = league.TutorialGames(account) },
                 opponent = new { match.Nickname, match.LeagueRank }
             });
         }
@@ -255,13 +288,25 @@ internal sealed class AccountStore
                 return Results.UnprocessableEntity();
             }
             ReplayMatch? selected = null;
+            bool guided = account.League?.Current.Placing == true || account.League?.InTutorial == true;
             bool preview = !string.IsNullOrEmpty(cmd.OfferId);
-            if (cmd.Kind == "enter" && (preview || _replays.Enabled))
+            if (cmd.Kind == "enter" && (preview || _replays.Enabled || guided))
             {
-                if (preview || account.HasCompletedBattle || !string.IsNullOrEmpty(cmd.Opponent))
+                if (preview || guided || account.HasCompletedBattle || !string.IsNullOrEmpty(cmd.Opponent))
                 {
-                    if (_offerId != (preview ? cmd.OfferId : null) || _offeredTo != account.Uid || now >= _offerUntil ||
-                        _offer == null || GameRules.Parse(_offer.Record).ComputeInputHash() != cmd.Opponent)
+                    if (_offerId != (preview ? cmd.OfferId : null) || _offeredTo != account.Uid || now >= _offerUntil)
+                    {
+                        return Results.UnprocessableEntity();
+                    }
+                    if (_offeredTutorial != PuzzleType.None)
+                    {
+                        BattleLeague? league = preview ? BattleLeague.At(account.League, now).Participate(account) : account.League;
+                        if (!string.IsNullOrEmpty(cmd.Opponent) || league?.TutorialMode != _offeredTutorial)
+                        {
+                            return Results.UnprocessableEntity();
+                        }
+                    }
+                    else if (_offer == null || GameRules.Parse(_offer.Record).ComputeInputHash() != cmd.Opponent)
                     {
                         return Results.UnprocessableEntity();
                     }
@@ -288,16 +333,18 @@ internal sealed class AccountStore
         }
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         await _history.ArchiveAsync(account);
-        if (cmd.Kind == "finish" && _replays.Enabled)
+        bool tutorialRound = account.League is { TutorialScores: not null, Current.Joined: false };
+        if (cmd.Kind == "finish" && _replays.Enabled && !tutorialRound)
         {
             await _replays.UploadAsync(account, profile, now);
         }
         await files.SaveAsync(account);
-        if (cmd.Kind is "enter" or "open" or "lobby" or "finish" or "retry")
+        if (cmd.Kind is "enter" or "open" or "lobby" or "leagueJoin" or "finish" or "retry")
         {
             ++_matchGeneration;
             _offerId = null;
             _offer = null;
+            _offeredTutorial = PuzzleType.None;
         }
         if (cmd.Kind == "tick")
         {
@@ -317,14 +364,18 @@ internal sealed class AccountStore
 
     /// <summary>시즌이 바뀌어도 <paramref name="account"/>의 성적과 같은 규칙을 한 응답으로 전달한다.</summary>
     private static bool IncludesLeague(Account account) => account.League != null &&
-        account.LastKind is "open" or "lobby" or "finish" or "resume" or "leagueClaim" or "heartbeat";
+        account.LastKind is "open" or "lobby" or "enter" or "finish" or "resume" or "leagueJoin" or "leagueClaim" or "heartbeat";
 
     /// <summary>처리한 <paramref name="account"/>의 거래와 <paramref name="profile"/> 기본 정보를 <paramref name="now"/> 시각에 동기화한다.</summary>
     private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
         leagueEndsAtUtc = account.League?.Current.EndUtc ?? 0,
-        league = IncludesLeague(account) ? new { account.League!.Current, account.League.History } : null,
+        league = IncludesLeague(account) ? new
+        {
+            account.League!.Current, account.League.History,
+            tutorialGames = account.League.TutorialGames(account), tutorialMode = account.League.TutorialMode
+        } : null,
         leagueRules = IncludesLeague(account) ? account.League!.Rules : null,
         leagueChange = account.LastKind == "finish" ? account.Change : null,
         pendingPuzzleGold = Math.Min(account.PendingPuzzleGold, int.MaxValue - account.Board.Gold),

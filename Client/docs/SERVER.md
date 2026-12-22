@@ -17,7 +17,7 @@
 | 유저 정보 조회 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `SetLoginData` |
 | 카드·배치, [회복약 잔액과 치료 승인](../../Server/JSON-API.md), 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `ExtraLives`, `RoundGold`, `PendingPuzzleGold`, `RetryGold`, `IsRetry`, `GetBalance`, `TakeRewards`, `Clear` |
 | 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
-| 리그 성적·등급 이름·정산 내역 | [LeagueData.cs](../Assets/02_Scripts/Manager/UserData/LeagueData.cs) · [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `LeagueData`, `LocalRank`, `LeagueRules`, `LeagueChange`, `LeagueEndsAtUtc` |
+| 리그 성적·등급 이름·정산 내역 | [LeagueData.cs](../Assets/02_Scripts/Manager/UserData/LeagueData.cs) · [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `LeagueData`, `InTutorial`, `Placing`, `ProgressLabel`, `ContinueTutorial`, `LocalRank`, `LeagueRules`, `LeagueChange`, `LeagueEndsAtUtc` |
 | 서버와 공유하는 대전 판정·기록 재계산 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [ReplayRunner.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs) · [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `Verify`, `BattleVerdict`, `Advance`, `BuildSpec`, `TryCreate`, `ComputeInputHash`, `BattleDefenseResult` |
 
 로그인·연동은 [기존 DLL](../Assets/Plugins/PuzleBattleShared.dll)을 참조한다. 진행 API는 Unity 응답 필드와 [서버 계정 모델](../../Server/Account.cs)을 함께 관리한다.
@@ -151,8 +151,8 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 서버는 제출된 시드와 입력으로 완주 기록을 다시 계산해 점수와 전장 결과를 대조한다. 입장 시 내 퍼즐 시드를 서버가 발급하거나 검증하지는 않는다. 판정 코드는 Unity에 의존하지 않으므로 [테스트 프로젝트](../Tests/PuzzleCore/PuzzleCore.csproj)처럼 `PuzzleCore/Module`, `Battle/Pivot`과 [BattleSummonField.cs](../Assets/02_Scripts/Battle/BattleSummonField.cs), [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs), [BattleDefenseReplay.cs](../Assets/02_Scripts/Battle/BattleDefenseReplay.cs)를 그대로 빌드해 쓴다. 클라이언트도 같은 엔진으로 경기를 진행하므로 판정을 한 곳에서만 고친다.
 
-1. [입장 처리](../../Server/ProgressActions.cs)는 선조회 번호와 상대 입력 해시로 서버에 보관한 이 계정의 제안을 확인한다. 상대 해시가 비어 있으면 기존 기록이 있어도 단독 경기를 허용한다. 완주 검증은 입장 때 보관한 상대를 사용한다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣고 서버 원문으로 `RuleFingerprint`를 계산한다.
-2. 제출자 계정에 방어선이 있으면 `requiresPlayerDefense`를 true로 넘긴다. `BattleSimulation.Verify`는 먼저 두 퍼즐 기록만 0번 틱부터 재생해 전장마다 상대의 소환과 자기 피벗 전환을 기록하고, 이어 `BattleDefenseReplay`로 방어선과 소환·피벗 기록으로 각 전장을 따로 재생한 뒤 `BattleVerdict`를 돌려준다. 방어는 퍼즐 결과를 받기만 하고 퍼즐에 영향을 주지 않는다. `hasDefenseResult`가 true이고 검증을 마친 소환·피벗 기록은 신뢰할 수 있으므로, 이후 방어만 다시 계산하거나 보여 줄 때는 `BattleDefenseReplay.Run`만 쓴다. `Valid`가 아니면 해당 경기를 승패·보상 집계에서 제외한다.
+1. [입장 처리](../../Server/ProgressActions.cs)는 선조회 번호와 상대 입력 해시로 서버에 보관한 이 계정의 제안을 확인한다. 선조회한 튜토리얼은 상대 해시 없이 입장하고, 배치전에는 제시된 상대 해시가 필요하다. 완주 검증은 입장 때 보관한 상대를 사용한다. 각 기록의 Rule·Stage를 서버 데이터에서 읽어 `ReplayRunner.BuildSpec`으로 사양을 만들고, Rule의 피벗 설정을 `pivotSettings`에 넣고 서버 원문으로 `RuleFingerprint`를 계산한다.
+2. 튜토리얼은 양쪽 방어선과 상대를 거부하고 서버가 정한 모드의 퍼즐 점수만 검증한다. 대전은 `requiresPlayerDefense`를 true로 넘긴다. `BattleSimulation.Verify`는 먼저 두 퍼즐 기록만 0번 틱부터 재생해 전장마다 상대의 소환과 자기 피벗 전환을 기록하고, 이어 `BattleDefenseReplay`로 방어선과 소환·피벗 기록으로 각 전장을 따로 재생한 뒤 `BattleVerdict`를 돌려준다. 방어는 퍼즐 결과를 받기만 하고 퍼즐에 영향을 주지 않는다. `hasDefenseResult`가 true이고 검증을 마친 소환·피벗 기록은 신뢰할 수 있으므로, 이후 방어만 다시 계산하거나 보여 줄 때는 `BattleDefenseReplay.Run`만 쓴다. `Valid`가 아니면 해당 경기를 승패·보상 집계에서 제외한다.
 
 | 판정 | 거부 사유 |
 |---|---|

@@ -840,9 +840,10 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.get("replays")["records"], [])
         self.assertEqual(self.get("identity")["lives"], 4)
 
-    def solo(self, record_id):
+    def solo(self, record_id, mode=3):
         assets = SERVER.parent / "Client/Assets"
-        rule = (assets / "05_Table/Rule/TapMatchRule.json").read_text(encoding="utf-8-sig")
+        address = {3: "TapMatchRule", 1: "ThreeMatchRule", 2: "LinkMatchRule"}[mode]
+        rule = (assets / f"05_Table/Rule/{address}.json").read_text(encoding="utf-8-sig")
         stage = (assets / "05_Table/Stage/Stage.json").read_text(encoding="utf-8-sig")
         fingerprint = hashlib.sha256(f"Rule\n{rule}\0Stage\n{stage}\0".encode()).hexdigest()
         rules = json.loads(rule)
@@ -859,7 +860,8 @@ class LocalApiTests(unittest.TestCase):
         width, height, spawn, goal = (int(layout.get(key)) for key in ("width", "height", "spawnColumns", "exitColumns"))
         entrance = (height - 1) // 2 * width
         return dict(recordId=record_id, formatVersion=1, mode=1, timeLimit=90, frameCount=4500,
-                    ruleAddress="TapMatchRule", stageAddress="Stage", ruleFingerprint=fingerprint, puzzleType=3, finalScore=0,
+                    ruleAddress=address, stageAddress="Stage", ruleFingerprint=fingerprint, puzzleType=mode, finalScore=0,
+                    restoresBlockedLinks=mode == 2,
                     numericRuleVersion=3, comboRuleVersion=1, randomVersion=1, randomSeed=73,
                     inputs=[], inputEnds=[], pivotSettings=rules["pivotSettings"], defenseRuleVersion=5,
                     Penalty=dict(BonusSeconds=int(blockade.get("bonusSeconds")), MaxBonusDamage=int(blockade.get("maxBonusDamage"))),
@@ -869,6 +871,11 @@ class LocalApiTests(unittest.TestCase):
                     ScoutHealth=health, ScoutStepFrames=step,
                     playerDefense=dict(Version=version, Width=width, Height=height, Entrance=entrance, Exit=entrance+width-1,
                                        SpawnZoneColumns=spawn, ExitZoneColumns=goal, RouteLength=width-goal, Cards=[]))
+
+    def tutorial(self, record_id, mode):
+        record = self.played(record_id) if mode == 3 else self.solo(record_id, mode)
+        del record["playerDefense"]
+        return record
 
     def played(self, record_id):
         # 시드 73의 탭 매치 첫 두 블럭을 실제 보드에서 터뜨리는 한 번의 조작이다.
@@ -963,15 +970,39 @@ class LocalApiTests(unittest.TestCase):
             ["dotnet", str(core / "bin/Debug/net10.0/PuzzleCore.dll"), "--league-match"],
             input=json.dumps([mine, opponent]), text=True))
 
-    def test_lobby_preview_opponent(self):
-        """같은 규칙의 상대도 이전 제안 번호와 다른 입력 해시는 거부하고 최신 제안만 소비한다."""
-        core = SERVER.parent / "Client/Tests/PuzzleCore"
-        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+    def placed_account(self):
+        """공식전 전용 검사에서 배치 완료 시점의 계정을 복원한다."""
+        user = self.part("User")
+        user["League"]["Current"].update(Joined=True, PlacementGames=5)
+        self.write_part("User", user)
+
+    def test_lobby_preview(self):
+        """로비 조회로는 참여하지 않고 실제 입장 때만 비용과 참여를 확정한다."""
         before = self.action("open")["user"]
         first = self.get("replays?match=1&preview=1")
         match = self.get("replays?match=1&preview=1")
         self.assertEqual(before["revision"], self.get("identity")["revision"])
+        self.assertIsNone(self.part("User")["League"].get("TutorialScores"))
         self.assertGreater(match["expiresUtc"], before["serverUtc"])
+        self.assertEqual(match["league"]["tutorialMode"], 3)
+        self.assertEqual(match["records"], [])
+        self.action("enter", 422, offerId=first["offerId"])
+        self.action("enter", 422, offerId=match["offerId"], opponent="wrong")
+        self.action("heartbeat")
+        entered = self.action("enter", offerId=match["offerId"])
+        self.assertEqual(entered["user"]["lives"], 4)
+        self.assertEqual(self.part("User")["League"]["TutorialScores"], [])
+        self.action("lobby")
+        self.action("enter", 422, offerId=match["offerId"])
+
+    def test_lobby_preview_opponent(self):
+        """같은 규칙의 상대도 이전 제안 번호와 다른 입력 해시는 거부하고 최신 제안만 소비한다."""
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        self.action("open")
+        self.placed_account()
+        first = self.get("replays?match=1&preview=1")
+        match = self.get("replays?match=1&preview=1")
         cpu = json.loads(match["records"][0])
         mine = dict(cpu, recordId="preview", playerDefense=self.solo("empty")["playerDefense"])
         opponent = self.duel(mine, cpu)["opponentInputHash"]
@@ -982,6 +1013,94 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(entered["user"]["lives"], 4)
         self.action("lobby")
         self.action("enter", 422, offerId=match["offerId"], opponent=opponent)
+
+    def test_tutorial_and_league_placement(self):
+        """세 모드의 첫 완주, 다음 클릭, 배치 다섯 판, 공식전과 다음 시즌까지 검증한다."""
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        opened = self.action("open")["league"]
+        self.assertFalse(opened["current"]["joined"])
+        self.assertEqual(opened["tutorialGames"], 0)
+        scores = []
+        for n in range(9):
+            self.shift_clock(FullAt=36000)
+            if n <= 3:
+                join = dict(requestId=uuid.uuid4().hex, revision=self.get("identity")["revision"])
+                result = self.action("leagueJoin", **join)
+                repeated = self.action("leagueJoin", **join)
+                self.assertEqual(repeated["league"], result["league"])
+                self.assertEqual(repeated["user"]["revision"], result["user"]["revision"])
+                self.assertEqual(result["league"]["current"]["joined"], n == 3)
+                self.assertEqual(result["user"]["lives"], 5)
+            match = self.get("replays?match=1")
+            if n < 8:
+                self.action("enter", 422, opponent="wrong")
+            for attempt in range(2 if n in (0, 4) else 1):
+                if attempt:
+                    self.action("lobby")
+                    self.assertEqual(self.action("leagueJoin")["league"]["current"]["placementGames"], max(0, n-3))
+                    match = self.get("replays?match=1")
+                if n < 3:
+                    mode = (3, 1, 2)[n]
+                    self.assertEqual(match["league"]["tutorialMode"], mode)
+                    self.assertEqual(match["records"], [])
+                    self.assertIsNone(match.get("opponent"))
+                    self.assertEqual(self.get("replays?match=1")["league"], match["league"])
+                    replay = self.tutorial(f"round-{n}", mode)
+                    self.action("enter")
+                else:
+                    if n < 8:
+                        self.action("enter", 422)
+                    cpu = json.loads(match["records"][0])
+                    mine = dict(cpu, recordId=f"round-{n}", playerDefense=self.solo("empty")["playerDefense"])
+                    replay = self.duel(mine, cpu)
+                    self.action("enter", opponent=replay["opponentInputHash"])
+            self.shift_clock(RoundStart=90)
+            if n < 3:
+                for bad in (self.tutorial("wrong-mode", mode % 3 + 1), self.solo("field", mode),
+                            dict(replay, opponentDefense=self.solo("field")["playerDefense"]),
+                            dict(replay, opponentInputHash="fake"), dict(replay, finalScore=999999)):
+                    self.action("finish", 422, replay=json.dumps(bad))
+                self.assertEqual(self.part("User")["League"]["TutorialScores"], scores)
+                scores.append(replay["finalScore"])
+            request = dict(requestId=uuid.uuid4().hex, revision=self.get("identity")["revision"], replay=json.dumps(replay))
+            result = self.action("finish", **request)
+            self.assertEqual(self.action("finish", **request)["league"], result["league"])
+            league = result["league"]
+            current = league["current"]
+            self.assertEqual(league["tutorialGames"], min(n + 1, 3))
+            self.assertEqual(current["placementGames"], min(5, max(0, n-2)))
+            self.assertEqual(current["placed"], n >= 7)
+            self.assertEqual(current["games"], int(n == 8))
+            self.assertEqual(bool(result["user"].get("leagueRank")), n >= 7)
+            if n < 3:
+                self.assertEqual(self.get("replays")["records"], [])
+                self.assertIsNone(result["leagueChange"])
+                self.assertFalse(current["joined"])
+            elif n < 8:
+                self.assertEqual(result["leagueChange"]["placementGames"], n-2)
+                self.assertEqual(bool(result["leagueChange"].get("rank")), n == 7)
+            if n in (0, 3):
+                self.action("retry")
+                self.shift_clock(RoundStart=90)
+                replay["recordId"] = f"free-{n}"
+                retry = self.action("finish", replay=json.dumps(replay))
+                self.assertEqual(retry["league"], league)
+                self.assertIsNone(retry["leagueChange"])
+            self.action("lobby")
+            if n in (1, 5):
+                self.stop_server()
+                self.start_server()
+                self.assertEqual(self.action("open")["league"], league)
+        user = self.part("User")
+        self.assertEqual(user["League"]["TutorialScores"], scores)
+        user["League"]["Current"]["Id"] -= 10
+        self.write_part("User", user)
+        new = self.action("open")["league"]
+        self.assertFalse(new["current"]["joined"])
+        self.assertEqual(new["tutorialGames"], 3)
+        self.assertTrue(self.action("leagueJoin")["league"]["current"]["joined"])
+        self.assertEqual(len(new["history"]), 1)
 
     def test_s3_match(self):
         """두 계정이 한 버킷의 최신 기록을 교환하고 상대가 갱신해도 기존 원문으로 정산한다."""
@@ -1024,6 +1143,7 @@ class LocalApiTests(unittest.TestCase):
         other.shift_clock(RoundStart=90)
         other.action("finish", replay=json.dumps(other.solo("second")))
         other.action("lobby")
+        other.placed_account()
         self.assertEqual(len(bucket.objects), 2)
         # 조회가 지연돼도 로비 재진입이 먼저 끝나야 하며 이전 조회로 상대를 덮어쓰지 않는다.
         bucket.list_started.clear()
@@ -1100,8 +1220,60 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(len(bucket.objects), 4)
         self.assertEqual(json.loads(bucket.objects[key])["Replay"]["recordId"], "replacement")
 
+    def test_tutorial_s3_and_season_boundary(self):
+        """튜토리얼은 버킷이 닫혀도 진행하고, 분기 경계와 S3 장애에도 배치 횟수를 보존한다."""
+        from replay_bucket import ReplayBucket
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        bucket = ReplayBucket()
+        self.addCleanup(bucket.close)
+        bucket.deny = True
+        self.stop_server()
+        self.replay_environment = bucket.environment
+        self.start_server()
+        self.action("open")
+        self.action("leagueJoin")
+        for index, mode in enumerate((3, 1, 2)):
+            self.assertEqual(self.get("replays?match=1")["league"]["tutorialMode"], mode)
+            replay = self.tutorial(f"tutorial-{index}", mode)
+            self.action("enter")
+            self.shift_clock(RoundStart=90)
+            result = self.action("finish", replay=json.dumps(replay))
+            self.assertEqual(result["league"]["tutorialGames"], index+1)
+            self.action("lobby")
+        self.assertEqual(bucket.puts, 0)
+        self.action("leagueJoin")
+        self.assertEqual(self.request("/user/replays?match=1")[0], 503)
+        bucket.deny = False
+        # 같은 모드라도 튜토리얼 실력에서 먼 후보보다 가까운 기록을 우선한다.
+        key = "replays/v1/TapMatch/" + "0"*64 + ".json"
+        bucket.objects[key] = json.dumps(dict(DataVersion=data_version(), Nickname="Near", Replay=self.played("near"))).encode()
+        key = "replays/v1/TapMatch/" + "f"*64 + ".json"
+        bucket.objects[key] = json.dumps(dict(DataVersion=data_version(), Nickname="Far", Replay=self.solo("far"))).encode()
+        match = self.match_mode()
+        self.assertEqual(match["opponent"]["nickname"], "Near")
+        replay = self.duel(self.played("placement"), json.loads(match["records"][0]))
+        self.action("enter", opponent=replay["opponentInputHash"])
+        user = self.part("User")
+        user["League"]["Current"].update(Id=user["League"]["Current"]["Id"]-10, PlacementGames=4)
+        self.write_part("User", user)
+        rollover = self.action("heartbeat")["league"]["current"]
+        self.assertEqual(rollover["placementGames"], 0)
+        self.assertFalse(rollover["joined"])
+        self.shift_clock(RoundStart=90)
+        bucket.deny = True
+        self.action("finish", 503, replay=json.dumps(replay))
+        self.assertEqual(self.part("User")["League"]["Current"]["PlacementGames"], 0)
+        self.assertTrue(self.part("User")["Ranked"])
+        bucket.deny = False
+        league = self.action("finish", replay=json.dumps(replay))["league"]
+        self.assertEqual(league["current"]["placementGames"], 1)
+        self.assertEqual(league["history"], [])
+        self.assertEqual(league["tutorialGames"], 3)
+        self.assertEqual(bucket.puts, 1)
+
     def test_ranked_rounds(self):
-        """개인 기록 상대와 승·무·패, 분기 경계, 재전송과 무료 재도전을 실제 전투로 검사한다."""
+        """개인 기록 상대와 승·무·패, 재전송과 무료 재도전을 실제 전투로 검사한다."""
         core = SERVER.parent / "Client/Tests/PuzzleCore"
         subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
         self.action("open")
@@ -1109,6 +1281,7 @@ class LocalApiTests(unittest.TestCase):
         self.shift_clock(RoundStart=90)
         self.action("finish", replay=json.dumps(self.solo("first")))
         self.assertEqual(self.action("lobby")["puzzleGold"], FIRST_GOLD)
+        self.placed_account()
         lives = self.get("identity")["lives"]
         for number, (make, delta, points) in enumerate(((self.played, 25, 1125), (self.played, 0, 1125),
                                                          (self.solo, -10, 1115)), 1):
@@ -1118,10 +1291,6 @@ class LocalApiTests(unittest.TestCase):
                 ["dotnet", str(core / "bin/Debug/net10.0/PuzzleCore.dll"), "--league-match"],
                 input=json.dumps(pair), text=True))
             self.action("enter", opponent=replay["opponentInputHash"])
-            if number == 1:
-                user = self.part("User")
-                user["League"]["Current"]["Id"] -= 10
-                self.write_part("User", user)
             self.shift_clock(RoundStart=90)
             request = dict(replay=json.dumps(replay), requestId=uuid.uuid4().hex,
                            revision=self.get("identity")["revision"])
@@ -1191,7 +1360,8 @@ class LocalApiTests(unittest.TestCase):
         before = self.get("cards")["inventory"]
         defense = self.get("progress")["defense"]
         next_season = self.action("open")
-        self.assertEqual(next_season["user"]["leagueRank"], "Silver I")
+        self.assertIsNone(next_season["user"].get("leagueRank"))
+        self.assertFalse(next_season["league"]["current"]["joined"])
         league = next_season["league"]
         self.assertEqual(league["current"]["points"], 1625)
         self.assertEqual(league["current"]["games"], 0)

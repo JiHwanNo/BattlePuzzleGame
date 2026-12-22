@@ -8,6 +8,7 @@ namespace PuzzleGame.Server;
 internal sealed class LocalBattleMatches
 {
     private readonly Dictionary<PuzzleType, string> _practice = new Dictionary<PuzzleType, string>();
+    private readonly Dictionary<PuzzleType, Lazy<ReplayData[]>> _placement = new Dictionary<PuzzleType, Lazy<ReplayData[]>>();
     private readonly PuzzleType[] _order;
     private readonly object _gate = new object();
     private int _next;
@@ -28,9 +29,24 @@ internal sealed class LocalBattleMatches
         {
             ReplayData record = CreatePractice(rules, address, stage, field, defense);
             _practice.Add(record.RecordedPuzzleType, JsonSerializer.Serialize(record, GameRules.Fields));
+            _placement.Add(record.RecordedPuzzleType, new Lazy<ReplayData[]>(() =>
+                [record, CreatePractice(rules, address, stage, field, defense, 2 * GameSpec.LogicFramesPerSecond),
+                    CreatePractice(rules, address, stage, field, defense, GameSpec.LogicFramesPerSecond / 2)]));
         }
         _order = _practice.Keys.ToArray();
         _next = _order.Length;
+    }
+
+    /// <summary><paramref name="league"/>의 배치 실력을 해당 모드 점수로 환산해 가장 가까운 CPU와 <paramref name="target"/>을 구한다.</summary>
+    internal string DrawPlacement(BattleLeague league, out int target)
+    {
+        ReplayData baseline = GameRules.Parse(Draw([], out _));
+        int percent = league.TargetPercent(baseline, GameRules.Parse(_practice[PuzzleType.TapMatch]).finalScore);
+        int expected = (int)((long)baseline.finalScore * percent / 100);
+        target = expected;
+        ReplayData[] candidates = _placement[baseline.RecordedPuzzleType].Value;
+        ReplayData closest = candidates.MinBy(record => Math.Abs(record.finalScore - expected))!;
+        return JsonSerializer.Serialize(closest, GameRules.Fields);
     }
 
     /// <summary>추첨한 모드의 개인 <paramref name="records"/>를 우선 사용하고 없으면 <paramref name="practice"/>를 표시한다.</summary>
@@ -90,7 +106,7 @@ internal sealed class LocalBattleMatches
     /// <summary><paramref name="rules"/>에서 <paramref name="address"/>와 <paramref name="stage"/>에 맞는 보드를 완주한다.
     /// 시작 배치 <paramref name="field"/>와 전투 규칙 <paramref name="defense"/>를 포함해 서버 판정기로 다시 검사한다.</summary>
     private static ReplayData CreatePractice(GameRules rules, string address, string stage,
-        BattleDefenseSnapshot field, BattleDefenseRules defense)
+        BattleDefenseSnapshot field, BattleDefenseRules defense, int interval = GameSpec.LogicFramesPerSecond)
     {
         ReplayData record = new ReplayData
         {
@@ -120,7 +136,7 @@ internal sealed class LocalBattleMatches
         List<BoardViewAction> discarded = new List<BoardViewAction>();
         for (int frame = 0; frame < GameSpec.BattleFrameCount; frame++)
         {
-            if (frame > 0 && frame % GameSpec.LogicFramesPerSecond == 0 && board.State == BoardState.Waiting)
+            if (frame > 0 && frame % interval == 0 && board.State == BoardState.Waiting)
             {
                 PlayMove(board);
             }

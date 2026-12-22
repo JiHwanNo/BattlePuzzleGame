@@ -68,6 +68,12 @@ internal sealed class LobbyMainControls : MonoBehaviour
             return;
         }
         _shownLeagueSeconds = seconds;
+        LeagueData league = ServerProgress.League;
+        if (league != null && !league.current.placed)
+        {
+            LeagueTime.text = league.ProgressLabel();
+            return;
+        }
         if (seconds == 0)
         {
             LeagueTime.text = LocalizationManager.Text("lobby.league_pending");

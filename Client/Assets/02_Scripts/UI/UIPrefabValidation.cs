@@ -118,7 +118,24 @@ internal static class UIPrefabValidation
                         {
                             throw new InvalidOperationException("젤리 팝의 입력 차단과 보드 스킨 연결을 확인하세요.");
                         }
-                        Check((BattleHudView)scene.FindProperty("_hudPrefab").objectReferenceValue);
+                        BattleHudView hud = (BattleHudView)scene.FindProperty("_hudPrefab").objectReferenceValue;
+                        Check(hud);
+                        Check(hud.Tutorial);
+                        LobbyMeadowImage meadow = (LobbyMeadowImage)scene.FindProperty("_tutorialBackground").objectReferenceValue;
+                        Canvas backdrop = meadow.GetComponentInParent<Canvas>(true);
+                        if (meadow.gameObject.activeSelf || meadow.raycastTarget || backdrop == null ||
+                            backdrop.renderMode != RenderMode.ScreenSpaceCamera || backdrop.worldCamera == null ||
+                            backdrop.sortingLayerName != "Ingame" || backdrop.sortingOrder >= 0)
+                        {
+                            throw new InvalidOperationException("튜토리얼 배경의 초기 숨김, 입력 해제, 보드 뒤 카메라 캔버스를 확인하세요.");
+                        }
+                        foreach (Graphic graphic in hud.GetComponentsInChildren<Graphic>(true))
+                        {
+                            if (!graphic.TryGetComponent(out CanvasRenderer renderer))
+                            {
+                                throw new InvalidOperationException($"배틀 HUD {graphic.name}의 CanvasRenderer가 없습니다.");
+                            }
+                        }
                         BattleSummonFieldView battle = (BattleSummonFieldView)scene.FindProperty("_fieldPrefab").objectReferenceValue;
                         Check(battle);
                         using SerializedObject field = new SerializedObject(battle);

@@ -160,9 +160,17 @@ internal sealed class GameRules
     {
         ReplayData record = Parse(json);
         ReplayData? opponent = account.Opponent == null ? null : Parse(account.Opponent);
+        bool tutorial = account.League is { TutorialScores: not null, Current.Joined: false } &&
+            (account.League.InTutorial || account.RoundRule != null);
+        if (tutorial && (opponent != null || BattleDefenseSnapshot.IsPresent(record.playerDefense) ||
+            BattleDefenseSnapshot.IsPresent(record.opponentDefense) ||
+            (account.RoundRule == null && record.RecordedPuzzleType != account.League!.TutorialMode)))
+        {
+            throw new InvalidDataException("튜토리얼은 지정한 모드에서 혼자 플레이해야 합니다.");
+        }
         if (string.IsNullOrWhiteSpace(record.recordId) ||
             (account.RoundRule != null && account.RoundRule != record.ruleAddress) ||
-            !BattleDefenseSnapshot.HasSameContent(record.playerDefense, board.CaptureDefense()) ||
+            (!tutorial && !BattleDefenseSnapshot.HasSameContent(record.playerDefense, board.CaptureDefense())) ||
             account.Events.Any(entry => entry.RecordId == record.recordId))
         {
             throw new InvalidDataException("방어선 또는 기록 식별자가 일치하지 않습니다.");
@@ -182,16 +190,21 @@ internal sealed class GameRules
         }
         GameSpec spec = Build(record);
         GameSpec? other = opponent == null ? null : Build(opponent);
-        BattleVerdict verdict = BattleSimulation.Verify(record, spec, opponent, other, _scoring.Defense, true,
+        BattleVerdict verdict = BattleSimulation.Verify(record, spec, opponent, other, _scoring.Defense, !tutorial,
             out BattleDefenseResult player, out BattleDefenseResult rival);
         if (verdict != BattleVerdict.Valid)
         {
             throw new InvalidDataException(verdict.ToString());
         }
+        account.RoundRule = record.ruleAddress;
+        if (tutorial)
+        {
+            // 방어선이 없는 개인 점수는 대전 상대 목록에 넣지 않는다.
+            return (record.recordId, record.finalScore, null, 0);
+        }
         // 다음 대전에서 클라이언트가 읽는 맵도 실제 판정에 사용한 서버 데이터로 고정한다.
         record.stageJson = _stage;
         string validated = JsonSerializer.Serialize(record, Fields);
-        account.RoundRule = record.ruleAddress;
         account.Records = retained.Prepend(validated).ToArray();
         BattleScore mine = new BattleScore(record.finalScore, player.Survivors, _scoring.SurvivorPenalty);
         if (opponent == null)

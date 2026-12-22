@@ -946,7 +946,7 @@ public class PuzzleBoardView : MonoBehaviour
         }
         if (!_pivotBorder.enabled)
         {
-            BuildPivotOutline();
+            BuildPivotOutline(out _);
             _pivotBorder.positionCount = _pivotOutlinePoints.Count;
             _pivotGlow.positionCount = _pivotOutlinePoints.Count;
             for (int i = 0; i < _pivotOutlinePoints.Count; i++)
@@ -962,8 +962,8 @@ public class PuzzleBoardView : MonoBehaviour
         _pivotGlow.widthMultiplier = cellSize * Mathf.Lerp(0.12f, 0.20f, PivotPulse);
     }
 
-    /// <summary>셀 배치에 맞춰 보드의 바깥 꼭짓점을 시계 방향으로 수집합니다.</summary>
-    private void BuildPivotOutline()
+    /// <summary>피벗과 젤리 팝이 공유할 외곽 꼭짓점을 시계 방향으로 모으고 윗변의 선분 수를 <paramref name="topEdges"/>에 반환한다.</summary>
+    internal IReadOnlyList<Vector3> BuildPivotOutline(out int topEdges)
     {
         _pivotOutlinePoints.Clear();
         int lastX = _board.Width - 1;
@@ -977,7 +977,8 @@ public class PuzzleBoardView : MonoBehaviour
             _pivotOutlinePoints.Add(new Vector3(low.x, high.y));
             _pivotOutlinePoints.Add(high);
             _pivotOutlinePoints.Add(new Vector3(high.x, low.y));
-            return;
+            topEdges = 1;
+            return _pivotOutlinePoints;
         }
 
         // 평평한 윗변의 반폭은 열 간격의 1/3이고, 좌우 끝 꼭짓점까지는 2/3입니다.
@@ -990,6 +991,7 @@ public class PuzzleBoardView : MonoBehaviour
             _pivotOutlinePoints.Add(center + upperLeft);
             _pivotOutlinePoints.Add(center + upperRight);
         }
+        topEdges = _pivotOutlinePoints.Count - 1;
         for (int y = lastY; y >= 0; y--)
         {
             Vector3 center = GetLocalPos(new GridPos(lastX, y));
@@ -1014,6 +1016,7 @@ public class PuzzleBoardView : MonoBehaviour
                 _pivotOutlinePoints.Add(center + upperLeft);
             }
         }
+        return _pivotOutlinePoints;
     }
 
     /// <summary><paramref name="objectName"/>의 외곽선을 <paramref name="sortingOrder"/> 순서에 만들고 <paramref name="color"/>로 칠합니다.</summary>

@@ -239,8 +239,8 @@
   <Text key="league.winrate" en="Win rate" ko="승률" />
   <Text key="league.seasonreward" en="Season rewards" ko="시즌 보상" />
   <Text key="league.start" en="New season!" ko="새 시즌 시작!" />
-  <Text key="league.assigned" en="Season placement" ko="새 시즌 배치 결과" />
-  <Text key="league.carry" en="Based on your last season.&#10;Cards, balances and stages carry over." ko="지난 성적을 반영해 등급을 배치했어요.&#10;카드, 재화, 스테이지 진행은 유지돼요." />
+  <Text key="league.assigned" en="Season placement" ko="새 시즌 배치" />
+  <Text key="league.carry" en="Last season counts toward placement.&#10;Keep your cards, balances and stages." ko="지난 성적을 새 시즌 배치에 반영해요.&#10;카드, 재화, 스테이지 진행은 유지돼요." />
   <Text key="league.enter" en="Enter league" ko="새 리그 입장" />
   <Text key="league.short" en="{0:N0} games  -  {1:0.#}% wins" ko="{0:N0}전  ·  승률 {1:0.#}%" />
   <Text key="league.goal" en="{0:N0} / {1:N0}" ko="{0:N0} / {1:N0}" />
@@ -278,6 +278,25 @@
   <Text key="league.stats" en="{0} played   -   {1} W   {2} D   {3} L&#10;Win rate {4:0.#}%   -   Best streak {5}&#10;Peak   {6}" ko="{0}전   ·   {1}승   {2}무   {3}패&#10;승률 {4:0.#}%   ·   최고 {5}연승&#10;최고 등급   {6}" />
   <Text key="league.placement" en="Last played {0} Q{1}   -   {2}&#10;Started at {3}" ko="최근 참여 {0}년 {1}분기   ·   {2}&#10;이번 시즌 배치 {3}" />
   <Text key="league.qualify" en="Finish one ranked match this season to qualify for rewards." ko="이번 시즌 공식전 1판을 마치면 보상을 받을 수 있어요." />
+  <Text key="league.tutorial" en="Tutorial {0}/3" ko="튜토리얼 {0}/3" />
+  <Text key="league.placing" en="Placement {0}/{1}" ko="배치전 {0}/{1}" />
+  <Text key="league.not_joined" en="Join league" ko="리그 미참여" />
+  <Text key="league.placement_guide" en="Play {0} matches to earn a rank." ko="배치전 {0}판으로 등급을 정해요." />
+  <Text key="league.remaining" en="{0} matches left" ko="남은 경기 {0}판" />
+  <Text key="league.previous" en="Last season: {0}" ko="지난 시즌 {0}" />
+  <Text key="league.auto_join" en="Join to start or continue placement." ko="참여하기를 누르면 바로 배치전을 진행해요." />
+  <Text key="tutorial.guide" en="Set a solo score in each of the three puzzles." ko="세 가지 퍼즐에서 혼자 점수를 기록해요." />
+  <Text key="tutorial.score" en="{0} points" ko="{0}점" />
+  <Text key="tutorial.demo_tap" en="Tap &lt;color=#FFDB70&gt;2 or more&lt;/color&gt; matching neighbors." ko="붙어 있는 &lt;color=#FFDB70&gt;같은 색 2개 이상&lt;/color&gt;을 눌러요." />
+  <Text key="tutorial.demo_swap" en="Swap neighbors to line up &lt;color=#FFDB70&gt;3 of one color&lt;/color&gt;." ko="자리를 바꿔 &lt;color=#FFDB70&gt;같은 색 3개&lt;/color&gt;를 맞춰요." />
+  <Text key="tutorial.demo_link" en="Connect &lt;color=#FFDB70&gt;3 or more&lt;/color&gt; matching blocks and release." ko="&lt;color=#FFDB70&gt;같은 색 3개 이상&lt;/color&gt;을 잇고 손을 떼요." />
+  <Text key="tutorial.before" en="Finish the tutorial to unlock placement." ko="튜토리얼을 마치면 배치전을 시작할 수 있어요." />
+  <Text key="tutorial.tapmatch" en="Tap 2+ matching neighbors." ko="붙어 있는 같은 색 2개 이상을 탭하세요." />
+  <Text key="tutorial.threematch" en="Swap neighbors to line up 3." ko="옆 블럭과 바꿔 같은 색 3개를 맞추세요." />
+  <Text key="tutorial.link" en="Trace 3+ matching blocks and release." ko="같은 색 3개 이상을 잇고 손을 떼세요." />
+  <Text key="tutorial.next" en="Next puzzle" ko="다음 연습" />
+  <Text key="tutorial.cost" en="Next tutorial match costs {0} life." ko="다음 연습 입장 시 라이프 {0}개 사용" />
+  <Text key="tutorial.done" en="Tutorial done! Join to start placement." ko="튜토리얼 완료! 다음 참여부터 배치전" />
   <Text key="league.capacity" en="Spend some {0} before claiming." ko="{0} 보유 한도를 넘어요. 사용 후 다시 받아 주세요." />
   <Text key="league.eligibility" en="Win +{0}   -   Draw 0   -   Loss -{1}&#10;Finish one ranked game to qualify.&#10;CPU games and retries are unranked." ko="승리 +{0}   ·   무승부 0   ·   패배 -{1}&#10;공식전 1판을 마치면 시즌 보상을 받아요.&#10;CPU전, 재도전은 제외돼요." />
   <Text key="league.join" en="Join battle" ko="참여하기" />
@@ -568,6 +587,7 @@
   <Text key="result.checking" en="{0} - Checking scores" ko="{0} · 점수 확인 중" />
   <Text key="result.mode" en="{0} results" ko="{0} 대결 결과" />
   <Text key="result.ranked" en="{0} - Ranked" ko="{0} · 공식전" />
+  <Text key="result.placed" en="{0} - Placement complete" ko="{0} · 배치 완료" />
   <Text key="result.rematch" en="Retry - no LP change" ko="재도전 · 리그 점수 변동 없음" />
   <Text key="result.gold" en="This round  +{0:N0} gold" ko="이번 판  +{0:N0} 골드" />
   <Text key="result.pending" en="{0:N0} gold on return" ko="로비에서 총 {0:N0} 골드 지급" />

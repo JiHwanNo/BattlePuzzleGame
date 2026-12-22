@@ -15,6 +15,7 @@ public sealed class PopupBattle : PopupHandler
         public string[] records = null;
         public string offerId = null;
         public long expiresUtc = 0;
+        public LeagueData league = null;
         [NonSerialized] internal string Uid;
         [NonSerialized] internal ReplayData Replay;
         [NonSerialized] internal GameSpec Battle;
@@ -105,6 +106,7 @@ public sealed class PopupBattle : PopupHandler
             ShowFailure("match.failed");
             yield break;
         }
+        LeagueData league = response.league;
         GameSpec battle = response.Battle;
         int index = Array.FindIndex(_modes, mode => mode.Type == battle.rule.puzzleType);
         if (index < 0)
@@ -112,22 +114,25 @@ public sealed class PopupBattle : PopupHandler
             ShowFailure("common.prepare_failed");
             yield break;
         }
-        _versus.gameObject.SetActive(true);
-        _player.Root.gameObject.SetActive(true);
-        _opponent.Root.gameObject.SetActive(true);
-        _title.text = LocalizationManager.Text("match.title");
-        _searching = true;
-        while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
+        if (!league.InTutorial)
         {
-            yield return null;
-        }
-        _searching = false;
-        if (!IsCurrent())
-        {
-            yield break;
+            _versus.gameObject.SetActive(true);
+            _player.Root.gameObject.SetActive(true);
+            _opponent.Root.gameObject.SetActive(true);
+            _title.text = MatchTitle(league, "match.title");
+            _searching = true;
+            while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
+            {
+                yield return null;
+            }
+            _searching = false;
+            if (!IsCurrent())
+            {
+                yield break;
+            }
         }
         Reveal(response.opponent, me, index);
-        yield return new WaitForSecondsRealtime(1.5f);
+        yield return new WaitForSecondsRealtime(league.InTutorial ? 4f : 1.5f);
         while (Main.Instance.IsAppInactive && !ServerProgress.Failed)
         {
             yield return null;
@@ -142,13 +147,14 @@ public sealed class PopupBattle : PopupHandler
             ShowFailure("match.failed");
             yield break;
         }
-        if (!LobbyMain.TryAttachPlayerDefense(battle))
+        if (!league.InTutorial && !LobbyMain.TryAttachPlayerDefense(battle))
         {
             ShowFailure("common.prepare_failed");
             yield break;
         }
         StageInjection stage = StageInjection.Instance;
-        stage.SetPreparedBattle(response.Replay, battle, _opponent.Name.text, _opponent.Rank.text, response.offerId);
+        stage.SetPreparedBattle(response.Replay, battle, league.InTutorial ? null : _opponent.Name.text,
+            league.InTutorial ? null : _opponent.Rank.text, response.offerId);
         if (!stage.TryRequestPaidEntry())
         {
             ShowFailure("ready.need_lives");
@@ -247,12 +253,35 @@ public sealed class PopupBattle : PopupHandler
         _check.anchoredPosition = target.anchoredPosition;
     }
 
+    /// <summary>현재 단계의 판 번호를 표시하고 정규 리그에서는 기본 제목을 쓴다.</summary>
+    private static string MatchTitle(LeagueData league, string key)
+    {
+        if (league.InTutorial)
+        {
+            return LocalizationManager.Text("league.tutorial", league.tutorialGames + 1);
+        }
+        if (league.Placing)
+        {
+            return LocalizationManager.Text("league.placing", league.current.placementGames + 1, league.current.placementTarget);
+        }
+        return LocalizationManager.Text(key);
+    }
+
     /// <summary>상대 <paramref name="profile"/>과 <paramref name="index"/> 모드를 공개한다.
     /// 프로필이 없는 구형 단일 계정 서버에서는 기록 소유자인 <paramref name="me"/>를 사용한다.</summary>
     private void Reveal(OpponentProfile profile, UserProfile me, int index)
     {
         _question.gameObject.SetActive(false);
-        _title.text = LocalizationManager.Text("match.found");
+        LeagueData league = Match.league;
+        _title.text = MatchTitle(league, "match.found");
+        Highlight(index);
+        _check.gameObject.SetActive(true);
+        if (league.InTutorial)
+        {
+            _status.text = LocalizationManager.Text("tutorial." + _modes[index].Type.ToString().ToLowerInvariant());
+            return;
+        }
+        _player.Show(me.Nickname, me.LeagueRank);
         if (profile == null || string.IsNullOrWhiteSpace(profile.nickname))
         {
             _opponent.Show(me.Nickname, me.LeagueRank);
@@ -261,8 +290,6 @@ public sealed class PopupBattle : PopupHandler
         {
             _opponent.Show(profile.nickname, profile.leagueRank);
         }
-        Highlight(index);
-        _check.gameObject.SetActive(true);
         _status.text = LocalizationManager.Text("match.confirmed", _modes[index].Label.text);
     }
 

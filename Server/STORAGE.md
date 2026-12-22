@@ -53,7 +53,9 @@
 
 ## 계정
 
-[UserData](AccountParts.cs)는 `PendingPuzzleGold`(완주 시 확정한 미지급 골드, 정수), `League`(현재 시즌 `Current`, 그 시즌에 고정한 등급·보상·이월 규칙 `Rules`와 정산 배열 `History`), `Ranked`(진행 중인 공식전 여부), `Change`(결과용 등급 변동)를 저장한다. [시즌 전환](BattleLeague.cs) 때 종료 성적·등급·최고 등급과 보상표를 정산에 보존하고 수령 시 `Claimed`를 갱신한다.
+[UserData](AccountParts.cs)는 `PendingPuzzleGold`(완주 시 확정한 미지급 골드, 정수), `League`(현재 시즌 `Current`, 그 시즌에 고정한 등급·보상·이월 규칙 `Rules`와 정산 배열 `History`), `Ranked`(진행 중인 배치전·공식전 집계 여부), `Change`(결과용 등급 변동)를 저장한다. [시즌 전환](BattleLeague.cs) 때 종료 성적·등급·최고 등급과 보상표를 정산에 보존하고 수령 시 `Claimed`를 갱신한다.
+
+`League.TutorialScores`는 탭 매치·3매치·링크 순서로 누적한 첫 완주 퍼즐 점수다. `Current`의 `Joined`는 해당 분기 참여 여부, `PlacementGames`와 `PlacementBalance`는 완료 횟수와 승수에서 패수를 뺀 값이다. `TutorialScore`는 구형 단독 탭 매치 점수다. 다섯 번째 배치전 종료 시 `Initial`과 `Peak`를 확정하고 이후 공식전만 `Games`에 저장한다.
 
 [Account](Account.cs)의 공용 모델을 아래처럼 나눠 보관한다. `progress.json`에는 형식 번호 `Format=1`, `User`·`Inventory`·`Defense`·`Recent` 참조와 UID, 변경 번호, 최근 요청 정보, `LastSeen`·`TickAt`, 직전 보상과 이력 묶음 번호가 들어간다. `Pack`·`Seed`는 인벤토리, 그 외 설정과 대전 정보는 유저 영역에 둔다. 시각은 Unix UTC 초이며 기간과 논리 틱은 별도로 표시한다.
 

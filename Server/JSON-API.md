@@ -27,7 +27,7 @@
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
 ```
 
-`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 초기 계정에서 읽는다. `leagueRank`는 공식 경기와 지난 성적이 모두 없을 때 초기 계정 값을 쓰고 이후에는 현 시즌 점수에서 구한다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
+`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 초기 계정에서 읽는다. `leagueRank`는 참여·정산 이력이 없으면 초기 프로필을 따르고, 배치 중에는 비우며, 배치가 끝나면 현 시즌 점수에서 구한다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
 
 ```json
 {
@@ -75,6 +75,7 @@
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
 | `tick`, `next`, `motion` | `first`초 진행(1~60), 다음 도전 시작, `option`으로 탭 효과 설정 |
 | `enter`, `retry` | `enter`는 라이프 차감과 상대 지정. `opponent`가 비면 단독 경기. `retry`는 직전 상대 유지 |
+| `leagueJoin` | [참여하기](PROGRESS.md#시즌-성적과-보상)를 별도 요청하는 구형 경로다. 로비 선조회는 `enter`에서 함께 처리한다. 신규 계정은 튜토리얼을 이어가고 완료 후 다음 요청에서 자동으로 가입한다. 이 요청으로 라이프를 차감하지 않는다. |
 | `leagueClaim` | `first`에 마감된 시즌 ID를 지정한다. [수령 조건](PROGRESS.md#시즌-성적과-보상)을 확인한 뒤 잔액과 수령 상태를 함께 갱신한다. |
 | `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
 | `pause`, `resume`, `heartbeat`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 수령 |
@@ -100,9 +101,11 @@
 | 리그 응답 필드 | 포함 조건과 용도 |
 |---|---|
 | `user.leagueRank`, `leagueEndsAtUtc` | 프로필 등급과 현 시즌 종료 UTC 초. 등급이 없으면 미배치로 표시한다. |
-| `league` | `open`, `lobby`, `finish`, `resume`, `leagueClaim`, `heartbeat`에서 현재 성적과 지난 시즌 정산 내역을 받는다. |
+| `league` | `open`, `lobby`, `enter`, `finish`, `resume`, `leagueJoin`, `leagueClaim`, `heartbeat`에서 현재 성적과 지난 시즌 정산 내역을 받는다. |
 | `leagueRules` | `league`가 포함될 때마다 해당 시즌에 고정된 등급별 점수와 보상 규칙을 받는다. |
-| `leagueChange` | 공식전 `finish`에서 시즌 번호, 실제 점수 증감, 등급과 승급 여부를 받는다. 그 외에는 비어 있다. |
+| `league.tutorialGames`, `tutorialMode` | 완료한 연습 수(0~3, 대상이 아닌 구형 계정은 −1)와 다음 연습 모드(시작 전과 완료 후 0). |
+| `league.current` | `joined` 참여 여부, `placementGames` 배치 완료 수, `placementTarget` 필요 횟수, `placed` 등급 확정 여부. `games`는 공식전 수다. |
+| `leagueChange` | 배치전과 공식전 완주 시 시즌, 증감, 등급, 승급 여부와 `placementGames`를 받는다. 배치 1~4판은 등급이 비고 5판에서 확정한다. 공식전의 `placementGames`는 0이다. |
 
 ## 카드와 진행도
 
@@ -145,11 +148,11 @@
 
 ## 리플레이와 이력
 
-`GET /user/replays?match=1`은 `revision`, `records`, `opponent`를 반환한다. 첫 판부터 [서버가 선택한 모드](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)의 기록 한 건이다. `opponent.nickname`과 `opponent.leagueRank`는 개인 기록이면 해당 프로필, 연습 상대면 `CPU`와 null이다. 매칭 조회는 다음 모드를 뽑지만 라이프와 `revision`은 그대로 유지한다.
+`GET /user/replays?match=1`은 `revision`, `records`, `opponent`를 반환한다. 튜토리얼은 `records: []`, `opponent: null`, `league.tutorialMode`를 반환한다. 로비에서 `&preview=1`로 받은 `offerId`만 상대 해시 없이 `enter`에 보낸다. 대전은 [서버가 선택한 모드](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)의 기록 한 건이다. `opponent.nickname`과 `opponent.leagueRank`는 개인 기록이면 해당 프로필, 연습 상대면 `CPU`와 null이다. 매칭 조회는 다음 모드를 뽑지만 라이프와 `revision`은 그대로 유지한다.
 
-로비는 `GET /user/replays?match=1&preview=1`로 위 응답과 `offerId`, `expiresUtc`(UTC 초)를 받는다. 제안은 5분간 유효하며 최신 한 건만 보관한다. 조회 시 라이프는 그대로다. `enter` 요청의 제안 번호와 상대 입력 해시가 다르거나 만료됐으면 422를 반환한다. 느린 조회가 뒤늦게 도착해 이미 바뀐 제안을 덮어쓰려 하면 409를 반환한다.
+`GET /user/replays?match=1&preview=1`은 참여 예정 단계 `league`와 `offerId`, `expiresUtc`를 추가한다. 최신 제안 한 건은 5분 또는 시즌 종료 중 이른 시각까지 유효하다. 선조회는 가입이나 라이프 차감 없이 진행하며 `enter`가 둘을 함께 확정한다.
 
-[S3 모드](README.md#s3-리플레이)는 다른 UID의 같은 퍼즐 최신 기록과 완주 당시의 닉네임·등급을 반환한다. 신규 계정은 첫 완주까지 S3 조회 없이 CPU와 대전한다. 대전 `enter`는 방금 받은 기록의 입력 해시가 필요하다. 마지막 매칭 후 5분 경과, 입장 전 서버 재시작 또는 불일치 시 422이며 재매칭해야 한다. S3 접근 실패는 503이다. Unity는 버킷 키를 직접 지정할 수 없다.
+[S3 모드](README.md#s3-리플레이)는 다른 UID의 같은 퍼즐 최신 기록과 완주 당시의 닉네임·등급을 반환한다. 튜토리얼은 S3를 사용하지 않는다. 튜토리얼과 배치전은 로컬에서도 제안 만료와 입장 검사를 적용한다. 대전 `enter`는 방금 받은 기록의 입력 해시가 필요하다. 마지막 매칭 후 5분 경과, 입장 전 서버 재시작 또는 불일치 시 422이며 재매칭해야 한다. S3 접근 실패는 503이다. Unity는 버킷 키를 직접 지정할 수 없다.
 
 `GET /user/replays`는 첫 `open` 이후 퍼즐별 최신 기록을 최신순으로 최대 세 건 반환한다. 처음 연결할 때 호환되는 기기 기록을 이관했다면 서버에서 아직 완주한 적이 없어도 해당 기록이 보인다. 이관한 기록도 완주한 기록도 없으면 아래처럼 빈 배열을 받는다.
 

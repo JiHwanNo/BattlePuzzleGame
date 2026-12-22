@@ -62,6 +62,7 @@ internal sealed partial class JellyPopView : MaskableGraphic
         _camera = camera;
         _score = score;
         bool hex = view.Shape == BoardShape.Hexagon;
+        _hexOutline = hex ? new HexOutline(view) : null;
         _size = new Vector2(board.Width + (hex ? 1f / 3f : 0f), board.Height + (hex ? .5f : 0f));
         _labels = new PopData[_points.Length];
         for (int i = 0; i < _labels.Length; i++)

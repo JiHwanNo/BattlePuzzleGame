@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 /// <summary>하나의 캔버스 메시로 방울의 반사광, 별, 피벗 파동과 보드 가장자리를 그린다.</summary>
 internal sealed partial class JellyPopView
@@ -12,6 +13,46 @@ internal sealed partial class JellyPopView
     private static readonly Vector2[] Rays = Directions(18);
     private static readonly Vector2[] Spray = Directions(9, Capacity);
     private bool _ending;
+    private HexOutline _hexOutline;
+
+    /// <summary>보드 연결 시 한 번만 구한 셀 단위 꼭짓점, 연결부의 바깥 방향, 경로 누적 길이다.</summary>
+    private sealed class HexOutline
+    {
+        internal readonly Vector2[] Points;
+        internal readonly Vector2[] Joins;
+        internal readonly float[] Lengths;
+        internal readonly float TopLength;
+        internal readonly float Perimeter;
+
+        /// <summary><paramref name="view"/>의 피벗 경로를 닫고 각 꼭짓점에서 두 변의 테두리가 빈틈없이 만나도록 보정한다.</summary>
+        internal HexOutline(PuzzleBoardView view)
+        {
+            IReadOnlyList<Vector3> vertices = view.BuildPivotOutline(out int topEdges);
+            int count = vertices.Count;
+            Points = new Vector2[count + 1];
+            Joins = new Vector2[count + 1];
+            Lengths = new float[count + 1];
+            for (int i = 0; i <= count; i++)
+            {
+                Points[i] = vertices[i % count] / view.cellSize;
+                if (i > 0)
+                {
+                    Lengths[i] = Lengths[i - 1] + Vector2.Distance(Points[i - 1], Points[i]);
+                }
+            }
+            Vector2 incoming = (Points[count] - Points[count - 1]).normalized;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 outgoing = (Points[i + 1] - Points[i]).normalized;
+                Vector2 tangent = (incoming + outgoing) / (1f + Vector2.Dot(incoming, outgoing));
+                Joins[i] = new Vector2(-tangent.y, tangent.x);
+                incoming = outgoing;
+            }
+            Joins[count] = Joins[0];
+            TopLength = Lengths[topEdges];
+            Perimeter = Lengths[count];
+        }
+    }
 
     /// <summary>살아 있는 효과만 <paramref name="mesh"/>에 그린다. 최대 64개 블록에서 정점 수를 제한한다.</summary>
     protected override void OnPopulateMesh(VertexHelper mesh)
@@ -134,6 +175,11 @@ internal sealed partial class JellyPopView
             tint = new Color32(255, 104, 94, 255);
         }
         float pulse = .5f + .5f * Mathf.Cos(_now * Circle);
+        if (_hexOutline != null)
+        {
+            DrawHexBorder(mesh, tint, pulse);
+            return;
+        }
         if (_feverLeft > 0f)
         {
             Vector2 bar = new Vector2(_bounds.width * _feverLeft, _cell * .064f);
@@ -159,6 +205,56 @@ internal sealed partial class JellyPopView
                 float size = _cell * (.065f + .032f * Mathf.Sin(_now * 8f + k));
                 Bubble(mesh, pos, size, k % 2 == 0 ? tint : Color.white);
             }
+        }
+    }
+
+    /// <summary>육각 칸의 바깥 변을 따라 <paramref name="mesh"/>에 <paramref name="tint"/> 테두리를 그린다.
+    /// <paramref name="pulse"/>는 테두리의 맥동이며 방울은 꼭짓점 간격과 무관하게 같은 속도로 이동한다.</summary>
+    private void DrawHexBorder(VertexHelper mesh, Color tint, float pulse)
+    {
+        HexOutline outline = _hexOutline;
+        if (_ending || _feverLeft > 0f)
+        {
+            float half = .015f + .02f * pulse;
+            HexStrip(mesh, outline.Perimeter, -half, half, Fade(tint, .45f + .52f * pulse));
+        }
+        if (_feverLeft > 0f)
+        {
+            HexStrip(mesh, outline.TopLength * _feverLeft, .013f, .077f, Mint);
+        }
+        const int count = 36;
+        float spacing = outline.Perimeter / count;
+        float travel = Mathf.Repeat(_now * .99f, count);
+        int passed = Mathf.FloorToInt(travel);
+        int edge = 0;
+        for (int i = 0; i < count; i++)
+        {
+            float distance = (i + travel - passed) * spacing;
+            while (edge + 2 < outline.Lengths.Length && distance > outline.Lengths[edge + 1])
+            {
+                edge++;
+            }
+            float t = Mathf.InverseLerp(outline.Lengths[edge], outline.Lengths[edge + 1], distance);
+            Vector2 point = Vector2.Lerp(outline.Points[edge], outline.Points[edge + 1], t);
+            int bubble = (i + count - passed) % count;
+            float size = _cell * (.065f + .032f * Mathf.Sin(_now * 8f + bubble));
+            Bubble(mesh, _origin + point * _cell, size, bubble % 2 == 0 ? tint : Color.white);
+        }
+    }
+
+    /// <summary>외곽 시작점부터 <paramref name="length"/>까지 안팎 간격 <paramref name="inner"/>, <paramref name="outer"/>를 유지한
+    /// <paramref name="tint"/> 띠를 <paramref name="mesh"/>에 넣는다. 마지막 선분은 잔량에 맞춰 자른다.</summary>
+    private void HexStrip(VertexHelper mesh, float length, float inner, float outer, Color tint)
+    {
+        HexOutline outline = _hexOutline;
+        for (int i = 0; i + 1 < outline.Points.Length && outline.Lengths[i] < length; i++)
+        {
+            float t = Mathf.InverseLerp(outline.Lengths[i], outline.Lengths[i + 1], length);
+            Vector2 start = _origin + outline.Points[i] * _cell;
+            Vector2 end = _origin + Vector2.Lerp(outline.Points[i], outline.Points[i + 1], t) * _cell;
+            Vector2 a = outline.Joins[i] * _cell;
+            Vector2 b = Vector2.Lerp(outline.Joins[i], outline.Joins[i + 1], t) * _cell;
+            FourCorners(mesh, start + a * inner, start + a * outer, end + b * outer, end + b * inner, tint);
         }
     }
 

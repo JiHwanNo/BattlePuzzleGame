@@ -375,7 +375,7 @@ internal sealed class LeaguePage : MonoBehaviour
                 Current(season, rules, level);
                 break;
             case Page.Rewards:
-                RewardTable(rules, level / 3);
+                RewardTable(rules, season.placed ? level / 3 : -1);
                 break;
             case Page.History:
                 History();
@@ -399,20 +399,18 @@ internal sealed class LeaguePage : MonoBehaviour
     private void Current(LeagueData.Season season, LeagueData.Rules rules, int level)
     {
         UserProfile profile = UserDataManager.Instance.Profile;
-        bool first = season.games == 0 && _shown.history.Length == 0;
-        string rank = first ? LeagueData.LocalRank(profile.LeagueRank) : rules.Rank(season.points);
-        if (first)
+        _notice.text = _shown.PendingCount > 0 ? "!" : string.Empty;
+        LocalizationManager.ShowNickname(_playerName, profile.Nickname);
+        RefreshEntry(season, rules);
+        if (!season.placed)
         {
-            _current.Show(profile.LeagueRank);
-            _player.Show(profile.LeagueRank);
-            _record.text = Text("league.initial", rules.Rank(season.initial));
+            ShowUnplaced(season);
+            return;
         }
-        else
-        {
-            _current.SetPoints(season.points);
-            _player.SetPoints(season.points);
-            _record.text = Text("league.short", season.games, Rate(season));
-        }
+        string rank = rules.Rank(season.points);
+        _current.SetPoints(season.points);
+        _player.SetPoints(season.points);
+        _record.text = Text("league.short", season.games, Rate(season));
         _rank.text = rank;
         int next = rules.start + (level + 1) * rules.step;
         bool top = level == rules.tiers.Length * 3 - 1;
@@ -420,9 +418,6 @@ internal sealed class LeaguePage : MonoBehaviour
         LeagueBadge.Progress(_fill, season.points, false);
         _progress.text = top ? Text("league.top") : Text("league.next", rules.Rank(next), next - season.points);
         Amounts(_preview, rules.tiers[level / 3]);
-        RefreshEntry(season, rules);
-        _notice.text = _shown.PendingCount > 0 ? "!" : string.Empty;
-        LocalizationManager.ShowNickname(_playerName, profile.Nickname);
         _playerScore.text = Text("league.score", rank, season.points);
         _stats.text = Text("league.stats", season.games, season.wins, season.draws, season.games - season.wins - season.draws,
             Rate(season), season.best, season.games > 0 ? rules.Rank(season.peak) : "-");
@@ -435,6 +430,26 @@ internal sealed class LeaguePage : MonoBehaviour
         }
     }
 
+    /// <summary>등급이 확정되기 전에는 <paramref name="season"/>의 진행 횟수와 다음 단계만 공개한다.</summary>
+    private void ShowUnplaced(LeagueData.Season season)
+    {
+        _current.Show(null);
+        _player.Show(null);
+        _rank.text = _playerScore.text = _shown.ProgressLabel();
+        _record.text = _stats.text = Text(_shown.InTutorial ? "tutorial.guide" : "league.placement_guide", season.placementTarget);
+        int played = _shown.InTutorial ? _shown.tutorialGames : season.placementGames;
+        int total = _shown.InTutorial ? 3 : season.placementTarget;
+        _points.text = Text("league.goal", played, total);
+        _progress.text = Text("league.remaining", total - played);
+        _fill.rectTransform.localScale = new Vector3((float)played / Math.Max(1, total), 1f, 1f);
+        _placement.text = _shown.history.Length > 0 ? Text("league.previous", LeagueData.LocalRank(_shown.history[0].rank)) :
+            Text("lobby.unranked");
+        foreach (TMP_Text amount in _preview)
+        {
+            amount.text = "-";
+        }
+    }
+
     /// <summary>참여에 필요한 라이프가 부족하면 <paramref name="season"/>의 <paramref name="rules"/> 안내 자리에 충전 시간을 표시한다.</summary>
     private void RefreshEntry(LeagueData.Season season, LeagueData.Rules rules)
     {
@@ -443,6 +458,11 @@ internal sealed class LeaguePage : MonoBehaviour
         if (!_hasLives)
         {
             _guide.text = Text("lobby.need_lives", cost, seconds / 60, seconds % 60);
+            return;
+        }
+        if (!season.placed)
+        {
+            _guide.text = Text(_shown.InTutorial ? "tutorial.before" : "league.auto_join");
             return;
         }
         _guide.text = season.games == 0 ? Text("league.qualify") : Text("league.rules", rules.win, rules.loss);
@@ -529,10 +549,17 @@ internal sealed class LeaguePage : MonoBehaviour
         _toSeason.text = Text("league.year", season.id / 10, season.id % 10);
         _period.text = Period(season.id);
         _before.Show(last.rank);
-        _after.SetPoints(season.initial);
+        if (season.placed)
+        {
+            _after.SetPoints(season.initial);
+        }
+        else
+        {
+            _after.Show(null);
+        }
         _fromSeason.text = Text("league.year", last.season.id / 10, last.season.id % 10);
         _fromRank.text = LeagueData.LocalRank(last.rank);
-        _toRank.text = rules.Rank(season.initial);
+        _toRank.text = season.placed ? rules.Rank(season.initial) : _shown.ProgressLabel();
     }
 
     /// <summary>분기 <paramref name="id"/>의 한국 시각 시작일과 마지막 날이다.</summary>

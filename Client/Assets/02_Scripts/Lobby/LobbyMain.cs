@@ -71,6 +71,19 @@ public class LobbyMain : MonoBehaviour
             _statusText.rectTransform.anchoredPosition = Vector2.zero;
         }
         CanDismissLoadingScreen = true;
+        if (ServerProgress.ContinueTutorial)
+        {
+            ServerProgress.ContinueTutorial = false;
+            while (_ready && !ServerProgress.Failed && !_matchFailed &&
+                (Main.Instance.IsMovingScene || Main.Instance.IsAppInactive || _match == null))
+            {
+                yield return null;
+            }
+            if (ServerProgress.League != null && ServerProgress.League.InTutorial)
+            {
+                OnClickPlay();
+            }
+        }
     }
 
     /// <summary>로비 수명 동안 현재 계정의 검증된 상대 한 건을 메모리에 저장한다. 팝업 표시 중에는 교체하지 않는다.</summary>
@@ -100,7 +113,7 @@ public class LobbyMain : MonoBehaviour
             {
                 yield return rules;
             }
-            if (!rules.Failed && response != null && !string.IsNullOrEmpty(response.offerId) &&
+            if (!rules.Failed && response?.league?.current != null && !string.IsNullOrEmpty(response.offerId) &&
                 PrepareMatch(response))
             {
                 response.Uid = profile.Uid;
@@ -124,11 +137,25 @@ public class LobbyMain : MonoBehaviour
         }
     }
 
-    /// <summary>선조회한 <paramref name="response"/>에서 상대 리플레이와 판을 미리 준비한다.</summary>
+    /// <summary>서버의 <paramref name="response"/>에서 개인 기록 측정은 규칙만, 대전은 상대 리플레이까지 준비한다.</summary>
     private static bool PrepareMatch(PopupBattle.MatchResponse response)
     {
-        return ReplayStorage.TryLoadLatest(response.records, out ReplayData[] records) &&
-            PrepareBattle(records, out response.Replay, out response.Battle);
+        if (!response.league.InTutorial)
+        {
+            return ReplayStorage.TryLoadLatest(response.records, out ReplayData[] records) &&
+                PrepareBattle(records, out response.Replay, out response.Battle);
+        }
+        PuzzleType mode = response.league.tutorialMode;
+        string rule = StageInjection.TutorialRule(mode);
+        if (rule == null || response.records == null || response.records.Length != 0 ||
+            !string.IsNullOrEmpty(response.opponent?.nickname) ||
+            !StageInjection.TryBuildRuleSpec(rule, "Stage", GameMode.Battle, null, out response.Battle) ||
+            response.Battle.rule.puzzleType != mode)
+        {
+            return false;
+        }
+        response.Battle.rule.timeLimit = GameSpec.BattleDurationSeconds;
+        return true;
     }
 
     /// <summary>판이 준비되기 전에는 두 참여 경로에 동일한 준비 상태를 표시한다.</summary>

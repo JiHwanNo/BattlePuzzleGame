@@ -142,6 +142,7 @@ internal static class ServerProgress
     internal static LeagueData League { get; private set; }
     internal static LeagueData.Rules LeagueRules { get; private set; }
     internal static LeagueData.Change LeagueChange { get; private set; }
+    internal static bool ContinueTutorial { get; set; }
     /// <summary>현재 리그의 종료 시각(UTC 초). 일정이 없는 응답에서는 0이다.</summary>
     internal static long LeagueEndsAtUtc { get; private set; }
     internal static long Now => _serverUtc + (long)(Time.realtimeSinceStartupAsDouble - _receivedAt);
@@ -161,6 +162,7 @@ internal static class ServerProgress
         League = null;
         LeagueRules = null;
         LeagueChange = null;
+        ContinueTutorial = false;
         LeagueEndsAtUtc = 0;
         _serverUtc = 0;
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;

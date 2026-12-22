@@ -5,7 +5,7 @@ using UnityEngine.UI;
 internal sealed class LobbyMeadowImage : RawImage
 {
     /// <summary>지형 바깥의 배경과 잘라낼 범위를 정하는 화면 종류다.</summary>
-    internal enum Layout { Lobby, Placement, Battle }
+    internal enum Layout { Lobby, Placement, Battle, Forest }
 
     // 원화의 왼쪽 위를 기준으로 한 픽셀 좌표. 원본 크기로 정규화해 플랫폼별 텍스처 해상도와 분리한다.
     private const float ArtWidth = 1536f;
@@ -37,6 +37,13 @@ internal sealed class LobbyMeadowImage : RawImage
         SetVerticesDirty();
     }
 
+    /// <summary>개인 연습에서는 <paramref name="skin"/>의 나무만 화면 끝까지 반복한다.</summary>
+    internal void SetForest(LobbyFieldSkin skin)
+    {
+        _layout = Layout.Forest;
+        SetSkin(skin);
+    }
+
     /// <summary><paramref name="window"/> 안에 <paramref name="center"/> 중심의 <paramref name="columns"/>열, <paramref name="rows"/>행을 맞춘다.
     /// <paramref name="cell"/>은 확대된 한 칸 크기이고 <paramref name="layout"/>에 따라 지형을 자르거나 화면 끝까지 잇는다.</summary>
     internal void SetField(Rect window, Vector2 center, int columns, int rows, float cell, Layout layout)
@@ -59,11 +66,20 @@ internal sealed class LobbyMeadowImage : RawImage
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
-        if (texture == null || _cell <= 0f)
+        if (texture == null)
         {
             return;
         }
         Rect screen = rectTransform.rect;
+        if (_layout == Layout.Forest)
+        {
+            DrawForest(mesh, screen, screen);
+            return;
+        }
+        if (_cell <= 0f)
+        {
+            return;
+        }
         _clip = screen;
         DrawSurround(mesh, screen);
         if (_layout != Layout.Battle)

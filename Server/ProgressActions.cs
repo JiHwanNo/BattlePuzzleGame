@@ -158,7 +158,14 @@ internal sealed class ProgressActions
         {
             return false;
         }
+        bool participating = account.League?.Current.Joined == true;
         account.League = BattleLeague.At(account.League, now);
+        // 경기 중 heartbeat가 먼저 분기를 바꿔도 입장 때 확정한 집계 자격은 유지한다.
+        bool continuing = (cmd.Kind == "enter" && participating) || (cmd.Kind == "finish" && account.Ranked);
+        if (continuing && !account.League.Current.Joined)
+        {
+            account.League = account.League.Join(account.Records);
+        }
         account.Rewards = [];
         account.PuzzleGold = 0;
         if (cmd.Kind == "heartbeat")
@@ -213,6 +220,9 @@ internal sealed class ProgressActions
                 account.RoundPausedSeconds = 0;
                 Settle(account, board, now);
                 break;
+            case "leagueJoin":
+                account.League = account.League.Participate(account);
+                break;
             case "leagueClaim":
                 if (!account.League.Claim(account, cmd.First, now))
                 {
@@ -249,6 +259,10 @@ internal sealed class ProgressActions
                 account.Change = null;
                 if (cmd.Kind == "enter")
                 {
+                    if (!string.IsNullOrEmpty(cmd.OfferId))
+                    {
+                        account.League = account.League.Participate(account);
+                    }
                     account.RoundRule = null;
                     int cost = SpendingCosts.Current.PuzzleEntryLives;
                     if (!account.TrySpendLives(cost, now))
@@ -266,7 +280,8 @@ internal sealed class ProgressActions
                     {
                         account.Opponent = _rules.Matches.FindOpponent(account, cmd.Opponent, out ranked);
                     }
-                    account.Ranked = ranked;
+                    account.Ranked = account.League.Current.Joined && account.Opponent != null &&
+                        (ranked || account.League.Current.Placing);
                     if (!string.IsNullOrEmpty(cmd.Opponent) && account.Opponent == null)
                     {
                         return false;
@@ -287,7 +302,11 @@ internal sealed class ProgressActions
                 // 새 입장은 규칙이 비어 있고 재도전은 직전 완주에서 검증한 퍼즐 규칙을 유지한다.
                 bool retry = account.RoundRule != null;
                 (id, score, opponentScore, outcome) = _rules.Verify(account, board, cmd.Replay);
-                if (account.Ranked && opponentScore.HasValue)
+                if (!retry && account.League.InTutorial && !opponentScore.HasValue)
+                {
+                    account.League = account.League.FinishTutorial(score.Value);
+                }
+                else if (!retry && account.Ranked && account.League.Current.Joined && opponentScore.HasValue)
                 {
                     account.League = account.League.Play(outcome, out LeagueChange change);
                     account.Change = change;

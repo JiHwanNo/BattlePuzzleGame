@@ -19,14 +19,14 @@ internal sealed class BattleHudLayout
     private readonly PuzzleBoardView _board;
     private readonly Camera _camera;
     private readonly bool _hasField;
+    private readonly bool _hasOpponent;
     private UILayout.Viewport _layout;
     internal BattleSummonFieldView Field { get; }
     internal BattleHudView View { get; }
 
-    /// <summary><paramref name="hudPrefab"/>과 <paramref name="fieldPrefab"/>으로 경기 정보와 전장을 준비한다.
-    /// <paramref name="timer"/>, <paramref name="score"/>, <paramref name="hint"/>를 배틀에 맞추고 <paramref name="board"/>와 <paramref name="camera"/>를 연결한다.
-    /// <paramref name="hasField"/>로 상대 미리보기와 방어 전장의 공간을 정한다.</summary>
-    internal BattleHudLayout(BattleHudView hudPrefab, BattleSummonFieldView fieldPrefab, TMP_Text timer, TMP_Text score, TMP_Text hint, PuzzleBoardView board, Camera camera, bool hasField)
+    /// <summary>경기 정보와 퍼즐을 연결하고 상대 유무에 따라 방어 전장 또는 개인 연습용 숲 배경을 준비한다.</summary>
+    internal BattleHudLayout(BattleHudView hudPrefab, BattleSummonFieldView fieldPrefab, TMP_Text timer, TMP_Text score, TMP_Text hint,
+        PuzzleBoardView board, Camera camera, bool hasField, bool hasOpponent, LobbyMeadowImage tutorialBackground)
     {
         _timer = timer;
         _score = score;
@@ -34,6 +34,14 @@ internal sealed class BattleHudLayout
         _board = board;
         _camera = camera;
         _hasField = hasField;
+        _hasOpponent = hasOpponent;
+        if (!hasOpponent)
+        {
+            tutorialBackground.SetForest(LobbyFieldSkin.Current);
+            tutorialBackground.gameObject.SetActive(true);
+            // 타이틀에서 이어진 카메라가 게임 씬의 카메라를 대체할 수 있다.
+            tutorialBackground.canvas.worldCamera = camera;
+        }
         RectTransform hud = (RectTransform)timer.transform.parent;
         _canvas = timer.canvas.rootCanvas;
         PrepareLabel(timer, 30f, TextAlignmentOptions.Center);
@@ -96,11 +104,20 @@ internal sealed class BattleHudLayout
         const float borderGap = 19f;
         const float topGap = 10f;
         const float hintHeight = 48f;
-        bool separatePreview = !_hasField;
+        bool separatePreview = _hasOpponent && !_hasField;
         // 구형 대전의 상대 퍼즐은 가로 화면에서 오른쪽, 세로 화면에서 위쪽 공간을 쓴다.
         bool previewOnRight = separatePreview && safe.width > safe.height;
+        bool tutorialOnRight = !_hasOpponent && safe.width > safe.height;
         float boardWidth = previewOnRight ? Mathf.Max(1f, width - BattleReplayPreview.MaxWidth) : width;
         float reservedTop = separatePreview && !previewOnRight ? BattleReplayPreview.MaxHeight : 0f;
+        if (tutorialOnRight)
+        {
+            boardWidth = width * .54f;
+        }
+        else if (!_hasOpponent)
+        {
+            reservedTop = Mathf.Min(550f, safe.height * .39f);
+        }
         float rowScale = Mathf.Min(1f, boardWidth / RowWidth);
         float available = Mathf.Max(1f, top - bottom - reservedTop - borderGap - RowHeight * rowScale - topGap);
         float boardHeight = _hasField ? available * 0.54f : available;
@@ -117,6 +134,16 @@ internal sealed class BattleHudLayout
         {
             Place((RectTransform)Field.transform, safe.xMin, aboveRow, safe.width, Mathf.Max(1f, top - aboveRow));
             Field.FitField();
+        }
+        if (!_hasOpponent)
+        {
+            // 시범은 정보 줄의 자식이다. 보드 위의 콤보 문구와 겹치지 않도록 간격을 둔다.
+            float gap = Mathf.Min(112f, (top - aboveRow) * .24f);
+            Rect area = tutorialOnRight
+                ? new Rect(left + boardWidth, bottom, width - boardWidth, top - bottom)
+                : new Rect(left, aboveRow + gap, width, top - aboveRow - gap);
+            area.position -= new Vector2(rowLeft, rowBottom);
+            View.Tutorial.Fit(area, rowScale);
         }
         Place(_hint.rectTransform, left, aboveRow, boardWidth, hintHeight);
     }
