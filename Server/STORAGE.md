@@ -20,7 +20,7 @@
 |---|---|---|
 | `Data/player.json` | 초기 프로필 한 개 | [LocalProfileStore.ReadAsync](LocalProfileStore.cs) |
 | `App_Data/progress.json` | 변경 번호, 재전송 정보와 영역별 확정본 | [AccountFiles.LoadAsync](AccountFiles.cs) · [AccountStore.Handle](AccountStore.cs) |
-| `App_Data/user.{번호}.json` | 재화, 라이프, 설정, 대전과 리플레이 | [UserData](AccountParts.cs) · `GET /user/identity`, `GET /user/replays` |
+| `App_Data/user.{번호}.json` | 재화, 라이프, 설정, 상점 영업일·일일 수령 비트, 대전과 리플레이 | [UserData](AccountParts.cs) · `GET /user/identity`, `GET /user/replays` |
 | `App_Data/inventory.{번호}.json` | 낱장 번호와 성장 수치, 재료·회복약, 팩과 난수 시드 | [InventoryData](AccountParts.cs) · `GET /user/cards` |
 | `App_Data/defense.{번호}.json` | 전장 진행 `Board`와 장별 전투·회복 상태 `States` | [DefenseData](AccountParts.cs) · `GET /user/progress` |
 | `App_Data/recent.{번호}.json` | 최근 이력 배열 | `GET /user/history` |

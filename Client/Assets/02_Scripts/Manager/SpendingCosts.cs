@@ -21,6 +21,58 @@ internal sealed class SpendingCosts
     internal int LifeReferenceGold { get; }
     internal int FirstRoundGold { get; }
     internal int RetryGold { get; }
+    internal ShopOffer[] Shop { get; }
+
+    /// <summary>한국 시각 자정을 경계로 <paramref name="utc"/>의 상점 영업일을 계산한다.</summary>
+    internal static int ShopDay(long utc) => (int)((utc + 9 * 3600) / 86400);
+
+    /// <summary>화면과 서버에서 같은 가격과 지급 수량을 쓰는 고정 상품 한 종류다.</summary>
+    internal sealed class ShopOffer
+    {
+        internal readonly int Id, Price, Original, Coins, Diamonds, Sand, Potion10, Potion30, Potion50, Potion100;
+        internal readonly string Currency;
+        internal int DailyBit => Id <= 3 ? 1 << Id : 0;
+        internal int Discount => Original == 0 ? 0 : (int)(100L * (Original - Price) / Original);
+
+        /// <summary>상품 <paramref name="item"/>의 가격과 수량을 검증하고 일일 할인 또는 상시 상품으로 구분한다.</summary>
+        internal ShopOffer(XElement item)
+        {
+            Id = Quantity(item, "id", true);
+            Currency = (string)item.Attribute("currency");
+            Price = Quantity(item, "price", true);
+            Original = Quantity(item, "original");
+            Coins = Quantity(item, "coins");
+            Diamonds = Quantity(item, "diamonds");
+            Sand = Quantity(item, "sand");
+            Potion10 = Quantity(item, "potion10");
+            Potion30 = Quantity(item, "potion30");
+            Potion50 = Quantity(item, "potion50");
+            Potion100 = Quantity(item, "potion100");
+            if ((Id == 0 ? Currency != "gift" || Price != 0 : Price <= 0) ||
+                (Id >= 12 ? Currency != "krw" : Id > 0 && Currency != "gold" && Currency != "dia") ||
+                (Id >= 1 && Id <= 3 ? Original <= Price : Original != 0) ||
+                (Currency == "gold" && Coins > 0) || (Currency != "krw" && Diamonds > 0) ||
+                (long)Coins + Diamonds + Sand + Potion10 + Potion30 + Potion50 + Potion100 == 0)
+            {
+                throw new FormatException($"상점 상품 {Id}의 결제 수단, 가격 또는 지급 수량 오류");
+            }
+        }
+
+        /// <summary><paramref name="item"/>에서 음수가 아닌 <paramref name="name"/> 값을 읽고 선택 수량 생략 시 0을 쓴다.</summary>
+        private static int Quantity(XElement item, string name, bool required = false)
+        {
+            string value = (string)item.Attribute(name);
+            if (value == null && !required)
+            {
+                return 0;
+            }
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int amount))
+            {
+                throw new FormatException($"상점 {name} 값 오류");
+            }
+            return amount;
+        }
+    }
 
     /// <summary>한 번에 구매할 수 있는 <paramref name="count"/>팩의 전체 골드 비용을 계산한다.</summary>
     internal bool TryGetDrawCost(int count, out int cost)
@@ -53,6 +105,12 @@ internal sealed class SpendingCosts
         LifeReferenceGold = ReadCost(root, "Life", "referenceGold");
         FirstRoundGold = ReadCost(root, "PuzzleReward", "firstGold", 0);
         RetryGold = ReadCost(root, "PuzzleReward", "retryGold", 0);
+        Shop = root.Elements("Shop").SelectMany(group => group.Elements("Item"))
+            .Select(item => new ShopOffer(item)).OrderBy(item => item.Id).ToArray();
+        if (Shop.Length != 18 || Shop.Where((item, index) => item.Id != index).Any())
+        {
+            throw new FormatException("상점 상품 번호 0~17이 하나씩 필요합니다.");
+        }
         if (PuzzleEntryLives > PlayerLives.Capacity)
         {
             throw new FormatException("PuzzleEntry의 lives가 최대 라이프를 초과합니다.");

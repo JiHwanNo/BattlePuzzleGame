@@ -32,6 +32,8 @@
 | income-pack | 5 | 1 | 100 | 0 | 9 | best | draw | 64 | 180골드로 12번째 팩 구매 |
 | income-pair | 5 | 1 | 100 | 0 | 24 | best | draw | 82 | 195골드로 13번째 팩 구매 |
 | income-puzzle | 5 | 1 | 100 | 1 | 0 | best | draw | 96 | 이전 단계마다 퍼즐 한 판 |
+| gift-five | 5 | 1 | 200 | 0 | 30 | best | draw | 157 | 상점의 무료 선물 1회 포함 |
+| gift-ten | 10 | 1 | 200 | 0 | 30 | best | draw | 142 | 상점의 무료 선물 1회 포함 |
 | income-double | 5 | 1 | 100 | 2 | 0 | best | draw | 100 | 이전 단계마다 유료 입장 완주 두 판의 골드만 가산 |
 | income-tester | 5 | 1 | 100 | 0 | 1000 | best | draw | 100 | 로컬 테스트 초기 골드의 왜곡 |
 | route-1 | 10 | 1 | 100 | 0 | 0 | 1 | draw | 50 | 처음 아래로 유도 |

@@ -337,8 +337,45 @@
   <Text key="options.motion_hint" en="Slide between tabs." ko="탭을 누르면 화면이 부드럽게 이동해요." />
   <Text key="options.on" en="On" ko="켜짐" />
   <Text key="options.off" en="Off" ko="꺼짐" />
-  <Text key="catalog.title" en="Card collection" ko="카드 도감" />
-  <Text key="catalog.kinds" en="Collected: {0}" ko="보유 {0}종" />
+  <Text key="shop.basic" en="General shop" ko="일반 상점" />
+  <Text key="shop.paid" en="Paid shop" ko="유료 상점" />
+  <Text key="shop.pack" en="Forest card pack" ko="숲속 카드 팩" />
+  <Text key="shop.one" en="1 pack" ko="1팩" />
+  <Text key="shop.gift" en="Daily gift" ko="오늘의 선물" />
+  <Text key="shop.free" en="Claim free" ko="무료 받기" />
+  <Text key="shop.ad" en="Watch ad" ko="광고 보기" />
+  <Text key="shop.free_note" en="{0} coins free, then watch ads for more" ko="{0}코인 무료 · 이후 광고로 추가 획득" />
+  <Text key="shop.ad_note" en="Rewarded ads coming soon" ko="광고 보상 준비 중" />
+  <Text key="shop.ad_wait" en="Rewarded ads are currently unavailable." ko="아직 광고를 시청할 수 없어요." />
+  <Text key="shop.cash_wait" en="In-app purchases are currently unavailable." ko="아직 인앱결제를 이용할 수 없어요." />
+  <Text key="shop.deals" en="Daily deals" ko="오늘의 상품" />
+  <Text key="shop.refresh" en="Resets at 00:00 KST" ko="매일 0시 갱신" />
+  <Text key="shop.coins" en="Buy with coins" ko="코인 상품" />
+  <Text key="shop.packages" en="Packages" ko="패키지" />
+  <Text key="shop.singles" en="Single items" ko="단일 상품" />
+  <Text key="shop.more" en="Packages / Items" ko="패키지 · 단일 상품" />
+  <Text key="shop.top" en="Back to top" ko="맨 위로" />
+  <Text key="shop.billing" en="In-app purchases" ko="인앱결제" />
+  <Text key="shop.charge" en="Diamonds" ko="다이아 충전" />
+  <Text key="shop.gold" en="Coins" ko="코인" />
+  <Text key="shop.sand" en="Golden sand" ko="황금 모래" />
+  <Text key="shop.potion" en="Potion +{0}" ko="회복약 +{0}" />
+  <Text key="shop.healing" en="Healing pack" ko="회복 패키지" />
+  <Text key="shop.growth" en="Growth pack" ko="성장 패키지" />
+  <Text key="shop.starter" en="Starter pack" ko="첫걸음 패키지" />
+  <Text key="shop.adventure" en="Adventure pack" ko="모험 패키지" />
+  <Text key="shop.krw" en="KRW {0:N0}" ko="₩ {0:N0}" />
+  <Text key="shop.saving" en="Save {0:N0} {1}" ko="{0:N0}{1} 절약" />
+  <Text key="shop.balance" en="Balance after purchase    {0:N0} {1}" ko="구매 후 잔액  {0:N0}{1}" />
+  <Text key="shop.short" en="Insufficient balance. Need {0:N0} more {1}." ko="부족한 금액  {0:N0}{1}" />
+  <Text key="shop.confirm" en="Confirm" ko="구매 확정" />
+  <Text key="shop.completed" en="Purchase complete" ko="구매 완료" />
+  <Text key="shop.sold" en="Sold out" ko="구매 완료" />
+  <Text key="shop.received" en="Received" ko="수령 완료" />
+  <Text key="shop.sending" en="Processing..." ko="처리 중" />
+  <Text key="shop.potion_note" en="Restores HP to an injured card." ko="부상 카드의 체력을 회복해요." />
+  <Text key="shop.sand_note" en="Use to upgrade any card." ko="모든 카드의 강화에 사용할 수 있어요." />
+  <Text key="shop.gold_note" en="Use to draw or fuse cards." ko="카드 뽑기와 합성에 사용할 수 있어요." />
   <Text key="pack.open" en="Draw cards" ko="카드 뽑기" />
   <Text key="pack.unavailable" en="Update server for packs" ko="카드 팩 서버 업데이트 필요" />
   <Text key="pack.title" en="Draw cards" ko="카드 뽑기" />
@@ -364,15 +401,9 @@
   <Text key="pack.poor" en="Not enough gold" ko="골드가 부족해요" />
   <Text key="pack.full" en="Limit of {0} cards. Fuse or salvage cards to make room." ko="보유 한도 {0}장에 도달했어요. 합성이나 분해로 칸을 비워 주세요." />
   <Text key="pack.space" en="Available card slots: {0}" ko="카드를 {0}장 더 보유할 수 있어요." />
-  <Text key="catalog.base_stats" en="Base  ATK {0} / DEF {1} / HP {2}" ko="기본  공 {0} · 방 {1} · 체 {2}" />
-  <Text key="catalog.role_wall" en="Blocker" ko="길막" />
-  <Text key="catalog.role_trap" en="Trap - {0}s recharge" ko="트랩 · 재충전 {0}초" />
-  <Text key="catalog.attack" en="{0} - {1:0.##}s&#10;{2}" ko="{0} · {1:0.##}초&#10;{2}" />
   <Text key="unit.shape_upper_left" en="Upper left" ko="좌상" />
   <Text key="unit.shape_lower_left" en="Lower left" ko="좌하" />
   <Text key="card.syncing" en="Saving your defense..." ko="방어 진행을 저장하고 있어요" />
-  <Text key="catalog.owned" en="Owned x{0}" ko="보유 {0}장" />
-  <Text key="catalog.not_owned" en="Not owned" ko="미보유" />
   <Text key="inv.no_unplaced" en="No unplaced cards" ko="미배치 카드가 없습니다" />
   <Text key="siege.title" en="Block the path?" ko="통로를 막을까요?" />
   <Text key="siege.body" en="Trapped enemies attack. Damage grows over time only if all paths from the entrance are blocked." ko="갇힌 적은 방어 유닛을 공격합니다. 입구에서 출구까지 모든 길이 막혀야 시간이 갈수록 피해가 커집니다." />
@@ -393,7 +424,6 @@
   <Text key="inv.lowest" en="Lowest first" ko="낮은 순" />
   <Text key="inv.no_tag" en="No matching tags" ko="일치하는 태그가 없습니다" />
   <Text key="inv.placed" en="Placed" ko="배치 중" />
-  <Text key="growth.sending" en="Saving..." ko="저장 중" />
   <Text key="growth.pick_salvage" en="Choose a card to salvage." ko="분해할 카드 한 장을 골라 주세요." />
   <Text key="growth.pick_upgrade" en="Choose one card to upgrade." ko="강화할 카드 한 장을 골라 주세요." />
   <Text key="growth.last_card" en="Last card" ko="마지막 장" />
@@ -497,8 +527,9 @@
   <Text key="defense.hint_paths" en="Small dots show other paths" ko="작은 점은 후속 적의 길입니다" />
   <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
   <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
-  <Text key="match.prepare" en="Getting ready..." ko="플레이 준비 중…" />
+  <Text key="growth.sending" en="Saving..." ko="저장 중" />
   <Text key="match.retrying" en="Retrying..." ko="재연결 중…" />
+  <Text key="match.prepare" en="Getting ready..." ko="플레이 준비 중…" />
   <Text key="match.title" en="Battle matchmaking" ko="배틀 매칭" />
   <Text key="match.searching" en="Searching" ko="탐색 중" />
   <Text key="match.choosing" en="Selecting mode..." ko="모드 선택 중" />

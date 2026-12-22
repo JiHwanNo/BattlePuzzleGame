@@ -27,8 +27,8 @@
 ## 재화 차감
 
 - [재화 사양](../Client/docs/ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)에 따라 [CurrencyBalance.TrySpend](../Client/Assets/02_Scripts/PuzzleCore/Module/AssetType.cs)가 무료분부터 차감한다. 비용이 음수이거나 총액이 부족하면 잔액을 변경하지 않는다.
-- [ProgressActions.Apply](ProgressActions.cs)는 뽑기·합성에서 보드가 차감한 골드만큼 유료 잔액을 정산한다. 무료 골드는 보드 총액에서 유료 잔액을 뺀 값이다.
-- [Account.TrySpendDia](Account.cs)는 같은 규칙으로 다이아를 차감한다. 다이아 구매 행동은 아직 없으며 골드 부족 시 다이아를 자동으로 사용하지 않는다.
+- [ProgressActions.Apply](ProgressActions.cs)는 상점·뽑기·합성에서 보드가 차감한 골드만큼 유료 잔액을 정산한다. 무료 골드는 보드 총액에서 유료 잔액을 뺀 값이다.
+- [Account.TrySpendDia](Account.cs)는 같은 규칙으로 다이아를 차감한다. [상점 구매](JSON-API.md)는 지정된 상품 가격만 사용하며 골드 부족 시 다이아를 자동으로 사용하지 않는다.
 
 ## 공용 보상 번호
 

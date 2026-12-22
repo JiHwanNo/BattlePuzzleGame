@@ -138,6 +138,49 @@ internal sealed class ProgressActions
         return kind is not ("retry" or "finish");
     }
 
+    /// <summary>한국 시각 <paramref name="now"/>의 남은 한도와 <paramref name="account"/> 잔액을 확인한 뒤
+    /// <paramref name="cmd"/>가 지정한 일반 상품만 차감과 지급을 한 번에 반영한다.</summary>
+    private static bool Purchase(Account account, Command cmd, long now)
+    {
+        SpendingCosts.ShopOffer[] shop = SpendingCosts.Current.Shop;
+        int day = SpendingCosts.ShopDay(now);
+        if ((uint)cmd.First >= shop.Length || cmd.Second != day || cmd.Option || account.Pack != null)
+        {
+            return false;
+        }
+        SpendingCosts.ShopOffer item = shop[cmd.First];
+        int mask = account.ShopDay == day ? account.ShopMask : 0;
+        LobbyDefenseBoard.Progress board = account.Board;
+        if ((mask & item.DailyBit) != 0 || item.Currency == "krw" ||
+            board.Gold > int.MaxValue - item.Coins || board.AllCardPoint > int.MaxValue - item.Sand ||
+            board.Potions > int.MaxValue - item.Potion10 || board.Potions30 > int.MaxValue - item.Potion30 ||
+            board.Potions50 > int.MaxValue - item.Potion50 || board.Potions100 > int.MaxValue - item.Potion100)
+        {
+            return false;
+        }
+        if (item.Currency == "gold")
+        {
+            if (board.Gold < item.Price)
+            {
+                return false;
+            }
+            board.Gold -= item.Price;
+        }
+        if (item.Currency == "dia" && !account.TrySpendDia(item.Price))
+        {
+            return false;
+        }
+        board.Gold += item.Coins;
+        board.AllCardPoint += item.Sand;
+        board.Potions += item.Potion10;
+        board.Potions30 += item.Potion30;
+        board.Potions50 += item.Potion50;
+        board.Potions100 += item.Potion100;
+        account.ShopDay = day;
+        account.ShopMask = mask | item.DailyBit;
+        return true;
+    }
+
     /// <summary>승인한 <paramref name="cmd"/>의 재전송 식별자와 시각 <paramref name="now"/>를 <paramref name="account"/>에 기록한다.</summary>
     private static void Confirm(Account account, Command cmd, long now)
     {
@@ -174,6 +217,11 @@ internal sealed class ProgressActions
             return true;
         }
         LobbyDefenseBoard.Progress state = account.Board;
+        if (cmd.Kind == "shop")
+        {
+            int balance = state.Gold;
+            return Purchase(account, cmd, now) && RecordAction(account, cmd, now, balance, true);
+        }
         // 팩은 잔액과 수집 목록만 바꾼다. 한 장을 열 때마다 방어선과 이동 거리표를 재구성하지 않는다.
         if (CardPack.IsCommand(cmd.Kind))
         {

@@ -38,7 +38,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     }
 
     private const int MainPage = 2;
-    private const int CardsPerPage = 6;
     private static readonly Color Ink = new Color32(13, 67, 79, 255);
     private static readonly Color Lagoon = new Color32(6, 105, 117, 255);
     private static readonly Color Mint = new Color32(159, 245, 222, 255);
@@ -52,7 +51,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private RawImage[] _tabIcons = new RawImage[5];
     [SerializeField] private Image[] _marks = new Image[5];
     [SerializeField] private TMP_Text[] _tabLabels = new TMP_Text[5];
-    [SerializeField] private CatalogPage _shop = new CatalogPage();
+    [SerializeField] private ShopPage _shop;
     private int _barGold = -1;
     private bool? _canSubmitCard;
     private int _barLives = -1;
@@ -93,35 +92,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>저장 응답을 기다리는 동안에도 목록 초상에 현재 화면의 모션 설정을 적용한다.</summary>
     internal bool MotionEnabled => _motion;
 
-    /// <summary>상점 도감 한 칸에 종류별 초상과 이름, 보유 수량, 기본 능력치와 역할을 표시한다.</summary>
-    [System.Serializable]
-    private sealed class UnitCard
-    {
-        public Image Surface;
-        public Image RoleSurface;
-        public Button TraitInfo;
-        public RawImage Portrait;
-        public TMP_Text Ownership;
-        public TMP_Text Name;
-        public TMP_Text BaseStats;
-        public TMP_Text Value;
-        public readonly List<Image> RangeCells = new List<Image>();
-    }
-
-    /// <summary>상점 도감의 현재 페이지와 여섯 개의 표시 슬롯을 보관한다.</summary>
-    [System.Serializable]
-    private sealed class CatalogPage
-    {
-        public UnitCard[] Cards = new UnitCard[CardsPerPage];
-        public readonly int[] OwnedCounts = new int[CardsPerPage];
-        public readonly HashSet<int> OwnedKinds = new HashSet<int>();
-        public TMP_Text OwnedTotal;
-        public int Index;
-        public TMP_Text PageNumber;
-        public Button Previous;
-        public Button Next;
-    }
-
     /// <summary>로비의 화면 준비가 끝나면 <paramref name="field"/>와 리그 참여 동작 <paramref name="join"/>을 탭에 연결한다.</summary>
     internal void Bind(LobbyDefenseView field, Action join)
     {
@@ -130,6 +100,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _field = field;
         _motion = ServerProgress.Motion;
         BindArtwork();
+        _shop.Bind(DrawCard);
         _sortMenu.Bind(_field.CardIcons, ShowFirstInventoryRow);
         _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
         _inventoryScroll.onValueChanged.AddListener(position => RefreshInventoryList(false));
@@ -159,10 +130,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>로딩에서 준비한 원화와 언어별 문구를 비활성 페이지까지 한 번 연결한다.</summary>
     private void BindArtwork()
     {
-        foreach (UnitCard card in _shop.Cards)
-        {
-            LagoonUI.Surface(card.TraitInfo.image, card.TraitInfo.image.color);
-        }
         foreach (Image panel in _surfaces)
         {
             LagoonUI.Surface(panel, panel.color);
@@ -514,35 +481,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary>도감의 <paramref name="slot"/>번째 카드에서 미보유 유닛도 특성을 확인한다.</summary>
-    [UnityEngine.Scripting.Preserve]
-    public void ShowCatalogTrait(string slot)
-    {
-        if (!int.TryParse(slot, out int number) || number < 0 || number >= CardsPerPage)
-        {
-            return;
-        }
-        int index = _shop.Index * CardsPerPage + number;
-        if (index < LobbyUnit.Catalog.Count)
-        {
-            ShowUnitTrait(_shop.Cards[number].TraitInfo, LobbyUnit.Catalog[index]);
-        }
-    }
-
-    /// <summary>상점 도감에서 <paramref name="offset"/>만큼 페이지를 이동한다.</summary>
-    [UnityEngine.Scripting.Preserve]
-    public void TurnPage(string offset)
-    {
-        if (!int.TryParse(offset, out int step))
-        {
-            return;
-        }
-        int lastPage = (LobbyUnit.Catalog.Count - 1) / CardsPerPage;
-        _resourceTip.Hide();
-        _shop.Index = Mathf.Clamp(_shop.Index + step, 0, lastPage);
-        RefreshCatalog(0);
-    }
-
     /// <summary>서버에서 받아 둔 상대가 있는지 리그 탭에 전달한다.</summary>
     internal void SetMatchReady(bool ready) => _leaguePage.MatchReady = ready;
 
@@ -667,6 +605,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
         if (index == 0)
         {
+            _shop.PrepareBanners(this);
             PreloadPack();
         }
         _sortMenu.CloseSortMenu();
@@ -731,73 +670,13 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         Slide(0f);
     }
 
-    /// <summary><paramref name="tab"/>에 해당하는 도감 또는 인벤토리 목록을 최신 전장 정보로 갱신한다.</summary>
+    /// <summary><paramref name="tab"/>에 해당하는 인벤토리 목록을 최신 전장 정보로 갱신한다.</summary>
     private void RefreshCatalog(int tab)
     {
         _shownRosterVersion = _field.Board.RosterVersion;
-        if (tab == 1)
+        if (tab == 1 && !_itemsPanel.activeSelf)
         {
-            if (!_itemsPanel.activeSelf)
-            {
-                RefreshInventoryList(true);
-            }
-            return;
-        }
-        CatalogPage page = _shop;
-        int count = LobbyUnit.Catalog.Count;
-        int lastPage = (count - 1) / CardsPerPage;
-        page.Previous.interactable = page.Index > 0;
-        page.Next.interactable = page.Index < lastPage;
-        page.PageNumber.text = $"{page.Index + 1} / {lastPage + 1}";
-        int firstIndex = page.Index * CardsPerPage;
-        Array.Clear(page.OwnedCounts, 0, page.OwnedCounts.Length);
-        page.OwnedKinds.Clear();
-        IReadOnlyList<LobbyCard> inventory = _field.Board.Cards;
-        for (int i = 0; i < inventory.Count; i++)
-        {
-            int catalogIndex = inventory[i].Unit.CatalogIndex;
-            page.OwnedKinds.Add(catalogIndex);
-            int slot = catalogIndex - firstIndex;
-            if (slot >= 0 && slot < CardsPerPage)
-            {
-                page.OwnedCounts[slot]++;
-            }
-        }
-        page.OwnedTotal.text = LocalizationManager.Text("catalog.kinds", page.OwnedKinds.Count);
-        for (int slot = 0; slot < CardsPerPage; slot++)
-        {
-            int index = firstIndex + slot;
-            UnitCard card = page.Cards[slot];
-            bool occupied = index < count;
-            card.Surface.gameObject.SetActive(occupied);
-            if (!occupied)
-            {
-                continue;
-            }
-            LobbyUnit unit = LobbyUnit.Catalog[index];
-            card.TraitInfo.gameObject.SetActive(unit.Trait != Puzzle.Core.UnitTrait.None);
-            card.Name.text = LocalizationManager.Text(unit.Name);
-            card.BaseStats.text = LocalizationManager.Text("catalog.base_stats", unit.BaseAttack, unit.BaseDefense, unit.BaseHealth);
-            card.Value.text = LocalizationManager.Text("catalog.role_wall");
-            if (unit.Role == LobbyDefenseBoard.Piece.Trap)
-            {
-                card.Value.text = LocalizationManager.Text("catalog.role_trap", unit.RechargeSeconds);
-            }
-            else if (unit.AttackIntervalFrames > 0)
-            {
-                card.Value.text = LocalizationManager.Text("catalog.attack", LocalizationManager.Text(unit.DistanceTag), unit.AttackIntervalSeconds, AreaLabel(unit));
-            }
-            BindRangeGrid(unit.Area, card.RoleSurface.rectTransform, card.RangeCells, new Rect(.03f, .1f, .22f, .8f));
-            _field.SetPortrait(card.Portrait, unit);
-            int copies = page.OwnedCounts[slot];
-            bool isOwned = copies > 0;
-            card.Ownership.text = isOwned ? LocalizationManager.Text("catalog.owned", copies) : LocalizationManager.Text("catalog.not_owned");
-            LagoonUI.Surface(card.Surface, isOwned ? Pearl : new Color32(208, 211, 212, 255));
-            LagoonUI.Surface(card.RoleSurface, isOwned ? Mint : new Color32(186, 190, 191, 255));
-            if (!isOwned)
-            {
-                card.Portrait.color = new Color32(0, 0, 0, 100);
-            }
+            RefreshInventoryList(true);
         }
     }
 

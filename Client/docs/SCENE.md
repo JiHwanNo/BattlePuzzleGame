@@ -70,7 +70,7 @@ Main.MoveScene(preScene, nextScene)
 ```
 
 - `_isMovingScene`으로 중복 전환을 막는다. `RequireAccount`는 전환 중 실패 시 같은 로딩에서 재시도를 기다린다. 직접 실행과 진행 중 재확인에는 [계정 확인 경로](SERVER.md#콘텐츠와-c-매핑)를 통해 기존 씬을 보존한다. 서버 대기는 자리 비움 시간에 포함하지 않는다.
-- `LobbyMain.PreloadArt`와 `PuzzleGameController.Start`는 `AssetManager.PreloadBatch`로 필요한 화면 원화를 동시에 요청한다. 리그 화면은 첫 선택 때, 팩 원화는 상점 접근 때 별도로 읽는다. 미완료 팩은 로비 복귀 로딩에 포함해 실패 시 재시도한다. 로비 원화 로드에 실패하면 로딩 화면에서 재시도하고, 대전 원화 로드에 실패하면 라이프 차감 전에 재도전과 복귀를 안내한다.
+- `LobbyMain.PreloadArt`와 `PuzzleGameController.Start`는 `AssetManager.PreloadBatch`로 필요한 화면 원화를 동시에 요청한다. 리그 화면은 첫 선택 때, 상점 배너와 팩 원화는 상점 접근 때 별도로 읽는다. 미완료 팩은 로비 복귀 로딩에 포함해 실패 시 재시도한다. 로비 원화 로드에 실패하면 로딩 화면에서 재시도하고, 대전 원화 로드에 실패하면 라이프 차감 전에 재도전과 복귀를 안내한다.
 
 ## 매니저 시스템
 
@@ -96,7 +96,7 @@ Main.MoveScene(preScene, nextScene)
 | UIManager | 공통 UI 연출 (토스트, 로딩 등) |
 
 ## AssetManager 상세
-- `.lobbyframes`는 키, Resources 기준 PNG 경로, 왼쪽 아래 픽셀 좌표와 폭·높이를 한 줄씩 지정한다. 원본을 바꿀 때 초상 UV와 목록을 맞춘다. 로비는 `LoadResource`로 탭 아이콘 한 장을 읽고 `LoadResourceAsync`로 탭 진입 때 리그 시트를 연결한다.
+- `.lobbyframes`는 키, Resources 기준 PNG 경로, 왼쪽 아래 픽셀 좌표와 폭·높이를 한 줄씩 지정한다. 원본을 바꿀 때 초상 UV와 목록을 맞춘다. 로비는 `LoadResource`로 탭 아이콘 한 장을 읽고 `LoadResourceAsync`로 탭 진입 때 배너와 리그 시트를 연결한다.
 데이터는 Addressables, 프리팹은 Resources에서 로드한다.
 
 | 메서드 | 용도 |

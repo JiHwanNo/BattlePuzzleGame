@@ -13,4 +13,26 @@
   <Life referenceGold="150" />
   <!-- 첫 입장과 무료 재도전의 완주 골드다. 0이면 해당 보상을 지급하지 않는다. -->
   <PuzzleReward firstGold="15" retryGold="15" />
+  <!-- 0~3번은 한국 시각 자정에 초기화한다. 일일 수령 기록은 상품 번호별 비트이므로 번호를 재사용하지 않는다. -->
+  <Shop>
+    <Item id="0" currency="gift" price="0" coins="30" />
+    <Item id="1" currency="gold" price="45" original="60" potion30="2" />
+    <Item id="2" currency="dia" price="20" original="25" sand="5" />
+    <Item id="3" currency="dia" price="15" original="30" coins="300" />
+    <Item id="4" currency="gold" price="25" potion10="3" />
+    <Item id="5" currency="gold" price="70" potion50="2" />
+    <Item id="6" currency="gold" price="90" sand="3" />
+    <Item id="7" currency="gold" price="110" potion30="2" potion50="2" />
+    <Item id="8" currency="dia" price="35" potion30="2" sand="8" />
+    <Item id="9" currency="gold" price="65" potion100="1" />
+    <Item id="10" currency="dia" price="40" sand="10" />
+    <Item id="11" currency="dia" price="60" coins="600" />
+    <!-- 원화 상품은 스토어 연결 전까지 전시만 한다. -->
+    <Item id="12" currency="krw" price="3300" diamonds="100" coins="1000" />
+    <Item id="13" currency="krw" price="5900" diamonds="200" potion30="5" />
+    <Item id="14" currency="krw" price="11900" diamonds="450" sand="30" />
+    <Item id="15" currency="krw" price="1500" diamonds="50" />
+    <Item id="16" currency="krw" price="5500" diamonds="200" />
+    <Item id="17" currency="krw" price="11000" diamonds="450" />
+  </Shop>
 </SpendingCosts>

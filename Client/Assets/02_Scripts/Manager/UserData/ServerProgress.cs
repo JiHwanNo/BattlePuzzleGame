@@ -57,6 +57,8 @@ internal static class ServerProgress
         public int idleWaves;
         public int pendingPuzzleGold;
         public bool supportsSnapshot;
+        public int shopDay;
+        public int shopMask;
         public bool supportsPacks;
         public PackState pack;
         public Grant[] rewards;
@@ -118,6 +120,10 @@ internal static class ServerProgress
     private static int _verifiedAwards;
     internal static LobbyDefenseBoard.Progress Board { get; private set; }
     internal static bool Motion { get; private set; }
+    private static int _shopDay;
+    private static int _shopMask;
+    internal static int ShopMask => SpendingCosts.ShopDay(Now) == _shopDay ? _shopMask : 0;
+    internal static int ShopReceipts { get; private set; }
     internal static bool SupportsPacks { get; private set; }
     internal static PackState Pack { get; private set; }
     internal static bool RoundActive { get; private set; }
@@ -155,6 +161,7 @@ internal static class ServerProgress
         _uid = null;
         _version = 0;
         _supportsSnapshot = false;
+        _shopDay = _shopMask = ShopReceipts = 0;
         SupportsPacks = false;
         Pack = null;
         FullAt = 0;
@@ -301,6 +308,12 @@ internal static class ServerProgress
         ExtraLives = Math.Max(0, result.user.lives - PlayerLives.Capacity);
         _receivedAt = Time.realtimeSinceStartupAsDouble;
         Seed = result.seed;
+        _shopDay = result.shopDay;
+        _shopMask = result.shopMask;
+        if (sent.kind == "shop")
+        {
+            ShopReceipts++;
+        }
         SupportsPacks = result.supportsPacks;
         switch (sent.kind)
         {

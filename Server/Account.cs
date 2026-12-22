@@ -127,6 +127,8 @@ internal sealed class Account
     public int PaidGold { get; set; }
     public int FreeDia { get; set; }
     public int PaidDia { get; set; }
+    public int ShopDay { get; set; }
+    public int ShopMask { get; set; }
     public string[] Records { get; set; } = [];
     /// <summary>규칙 변경으로 기록이 사라져도 다른 계정과 매칭할 수 있도록 완주 여부를 보존한다.</summary>
     public bool HasCompletedBattle { get; set; }

@@ -65,6 +65,7 @@
 | kind | 인자와 처리 |
 |---|---|
 | `open` | 첫 생성 시 `option`은 탭 효과 설정. 기존 계정은 기록 호환성을 확인하고 미정산분을 반영 |
+| `shop` | `first`는 [상품 번호](../Client/Assets/04_Resources/GameData/SpendingCosts.xml), `second`는 서버 UTC 초에 32400을 더해 86400으로 나눈 몫이다. 0은 무료 선물, 1~3은 일일 할인, 4~11은 상시 구매다. 날짜 불일치, 중복 수령, 잔액 부족, 원화 상품은 422로 거절한다. 응답의 `shopDay`가 오늘이면 `shopMask`의 상품 번호 비트로 수령 여부를 확인한다. |
 | `packBuy` | `first`는 1·5·10 중 구매할 팩 수, `second`는 0. 묶음 전체를 보관할 수 없으면 422로 거부하고, 가능하면 단가 × 수량을 한 번 차감 |
 | `packPick` | `first`는 0~4 중 한 자리, `second`는 선택 전 획득 수 |
 | `packSkip`, `packDone` | `first`는 0, `second`는 현재 획득 수. 5·10팩의 남은 수량 자동 개봉 또는 전체 지급 후 결과 확인 |

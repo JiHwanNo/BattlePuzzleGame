@@ -286,6 +286,53 @@ class LocalApiTests(unittest.TestCase):
             if path.exists():
                 path.rename(path.with_suffix(".missing"))
 
+    def test_shop_rejects_invalid_legacy_layout(self):
+        opened = self.action("open")
+        day = (opened["user"]["serverUtc"] + 9 * 3600) // 86400
+        data = self.legacy_account()
+        data["Board"]["Cards"][0]["Cell"] = 99999
+        path = self.root / "App_Data/progress.json"
+        damaged = json.dumps(data).encode()
+        path.write_bytes(damaged)
+        self.action("shop", 422, first=0, second=day, revision=opened["user"]["revision"])
+        self.assertEqual(path.read_bytes(), damaged)
+
+    def test_shop_daily_and_payment(self):
+        self.player.update(freeGold=10, paidGold=50, freeDia=12, paidDia=30)
+        self.write(self.player)
+        opened = self.action("open")
+        day = (opened["user"]["serverUtc"] + 9 * 3600) // 86400
+        request = dict(first=0, second=day, revision=opened["user"]["revision"], requestId=uuid.uuid4().hex)
+        gift = self.action("shop", **request)
+        self.assertEqual(gift["user"]["freeGold"], 40)
+        self.assertEqual(self.action("shop", **request)["user"]["freeGold"], 40)
+        self.action("shop", 409, **dict(request, first=1))
+        self.action("shop", 409, **dict(request, option=True))
+        deal = self.action("shop", first=1, second=day)
+        self.assertEqual((deal["user"]["freeGold"], deal["user"]["paidGold"]), (0, 45))
+        self.assertEqual(deal["potions30"], opened["potions30"] + 2)
+        sand = self.action("shop", first=2, second=day)
+        self.assertEqual(sand["allCardPoint"], opened["allCardPoint"] + 5)
+        self.assertEqual((sand["user"]["freeDia"], sand["user"]["paidDia"]), (0, 22))
+        self.stop_server()
+        self.start_server()
+        restored = self.action("open")
+        self.assertEqual((restored["shopDay"], restored["shopMask"]), (day, 7))
+        for item in (-1, 0, 1, 2, 5, 8, 12, 17, 18):
+            self.action("shop", 422, first=item, second=day)
+        self.action("shop", 422, first=0, second=day + 1)
+        coins = self.action("shop", first=3, second=day)
+        self.assertEqual(coins["user"]["freeGold"], 300)
+        for count in (1, 2):
+            bundle = self.action("shop", first=7, second=day)
+            self.assertEqual(bundle["potions50"], opened["potions50"] + 2 * count)
+            self.assertEqual(bundle["user"]["freeGold"], 300 - 110 * count)
+        self.shift_clock(ShopDay=1)
+        renewed = self.action("shop", first=0, second=day)
+        self.assertEqual((renewed["shopMask"], renewed["user"]["freeGold"]), (1, 110))
+        self.action("shop", 422, first=0, second=day)
+        self.assertEqual(self.action("shop", first=1, second=day)["shopMask"], 3)
+
     def test_packs_reconnect_and_skip(self):
         self.player.update(freeGold=100, paidGold=125)
         self.write(self.player)
