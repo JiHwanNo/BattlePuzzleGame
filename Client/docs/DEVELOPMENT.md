@@ -7,70 +7,56 @@
 ## 코딩 규칙
 
 ### 파일 및 인코딩
-- 새 C# 소스 파일은 **UTF-8 (BOM 포함)** 형식.
-- 코드 내 모든 설명 및 주석은 **한글**로 작성.
-- 모든 클래스와 함수(생성자·메서드·지역 함수 포함)에 한글 XML 주석(`///`)을 작성한다. 클래스의 책임은 4줄 이하, 함수의 동작은 2줄 이하로 설명한다. 선언 위의 XML 주석 전체를 센다.
-- 함수 설명에는 매개변수의 의미를 함께 담는다. 예시 — `/// <summary><paramref name="pos"/> 위치의 블럭을 제거한다.</summary>`
-- 복잡한 로직이나 데이터 구조를 수정할 때는 의도를 명확히 설명하는 주석을 추가.
+
+- 새 C#은 UTF-8 BOM으로 저장한다. 설명과 주석은 한글로 쓰고 복잡한 로직·구조의 변경 의도를 남긴다.
+- 모든 클래스와 함수(생성자·지역 함수 포함)에 XML 주석을 단다. 선언 위 전체 주석은 클래스 책임 4줄, 함수 동작과 매개변수 의미 2줄 이내로 쓴다.
+  `/// <summary><paramref name="pos"/> 위치의 블럭을 제거한다.</summary>`
 
 ### 명명 규칙
-| 대상 | 규칙 | 예시 |
-|------|------|------|
-| 클래스/메서드/공개 필드/구조체/열거형 | `PascalCase` | `PuzzleGameController` |
-| 인터페이스 | `I` + `PascalCase` | `IPuzzleBoard` |
-| 비공개 필드 | `_camelCase` | `_board`, `_frameCount` |
-| 지역 변수/매개변수 | `camelCase` | `targetPos`, `stageData` |
+
+| 대상 | 형식 |
+|---|---|
+| 클래스·메서드·공개 필드·구조체·열거형 | `PascalCase` |
+| 인터페이스 | `I` + `PascalCase` |
+| 비공개 필드 | `_camelCase` |
+| 지역 변수·매개변수 | `camelCase` |
 
 ### 코드 스타일
-- 주니어 개발자가 위에서 아래로 읽으며 흐름을 따라갈 수 있게 작성한다. 변수와 함수는 역할이 드러나는 이름을 쓰고, 복잡한 조건은 의미 있는 이름의 변수로 분리한다.
-- 중첩 삼항식과 긴 메서드 체인은 간단한 조건문과 중간 변수로 풀어 쓴다.
-- **Allman 스타일**: 모든 제어문은 단 한 줄이어도 반드시 중괄호 `{}` 사용, 중괄호는 새 줄에서 시작.
-```csharp
-if (condition)
-{
-    DoSomething();
-}
-```
-- 스타일 교정 시 기존 실행 로직/메서드 호출/조건문 결과를 변경하지 않는다.
+
+- 주니어 개발자도 위에서 아래로 흐름을 따라갈 수 있게 변수와 함수 이름에 역할을 담는다. 복잡한 조건은 변수로 분리한다. 중첩 삼항식과 긴 체인은 조건문과 중간 변수로 푼다.
+- 한 줄 제어문도 중괄호를 새 줄에 쓰는 Allman 스타일을 따른다. 스타일 교정 시 로직·호출·조건 결과를 유지한다.
 
 ### 명시적인 변수 타입
 
-- 지역 변수는 `var` 대신 실제 타입을 명시한다. `foreach` 변수와 `out var` 선언에도 동일하게 적용한다.
-- 예: `var cell = GetCell(pos);` 대신 `PuzzleCell cell = GetCell(pos);`로 작성한다.
-- 기존 코드 수정 시 추론되던 타입과 동일한 타입을 사용하여 오버로드 선택, 값 복사 및 실행 동작을 유지한다.
+지역 변수·`foreach`·`out` 모두 `var` 대신 실제 타입을 쓴다. 기존 추론 타입을 그대로 명시해 오버로드·값 복사·동작을 보존한다.
 
 ### 람다 및 null 처리
 
-- 람다는 **본문이 3줄 이하인 경우에만 허용**한다. 그보다 길면 이름 있는 메서드 또는 지역 함수로 분리한다.
-- 본문 줄 수는 중괄호만 있는 줄, 빈 줄, 주석만 있는 줄을 제외한 코드 줄로 센다. 여러 문장을 한 줄에 합쳐 기준을 맞추지 않는다.
-- 단순 반환 메서드·프로퍼티와 단순 필드 접근자는 `=>` 식 본문으로 간결하게 작성한다. 식 본문은 람다와 구분하며, 분기·null 검사·여러 처리 단계가 필요하면 일반 블록을 유지한다.
-- `??`, `?.` 사용은 지양하고 명시적인 null 검사와 `if`문으로 작성한다.
-- 변경 시 기존 null 처리, 평가 순서, 콜백의 호출 시점과 캡처 변수의 수명을 유지한다.
+- 람다 본문은 빈 줄·주석·중괄호만 있는 줄을 빼고 3줄 이하다. 줄마다 한 문장만 쓰고 더 길면 이름 있는 메서드나 지역 함수로 분리한다.
+- 단순 반환 메서드와 단순 접근자만 `=>`를 쓰고 분기·null 검사·여러 단계는 블록으로 쓴다. `??`·`?.`보다 명시적 검사와 `if`를 우선한다.
+- 평가 순서, 콜백 시점, 캡처한 변수의 수명과 null 처리 결과를 유지한다.
 
 ### 에셋 및 리소스
-- 데이터 에셋(스프라이트·TextAsset 등)은 **Addressables**, **프리팹은 `Resources`**로 관리.
-- 에셋 로드 시 반드시 `AssetManager.cs` 경유. 직접 `Addressables.LoadAssetAsync` / `Resources.Load` 호출 금지.
-  - 데이터: `LoadAsset<T>` / `LoadAssetAsync<T>` (Addressables 소스는 `Assets/04_Resources/`)
-  - 프리팹: `LoadResource<T>` / `LoadGameObjectFromResources(Async)` (실물은 `Assets/Resources/Prefab/` 하위, Addressable 중복 등록 금지)
-- `Assets/Resources/` 폴더 구조는 **에셋 타입별**로 분리: `Prefab/`, `Texture/`, `Animation/`(+`Font/`, `Stage/`).
-  - **Addressable에 등록되지 않은(직접 참조로 빌드에 포함되는) 텍스처는 `Resources/Texture/`** 하위에 배치. Addressable 텍스처는 `04_Resources/`에 유지.
-- 인게임 시각 요소는 **`Ingame` Sorting Layer**에서 렌더링.
+
+- 스프라이트·TextAsset 등 데이터는 `Assets/04_Resources/`에 두고 Addressables에 등록한다. 프리팹은 `Assets/Resources/Prefab/`에만 두고 중복 등록하지 않는다.
+- Resources는 Prefab·Texture·Animation·Font·Stage 등 타입별로 나눈다. 직접 참조로 빌드에 포함하는 비등록 텍스처는 `Resources/Texture/`에 둔다.
+- 로드는 AssetManager의 `LoadAsset<T>`·`LoadAssetAsync<T>`, `LoadResource<T>`·`LoadGameObjectFromResources(Async)`만 쓴다. Addressables나 Resources를 직접 호출하지 않는다.
+- 인게임 시각 요소는 `Ingame` Sorting Layer에 그린다.
 
 ### UI 배치와 연결
 
-- 씬을 열면 기본 화면의 배치를 확인할 수 있게 한다. 화면에 상주하는 요소는 씬에 두고, 페이지·팝업·공용 위젯은 [프리팹](../Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md)으로 구성한다. 같은 형태에 일부 차이만 있으면 중첩 프리팹이나 Variant를 사용한다.
-- 계층, 앵커, 여백, 기본 크기·색·글꼴, 입력 영역, 초기 표시 상태는 에디터에서 설정한다. C#에서 같은 값을 다시 지정하거나 고정 UI를 조립하는 대체 경로를 두지 않는다.
-- 참조는 뷰의 `[SerializeField]`로 연결한다. 원화 팩과 문구는 준비 후 AssetManager와 LocalizationManager로 연결한다. 이벤트는 인스턴스당 한 번 연결하고 외부 구독은 종료 시 해제한다.
-- 필요한 컴포넌트와 자식 참조는 씬·프리팹에 저장하고 복제할 프리팹도 가능하면 뷰 타입으로 받아 `Instantiate`한다. 필수 연결 누락은 검증에서 찾고 런타임에 `AddComponent`로 보충하지 않는다.
-- `GetComponent`·`TryGetComponent`·부모 및 자식 탐색은 충돌 대상, 데이터가 선택한 프리팹 루트, 동적으로 바뀌는 부모처럼 미리 연결할 수 없을 때만 쓴다. 재사용 가능한 결과는 보관한다. `AddComponent`는 사전 구성이 불가능한 런타임 전용 객체에만 사용한다.
-- 모든 버튼은 [UIButton](../Assets/02_Scripts/UI/UIButton.cs)을 사용한다. 클릭 영구 호출은 `UIButton.OnClickEvent` 하나로 지정하고 수신 컴포넌트와 메서드, 선택 인자를 에디터에 저장한다. 버튼에 직접 `onClick.AddListener`를 쓰지 않는다. 동적 버튼도 같은 프리팹을 복제해 현재 데이터만 교체한다.
-- 화면 크기와 안전 영역은 [UILayout.TryUpdate](../Assets/02_Scripts/UI/UILayout.cs)로 변환한다. 변경 감지 값은 뷰마다 보관한다. 상태에 따라 바뀌는 앵커와 위치·크기는 `SetAnchors`와 `SetFrame`을 사용한다. 반복 계산은 상태를 보관하지 않는 정적 함수로 공유하고 화면 고유의 수치와 배치 결정은 해당 뷰에 둔다.
-- 목록은 보이는 수만큼 프리팹 인스턴스를 확보해 재사용한다. 안전 영역, 화면 비율, 데이터에 따라 변하는 격자·전장, 스크롤 범위, 상태와 애니메이션은 코드에서 계산한다.
-- 변경 후 `Tools → UI → 씬과 프리팹 참조 검사`를 실행하고 초기 가시성을 검사한다. 관련 화면에서 탭 전환·팝업·스크롤 재사용·긴 번역과 다른 화면 비율을 확인하고 미검증 항목을 보고한다.
+- 씬에 기본 화면과 상주 요소를 두고 페이지·팝업·반복 요소는 [프리팹](../Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md)으로 만든다. 유사한 형태는 중첩이나 Variant를 쓴다.
+- 계층·앵커·여백·기본 크기·색·글꼴·입력 영역·초기 표시를 에디터에서 정한다. 코드로 덮어쓰거나 고정 UI를 조립하는 대체 경로를 두지 않는다.
+- 컴포넌트와 뷰의 `[SerializeField]` 참조를 저장한다. 가능하면 뷰 타입으로 받아 복제한다. 필수 연결 누락은 검사로 찾는다. `GetComponent`·`TryGetComponent`·부모 및 자식 탐색은 런타임에 대상이 정해질 때만 하고 결과를 캐시한다. `AddComponent`는 미리 구성할 수 없는 런타임 전용 객체에만 쓴다.
+- 원화·문구는 준비 후 AssetManager·LocalizationManager로 연결한다. 이벤트는 인스턴스당 한 번 연결하고 종료 시 외부 구독을 해제한다.
+- 모든 버튼은 [UIButton](../Assets/02_Scripts/UI/UIButton.cs)으로 만든다. 동적 버튼도 같은 프리팹을 복제해 데이터만 바꾼다. 에디터에 `UIButton.OnClickEvent` 한 건과 대상·메서드·인자를 저장한다. 직접 `onClick.AddListener`를 쓰지 않는다.
+- 뷰마다 [UILayout.TryUpdate](../Assets/02_Scripts/UI/UILayout.cs)로 안전 영역·화면 변화를 감지하고 `SetAnchors`·`SetFrame`으로 위치·크기를 바꾼다. 공통 계산은 무상태 정적 함수에, 화면별 수치·배치는 뷰에 둔다.
+- 목록은 보이는 수만큼만 복제해 재사용한다. 화면 비율과 데이터에 따른 격자·전장·스크롤 범위·상태·애니메이션은 코드로 계산한다.
+- 변경 후 `Tools → UI → 씬과 프리팹 참조 검사`를 실행한다. 초기 표시·탭 전환·팝업·스크롤 재사용·긴 번역·다양한 비율을 확인하고 미검증 항목을 보고한다.
 
 ### 디버깅
-- 씬 뷰/GUI 디버그 정보는 **실제 뷰 객체(View Object) 상태**를 우선 반영.
-- 씬 이동/데이터 로드 실패 시 명확한 에러 로그를 남긴다.
+
+씬 뷰·GUI에는 실제 뷰 상태를 우선 표시한다. 씬 이동·데이터 로드 실패는 원인을 알 수 있게 기록한다.
 
 ## 주의사항 (Known Pitfalls)
 

@@ -160,6 +160,30 @@ def fallback(key):
     return hits
 
 
+def mapping_summary(location, row, key, matches, full):
+    """기본 출력에는 진입 파일과 대표 심볼을 남기고 검색어와 일치하는 항목을 우선한다."""
+    prefix = "Server/" if location.startswith("Server/") else ""
+    if full:
+        plain = LINK.sub(lambda m: prefix + m[2].removeprefix("../Assets/02_Scripts/"), row)
+        return plain.strip("| ").replace("`", "")
+    label = row.split("|")[1].strip()
+    label = LINK.sub(lambda m: m[1], label)
+    if len(label) > 32:
+        label = label[:31] + "…"
+    files = [prefix + target.removeprefix("../Assets/02_Scripts/") for _, target in LINK.findall(row)]
+    symbols = re.findall(r"`([\w.]+)(?:\(\))?`", row.strip("| ").split("|")[-1])
+
+    def shortlist(items, count):
+        ordered = sorted(dict.fromkeys(items), key=lambda value: (value.casefold() != key, not matches(value)))
+        return ", ".join(ordered[:count]) + (" …" if len(ordered) > count else "")
+
+    hits = [symbol for symbol in symbols if matches(symbol)]
+    methods = shortlist(hits or symbols, 4)
+    if hits and len(hits) < len(symbols) and not methods.endswith("…"):
+        methods += " …"
+    return " | ".join(part for part in (label, shortlist(files, 3), methods) if part)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("query", help="기능명, 파일명 또는 심볼")
@@ -233,9 +257,8 @@ def main():
     for label, entries in groups:
         results = []
         for location, row, _ in entries:
-            prefix = "Server/" if location.startswith("Server/") else ""
-            summary = LINK.sub(lambda m: prefix + m[2].removeprefix("../Assets/02_Scripts/"), row)
-            results.append(f"{location} {summary.strip('| ').replace('`', '')}")
+            summary = mapping_summary(location, row, key, matches, args.related or not args.budget)
+            results.append(f"{location} {summary}")
         output.append((label, results))
     print(compact(output, args.limit, args.budget))
 

@@ -15,7 +15,7 @@ python3 AI/Codex/context.py ExecuteBatchMovement --related --limit 8
 
 - [최상위 사양서](../../Client/docs/SPEC.md)가 연결한 영역 문서에서 일치하는 절을 찾는다. 제목 일치를 우선하며 범위는 다음 제목 직전까지다. 하위 절과 공통 규칙·미정 항목도 확인한다.
 - [구현 현황](../../Client/docs/IMPLEMENTATION.md), 작업 지도의 빠른 경로, UI·INGAME·DATA·SCENE·SERVER 문서의 매핑 표를 매번 조회한다. 서버 경로는 저장소 루트, 클라이언트 문서는 `Client/docs/`, C#은 `Client/Assets/02_Scripts/` 기준이다.
-- 대소문자 구분 없이 문자열을 찾는다. 영문 별칭은 inventory, lobby, replay, puzzle, loading, swap, server, identity다. 결과는 분류별 기본 5건이며 생략 수가 표시된다. 같은 파일과 연결된 행은 후보 3개까지 요약한다. `--related`로 상세를, `--direct`로 직접 결과만 본다.
+- 대소문자 구분 없이 문자열을 찾는다. 영문 별칭은 inventory, lobby, replay, puzzle, loading, swap, server, identity다. 결과는 분류별 기본 5건이며 생략 수가 표시된다. 기본 매핑은 검색어와 일치하는 파일과 심볼을 우선해 파일 3개, 심볼 4개까지 표시한다. 생략한 항목은 …로 표시하며 `--budget 0`으로 표의 모든 항목을 볼 수 있다. 같은 파일과 연결된 행은 후보 3개까지 요약한다. `--related`로 상세를, `--direct`로 직접 결과만 본다.
 - `server`는 [서버 구현 현황](../../Server/README.md)과 클라이언트의 연동 위치를 찾는다. [API 표](../../Client/docs/SERVER.md#api-엔드포인트-목록)와 [서버 동작 표](../../Server/README.md#서버-동작)를 대조하여 경로별 호출 메서드와 로컬 구현 파일을 찾는다. `GET /health`는 서버에만 있고 로그인과 계정 연결은 클라이언트 규격만 있다. `identity`와 `서버 계정 확인`은 같은 계정 사양을 가리킨다.
 - 기본 출력 목표는 4,096바이트다. 초과 시 연관 요약과 분류별 건수를 줄이고 축소 사실을 표시한다. 각 분류의 첫 결과는 목표를 초과해도 유지한다. `--budget 0 --limit 20`으로 확대한다.
 - 작업 지도와 Unity 지도가 연결한 기술 문서에서도 절 위치를 찾는다. 문서 일치가 없는 영문 메서드명은 프로젝트 C# 선언에서 다시 찾는다.

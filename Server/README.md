@@ -4,14 +4,11 @@
 
 ## 구현 현황과 문서
 
-| 확인할 내용 | 문서와 구현 범위 |
-|---|---|
-| HTTPS로 어떤 JSON을 주고받는가 | [요청과 응답 예시](JSON-API.md)에서 경로별 필드·행동 인자·오류를 확인한다. 현재 실행 환경은 로컬 HTTP다. |
-| 게임 서버는 어디에 배포할 예정인가 | [초기 배포 설계](DEPLOYMENT.md)에 따라 서울 리전에서 ECS와 EC2 한 대로 시작한다. [월 운영비](DEPLOYMENT.md#월-운영비)와 [동시 접속 부하 검증](DEPLOYMENT.md#동시-접속-부하-검증)을 함께 관리한다. |
-| 데이터가 어디에 저장되는가 | [저장 필드 사전](STORAGE.md)에서 초기 계정, 진행도, 카드, 리플레이와 행동 이력의 JSON 경로·자료형을 확인한다. |
-| 서비스에서는 어디에 저장하는가 | [저장 계획](STORAGE.md#서비스-데이터베이스)에 따라 데이터베이스는 Supabase PostgreSQL을, 리플레이 원본 보관에는 Amazon S3를 사용한다. 현재 로컬 서버는 JSON 파일을 사용한다. |
-| 진행과 보상은 어떻게 반영되는가 | [계정과 진행도](PROGRESS.md)에 첫 이관, 중복 요청, 재화 차감, 방치형 보상과 완주 정산을 정리했다. |
-| 대전은 어디까지 검증하는가 | [로컬 매칭](LocalBattleMatches.cs)은 세 모드를 섞고 개인 기록이 없는 모드는 연습 상대로 채운다. [서버](GameRules.cs)가 퍼즐과 양쪽 방어를 재계산해 점수를 남긴다. [클라이언트](../Client/Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs)가 승패를 표시한다. 공식전 승패와 [시즌 성적](../Client/docs/LEAGUE.md#로컬-테스트-규칙)을 계산한다. 다른 사용자와의 매칭과 경기별 다시 보기는 후속 작업이다. |
+[로컬 HTTP 규격](JSON-API.md) · [진행·보상·중복 요청](PROGRESS.md) · [저장 필드](STORAGE.md)
+
+세 퍼즐에서 개인 기록 또는 CPU와 겨룬다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 다른 계정 매칭과 경기별 다시 보기는 미구현이다.
+
+서비스는 [서울 리전 ECS·EC2](DEPLOYMENT.md), [Supabase와 S3](STORAGE.md#서비스-데이터베이스)를 계획한다.
 
 ## 서버 코드 지도
 

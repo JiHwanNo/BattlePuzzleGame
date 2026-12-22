@@ -84,6 +84,15 @@ class ContextTests(unittest.TestCase):
         self.assertIn("STAGE_MAP_TOOL.md", run_tool("context.py", "StageMapValidator").stdout)
         self.assertIn("재검색", run_tool("context.py", "ApplyInventoryFilter").stdout)
 
+    def test_compact_mapping(self):
+        result = run_tool("context.py", "HasUnresolvableCascade")
+        self.assertIn("HasUnresolvableCascade", result.stdout)
+        self.assertIn("ThreeMatchPuzzleBoard.cs", result.stdout)
+        self.assertNotIn("FindMatches", result.stdout)
+        full = run_tool("context.py", "HasUnresolvableCascade", "--budget", "0")
+        self.assertIn("FindMatches", full.stdout)
+        self.assertIn("MatchTargetsExpanding", full.stdout)
+
     def test_terminal_encoding(self):
         command = [sys.executable, "-B", str(HERE / "context.py"), "OnClickLoad"]
         outputs = [subprocess.check_output(command, env=dict(os.environ, PYTHONIOENCODING=codec))
