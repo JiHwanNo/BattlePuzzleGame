@@ -45,7 +45,24 @@ internal sealed class BattleScoreRules
         {
             throw new FormatException("Scout의 health와 stepFrames는 1 이상의 정수여야 합니다.");
         }
-        Defense = new Puzzle.Core.BattleDefenseRules(stepFrames, health);
+
+        XElement blockade = root.Element("Blockade");
+        if (blockade == null || blockade.ElementsAfterSelf("Blockade").Any())
+        {
+            throw new FormatException("Blockade 항목은 하나여야 합니다.");
+        }
+        Defense = new Puzzle.Core.BattleDefenseRules(stepFrames, health, Positive(blockade, "scoutAttack"),
+            Positive(blockade, "ghostAttack"), Positive(blockade, "ghostSeconds"), Positive(blockade, "rangedDamagePercent"));
+    }
+
+    /// <summary>봉쇄 규칙 <paramref name="element"/>에서 <paramref name="name"/>에 해당하는 양의 정수를 읽는다.</summary>
+    private static int Positive(XElement element, string name)
+    {
+        if (!int.TryParse((string)element.Attribute(name), NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value < 1)
+        {
+            throw new FormatException($"Blockade의 {name}은 1 이상의 정수여야 합니다.");
+        }
+        return value;
     }
 
     /// <summary><paramref name="xml"/> 전체를 검증해 <paramref name="rules"/> 또는 실패 사유 <paramref name="error"/>를 반환한다.</summary>

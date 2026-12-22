@@ -30,6 +30,7 @@ internal sealed partial class LobbyDefenseView
     private LobbyUnit[] _battleUnits;
     private readonly List<int> _battleTraps = new List<int>();
     private int[] _recharge;
+    private int _destroyedUnits;
     private ulong _nextIdle = ulong.MaxValue;
     private float BattleTime => (float)_battle.CurrentFrame / GameSpec.LogicFramesPerSecond;
     internal RectTransform Effects => _effects;
@@ -83,7 +84,18 @@ internal sealed partial class LobbyDefenseView
     /// <summary>배틀의 <paramref name="combatChanged"/>와 대기 복귀 틱, 트랩 재충전 초가 바뀔 때만 배치를 다시 표시한다.</summary>
     internal void RefreshBattle(bool combatChanged)
     {
-        bool changed = false;
+        bool changed = _destroyedUnits != _battle.DestroyedUnits;
+        if (changed)
+        {
+            _destroyedUnits = _battle.DestroyedUnits;
+            foreach (BattleDefenseSnapshot.PlacedCard card in _battle.Defense.Cards)
+            {
+                if (card.RechargeSeconds == 0 && _battle.UnitHealth[card.Cell] == 0)
+                {
+                    _battleUnits[card.Cell] = null;
+                }
+            }
+        }
         foreach (int cell in _battleTraps)
         {
             int remaining = _battle.RechargeSecondsLeft(cell);
@@ -97,7 +109,7 @@ internal sealed partial class LobbyDefenseView
         {
             RefreshGround();
         }
-        if (combatChanged || _battle.CurrentFrame >= _nextIdle)
+        if (changed || combatChanged || _battle.CurrentFrame >= _nextIdle)
         {
             _nextIdle = ulong.MaxValue;
             RefreshUnitIcons();
@@ -121,6 +133,19 @@ internal sealed partial class LobbyDefenseView
                 Id = contact.Second,
                 Defending = contact.Defending,
                 FinishingBlow = contact.FinishingBlow
+            };
+        }
+        BattleSummonField.Contact strike = _battle.Contacts[cell];
+        if (strike.Frame > 0 && _battle.CurrentFrame - strike.Frame < GameSpec.LogicFramesPerSecond)
+        {
+            // 로비와 같이 방어 동작을 우선하고, 끝나면 아직 진행 중인 사격 동작으로 돌아간다.
+            _nextIdle = System.Math.Min(_nextIdle, strike.Frame + GameSpec.LogicFramesPerSecond);
+            return new AttackPose
+            {
+                Aim = new Vector2(strike.From % Columns - cell % Columns, cell / Columns - strike.From / Columns),
+                Age = (float)(_battle.CurrentFrame - strike.Frame) / GameSpec.LogicFramesPerSecond,
+                Id = (int)strike.Frame,
+                Defending = true
             };
         }
         BattleSummonField.CombatHit hit = _battle.LastHits[cell];

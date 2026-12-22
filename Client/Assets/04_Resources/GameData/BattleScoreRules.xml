@@ -5,4 +5,6 @@
   <Score survivorPenalty="30" />
   <!-- health: 새로 소환한 정찰병의 체력, stepFrames: 한 칸 이동에 걸리는 논리 틱(50틱 = 1초) -->
   <Scout health="40" stepFrames="50" />
+  <!-- 봉쇄 시 로비 1단계 기준 공격력과 원거리 피해 배율(%), 등불유령 합류 간격(초) -->
+  <Blockade scoutAttack="3" ghostAttack="3" ghostSeconds="5" rangedDamagePercent="200" />
 </BattleScoreRules>

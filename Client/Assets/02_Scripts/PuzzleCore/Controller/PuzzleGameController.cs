@@ -914,15 +914,13 @@ public class PuzzleGameController : MonoBehaviour
             playerDefense = spec.PlayerDefense,
             opponentDefense = spec.OpponentDefense,
             recordId = Guid.NewGuid().ToString("N"),
-            defenseRuleVersion = BattleDefenseRules.CurrentVersion,
-            ScoutStepFrames = _defenseRules.ScoutStepFrames,
-            ScoutHealth = _defenseRules.ScoutHealth,
             randomSeed = _board.Random.Seed,
             randomVersion = PuzzleRandom.CurrentVersion,
             inputs = _board.GetRecordedInputs(),
             inputEnds = _board.GetRecordedInputEnds(),
             recordedAt = DateTime.Now.ToString("o")
         };
+        _defenseRules.WriteTo(replayData);
 
         if (_pivotSettings != null)
         {

@@ -182,7 +182,8 @@ internal static partial class DefenseRouteRegression
                 int cell = trap.Cell - (!lightning && index > 0 ? 1 : 0);
                 Require(field.Monsters[index].Health == expected && field.Monsters[index].Cell == cell, $"동시 진입 {index}번째 정찰병");
             }
-            field = new BattleSummonField(snapshot, new BattleDefenseRules(battle.ScoutStepFrames, damage));
+            field = new BattleSummonField(snapshot, new BattleDefenseRules(battle.ScoutStepFrames, damage,
+                battle.ScoutAttack, battle.GhostAttack, battle.GhostSeconds, battle.RangedDamagePercent));
             Advance(field, 4, 9 * battle.ScoutStepFrames);
             Require(lightning ? field.Monsters.Single().Cell == trap.Cell && field.Monsters[0].Id == 4 :
                 field.Result.Defeated == 4, "연속 처치 후 이동 순서");

@@ -56,7 +56,41 @@ internal static class DefenseRegression
     private const int BoardSize = 6;
     private static readonly string[] _colors = { "A", "B", "C" };
     // 게임 데이터의 정찰병 수치를 대신하는 검증용 값이다.
-    private static readonly BattleDefenseRules _rules = new BattleDefenseRules(GameSpec.LogicFramesPerSecond, 12);
+    private static readonly BattleDefenseRules _rules = new BattleDefenseRules(GameSpec.LogicFramesPerSecond, 12, 3, 3, 5, 200);
+
+    /// <summary>양쪽 전장의 길이 끊긴 경기에서 실시간 결과와 서버의 양쪽 재계산을 대조한다.</summary>
+    private static void CheckBlockedMatch()
+    {
+        ReplayData opponent = PlaySolo(11, 5);
+        BattleDefenseSnapshot mine = CreateDefense(6);
+        BattleDefenseSnapshot theirs = opponent.playerDefense;
+        foreach (BattleDefenseSnapshot field in new[] { mine, theirs })
+        {
+            field.RouteLength = -1;
+            for (int y = 0; y < field.Height; y++)
+            {
+                field.Cards.Add(new BattleDefenseSnapshot.PlacedCard
+                {
+                    UnitKey = "wall",
+                    Cell = y * field.Width + 4,
+                    MaxHealth = 10,
+                    RemainingHealth = 1
+                });
+            }
+        }
+        ReplayData record = PlayMatch(29, 7, opponent, mine, out BattleDefenseResult player, out BattleDefenseResult rival);
+        record.opponentDefense = theirs;
+        Expect(BattleVerdict.Valid, record, opponent, "양쪽 봉쇄를 해제한 경기");
+        BattleDefenseRules saved = BattleDefenseRules.ForReplay(record);
+        if (player.Spawned == 0 || rival.Spawned == 0 ||
+            !player.Matches(BattleDefenseReplay.Run(mine, record.playerFieldSummons, saved)) ||
+            !rival.Matches(BattleDefenseReplay.Run(theirs, record.opponentFieldSummons, saved)))
+        {
+            throw new InvalidOperationException("양쪽 봉쇄의 저장 수치와 방어 재생 불일치");
+        }
+        record.playerFieldResult.Checksum++;
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "봉쇄 판정 결과 변경");
+    }
 
     /// <summary>한 판을 실시간 방식으로 진행해 기록을 만들고 재계산·변조·배치 순서 검증을 차례로 수행한다.</summary>
     internal static void Run()
@@ -78,6 +112,7 @@ internal static class DefenseRegression
         }
         Expect(BattleVerdict.Valid, PlaySolo(11, 5), null, "첫 기록 도전");
         CheckExpandedDefense(opponent);
+        CheckBlockedMatch();
         CheckTrapClock();
         CheckRandomSequence();
         CheckReturnReward();
@@ -287,12 +322,18 @@ internal static class DefenseRegression
         Expect(BattleVerdict.DefenseMismatch, record, opponent, "진행 검증값 조작");
         record.opponentFieldResult.Checksum--;
 
+        record.GhostAttack++;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "봉쇄 피해 조작");
+        record.GhostAttack--;
+        record.defenseRuleVersion--;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "이전 방어 판정으로 새 경기 제출");
+        record.defenseRuleVersion++;
         record.ScoutHealth++;
         Expect(BattleVerdict.UnsupportedRules, record, opponent, "정찰병 체력 조작");
         record.ScoutHealth--;
 
         // 게임 데이터의 체력을 바꾸면 같은 입력에서도 전투 결과가 달라져야 한다.
-        BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3);
+        BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3, 3, 3, 5, 200);
         record.ScoutHealth = tougher.ScoutHealth;
         if (BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), tougher, true, out _, out _) != BattleVerdict.DefenseMismatch)
         {
@@ -673,7 +714,7 @@ internal static class DefenseRegression
     /// <summary>종료한 <paramref name="board"/>의 입력과 점수, 시작 <paramref name="seed"/>, 내 <paramref name="defense"/>를 현재 형식의 완주 기록으로 묶는다.</summary>
     private static ReplayData CreateRecord(IPuzzleBoard board, int seed, BattleDefenseSnapshot defense)
     {
-        return new ReplayData
+        ReplayData record = new ReplayData
         {
             formatVersion = ReplayData.CurrentFormatVersion,
             comboRuleVersion = ReplayData.CurrentComboRuleVersion,
@@ -691,10 +732,9 @@ internal static class DefenseRegression
             inputEnds = board.GetRecordedInputEnds(),
             pivotSettings = CreatePivot(),
             playerDefense = defense,
-            recordId = $"record-{seed}",
-            defenseRuleVersion = BattleDefenseRules.CurrentVersion,
-            ScoutStepFrames = _rules.ScoutStepFrames,
-            ScoutHealth = _rules.ScoutHealth
+            recordId = $"record-{seed}"
         };
+        _rules.WriteTo(record);
+        return record;
     }
 }

@@ -94,16 +94,14 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
                     continue;
                 }
                 _shownHitTicks[card.Cell] = hit.Frame + 1;
-                RegisterRaiderHit(hit, now);
-                BeginEffect(card, hit, now);
+                RegisterRaiderHit(card, hit, now);
                 IReadOnlyList<BattleSummonField.CombatHit> extra = _field.ExtraHits(card.Cell);
                 if (extra != null)
                 {
                     int previous = hit.TargetCell;
                     foreach (BattleSummonField.CombatHit other in extra)
                     {
-                        RegisterRaiderHit(other, now);
-                        BeginEffect(card, other, now, previous);
+                        RegisterRaiderHit(card, other, now, previous);
                         previous = other.TargetCell;
                     }
                 }
@@ -239,9 +237,11 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         return actor;
     }
 
-    /// <summary><paramref name="hit"/>의 사격은 탄착에 맞춰 체력을 갱신하고, 트랩 피격은 <paramref name="now"/>에 바로 처리한다.</summary>
-    private void RegisterRaiderHit(BattleSummonField.CombatHit hit, float now)
+    /// <summary><paramref name="card"/>의 타격 <paramref name="hit"/>을 <paramref name="now"/>에 표시하고 번개는 <paramref name="previous"/>에서 잇는다.
+    /// 유닛 파괴 후 남은 화상·점액 피해는 빈칸에서 투사체를 발사하지 않고 즉시 반영한다.</summary>
+    private void RegisterRaiderHit(BattleDefenseSnapshot.PlacedCard card, BattleSummonField.CombatHit hit, float now, int previous = -1)
     {
+        bool hasSource = _field.HasHitSource(card.Cell);
         BattleRaiderView actor = GetRaider(hit.Target);
         if (!actor.Seen && hit.Defeated)
         {
@@ -254,9 +254,13 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         int damage = hit.Target.Health - remaining;
         actor.RemainingHealth = Mathf.Min(actor.RemainingHealth, remaining);
         actor.PendingDamage += damage;
-        float impactTime = hit.IsTrap ? now : now + LobbyDefenseView.ImpactTime;
+        float impactTime = hit.IsTrap || !hasSource ? now : now + LobbyDefenseView.ImpactTime;
         _pendingImpacts.Add(new RaiderImpact { Actor = actor, At = impactTime, Damage = damage, IsTrap = hit.IsTrap });
         actor.Pending++;
+        if (hasSource)
+        {
+            BeginEffect(card, hit, now, previous);
+        }
     }
 
     /// <summary><paramref name="hit"/>의 정찰병이 이동하거나 쓰러지는 중에도 같은 배우의 몸통을 투사체가 따라간다.</summary>
@@ -318,7 +322,18 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
                 LobbyDefenseView.BindScout(scout, stunned);
             }
             scout.SetStatus(actor.Monster.SlowSteps > 0, actor.Monster.WetUntil > _field.CurrentFrame);
-            scout.Move(body, walk, recoil, fade, 0f);
+            float strike = 0f;
+            BattleSummonField.Monster monster = actor.Monster;
+            if (!actor.Falling && monster.StrikeTarget >= 0 && monster.StrikeFrame >= monster.EnteredFrame)
+            {
+                float age = (_field.CurrentFrame - monster.StrikeFrame) / (.5f * _field.StepFrames);
+                if (age < 1f)
+                {
+                    scout.FacesLeft = monster.StrikeTarget % _field.Defense.Width < monster.Cell % _field.Defense.Width;
+                    strike = Mathf.Sin(age * Mathf.PI);
+                }
+            }
+            scout.Move(body, walk, recoil, fade, strike);
             scout.SetHealth(actor.Companion ? 0 : actor.VisibleHealth, _field.ScoutHealth, true);
         }
     }

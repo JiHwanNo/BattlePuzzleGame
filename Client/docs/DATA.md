@@ -37,7 +37,7 @@
 
 [소비 비용표](../Assets/04_Resources/GameData/SpendingCosts.xml)는 카드 뽑기·합성의 골드, 능력치 1회 강화의 모래, 퍼즐 입장의 라이프 수량을 담는다. 카드 팩은 [SpendingCosts.TryGetDrawCost](../Assets/02_Scripts/Manager/SpendingCosts.cs)가 1·5·10팩에 단가를 곱한다. 각 항목은 양의 정수이고 입장 비용은 최대 라이프 이하다. 유저의 실제 잔액은 거래와 함께 유저 데이터에 기록한다. [재화 사양](ITEMS-AND-CURRENCIES.md)
 
-[대전 점수 규칙](../Assets/04_Resources/GameData/BattleScoreRules.xml)은 `Score`의 `survivorPenalty`(0 이상의 정수)에 생존 정찰병 한 마리당 감점을, `Scout`의 `health`와 `stepFrames`(각 1 이상의 정수)에 정찰병 체력과 한 칸 이동 틱을 담는다. 첫 로비 로딩에서 비용표와 함께 검증해 `GameDataManager`에 적용하고, 대전은 시작할 때 이 값을 읽는다. 기획 수치는 코드 상수 대신 이런 데이터 파일에 두고 `GameDataManager`로 읽는다. [점수 규칙](INGAME-BATTLE.md#피벗과-점수) [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)은 [전장 크기, 출현·도착 열 수, 카드 보유 비율과 처음 보이는 행 수](LOBBY-DEFENSE.md#3-보드와-배치-규칙), 적 종류별 체력·공격력, 단계별 성장률, 봉쇄·유령·처치 골드, 단계별 편성과 방치형 보상(`idleWaves`·`idleReward`)을 담고 같은 로딩에서 검증한다. [밸런스 기준서](BALANCE.md#로비-스테이지)
+[대전 점수 규칙](../Assets/04_Resources/GameData/BattleScoreRules.xml)은 `Score`의 `survivorPenalty`(0 이상의 정수)에 생존 정찰병 한 마리당 감점을, `Scout`의 `health`와 `stepFrames`(각 1 이상의 정수)에 정찰병 체력과 한 칸 이동 틱을 담는다. `Blockade`는 봉쇄 시 정찰병·유령의 공격력, 유령 합류 간격과 원거리 유닛의 피해율을 정한다. 첫 로비 로딩에서 비용표와 함께 검증해 `GameDataManager`에 적용하고, 대전은 시작할 때 이 값을 읽는다. 기획 수치는 코드 상수 대신 이런 데이터 파일에 두고 `GameDataManager`로 읽는다. [점수 규칙](INGAME-BATTLE.md#피벗과-점수) [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)은 [전장 크기, 출현·도착 열 수, 카드 보유 비율과 처음 보이는 행 수](LOBBY-DEFENSE.md#3-보드와-배치-규칙), 적 종류별 체력·공격력, 단계별 성장률, 봉쇄·유령·처치 골드, 단계별 편성과 방치형 보상(`idleWaves`·`idleReward`)을 담고 같은 로딩에서 검증한다. [밸런스 기준서](BALANCE.md#로비-스테이지)
 
 [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 `Cards`에 각 종류의 고정 ID, 표시명의 [로컬 키](LOCALIZATION.md#문구-표), 역할, 초상·프리팹, 기본 공격력·방어력·체력, 공격 셀(`attackShape`와 네 방향 `reach*` 칸 수)과 역할별 시간을 지정한다. 공격 주기 `attackIntervalTicks`는 50틱이 1초이고 0이면 공격하지 않으며, [바닥 트랩](LOBBY-TRAPS.md)은 `effect`로 종류를 정한다. 마비는 `stunSeconds`, 얼음의 걸음 수와 물·진흙의 지속 초는 `effectValue`, 재충전은 `rechargeSeconds`를 읽는다. `Starters`는 신규 유저에게 지급할 카드 ID 목록이다. `Draw`는 능력치별 뽑기 보너스의 최댓값, `Grades`는 보너스 합계의 등급 경계, `Growth`는 분해 보상·강화 상한과 [회복 규칙](LOBBY-DEFENSE.md#카드-체력과-치료)의 `recoverySeconds`·`initialPotions`·`clearPotions`·`potionStageInterval`을 담는다. `ClearPotionPower`가 첫 클리어 보상의 회복량을 지정한 스테이지 간격마다 10·30·50·100 순으로 올린다. 공격 유닛의 `trait`는 [UnitTrait](../Assets/02_Scripts/PuzzleCore/Module/UnitTraits.cs) 이름이다. 기존 `grade.gold3`의 금별 3개 표기는 [GradeRule](../Assets/02_Scripts/Lobby/LobbyUnit.cs)에서 금별 4개로 읽는다. 기존 보너스와 등급 경계는 유지한다. 진행 중인 팩은 LobbyCard.RestorePack으로 공개한 장과 선택 위치를 검증하고, 서버는 미공개 후보도 고정 ID로 복원한다.
 
@@ -133,8 +133,8 @@ GameSpec
     "timeLimit": 90,
     "frameCount": 4500,
     "ScoutStepFrames": 50,
-    "ScoutHealth": 12,
-    "defenseRuleVersion": 2,
+    "ScoutHealth": 40, "ScoutAttack": 3, "GhostAttack": 3,
+    "GhostSeconds": 5, "RangedDamagePercent": 200, "defenseRuleVersion": 3,
     "recordId": "5f0c…", "opponentRecordId": "a91e…", "opponentInputHash": "9b2d…",
     "hasDefenseResult": true,
     "playerFieldResult": { "Spawned": 41, "Defeated": 33, "Survivors": 8, "Checksum": 1180591620717411303 },
@@ -164,14 +164,14 @@ GameSpec
 | `timeLimit` | float | 기록 당시 제한 시간(초). 유한·음이 아닌 값이며 정수 틱 범위 이내 |
 | `numericRuleVersion` | int | 3부터 초기 보충을 앞당기고 첫 자동 연쇄의 점수·피벗을 제외한다. 2부터 세 퍼즐 모두 대전 마지막 틱까지 득점. 1은 시간 오차 보정·정수 점수, 0은 이전 실수 계산. 버전 0·1은 당시의 마지막 틱 판정을 복원 |
 | `frameCount` | ulong | 기록에서 실제로 완료한 총 논리 틱 수 |
-| `ScoutStepFrames`, `ScoutHealth` | int | 양쪽 정찰병이 한 칸 걷는 논리 틱 수와 시작 체력. 모든 경기가 대전 점수 규칙 XML의 `Scout` 값(현재 50틱, 12)을 `BattleDefenseRules`로 받아 쓰고 그 값을 그대로 남긴다. 서버는 자기 데이터의 값과 같은 기록만 받는다. 구형 기록은 0일 수 있으며 음수인 배틀 기록은 배제한다. |
-| `defenseRuleVersion` | int | 소환 공식·틱 내 처리 순서·표적 규칙 등 판정 코드의 버전. 현재 2이며 전투 결과를 남기지 않던 구형 기록은 0이다. |
+| `ScoutStepFrames`, `ScoutHealth` | int | 양쪽 정찰병이 한 칸 걷는 논리 틱 수와 시작 체력. 모든 경기가 대전 점수 규칙 XML의 `Scout` 값(현재 50틱, 체력 40)을 `BattleDefenseRules`로 받아 쓰고 그 값을 그대로 남긴다. 서버는 자기 데이터의 값과 같은 기록만 받는다. 구형 기록은 0일 수 있으며 음수인 배틀 기록은 배제한다. |
+| `defenseRuleVersion` | int | 소환 공식·틱 내 처리 순서·표적 규칙 등 판정 코드의 버전. 현재 3이다. `ScoutAttack`, `GhostAttack`, `GhostSeconds`, `RangedDamagePercent`를 저장해 `BattleDefenseRules.Matches`로 대조한다. 저장 경기 재생용 `ForReplay`는 버전 2에서 봉쇄 공격과 유령 없이 당시의 정지 판정을 적용한다. 전투 결과를 남기지 않던 구형 기록은 0이다. |
 | `recordId` | string | 저장할 때 발급하는 기록 식별값. 구형 기록에는 없다. |
 | `opponentRecordId`, `opponentInputHash` | string | 대전한 상대 기록의 식별값과 `ComputeInputHash` 값. 해시는 상대의 시드·입력·규칙·방어선으로 계산하므로 다른 기록으로 바꿔치기하면 달라진다. 첫 기록 도전은 비어 있다. |
 | `hasDefenseResult`, `playerFieldResult`, `opponentFieldResult` | bool, BattleDefenseResult | 양쪽 방어선으로 전투한 경기의 전장별 소환·처치·생존 수와, 모든 소환·이동·피격을 발생 순서대로 접은 `Checksum`. 서버가 재계산한 값과 모두 같아야 한다. `playerFieldSummons`, `opponentFieldSummons`(BattleSummonTimeline)는 전장별로 소환이 있던 틱과 수(`entries`의 `frame`, `count`)이며, 방어 리플레이는 퍼즐 없이 방어선과 이 기록만으로 재생한다. |
 | `finalScore` | int | 재생 결과와 비교할 최종 점수. 새 규칙은 int.MaxValue에서 포화 |
 | `ruleFingerprint` | string | 규칙·맵 JSON의 BOM과 줄바꿈을 정규화한 [공용 SHA-256 지문](../Assets/02_Scripts/Manager/GameDataVersion.cs). 구형 기록은 서버가 재생에 성공하면 새 지문을 붙인다. |
-| `playerDefense`, `opponentDefense` | BattleDefenseSnapshot | 각자의 전장 열·행 수(버전 1·2는 20×10, 버전 3부터 설정 가능), 입·출구, 경로 길이(봉쇄 −1), 배치 카드·능력치·사거리와 트랩 정지·재충전 시간을 저장한다. 버전 7부터 `SpawnZoneColumns`와 `ExitZoneColumns`로 양쪽 전용 구역의 열 수를 저장한다. 버전 6은 양쪽 각 세 열, 버전 5 이하는 단일 출구로 재생한다. 버전 5부터 `Trait`를 배치 비교와 해시에 포함하고 이전 기록은 특성 없이 재생한다. 버전 4부터 `Effect`와 `EffectValue`로 종류와 감속 걸음·젖음 시간을 구분한다. 이전 트랩은 마비로 읽는다. 트랩 잔여 재충전은 구형 기록 복원용이며 새 배치는 0(충전 완료)으로 기록한다. 버전 3은 카드별 공격 셀 모양 `AttackShape`와 `ReachLeft`·`ReachRight`·`ReachUp`·`ReachDown`을 기록하고 `Range`에는 가장 멀리 닿는 칸 수를 남긴다. 버전 2 이하는 `Range` 반경의 마름모로 읽는다. 버전 2부터 카드별 `AttackIntervalFrames`에 공격 주기(0이면 공격 없음)를 기록한다. 버전 1에서는 사거리 2 이상인 기존 원거리 카드의 50틱 주기를 복원한다. 첫 판과 구형 기록에는 상대 배치가 없을 수 있다. |
+| `playerDefense`, `opponentDefense` | BattleDefenseSnapshot | 각자의 전장 열·행 수(버전 1·2는 20×10, 버전 3부터 설정 가능), 입·출구, 경로 길이(봉쇄 −1), 배치 카드·능력치·사거리와 트랩 정지·재충전 시간을 저장한다. 버전 8부터 `IsRanged`로 봉쇄 공격의 배율 적용 대상을 구분한다. 버전 7 이하의 배치를 새 상대 전장으로 쓰면 원거리 배율 없이 기본 피해를 적용한다. 버전 7부터 `SpawnZoneColumns`와 `ExitZoneColumns`로 양쪽 전용 구역의 열 수를 저장한다. 버전 6은 양쪽 각 세 열, 버전 5 이하는 단일 출구로 재생한다. 버전 5부터 `Trait`를 배치 비교와 해시에 포함하고 이전 기록은 특성 없이 재생한다. 버전 4부터 `Effect`와 `EffectValue`로 종류와 감속 걸음·젖음 시간을 구분한다. 이전 트랩은 마비로 읽는다. 트랩 잔여 재충전은 구형 기록 복원용이며 새 배치는 0(충전 완료)으로 기록한다. 버전 3은 카드별 공격 셀 모양 `AttackShape`와 `ReachLeft`·`ReachRight`·`ReachUp`·`ReachDown`을 기록하고 `Range`에는 가장 멀리 닿는 칸 수를 남긴다. 버전 2 이하는 `Range` 반경의 마름모로 읽는다. 버전 2부터 카드별 `AttackIntervalFrames`에 공격 주기(0이면 공격 없음)를 기록한다. 버전 1에서는 사거리 2 이상인 기존 원거리 카드의 50틱 주기를 복원한다. 첫 판과 구형 기록에는 상대 배치가 없을 수 있다. |
 | `pivotSettings` | PivotSettings | 대전 시작 당시 피벗 설정 복사본. 없는 기존 기록은 기본값 사용 |
 | `ruleAddress` | string | 규칙 JSON의 Addressable 에셋 주소 |
 | `stageAddress` | string | 원본 스테이지 주소 또는 편집기 스테이지 키 |

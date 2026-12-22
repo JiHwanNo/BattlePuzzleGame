@@ -29,6 +29,10 @@ internal static partial class DefenseRouteRegression
         CheckPaths(rules, battle.Defense);
         CheckDetour(rules);
         CheckBlockade(rules);
+        CheckBattleBlockade(rules, battle.Defense);
+        CheckBattleBreakthrough(rules, battle.Defense);
+        CheckBattleGhosts(rules, battle.Defense);
+        CheckBurnAfterDestruction(rules, battle.Defense);
         CheckTrap(rules, 0);
         CheckTrap(rules, 10);
         CheckBattleTrap(rules, battle.Defense);
@@ -237,6 +241,114 @@ internal static partial class DefenseRouteRegression
         Require(first.StrikeSecond > 0 && blocker.Cell < 0 && board.RouteLength == 17, "봉쇄 공격과 경로 복구");
         board.Tick();
         Require(first.Cell == gap, "파괴된 방벽 칸으로 이동 재개");
+    }
+
+    /// <summary><paramref name="rules"/>의 10열을 막고 <paramref name="battle"/>에서 정찰병과 유령의 합류, 파괴와 재생을 검증한다.</summary>
+    private static void CheckBattleBlockade(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        Barrier(board, 10, 0);
+        BattleDefenseSnapshot start = board.CaptureDefense();
+        int wall = start.Entrance + 9;
+        int initial = board.CardAt(wall).RemainingHealth;
+        BattleSummonField field = new BattleSummonField(start, battle);
+        int step = battle.ScoutStepFrames;
+        int join = battle.GhostSeconds * GameSpec.LogicFramesPerSecond;
+        Advance(field, 1, 9 * step - 1);
+        Require(field.Monsters[0].Cell == wall - 1 && field.UnitHealth[wall] == initial, "도착 전에 봉쇄 유닛 타격");
+        Advance(field, 1, 9 * step);
+        Require(field.UnitHealth[wall] == initial - 1 && field.Contacts[wall].From == wall - 1, "봉쇄 첫 타격과 최소 피해");
+        Advance(field, 1, join + 9 * step - 1);
+        int before = field.UnitHealth[wall];
+        Advance(field, 1, join + 9 * step);
+        Require(field.UnitHealth[wall] == before - 2, "유령과 정찰병의 봉쇄 피해 합산");
+        while (field.DestroyedUnits == 0 && field.CurrentFrame + 1 < GameSpec.BattleFrameCount)
+        {
+            field.Advance(field.CurrentFrame + 1, 0);
+        }
+        Require(field.DestroyedUnits == 1 && field.UnitHealth[wall] == 0 && field.NextCells[wall - 1] == wall, "벽 파괴 직후 경로 갱신");
+        ulong broken = field.CurrentFrame;
+        field.Advance(broken + (ulong)step, 0);
+        Require(field.Monsters[0].Cell == wall && field.CellCounts[wall] == 1 && field.CellCounts[wall - 1] == 0, "벽이 있던 칸으로 전진");
+        Advance(field, 1, GameSpec.BattleFrameCount - 1);
+        Require(field.TotalSpawned == 1 && field.SurvivorCount == 1 && field.DefeatedCount == 0, "등불유령이 생존 감점에 포함됨");
+        Require(board.CardAt(wall).RemainingHealth == initial && BattleDefenseSnapshot.HasSameContent(start, board.CaptureDefense()),
+            "배틀 피해가 시작 기록 또는 로비로 전파됨");
+        BattleSummonTimeline timeline = new BattleSummonTimeline();
+        timeline.Add(0, 1);
+        Require(field.Result.Matches(BattleDefenseReplay.Run(start, timeline, battle)), "봉쇄 전장의 실시간·방어 재생 결과 불일치");
+        ReplayData legacy = new ReplayData { defenseRuleVersion = 2, ScoutHealth = battle.ScoutHealth, ScoutStepFrames = step };
+        BattleDefenseReplay replay = new BattleDefenseReplay(start, timeline, BattleDefenseRules.ForReplay(legacy));
+        while (!replay.IsComplete)
+        {
+            replay.Advance();
+        }
+        Require(replay.Field.Monsters[0].Cell == wall - 1 && replay.Field.DestroyedUnits == 0 && replay.Field.Ghosts.Count == 0,
+            "방어 규칙 2의 원래 정지 판정이 달라짐");
+        Console.WriteLine($"배틀 봉쇄 해제 검증 통과: {broken}틱에 10열 파괴, 다음 걸음에 통과, 90초 생존 {field.SurvivorCount}마리");
+    }
+
+    /// <summary><paramref name="rules"/>의 손상된 사수를 <paramref name="battle"/>에서 파괴하고 같은 틱의 이동과 사격 순서를 확인한다.</summary>
+    private static void CheckBattleBreakthrough(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        Barrier(board, 10, 0, 5);
+        BattleDefenseSnapshot start = board.CaptureDefense();
+        int wall = start.Entrance + 9;
+        BattleDefenseSnapshot.PlacedCard archer = start.Cards.Single(card => card.Cell == wall);
+        Require(archer.IsRanged, "원거리 배치 기록 누락");
+        int impact = 9 * battle.ScoutStepFrames;
+        archer.AttackIntervalFrames = impact + 1;
+        archer.RemainingHealth = battle.ScoutAttack * battle.RangedDamagePercent / 100 - archer.Defense;
+        BattleSummonField field = new BattleSummonField(start, battle);
+        Advance(field, 2, impact);
+        Require(field.DestroyedUnits == 1 && !field.LastHits[wall].HasHit && field.Monsters[0].Cell == wall - 1 &&
+            field.Monsters[1].Cell == wall && field.CellCounts[wall] == 1, "파괴된 사수의 타격 또는 후속 정찰병의 이동 오류");
+        Require(((ITraitField)field).TraitAt(wall) == UnitTrait.None, "파괴된 카드 특성이 계속 적용됨");
+        BattleDefenseSnapshot other = board.CaptureDefense();
+        other.Cards.Single(card => card.Cell == wall).IsRanged = false;
+        Require(!BattleDefenseSnapshot.HasSameContent(board.CaptureDefense(), other), "원거리 여부가 다른 방어선을 동일하게 판정");
+        start.Version = 7;
+        field = new BattleSummonField(start, battle);
+        Advance(field, 1, impact);
+        Require(field.UnitHealth[wall] == archer.RemainingHealth - Math.Max(1, battle.ScoutAttack - archer.Defense),
+            "구형 배치에 저장되지 않은 원거리 배율 사용");
+    }
+
+    /// <summary><paramref name="rules"/>의 화염여우가 <paramref name="battle"/>에서 파괴돼도 화상 피해만 남고 발사 원점은 사라진다.</summary>
+    private static void CheckBurnAfterDestruction(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        Barrier(board, 10, 5);
+        int fox = Place(board, 10, 5, "Prefab/LobbyRoster/FoxSpark").Cell;
+        BattleSummonField field = new BattleSummonField(board.CaptureDefense(), battle);
+        Advance(field, 2, 399);
+        Require(field.HasHitSource(fox) && field.LastHits[fox].Frame == 399, "파괴 전 화염여우 사격 누락");
+        Advance(field, 2, 450);
+        Require(!field.HasHitSource(fox) && field.DestroyedUnits == 1, "파괴된 사수의 투사체 원점이 남음");
+        Advance(field, 2, 499);
+        BattleSummonField.CombatHit burn = field.LastHits[fox];
+        Require(!field.HasHitSource(fox) && burn.Frame == 499 && burn.Target.Health - burn.HealthAfter == 2,
+            "파괴 후 화상 피해 또는 투사체 처리 오류");
+    }
+
+    /// <summary><paramref name="rules"/>의 우회로와 트랩이 있는 전장에서 <paramref name="battle"/>의 유령만 끝까지 걷게 한다.</summary>
+    private static void CheckBattleGhosts(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        Barrier(board, 10, 4, 5);
+        int trap = Place(board, 10, 4, Trap).Cell;
+        BattleSummonField field = new BattleSummonField(board.CaptureDefense(), battle);
+        int join = battle.GhostSeconds * GameSpec.LogicFramesPerSecond;
+        Advance(field, 0, join - 1);
+        Require(field.Ghosts.Count == 0, "첫 유령 조기 출현");
+        Advance(field, 0, join);
+        Require(field.Ghosts.Count == 1 && field.Ghosts[0].Cell == board.Entrance, "첫 유령 소환 시각 오류");
+        Advance(field, 0, GameSpec.BattleFrameCount - 1);
+        Require(field.Ghosts.Count > 0 && field.Ghosts.All(ghost => ghost.SpawnFrame > (ulong)join && ghost.SpawnFrame < BattleSummonField.StopFrame),
+            "출구에서 유령이 순환하거나 85초 이후 신규 소환됨");
+        Require(field.TotalSpawned == 0 && field.SurvivorCount == 0 && field.IsTrapReady(trap) && field.HasHitSource(trap) &&
+            field.LastHits.All(hit => !hit.HasHit) && field.Contacts.All(hit => hit.Frame == 0), "유령의 트랩·표적·우회로 처리 오류");
     }
 
     /// <summary><paramref name="rules"/>의 첫 세 적이 10·12·14초에 통과할 때

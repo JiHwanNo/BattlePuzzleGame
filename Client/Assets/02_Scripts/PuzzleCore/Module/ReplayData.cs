@@ -44,6 +44,11 @@ namespace Puzzle.Core
         public int ScoutStepFrames;
         /// <summary>양쪽 전장에 적용한 새 정찰병의 체력이다. 방어 규칙 버전의 값과 같아야 하며 구형 기록은 0이다.</summary>
         public int ScoutHealth;
+        /// <summary>방어 판정 3부터 저장하는 봉쇄 공격력, 유령 합류 주기와 원거리 피해율이다.</summary>
+        public int ScoutAttack;
+        public int GhostAttack;
+        public int GhostSeconds;
+        public int RangedDamagePercent;
         /// <summary>기록을 구분하는 식별값이다. 저장할 때 한 번 발급하며 구형 기록에는 없다.</summary>
         public string recordId;
         /// <summary>소환·이동·사격 판정에 적용한 방어 규칙 버전이다. 결과를 남기지 않던 구형 기록은 0이다.</summary>
@@ -254,8 +259,8 @@ namespace Puzzle.Core
     [Serializable]
     public sealed class BattleDefenseSnapshot
     {
-        /// <summary>버전 7부터 대전 시작 당시의 출현·도착 열 수를 기록한다.</summary>
-        public const int CurrentVersion = 7;
+        /// <summary>버전 8부터 봉쇄 피해율을 적용할 원거리 유닛을 구분한다.</summary>
+        public const int CurrentVersion = 8;
         private const int Version6ZoneColumns = 3;
         public int SpawnZoneColumns;
         public int ExitZoneColumns;
@@ -278,6 +283,7 @@ namespace Puzzle.Core
             public int Cell;
             public int Attack;
             public int Defense;
+            public bool IsRanged;
             public int MaxHealth;
             public int RemainingHealth;
             public int Range;
@@ -397,6 +403,10 @@ namespace Puzzle.Core
                 {
                     CanonicalText.Append(text, (int)card.Trait);
                 }
+                if (snapshot.Version >= 8)
+                {
+                    CanonicalText.Append(text, card.IsRanged ? 1 : 0);
+                }
             }
         }
 
@@ -437,7 +447,8 @@ namespace Puzzle.Core
                 {
                     return false;
                 }
-                if (!TrapRules.ValidEffect(Version, card) ||
+                if ((Version >= 8 && card.IsRanged && card.RechargeSeconds > 0) ||
+                    !TrapRules.ValidEffect(Version, card) ||
                     (card.Trait != UnitTrait.None && (Version < 5 || card.AttackIntervalFrames <= 0 ||
                         card.Trait < UnitTrait.Focus || card.Trait > UnitTrait.Push)))
                 {

@@ -19,6 +19,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private readonly Dictionary<LobbyUnit, UnitArt> _artByUnit = new Dictionary<LobbyUnit, UnitArt>();
     private readonly List<UnitArt> _loadedArt = new List<UnitArt>();
     private readonly List<FieldActor> _walkingGhosts = new List<FieldActor>();
+    private readonly HashSet<int> _shownGhostCells = new HashSet<int>();
     private static readonly string[] _directions = { "S", "SE", "E", "NE", "N", "NW", "W", "SW" };
     private readonly List<RawImage> _unitIcons = new List<RawImage>();
     private readonly List<int> _visibleCells = new List<int>();
@@ -445,6 +446,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             ShowGhosts(size);
             RefreshCombatActors(size);
         }
+        else if (_battle.Ghosts.Count > 0 && HasUnitArt(LobbyUnit.Ghost))
+        {
+            ShowBattleGhosts(size);
+        }
         for (int i = _visibleCells.Count; i < _unitIcons.Count; i++)
         {
             _unitIcons[i].enabled = false;
@@ -492,6 +497,37 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             actionSecond = contact.Id;
         }
         ShowActor(GetArt(unit), size, cell, null, pose, direction, actionSecond);
+    }
+
+    /// <summary>전장 칸 크기 <paramref name="size"/>로 배틀 유령의 소환·이동·공격을 논리 틱에 맞춰 표시한다.</summary>
+    private void ShowBattleGhosts(float size)
+    {
+        UnitArt art = GetArt(LobbyUnit.Ghost);
+        _shownGhostCells.Clear();
+        Vector2 hover = new Vector2(-.25f, .44f) * size;
+        foreach (Puzzle.Core.BattleSummonField.Ghost ghost in _battle.Ghosts)
+        {
+            // 같은 칸에 합류한 유령은 선두만 정찰병 뒤에 띄운다. 각 유령의 타격은 모델에서 별도로 처리한다.
+            if (!_shownGhostCells.Add(ghost.Cell))
+            {
+                continue;
+            }
+            int direction = MovementDirection(ghost.PreviousCell, ghost.FacingCell);
+            string pose = "Walk_";
+            if (ghost.SpawnFrame == ghost.ActionFrame)
+            {
+                pose = "Special_";
+            }
+            else if (ghost.PreviousCell == ghost.Cell)
+            {
+                pose = "Attack_";
+            }
+            FieldActor actor = ShowActor(art, size, ghost.Cell, null, pose, direction, (int)ghost.ActionFrame);
+            actor.Rect.SetAsFirstSibling();
+            actor.Start = ActorCenter(ghost.PreviousCell, size) + hover;
+            actor.End = ActorCenter(ghost.Cell, size) + hover;
+            _walkingGhosts.Add(actor);
+        }
     }
 
     /// <summary><paramref name="size"/> 크기의 등불유령을 실제 소환·이동·봉쇄 타격·출구 통과에 맞게 표시한다.</summary>
@@ -597,6 +633,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         float progress = Mathf.Clamp01(_elapsed / 0.35f);
         foreach (FieldActor ghost in _walkingGhosts)
         {
+            if (_battle != null)
+            {
+                float ticks = _battle.CurrentFrame - (ulong)ghost.ActionSecond;
+                progress = Mathf.Clamp01(ticks / (.85f * _battle.StepFrames));
+            }
             ghost.Rect.anchoredPosition = Vector2.Lerp(ghost.Start, ghost.End, progress);
         }
         for (int i = 0; i < _visibleCells.Count; i++)

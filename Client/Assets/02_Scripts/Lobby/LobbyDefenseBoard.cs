@@ -1336,6 +1336,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 Cell = card.Cell,
                 Attack = card.TotalAttack,
                 Defense = card.TotalDefense,
+                IsRanged = card.Unit.Role == Piece.Archer,
                 MaxHealth = card.TotalHealth,
                 RemainingHealth = card.RemainingHealth,
                 // 사거리는 가장 멀리 닿는 칸 수로 남기고 실제 판정은 셀 모양과 네 방향 도달 칸 수를 쓴다.

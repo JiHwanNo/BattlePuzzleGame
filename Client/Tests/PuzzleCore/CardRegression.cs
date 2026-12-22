@@ -78,7 +78,7 @@ internal static class CardRegression
         Place(board, left, frogFirst ? frog : crab);
         Place(board, left + 1, frogFirst ? crab : frog);
         int ally = frogFirst ? left + 1 : left;
-        BattleSummonField battle = new BattleSummonField(board.CaptureDefense(), new BattleDefenseRules(50, 80));
+        BattleSummonField battle = new BattleSummonField(board.CaptureDefense(), new BattleDefenseRules(50, 80, 3, 3, 5, 200));
         const int second = GameSpec.LogicFramesPerSecond;
         for (int elapsed = 1; elapsed <= 6; elapsed++)
         {
@@ -351,7 +351,7 @@ internal static class CardRegression
         changed.Trait = UnitTrait.None;
         Check(defense.IsValid() && !BattleDefenseSnapshot.HasSameContent(defense, blank), "특성 변조 " + unit.Key);
         BattleSummonTimeline timeline = new BattleSummonTimeline();
-        BattleDefenseRules battle = new BattleDefenseRules(50, 80);
+        BattleDefenseRules battle = new BattleDefenseRules(50, 80, 3, 3, 5, 200);
         BattleSummonField live = new BattleSummonField(defense, battle);
         for (ulong frame = 0; frame < GameSpec.BattleFrameCount; frame++)
         {

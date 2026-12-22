@@ -107,7 +107,7 @@ namespace Puzzle.Core
     internal sealed class BattleDefenseRules
     {
         /// <summary>현재 방어 판정 코드의 버전이다. 기록에 함께 저장한다.</summary>
-        internal const int CurrentVersion = 2;
+        internal const int CurrentVersion = 3;
         /// <summary>신규 소환을 멈추는 첫 논리 틱이다. 종료 5초 전부터는 남은 정찰병만 싸운다.</summary>
         internal const int StopFrame = (GameSpec.BattleDurationSeconds - 5) * GameSpec.LogicFramesPerSecond;
 
@@ -116,8 +116,29 @@ namespace Puzzle.Core
         /// <summary>새로 소환한 정찰병의 체력이다.</summary>
         internal int ScoutHealth { get; }
 
-        /// <summary>게임 데이터의 <paramref name="scoutStepFrames"/>틱 이동 간격과 <paramref name="scoutHealth"/> 체력을 검증해 보관한다.</summary>
-        internal BattleDefenseRules(int scoutStepFrames, int scoutHealth)
+        internal int ScoutAttack { get; }
+        internal int GhostAttack { get; }
+        internal int GhostSeconds { get; }
+        internal int RangedDamagePercent { get; }
+        internal bool UsesBlockade => GhostSeconds > 0;
+
+        /// <summary>정찰병의 이동 틱 <paramref name="scoutStepFrames"/>, 체력 <paramref name="scoutHealth"/>, 공격력 <paramref name="scoutAttack"/>과
+        /// 유령 공격력 <paramref name="ghostAttack"/>, 주기 <paramref name="ghostSeconds"/>, 원거리 피해율 <paramref name="rangedDamagePercent"/>을 고정한다.</summary>
+        internal BattleDefenseRules(int scoutStepFrames, int scoutHealth, int scoutAttack, int ghostAttack, int ghostSeconds, int rangedDamagePercent)
+            : this(scoutStepFrames, scoutHealth)
+        {
+            if (scoutAttack < 1 || ghostAttack < 1 || ghostSeconds < 1 || rangedDamagePercent < 1)
+            {
+                throw new ArgumentException("봉쇄 공격력, 유령 주기와 피해율은 양수여야 합니다.");
+            }
+            ScoutAttack = scoutAttack;
+            GhostAttack = ghostAttack;
+            GhostSeconds = ghostSeconds;
+            RangedDamagePercent = rangedDamagePercent;
+        }
+
+        /// <summary>방어 판정 2에서 사용하던 이동 간격 <paramref name="scoutStepFrames"/>과 체력 <paramref name="scoutHealth"/>만 초기화한다.</summary>
+        private BattleDefenseRules(int scoutStepFrames, int scoutHealth)
         {
             if (scoutStepFrames < 1)
             {
@@ -131,9 +152,38 @@ namespace Puzzle.Core
             ScoutHealth = scoutHealth;
         }
 
+        /// <summary>이미 저장된 한 경기 <paramref name="record"/>를 그대로 재생할 때만 쓴다. 신규 경기 검증에는 서버의 현재 규칙을 쓴다.</summary>
+        internal static BattleDefenseRules ForReplay(ReplayData record)
+        {
+            if (record.defenseRuleVersion == 2)
+            {
+                return new BattleDefenseRules(record.ScoutStepFrames, record.ScoutHealth);
+            }
+            if (record.defenseRuleVersion != CurrentVersion)
+            {
+                throw new ArgumentException("지원하지 않는 방어 판정 버전입니다.", nameof(record));
+            }
+            return new BattleDefenseRules(record.ScoutStepFrames, record.ScoutHealth, record.ScoutAttack,
+                record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent);
+        }
+
+        /// <summary>새 완주 또는 연습 기록 <paramref name="record"/>에 양쪽 전장에 적용한 규칙을 저장한다.</summary>
+        internal void WriteTo(ReplayData record)
+        {
+            record.defenseRuleVersion = UsesBlockade ? CurrentVersion : 2;
+            record.ScoutStepFrames = ScoutStepFrames;
+            record.ScoutHealth = ScoutHealth;
+            record.ScoutAttack = ScoutAttack;
+            record.GhostAttack = GhostAttack;
+            record.GhostSeconds = GhostSeconds;
+            record.RangedDamagePercent = RangedDamagePercent;
+        }
+
         /// <summary><paramref name="record"/>가 현재 판정 버전과 이 규칙의 정찰병 수치로 진행한 경기인지 확인한다.</summary>
         internal bool Matches(ReplayData record) =>
-            record.defenseRuleVersion == CurrentVersion && record.ScoutStepFrames == ScoutStepFrames && record.ScoutHealth == ScoutHealth;
+            UsesBlockade && record.defenseRuleVersion == CurrentVersion && record.ScoutStepFrames == ScoutStepFrames && record.ScoutHealth == ScoutHealth &&
+            record.ScoutAttack == ScoutAttack && record.GhostAttack == GhostAttack && record.GhostSeconds == GhostSeconds &&
+            record.RangedDamagePercent == RangedDamagePercent;
     }
 
     /// <summary>상대 매칭으로 정찰병을 소환하고 시작 배치의 경로, 트랩과 카드별 기본 공격으로 전투를 진행한다.
@@ -145,7 +195,7 @@ namespace Puzzle.Core
         int ITraitField.Columns => Defense.Width;
         int ITraitField.Cells => _cardsByCell.Length;
         /// <summary>배치된 <paramref name="cell"/>의 고유 특성을 조회한다.</summary>
-        UnitTrait ITraitField.TraitAt(int cell) => _cardsByCell[cell].Trait;
+        UnitTrait ITraitField.TraitAt(int cell) => _health[cell] > 0 ? _cardsByCell[cell].Trait : UnitTrait.None;
         /// <summary>배치된 <paramref name="cell"/>의 특성 상태를 직접 갱신한다.</summary>
         ref TraitState ITraitField.StateAt(int cell) => ref _skills[cell];
 
@@ -155,8 +205,27 @@ namespace Puzzle.Core
         private const ulong SpawnEvent = 1;
         private const ulong MoveEvent = 2;
         private const ulong HitEvent = 3;
+        private const ulong ScoutStrike = 4;
+        private const ulong GhostStrike = 5;
 
-        /// <summary>정찰병의 소환 순번, 직전 걸음과 위치, 다음 이동 시각과 남은 체력을 보관한다.</summary>
+        /// <summary>정찰병과 분리해 표적·트랩·생존 감점에서 제외하는 등불유령의 현재 걸음이다.</summary>
+        internal struct Ghost
+        {
+            internal int Cell;
+            internal int PreviousCell;
+            internal int FacingCell;
+            internal ulong SpawnFrame;
+            internal ulong ActionFrame;
+        }
+
+        /// <summary>방어 유닛이 마지막으로 공격받은 틱과 공격자의 칸이다.</summary>
+        internal struct Contact
+        {
+            internal ulong Frame;
+            internal int From;
+        }
+
+        /// <summary>정찰병의 소환 순번, 직전 걸음과 봉쇄 공격, 다음 이동 시각과 남은 체력을 보관한다.</summary>
         internal struct Monster : ITrapTarget
         {
             int ITrapTarget.TrapCell => Cell;
@@ -170,6 +239,8 @@ namespace Puzzle.Core
             public int PreviousCell;
             public ulong EnteredFrame;
             public ulong NextStepFrame;
+            public ulong StrikeFrame;
+            public int StrikeTarget;
             public int Health;
 
             /// <summary><paramref name="id"/>번째 정찰병이 <paramref name="spawnFrame"/>에 나타난 <paramref name="cell"/>과 다음 걸음 <paramref name="nextStepFrame"/>,
@@ -186,6 +257,8 @@ namespace Puzzle.Core
                 PreviousCell = cell;
                 EnteredFrame = spawnFrame;
                 NextStepFrame = nextStepFrame;
+                StrikeFrame = 0;
+                StrikeTarget = -1;
                 Health = health;
             }
         }
@@ -218,6 +291,8 @@ namespace Puzzle.Core
         {
             public readonly int Cell;
             public readonly int Attack;
+            public readonly int Defense;
+            public readonly bool IsRanged;
             public readonly AttackArea Area;
             public readonly ulong ShotInterval;
             public readonly ulong RechargeFrames;
@@ -226,11 +301,13 @@ namespace Puzzle.Core
             public readonly TrapEffect Effect;
             public readonly int EffectValue;
 
-            /// <summary><paramref name="card"/>의 배치 능력치와 공격 범위 <paramref name="area"/>, <paramref name="shotInterval"/> 공격 주기를 논리 틱 단위로 고정한다.</summary>
-            public FieldCard(BattleDefenseSnapshot.PlacedCard card, AttackArea area, int shotInterval)
+            /// <summary><paramref name="card"/>의 배치 능력치와 공격 범위 <paramref name="area"/>, <paramref name="shotInterval"/> 공격 주기와 원거리 여부 <paramref name="ranged"/>를 고정한다.</summary>
+            public FieldCard(BattleDefenseSnapshot.PlacedCard card, AttackArea area, int shotInterval, bool ranged)
             {
                 Cell = card.Cell;
                 Attack = card.Attack;
+                Defense = card.Defense;
+                IsRanged = ranged;
                 Area = area;
                 ShotInterval = (ulong)shotInterval;
                 RechargeFrames = (ulong)card.RechargeSeconds * GameSpec.LogicFramesPerSecond;
@@ -246,6 +323,14 @@ namespace Puzzle.Core
         private readonly int _scoutHealth;
         private readonly int[] _nextCells;
         private readonly int[] _distances;
+        private readonly BattleDefenseRules _rules;
+        private readonly int[] _health;
+        private readonly Contact[] _contacts;
+        private readonly List<Ghost> _ghosts = new List<Ghost>();
+        internal IReadOnlyList<Ghost> Ghosts => _ghosts;
+        internal IReadOnlyList<int> UnitHealth => _health;
+        internal IReadOnlyList<Contact> Contacts => _contacts;
+        internal int DestroyedUnits { get; private set; }
         private readonly int[] _cellCounts;
         private readonly FieldCard[] _cardsByCell;
         private readonly List<FieldCard> _shooters = new List<FieldCard>();
@@ -262,7 +347,7 @@ namespace Puzzle.Core
         internal ulong StepFrames => _stepFrames;
         internal int ScoutHealth => _scoutHealth;
         internal IReadOnlyList<int> CellCounts => _cellCounts;
-        /// <summary>시작 배치의 각 칸에서 정찰병이 다음 걸음에 도착할 칸이다.</summary>
+        /// <summary>현재 배치의 각 칸에서 정찰병이 다음 걸음에 도착할 칸이다.</summary>
         internal IReadOnlyList<int> NextCells => _nextCells;
         internal int OccupancyVersion { get; private set; }
         internal int TotalSpawned { get; private set; }
@@ -272,6 +357,9 @@ namespace Puzzle.Core
         internal int CombatVersion { get; private set; }
         internal ulong CurrentFrame => _processedFrameCount > 0 ? _processedFrameCount - 1 : 0;
         internal IReadOnlyList<CombatHit> LastHits => _lastHits;
+
+        /// <summary>피해를 남긴 <paramref name="cell"/>에 아직 발사 유닛이나 트랩이 있는지 확인한다.</summary>
+        internal bool HasHitSource(int cell) => _health[cell] > 0 || _cardsByCell[cell].RechargeFrames > 0;
 
         /// <summary><paramref name="cell"/>에 설치된 트랩의 재충전이 현재 논리 틱에 끝났는지 확인한다.</summary>
         internal bool IsTrapReady(int cell) => CurrentFrame >= _trapReadyFrames[cell];
@@ -311,7 +399,12 @@ namespace Puzzle.Core
             Defense = defense;
             _stepFrames = (ulong)rules.ScoutStepFrames;
             _scoutHealth = rules.ScoutHealth;
-            _nextCells = BuildRoute(defense, out _distances);
+            _rules = rules;
+            int cells = defense.Width * defense.Height;
+            _nextCells = new int[cells];
+            _distances = new int[cells];
+            _health = new int[cells];
+            _contacts = new Contact[cells];
             _cellCounts = new int[_nextCells.Length];
             _cardsByCell = new FieldCard[_nextCells.Length];
             _skills = new TraitState[_nextCells.Length];
@@ -320,13 +413,19 @@ namespace Puzzle.Core
             _extraHits = new List<CombatHit>[_nextCells.Length];
             foreach (BattleDefenseSnapshot.PlacedCard card in defense.Cards)
             {
-                _cardsByCell[card.Cell] = new FieldCard(card, defense.GetAttackArea(card), defense.GetAttackIntervalFrames(card));
+                bool ranged = defense.Version >= 8 && card.IsRanged;
+                _cardsByCell[card.Cell] = new FieldCard(card, defense.GetAttackArea(card), defense.GetAttackIntervalFrames(card), ranged);
+                if (card.RechargeSeconds == 0)
+                {
+                    _health[card.Cell] = card.RemainingHealth;
+                }
                 if (card.RemainingRechargeSeconds > 0)
                 {
                     // 0번 틱이 첫 경과 틱이므로 처음 1초의 재충전은 49번 틱에 끝난다.
                     _trapReadyFrames[card.Cell] = (ulong)card.RemainingRechargeSeconds * GameSpec.LogicFramesPerSecond - 1;
                 }
             }
+            BuildRoute();
             // 같은 틱에 여러 카드가 발사할 때 배치 기록의 나열 순서와 관계없이 셀 번호 순으로 처리한다.
             foreach (FieldCard card in _cardsByCell)
             {
@@ -338,37 +437,109 @@ namespace Puzzle.Core
             }
         }
 
-        /// <summary><paramref name="defense"/>의 고정 배치에서 이동할 다음 칸을 구하고 <paramref name="distances"/>에 출구까지 남은 걸음 수를 저장한다.</summary>
-        private static int[] BuildRoute(BattleDefenseSnapshot defense, out int[] distances)
+        /// <summary>배치가 바뀔 때 거리표와 다음 걸음을 함께 갱신한다. 탐색 큐는 다음 걸음 배열을 재사용한다.</summary>
+        private void BuildRoute()
         {
-            int cellCount = defense.Width * defense.Height;
-            bool[] blocked = new bool[cellCount];
-            foreach (BattleDefenseSnapshot.PlacedCard card in defense.Cards)
+            DefenseGridPath.FillDistances(Defense.Width, Defense.Exit, _distances, _nextCells, cell => _health[cell] > 0, -1, Defense.ExitColumns);
+            for (int cell = 0; cell < _nextCells.Length; cell++)
             {
-                // 저장된 트랩은 재충전 주기가 있고 캐릭터는 해당 값이 0이다.
-                blocked[card.Cell] = card.RechargeSeconds == 0;
-            }
-            distances = new int[cellCount];
-            int[] nextCells = new int[cellCount];
-            // 거리표를 완성한 뒤 탐색 큐를 각 칸의 다음 걸음을 저장하는 표로 재사용한다.
-            DefenseGridPath.FillDistances(defense.Width, defense.Exit, distances, nextCells, cell => blocked[cell], -1, defense.ExitColumns);
-            for (int cell = 0; cell < cellCount; cell++)
-            {
-                int next = DefenseGridPath.StepTowardExit(defense.Width, defense.Exit, distances, cell);
-                if (next < 0 || blocked[next])
+                int next = DefenseGridPath.StepTowardExit(Defense.Width, Defense.Exit, _distances, cell);
+                if (next < 0 || _health[next] > 0)
                 {
                     next = cell;
                 }
-                else if (distances[next] == 0)
+                else if (_distances[next] == 0)
                 {
-                    next = defense.Entrance;
+                    next = Defense.Entrance;
                 }
-                nextCells[cell] = next;
+                _nextCells[cell] = next;
             }
-            return nextCells;
         }
 
-        /// <summary><paramref name="frame"/>에 이동·트랩, <paramref name="summonCount"/>마리의 신규 소환, 원거리 사격을 차례로 처리한다.
+        /// <summary><paramref name="from"/>의 정찰병 또는 유령(<paramref name="ghost"/>)이 우회할 수 없는 유닛을 한 번 때리고 대상 칸을 반환한다.</summary>
+        private int StrikeBlocker(int from, bool ghost)
+        {
+            int target = DefenseGridPath.StepTowardExit(Defense.Width, Defense.Exit, _distances, from);
+            if (_distances[from] >= 0 || target < 0 || _health[target] <= 0)
+            {
+                return -1;
+            }
+            FieldCard card = _cardsByCell[target];
+            long attack = ghost ? _rules.GhostAttack : _rules.ScoutAttack;
+            if (card.IsRanged)
+            {
+                attack = attack * _rules.RangedDamagePercent / 100;
+            }
+            long damage = Math.Max(1L, attack - card.Defense);
+            _health[target] = (int)Math.Max(0L, _health[target] - damage);
+            _contacts[target] = new Contact { Frame = CurrentFrame, From = from };
+            Fold(ghost ? GhostStrike : ScoutStrike, CurrentFrame, ((ulong)from << 32) | (uint)target, (ulong)_health[target]);
+            CombatVersion++;
+            if (_health[target] == 0)
+            {
+                // 시작 배치와 이미 발동한 화상 정보는 남기고, 같은 틱의 후속 이동과 사격부터 빈칸으로 처리한다.
+                DestroyedUnits++;
+                for (int i = 0; i < _shooters.Count; i++)
+                {
+                    if (_shooters[i].Cell == target)
+                    {
+                        _shooters.RemoveAt(i);
+                        break;
+                    }
+                }
+                BuildRoute();
+            }
+            return target;
+        }
+
+        /// <summary><paramref name="frame"/>까지 한 걸음이 지난 유령은 이동 또는 봉쇄 공격을 하고 출구에서 퇴장한다.</summary>
+        private void AdvanceGhosts(ulong frame)
+        {
+            for (int i = 0; i < _ghosts.Count; i++)
+            {
+                Ghost ghost = _ghosts[i];
+                if (frame < ghost.ActionFrame + _stepFrames)
+                {
+                    continue;
+                }
+                int next = _nextCells[ghost.Cell];
+                ghost.PreviousCell = ghost.Cell;
+                ghost.ActionFrame = frame;
+                if (next == ghost.Cell)
+                {
+                    ghost.FacingCell = StrikeBlocker(ghost.Cell, true);
+                }
+                else if (next == Defense.Entrance && _distances[ghost.Cell] == 1)
+                {
+                    _ghosts.RemoveAt(i--);
+                    CombatVersion++;
+                    continue;
+                }
+                else
+                {
+                    ghost.Cell = next;
+                    ghost.FacingCell = next;
+                }
+                _ghosts[i] = ghost;
+                CombatVersion++;
+            }
+            ulong interval = (ulong)_rules.GhostSeconds * GameSpec.LogicFramesPerSecond;
+            if (frame > 0 && frame < StopFrame && frame % interval == 0)
+            {
+                int start = Defense.Entrance;
+                _ghosts.Add(new Ghost
+                {
+                    Cell = start,
+                    PreviousCell = start,
+                    FacingCell = start + 1,
+                    SpawnFrame = frame,
+                    ActionFrame = frame
+                });
+                CombatVersion++;
+            }
+        }
+
+        /// <summary><paramref name="frame"/>에 이동·트랩과 봉쇄 공격, 유령 행동, <paramref name="summonCount"/>마리의 신규 소환, 카드 사격을 차례로 처리한다.
         /// 퍼즐을 모르고 소환 수만 받으므로 실시간 경기와 방어 리플레이가 같은 판정을 쓴다.</summary>
         internal void Advance(ulong frame, int summonCount)
         {
@@ -378,6 +549,10 @@ namespace Puzzle.Core
             }
             _processedFrameCount = frame + 1;
             MoveMonsters(frame);
+            if (_rules.UsesBlockade)
+            {
+                AdvanceGhosts(frame);
+            }
             if (frame < StopFrame)
             {
                 SpawnScouts(frame, summonCount);
@@ -412,6 +587,11 @@ namespace Puzzle.Core
                 monster.NextStepFrame = nextStep;
                 if (next == monster.Cell)
                 {
+                    if (_rules.UsesBlockade)
+                    {
+                        monster.StrikeFrame = frame;
+                        monster.StrikeTarget = StrikeBlocker(monster.Cell, false);
+                    }
                     _monsters[index] = monster;
                     continue;
                 }

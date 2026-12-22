@@ -107,11 +107,9 @@ internal sealed class LocalBattleMatches
             stageAddress = "Stage",
             stageJson = stage,
             playerDefense = field,
-            defenseRuleVersion = BattleDefenseRules.CurrentVersion,
-            ScoutStepFrames = defense.ScoutStepFrames,
-            ScoutHealth = defense.ScoutHealth,
             randomSeed = 73
         };
+        defense.WriteTo(record);
         record.puzzleType = record.RecordedPuzzleType;
         record.restoresBlockedLinks = record.puzzleType == PuzzleType.Link;
         GameSpec spec = rules.Build(record);

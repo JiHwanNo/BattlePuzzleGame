@@ -148,6 +148,7 @@
 | `inputs`, `inputEnds` | 배열 | 틱 `frame`과 순번 `sequence`. 좌표 입력에는 `position.X`, `position.Y` 추가 |
 | `opponentRecordId`, `opponentInputHash` | string | 입장 때 정한 상대 ID·입력 해시. 방어선과 함께 대조하며 단독 경기에는 둘 다 비워 둔다. |
 | `playerDefense`, `opponentDefense` | 객체 | 양측 방어선의 지형·배치·전투 능력치 사본 |
+| `ScoutAttack`, `GhostAttack`, `GhostSeconds`, `RangedDamagePercent` | int | 방어 규칙 3의 봉쇄 공격력, 유령 합류 간격과 원거리 유닛 피해율. 방어선 스냅샷 8부터 카드에 `IsRanged`를 기록한다. |
 | `ScoutHealth`, `ScoutStepFrames`, `hasDefenseResult` | int, int, bool | 정찰병 체력, 이동 틱 간격, 전장 결과 유무 |
 | `playerFieldSummons`, `opponentFieldSummons` | 객체 | 전장별 `entries[]`에 소환 틱 `frame`과 수량 `count` 기록 |
 | `playerFieldResult`, `opponentFieldResult` | 객체 | `Spawned`, `Defeated`, `Survivors`와 64비트 `Checksum` |
