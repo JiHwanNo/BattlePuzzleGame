@@ -69,7 +69,7 @@ internal static partial class DefenseRouteRegression
     }
 
     /// <summary><paramref name="rules"/>의 2스테이지에서 여섯 장의 능력치를 고정하고 마비 위치와 물·불의 순서만 바꾼다.</summary>
-    private static void CheckElementTactics(LobbyStageRules rules)
+    private static int[] CheckElementTactics(LobbyStageRules rules)
     {
         int[] wins = new int[3];
         for (int seed = 1; seed <= 200; seed++)
@@ -99,6 +99,7 @@ internal static partial class DefenseRouteRegression
         }
         Console.WriteLine($"2스테이지 200세트 클리어 수, 마비 (10,7) 물→불 {wins[0]}회, 마비 (9,8) 불→물 {wins[1]}회, 물→불 {wins[2]}회");
         Require(wins[2] > wins[1] && wins[2] > wins[0], "마비 배치와 젖음 순서의 이점 확인 필요");
+        return wins;
     }
 
     /// <summary><paramref name="rules"/>에서 감속 중 복원한 적과 <paramref name="battle"/>에서 같은 길을 걷는 정찰병이 세 걸음만 느려진다.</summary>

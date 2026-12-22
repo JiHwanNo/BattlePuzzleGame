@@ -681,7 +681,7 @@ internal static partial class DefenseRouteRegression
     }
 
     /// <summary><paramref name="rules"/>에서 동일한 시작 카드 세 장으로 트랩만 옮겨 후속 출현 위치의 영향을 비교한다.</summary>
-    private static void CheckStarterTraps(LobbyStageRules rules)
+    private static int[] CheckStarterTraps(LobbyStageRules rules)
     {
         int[] wins = new int[3];
         for (int seed = 1; seed <= 200; seed++)
@@ -708,5 +708,6 @@ internal static partial class DefenseRouteRegression
         }
         Console.WriteLine($"시작 카드 200세트의 1스테이지 클리어 수 (9,5) {wins[0]}회, (9,6) {wins[1]}회, (10,7) {wins[2]}회");
         Require(wins[2] > wins[0], "후속 적의 이동 칸으로 옮긴 트랩 효과 확인 필요");
+        return wins;
     }
 }

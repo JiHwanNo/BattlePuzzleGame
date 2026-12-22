@@ -61,6 +61,7 @@
 
 | 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
 |---|---|---|
+| 로비 배치와 밸런스 리뷰 | 구현 | [단계별 측정](../Tests/PuzzleCore/LobbyBalance.cs)과 [고정 배치·봉쇄 검사](../Tests/PuzzleCore/LobbyBalanceReview.cs)를 `--balance-review`로 실행해 [Markdown 기준표](LOBBY-TEST.md)에서 달라진 행을 출력한다. [조건별 검사](../Tests/PuzzleCore/LobbyBalanceCases.cs)는 `--balance-cases`로 [시드·카드·배치 조건표](../../AI/Skills/balance-test/references/CASES.md)를 읽고 성공률과 실패 원인을 기록한다. |
 | 스테이지 맵 편집기 | 부분 구현 | [ToolScene](../Assets/01_Scenes/ToolScene.unity)에서 셀·블럭 편집, 저장·불러오기, 저장 전 테스트 플레이를 연결했다. 생성 목록·타일 ID 편집과 [번호 이동 버튼 연결](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL_SCENE_SETUP.md#3단계-저장과-테스트-플레이)이 남아 있다. [컨트롤러](../Assets/02_Scripts/StageMapTool/Runtime/StageMapToolController.cs) |
 | 전장 캐릭터 Blender 연동 | 부분 구현 | [Unity 메뉴](../Assets/02_Scripts/Editor/BlenderBridge.cs)에서 [Blender Python](../Tools/Blender/character_bridge.py)으로 파일을 검사하고 [한 프레임을 크기별로 표시](../Assets/02_Scripts/Editor/BlenderPreview.cs)한다. [기존 방울펭귄 원화와 실크햇](BLENDER-CHARACTERS.md#방울펭귄-게임-시트-재출력)을 8방향 32칸으로 적용했다. 로비와 배틀의 마무리 사격은 [물방울](../Assets/02_Scripts/Battle/BattleHitGraphic.cs)과 두 번의 점프를 사용한다. Unity 로비에서 아군 배치와 처치 동작을 확인했다. 대결 플레이 및 기기별 검증은 남아 있다. |
 

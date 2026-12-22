@@ -44,6 +44,8 @@
 
 ### 길과 카드 조합 회귀 검사
 
+[로비 테스트 배치](LOBBY-TEST.md)에서 고정 배치도와 봉쇄·재배치, 1~20단계의 두 수입 조건을 재현한다. 수치를 바꿨다면 [리뷰 명령](LOBBY-TEST.md#리뷰-실행)으로 이전 표와 대조하고 [밸런스 목표](BALANCE.md#로비-스테이지)에 맞는지 확인한다.
+
 저장소 루트에서 `dotnet run --project Client/Tests/PuzzleCore`를 실행한다. [DefenseRouteRegression](../Tests/PuzzleCore/DefenseRouteRegression.cs)은 [로비 전장](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)과 [배틀 정찰병](../Assets/02_Scripts/Battle/BattleSummonField.cs)을 실제 XML 수치로 진행한다. 좌표는 왼쪽 위 (1, 1)부터 센다.
 
 | 배치 | 확인할 차이 |

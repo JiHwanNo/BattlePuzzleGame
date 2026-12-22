@@ -8,9 +8,42 @@ using Puzzle.Core;
 /// <summary>Unity 없이 실제 보드 모델에서 시간 경계, 자동 연쇄 복구와 연출 목록의 소유권을 검증한다.</summary>
 internal static class BoardRegression
 {
-    /// <summary>세 모드의 판정을 확인한다. <paramref name="args"/>로 서버 검사용 대전 기록 생성을 선택할 수 있다.</summary>
+    /// <summary>세 모드 판정을 확인한다. <paramref name="args"/>로 로비 밸런스 측정이나 서버 검사용 대전 기록 생성을 선택한다.</summary>
     private static void Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--balance-cases")
+        {
+            if (args.Length < 2 || args.Length > 3)
+            {
+                Console.Error.WriteLine("--balance-cases 뒤에 MD 경로와 선택할 그룹 또는 ID를 지정합니다.");
+                Environment.ExitCode = 1;
+                return;
+            }
+            try
+            {
+                LobbyBalance.RunCases(args[1], args.Length == 3 ? args[2] : "all");
+            }
+            catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine(error.Message);
+                Environment.ExitCode = 1;
+            }
+            return;
+        }
+        if (args.Length > 0 && args[0] == "--balance-review")
+        {
+            if (args.Length > 2)
+            {
+                throw new ArgumentException("--balance-review 뒤에는 기준 문서 경로 하나만 지정합니다.");
+            }
+            LobbyBalance.Run(args.Length == 2 ? args[1] : Path.Combine("Client", "docs", "LOBBY-TEST.md"));
+            return;
+        }
+        if (args.Length == 1 && args[0] == "--balance")
+        {
+            LobbyBalance.Run();
+            return;
+        }
         if (args.Length == 1 && args[0] == "--league-match")
         {
             WriteLeagueMatch();
