@@ -597,7 +597,10 @@ public class Main : MonoBehaviour
                 yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.update_failed"));
                 continue;
             }
-            yield return EnsureLanguageFont(status);
+            if (localization.NeedsFont)
+            {
+                yield return EnsureLanguageFont(localization.RequestedLanguage, status);
+            }
             if (onProgress != null)
             {
                 onProgress(1);
@@ -673,17 +676,16 @@ public class Main : MonoBehaviour
         localization.Apply(texts);
     }
 
-    /// <summary>선택 언어에 폰트 팩이 필요하면 기기에 있는지 확인하고, 없으면 CDN에서 받아 설치할 때까지 <paramref name="status"/>에 진행과 재시도를 표시하며 기다린다.
-    /// CDN 주소가 없거나 팩을 쓰지 않는 플랫폼에서는 읽을 수 있는 폰트만 연결하고 넘어간다.</summary>
-    private IEnumerator EnsureLanguageFont(TMP_Text status)
+    /// <summary><paramref name="language"/>의 폰트 팩을 준비한다. 시작 중에는 <paramref name="status"/>에 진행과 재시도를 표시하고
+    /// 닉네임 전용 요청은 화면을 막지 않고 한 번만 시도한다.</summary>
+    internal IEnumerator EnsureLanguageFont(LocalizationTable.Language language, TMP_Text status)
     {
-        LocalizationManager localization = LocalizationManager.Instance;
-        if (!localization.NeedsFont)
-        {
-            yield break;
-        }
         AssetManager assets = AssetManager.Instance;
-        LocalizationTable.Language language = localization.RequestedLanguage;
+        System.Action<float> onProgress = null;
+        if (status != null)
+        {
+            onProgress = progress => status.text = LocalizationManager.Text(TextLanguage.English, "startup.font_download", Mathf.FloorToInt(progress * 100f));
+        }
         string baseUrl = PackCdnUrl;
         bool canDownload = ContentPackDownloader.Platform != null && baseUrl.Length > 0;
         bool hadPack = assets.HasPack(language.FontPack);
@@ -691,9 +693,7 @@ public class Main : MonoBehaviour
         while (canDownload && !assets.HasPack(language.FontPack))
         {
             bool installed = false;
-            yield return ContentPackDownloader.Install(baseUrl, language.FontPack, true,
-                progress => status.text = LocalizationManager.Text(TextLanguage.English, "startup.font_download", Mathf.FloorToInt(progress * 100f)),
-                success => installed = success);
+            yield return ContentPackDownloader.Install(baseUrl, language.FontPack, true, onProgress, success => installed = success);
             if (installed)
             {
                 // 방금 설치한 팩의 카탈로그를 읽어 폰트 주소를 찾을 수 있게 한다.
@@ -701,6 +701,10 @@ public class Main : MonoBehaviour
             }
             if (!installed || !assets.HasPack(language.FontPack))
             {
+                if (status == null)
+                {
+                    yield break;
+                }
                 yield return WaitForLobbyRetry(status, LocalizationManager.Text(TextLanguage.English, "startup.font_failed"));
             }
         }
@@ -725,7 +729,7 @@ public class Main : MonoBehaviour
             Debug.LogWarning($"[언어] {language.Code} 폰트를 준비하지 못해 기본 언어로 표시합니다.");
             yield break;
         }
-        localization.AttachFont(font);
+        LocalizationManager.Instance.AttachFont(language, font);
     }
 
     /// <summary>로비 전장과 메뉴 원화를 미리 읽고 <paramref name="status"/>에 진행 상태와 재시도를 표시한다.</summary>

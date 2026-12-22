@@ -7,7 +7,7 @@
 | 콘텐츠 | 파일 | 주요 심볼 |
 |---|---|---|
 | [문구 표](../Assets/04_Resources/Localization.xml)의 언어·폰트 팩·로컬 키 검증 | [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `TryParse`, `Languages`, `DefaultCode`, `Find`, `Get` |
-| 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `ShowNickname`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
+| 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `ShowNickname`, `LoadNicknameFont`, `HasHangul`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
 | CDN의 콘텐츠 팩 수신·검증·설치와 다음 시작 때의 교체 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `Install`, `ApplyStaged`, `Platform`, `AssetManager.HasPack`, `RefreshCatalogs` |
 | 시작 로딩에서 문구 표 적용과 언어 폰트 준비 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `LoadTexts`, `EnsureLanguageFont`, `EnsureLobbyData` |
 | 문구 표와 [일시정지 도움말](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 제목·요약·상세 한영 키 연결과 정찰병 감점 치환 검사 | [LocalizationRegression.cs](../Tests/PuzzleCore/LocalizationRegression.cs) | `Run`, `CheckPauseGuide`, `CheckTranslation` |
@@ -47,7 +47,7 @@
 
 1. `LocalizationManager.Apply`가 저장한 언어를 고르고, 없으면 기기 언어가 한국어일 때 `ko`, 그 밖에는 기본 언어를 고른다.
 2. 고른 언어에 폰트 팩이 필요하고 아직 연결하지 않았으면 기본 언어로 표시한다(`DisplayCode`).
-3. `AttachFont`가 폰트를 연결하면 고른 언어로 바뀌고 `Changed`로 알린다. 지금은 폰트 연결이 로딩 중에만 일어나 이 알림을 듣는 화면이 없다. 언어 선택 화면을 만들 때 떠 있는 화면이 이 알림으로 글자를 다시 넣게 한다.
+3. `AttachFont`가 폰트를 연결한 뒤 표시 언어가 달라졌을 때만 `Changed`로 알린다. 닉네임을 위해 한글을 준비해도 선택한 언어는 그대로 유지한다. 언어 선택 화면을 만들 때 떠 있는 화면이 이 알림으로 글자를 다시 넣게 한다.
 
 `SetLanguage`로 언어를 바꾸면 기기에 저장한다. 언어 선택 화면은 아직 없다.
 
@@ -56,11 +56,12 @@
 | 폰트 | 위치 | 배포 |
 |---|---|---|
 | `font_En` (Fredoka, ASCII 95자) | `Assets/Resources/Font/` | 앱에 포함. TMP 기본 폰트다. |
-| `font_Ko` (Noto Sans CJK KR, 한글 11,172자를 미리 구운 Static 폰트) | `Assets/04_Resources/Font/` | 어드레서블 그룹 `Font_Ko`. `dev` 앱에만 포함하고, 그 밖의 빌드는 콘텐츠 팩으로 배포한다. |
+| [`font_Ko`](../Assets/04_Resources/Font/font_Ko.asset) (카페24 써라운드) | `Assets/04_Resources/Font/` | 어드레서블 그룹 `Font_Ko`. `dev` 앱에만 포함하고 그 밖의 빌드는 콘텐츠 팩으로 배포한다. [저작권 안내와 OFL 전문](../Assets/StreamingAssets/Cafe24Ssurround-OFL.txt)은 앱에 포함한다. |
 | `font_Jp`, `font_Ch`, `font_Tw`, Noto Sans CJK 원본 TTC | `Assets/04_Resources/Font/` | 어느 그룹에도 없어 빌드에 들어가지 않는다. 언어를 추가할 때 그룹을 만든다. |
 
-- 씬·프리팹의 글자는 모두 `font_En`을 가리킨다. 앱에 넣지 않을 폰트를 씬이나 TMP 설정의 대체 폰트 목록에서 직접 참조하면 앱에 딸려 들어가므로 참조하지 않는다.
-- 닉네임은 서식 태그를 해석하지 않고 긴 이름은 잘라 표시한다. 한글 글리프가 없으면 기기의 한국어 글꼴을 한 번 찾아 대체 폰트에 추가한다.
+- 로비, 상점, 구매 팝업과 대전 등 게임 전체에서 한글은 카페24 써라운드 한 종류를 쓴다. 정적 아틀라스 한 장에 완성형 한글 11,172자, 호환 자모 51자, 가운데점, 말줄임표와 전각 원화 기호를 담는다. 원화 기호 U+20A9는 U+FFE6과 같은 모양으로 표시한다.
+- 씬과 프리팹은 `font_En`을 가리킨다. 언어 팩을 씬이나 TMP 설정에 직접 연결하면 앱에 중복 포함되므로 실행 중에 연결한다.
+- 닉네임은 태그를 해석하지 않고 긴 이름은 잘라 표시한다. 영어 화면에서도 한글 이름이 있으면 `ShowNickname`과 `LoadNicknameFont`가 한국어 팩 요청을 공유한다. 준비 중이거나 실패하면 기본 이름을 표시하고, 실패 후 30초 동안은 다시 요청하지 않는다. [대전 준비](../Assets/02_Scripts/UI/Popup/PopupBattle.cs)의 `ProfileView.Nickname`에는 원래 닉네임을 보관해 대전 결과와 재도전에 전달한다.
 - 내려받은 폰트는 `TMP_Settings.fallbackFontAssets`의 맨 앞에 넣는다. 기본 폰트에 없는 글자만 이 폰트에서 찾으므로 한글 문장 안의 영문과 숫자는 `font_En`으로 그린다.
 - 에디터는 어드레서블을 에셋 데이터베이스에서 읽으므로 팩 없이도 한글이 나온다.
 

@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using TMPro;
 using UnityEngine;
@@ -12,41 +14,79 @@ public class LocalizationManager : MonoBehaviour
     private LocalizationTable _table;
     private string _requestedCode;
     private string _fontCode;
-    private bool _checkedNicknameFont;
+    private readonly Dictionary<TMP_Text, string> _pendingNames = new Dictionary<TMP_Text, string>();
+    private bool _loadingNames;
+    private double _nextNameRetry;
 
-    /// <summary>사용자 입력 <paramref name="name"/>은 태그로 해석하지 않는다. 한국어 팩이 없을 때 한글 닉네임에만 기기 글꼴을 연결한다.</summary>
+    /// <summary><paramref name="label"/>에 <paramref name="name"/>을 서식 없이 표시하고 한글 이름은 표시 언어와 무관하게 공통 한국어 팩을 쓴다.</summary>
     internal static void ShowNickname(TMP_Text label, string name)
     {
         label.richText = false;
         label.overflowMode = TextOverflowModes.Truncate;
-        if (_instance != null && !_instance._checkedNicknameFont && !string.IsNullOrEmpty(name))
+        if (_instance != null)
         {
-            foreach (char letter in name)
+            _instance._pendingNames.Remove(label);
+            if (_instance._fontCode != "ko" && HasHangul(name) && Main.Instance != null && _instance._table != null)
             {
-                if (letter < '가' || letter > '힣')
+                LocalizationTable.Language korean = _instance._table.Find("ko");
+                if (korean != null && korean.FontPack != null)
                 {
-                    continue;
-                }
-                _instance._checkedNicknameFont = true;
-                if (!label.font.HasCharacter(letter, true))
-                {
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-                    const string family = "Malgun Gothic";
-#elif UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX || UNITY_IOS
-                    const string family = "Apple SD Gothic Neo";
-#else
-                    const string family = "Noto Sans CJK KR";
-#endif
-                    TMP_FontAsset fallback = TMP_FontAsset.CreateFontAsset(family, "Regular");
-                    if (fallback != null)
+                    label.text = Text("lobby.player_default");
+                    if (Time.realtimeSinceStartupAsDouble < _instance._nextNameRetry)
                     {
-                        TMP_Settings.fallbackFontAssets.Add(fallback);
+                        return;
                     }
+                    _instance._pendingNames[label] = name;
+                    if (!_instance._loadingNames)
+                    {
+                        _instance.StartCoroutine(_instance.LoadNicknameFont(korean));
+                    }
+                    return;
                 }
-                break;
             }
         }
         label.text = string.IsNullOrWhiteSpace(name) ? Text("lobby.player_default") : name;
+    }
+
+    /// <summary><paramref name="name"/>에 완성형 한글 또는 호환 자모가 있는지 확인한다.</summary>
+    private static bool HasHangul(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
+        foreach (char letter in name)
+        {
+            if ((letter >= '가' && letter <= '힣') || (letter >= 'ㄱ' && letter <= 'ㅣ'))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>대기 중인 닉네임이 <paramref name="korean"/> 팩 요청을 공유한다. 그 사이 교체되거나 사라진 이름은 건너뛴다.</summary>
+    private IEnumerator LoadNicknameFont(LocalizationTable.Language korean)
+    {
+        _loadingNames = true;
+        yield return Main.Instance.EnsureLanguageFont(korean, null);
+        if (_fontCode == korean.Code)
+        {
+            foreach (KeyValuePair<TMP_Text, string> entry in _pendingNames)
+            {
+                if (entry.Key != null)
+                {
+                    entry.Key.text = entry.Value;
+                }
+            }
+        }
+        else
+        {
+            // 로비 잔액이 갱신될 때마다 실패한 다운로드를 다시 요청하지 않는다.
+            _nextNameRetry = Time.realtimeSinceStartupAsDouble + 30d;
+        }
+        _pendingNames.Clear();
+        _loadingNames = false;
     }
 
     /// <summary> 전역 접근을 위한 싱글톤 인스턴스 </summary>
@@ -124,10 +164,9 @@ public class LocalizationManager : MonoBehaviour
         return true;
     }
 
-    /// <summary>내려받은 <paramref name="font"/>를 모든 글자의 대체 폰트 맨 앞에 연결하고 선택 언어로 표시를 바꾼다.</summary>
-    internal void AttachFont(TMP_FontAsset font)
+    /// <summary><paramref name="language"/>의 <paramref name="font"/>를 연결하고 표시 언어가 바뀔 때만 알린다.</summary>
+    internal void AttachFont(LocalizationTable.Language language, TMP_FontAsset font)
     {
-        LocalizationTable.Language language = RequestedLanguage;
         if (font == null || language == null)
         {
             return;
@@ -137,8 +176,12 @@ public class LocalizationManager : MonoBehaviour
         {
             TMP_Settings.fallbackFontAssets.Insert(0, font);
         }
+        string previous = DisplayCode;
         _fontCode = language.Code;
-        Notify();
+        if (previous != DisplayCode)
+        {
+            Notify();
+        }
     }
 
     /// <summary>현재 표시 언어에서 <paramref name="key"/>의 문구를 찾고 <paramref name="arguments"/>를 {0}부터 채운다. 없는 키는 키를 그대로 돌려준다.</summary>

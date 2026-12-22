@@ -41,10 +41,12 @@ public sealed class PopupBattle : PopupHandler
         public RectTransform Root;
         public TMP_Text Name;
         public TMP_Text Rank;
+        internal string Nickname { get; private set; }
 
         /// <summary><paramref name="name"/>과 <paramref name="rank"/>를 표시하고 빈 등급을 미배치로 안내한다.</summary>
         public void Show(string name, string rank)
         {
+            Nickname = name;
             LocalizationManager.ShowNickname(Name, name);
             Rank.text = LeagueData.LocalRank(rank);
         }
@@ -153,7 +155,7 @@ public sealed class PopupBattle : PopupHandler
             yield break;
         }
         StageInjection stage = StageInjection.Instance;
-        stage.SetPreparedBattle(response.Replay, battle, league.InTutorial ? null : _opponent.Name.text,
+        stage.SetPreparedBattle(response.Replay, battle, league.InTutorial ? null : _opponent.Nickname,
             league.InTutorial ? null : _opponent.Rank.text, response.offerId);
         if (!stage.TryRequestPaidEntry())
         {
@@ -298,7 +300,7 @@ public sealed class PopupBattle : PopupHandler
     {
         _title.text = LocalizationManager.Text("match.error");
         _status.text = LocalizationManager.Text(key);
-        _opponent.Name.text = "-";
+        LocalizationManager.ShowNickname(_opponent.Name, "-");
         _opponent.Rank.text = "-";
         _highlight.gameObject.SetActive(false);
         _check.gameObject.SetActive(false);
