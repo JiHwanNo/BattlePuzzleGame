@@ -593,10 +593,13 @@ public class PuzzleGameController : MonoBehaviour
             return;
         }
 
-        // 90초 종료 시점의 전장과 보드를 결과창 뒤에 유지한다.
-        boardView.InputEnabled = false;
+        // 저장 확인 중에는 두 보드의 남은 연출을 계속 보여 준다.
         _resultText.gameObject.SetActive(false);
         _battleResult.Show(this, _opponent.RecordedPuzzleType, mine, theirs, hasDefense ? _scoutSurvivorPenalty : -1);
+        boardView.InputEnabled = false;
+        boardView.FreezePresentation();
+        boardView.Jelly.PauseSound(true);
+        replayController.FreezeRoundPreview();
     }
 
     /// <summary>저장 요청을 만들지 못한 경우에만 <paramref name="failed"/>에 따라 한 줄을 덧붙인다.</summary>
@@ -647,6 +650,11 @@ public class PuzzleGameController : MonoBehaviour
         resultCard.anchoredPosition = Vector2.zero;
         _summaryText.text = message;
         _resultPanel.SetActive(true);
+        if (boardView != null)
+        {
+            boardView.InputEnabled = false;
+            boardView.FreezePresentation();
+        }
     }
 
     /// <summary> 조작법과 현재 목표 진행도를 보드에 맞춰 표시합니다. </summary>
@@ -748,10 +756,10 @@ public class PuzzleGameController : MonoBehaviour
     /// </summary>
     /// <param name="col">충돌한 콜라이더</param>
     /// <returns>블럭 뷰가 가진 그리드 좌표 혹은 null</returns>
-    private GridPos? GetGridPosFromCollider(Collider2D col)
+    private GridPos? GetGridPosFromCollider(PuzzleBlockCollider col)
     {
-        PuzzleBlockView view = col.GetComponentInParent<PuzzleBlockView>();
-        if (view != null && view.BoardView == boardView && boardView != null && boardView.InputEnabled)
+        PuzzleBlockView view = col.BlockView;
+        if (view != null && view.isActiveAndEnabled && view.BoardView == boardView && boardView != null && boardView.InputEnabled)
         {
             return view.GridPos;
         }
@@ -861,7 +869,7 @@ public class PuzzleGameController : MonoBehaviour
             {
                 continue;
             }
-            GridPos? pos = GetGridPosFromCollider(hit);
+            GridPos? pos = GetGridPosFromCollider(blockCollider);
             if (pos.HasValue && pos.Value != _lastHoveredPos)
             {
                 _lastHoveredPos = pos.Value;

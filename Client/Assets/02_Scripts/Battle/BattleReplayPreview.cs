@@ -79,6 +79,12 @@ internal sealed class BattleReplayPreview : MonoBehaviour
         _image.enabled = true;
     }
 
+    /// <summary>결과창 뒤에는 렌더 텍스처에 남은 마지막 한 장만 표시한다.</summary>
+    internal void Freeze()
+    {
+        _camera.enabled = false;
+    }
+
     /// <summary>미리보기가 소유한 UI와 카메라, 렌더 텍스처와 머티리얼을 해제한다.</summary>
     internal void Dispose()
     {

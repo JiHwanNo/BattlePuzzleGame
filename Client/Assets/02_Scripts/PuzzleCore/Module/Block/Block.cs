@@ -34,6 +34,9 @@ namespace Puzzle.Core
         /// <summary> 블럭의 현재 논리적 상태 </summary>
         public BlockState State { get; protected set; } = BlockState.Idle;
 
+        /// <summary>논리 상태가 달라진 블럭만 다음 화면 갱신에 포함한다.</summary>
+        internal event Action StateChanged;
+
         /// <summary><paramref name="data"/>에서 직접 조작 방식을 읽어 블럭을 만든다.</summary>
         public Block(BlockData data) : this(data, ParseInputType(data))
         {
@@ -75,7 +78,11 @@ namespace Puzzle.Core
         /// <param name="newState">새로운 상태</param>
         public virtual void SetState(BlockState newState)
         {
-            State = newState;
+            if (State != newState)
+            {
+                State = newState;
+                StateChanged?.Invoke();
+            }
         }
 
         /// <summary>

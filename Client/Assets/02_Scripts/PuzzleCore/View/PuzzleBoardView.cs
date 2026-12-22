@@ -156,6 +156,19 @@ public class PuzzleBoardView : MonoBehaviour
     public bool IsAnimating => _isAnimating;
 
     private bool _presentationPaused;
+    private readonly HashSet<PuzzleBlockView> _changedBlocks = new HashSet<PuzzleBlockView>();
+
+    /// <summary>여러 틱에 걸쳐 바뀐 <paramref name="view"/>도 화면 프레임마다 한 번만 처리한다.</summary>
+    internal void MarkStateChanged(PuzzleBlockView view) => _changedBlocks.Add(view);
+
+    /// <summary>경기 결과를 표시한 뒤 마지막 화면을 유지하고 액션 완료를 기다리는 작업을 끝낸다.</summary>
+    internal void FreezePresentation()
+    {
+        SetPresentationPaused(true);
+        StopAllCoroutines();
+        DOTween.Kill(this);
+        _isAnimating = false;
+    }
 
     /// <summary><paramref name="paused"/>에 따라 이 보드의 액션 처리와 트윈만 정지하거나 재개한다.</summary>
     internal void SetPresentationPaused(bool paused)
@@ -658,6 +671,7 @@ public class PuzzleBoardView : MonoBehaviour
 
         _cellViews.Clear();
         _blockViews.Clear();
+        _changedBlocks.Clear();
 
         while (_actionQueue.Count > 0)
         {
@@ -726,13 +740,14 @@ public class PuzzleBoardView : MonoBehaviour
 
         UpdateLineRenderer();
 
-        foreach (KeyValuePair<GridPos, PuzzleBlockView> kvp in _blockViews)
+        foreach (PuzzleBlockView view in _changedBlocks)
         {
-            if (kvp.Value != null)
+            if (view != null && view.isActiveAndEnabled && view.BoardView == this)
             {
-                kvp.Value.UpdateStateVisual();
+                view.UpdateStateVisual();
             }
         }
+        _changedBlocks.Clear();
 
         _board.SwapActions(ref _frameActions);
         if (_frameActions.Count > 0)

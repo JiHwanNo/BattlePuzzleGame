@@ -45,6 +45,28 @@ public class PuzzleBlockView : MonoBehaviour
     private void OnDisable()
     {
         _visualRequestVersion++;
+        if (_blockData != null)
+        {
+            _blockData.StateChanged -= _markChanged;
+        }
+    }
+
+    private System.Action _markChanged;
+
+    /// <summary>일시적으로 숨겼던 블럭도 최신 상태를 한 번 반영한다.</summary>
+    private void OnEnable()
+    {
+        if (_blockData != null && _boardView != null)
+        {
+            _blockData.StateChanged += _markChanged;
+            UpdateStateVisual();
+        }
+    }
+
+    /// <summary>판정 도중에는 표시를 바꾸지 않고 소속 보드에 갱신을 예약한다.</summary>
+    private void MarkChanged()
+    {
+        _boardView.MarkStateChanged(this);
     }
 
     /// <summary>
@@ -55,7 +77,16 @@ public class PuzzleBlockView : MonoBehaviour
     /// <param name="boardView">관리 중인 보드 뷰 객체</param>
     public void Initialize(Block blockData, GridPos pos, PuzzleBoardView boardView)
     {
+        _markChanged ??= MarkChanged;
+        if (_blockData != null)
+        {
+            _blockData.StateChanged -= _markChanged;
+        }
         _blockData = blockData;
+        if (_blockData != null && isActiveAndEnabled)
+        {
+            _blockData.StateChanged += _markChanged;
+        }
         _displayedState = null;
         _gridPos = pos;
         _boardView = boardView;

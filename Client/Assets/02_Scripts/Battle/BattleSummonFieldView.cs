@@ -27,6 +27,7 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
     private int _lastCount = -1;
     private int _lastOccupancyVersion = -1;
     private int _lastCombatVersion = -1;
+    private ulong _lastFrame = ulong.MaxValue;
 
     /// <summary>탄착 시점에 반영할 정찰병의 체력과 피격 자세를 보관한다.</summary>
     private struct RaiderImpact
@@ -70,6 +71,11 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
     internal void Refresh()
     {
         bool combatChanged = _lastCombatVersion != _field.CombatVersion;
+        if (!combatChanged && _lastFrame == _field.CurrentFrame && _lastOccupancyVersion == _field.OccupancyVersion)
+        {
+            return;
+        }
+        _lastFrame = _field.CurrentFrame;
         if (_lastOccupancyVersion != _field.OccupancyVersion || combatChanged)
         {
             _lastOccupancyVersion = _field.OccupancyVersion;

@@ -400,6 +400,21 @@ public class ReplayController : MonoBehaviour
         }
     }
 
+    /// <summary>결과창이 열린 뒤 상대 화면과 점수 표시를 마지막 상태로 고정한다.</summary>
+    internal void FreezeRoundPreview()
+    {
+        if (replayBoardView != null)
+        {
+            replayBoardView.FreezePresentation();
+        }
+        if (_battlePreview != null)
+        {
+            UpdateBattleScore(_battlePreview.Status);
+            _battlePreview.Freeze();
+        }
+        enabled = false;
+    }
+
     /// <summary>완료 또는 준비 실패한 경기의 상대 보드와 전용 렌더링 카메라를 정리한다.</summary>
     internal void HideRoundPreview()
     {

@@ -9,6 +9,9 @@ public class PuzzleBlockCollider : MonoBehaviour
     [SerializeField]
     private PuzzleBlockView _block;
 
+    /// <summary>입력 판정에 사용할 프리팹의 블럭 참조다.</summary>
+    internal PuzzleBlockView BlockView => _block;
+
     /// <summary> 충돌체 컴포넌트 </summary>
     [SerializeField]
     private BoxCollider2D _boxCollider2D;
