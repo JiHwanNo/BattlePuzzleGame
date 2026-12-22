@@ -102,12 +102,52 @@ namespace Puzzle.Core
         }
     }
 
+    /// <summary>배틀 카드 피벗의 효과다. 숫자는 완주 기록에 저장하므로 바꾸지 않는다.</summary>
+    public enum CardPivotEffect { AttackSpeed = 1, DamageReduction = 2, RechargeSpeed = 3, AttackPower = 4 }
+
+    /// <summary>카드 역할 하나에 적용하는 피벗 효과와 백분율이다.</summary>
+    [Serializable]
+    public struct CardPivotSetting
+    {
+        public CardPivotEffect Effect;
+        public int Percent;
+
+        /// <summary><paramref name="trap"/> 여부에 맞는 효과와 허용된 백분율인지 확인한다.</summary>
+        internal bool IsValid(bool trap)
+        {
+            if (Percent < 0 || Percent > 100)
+            {
+                return false;
+            }
+            if (Effect == CardPivotEffect.AttackPower)
+            {
+                return true;
+            }
+            return trap ? Effect == CardPivotEffect.RechargeSpeed :
+                Effect == CardPivotEffect.AttackSpeed || Effect == CardPivotEffect.DamageReduction;
+        }
+
+        /// <summary><paramref name="effect"/>에 해당하는 효과율만 반환한다.</summary>
+        internal int Rate(CardPivotEffect effect) => Effect == effect ? Percent : 0;
+    }
+
+    /// <summary>현재 경기의 역할별 피벗 규칙이다. 전장 양쪽과 검증용 기록에 같은 값을 복사한다.</summary>
+    [Serializable]
+    public struct CardPivotRules
+    {
+        public CardPivotSetting Archer;
+        public CardPivotSetting Wall;
+        public CardPivotSetting Trap;
+
+        internal bool IsValid => Archer.IsValid(false) && Wall.IsValid(false) && Trap.IsValid(true);
+    }
+
     /// <summary>게임 데이터에서 읽은 정찰병 수치와 방어 판정 코드의 버전이다. 클라이언트와 서버가 같은 데이터에서 같은 값을 쓴다.
     /// 소환 공식·처리 순서·표적 규칙처럼 코드의 판정 방식을 바꾸면 버전을 올려 지난 기록의 판정을 보존한다.</summary>
     internal sealed class BattleDefenseRules
     {
         /// <summary>현재 방어 판정 코드의 버전이다. 기록에 함께 저장한다.</summary>
-        internal const int CurrentVersion = 3;
+        internal const int CurrentVersion = 4;
         /// <summary>신규 소환을 멈추는 첫 논리 틱이다. 종료 5초 전부터는 남은 정찰병만 싸운다.</summary>
         internal const int StopFrame = (GameSpec.BattleDurationSeconds - 5) * GameSpec.LogicFramesPerSecond;
 
@@ -120,11 +160,25 @@ namespace Puzzle.Core
         internal int GhostAttack { get; }
         internal int GhostSeconds { get; }
         internal int RangedDamagePercent { get; }
+        internal CardPivotRules CardPivot { get; }
         internal bool UsesBlockade => GhostSeconds > 0;
+
+        /// <summary>정찰병 이동·체력·공격력(<paramref name="scoutStepFrames"/>, <paramref name="scoutHealth"/>, <paramref name="scoutAttack"/>), 유령 공격력·주기
+        /// (<paramref name="ghostAttack"/>, <paramref name="ghostSeconds"/>), 원거리 피해율 <paramref name="rangedDamagePercent"/>과 카드 피벗 <paramref name="cardPivot"/>을 고정한다.</summary>
+        internal BattleDefenseRules(int scoutStepFrames, int scoutHealth, int scoutAttack, int ghostAttack, int ghostSeconds,
+            int rangedDamagePercent, CardPivotRules cardPivot)
+            : this(scoutStepFrames, scoutHealth, scoutAttack, ghostAttack, ghostSeconds, rangedDamagePercent)
+        {
+            if (!cardPivot.IsValid)
+            {
+                throw new ArgumentException("역할별 카드 피벗 규칙이 올바르지 않습니다.", nameof(cardPivot));
+            }
+            CardPivot = cardPivot;
+        }
 
         /// <summary>정찰병의 이동 틱 <paramref name="scoutStepFrames"/>, 체력 <paramref name="scoutHealth"/>, 공격력 <paramref name="scoutAttack"/>과
         /// 유령 공격력 <paramref name="ghostAttack"/>, 주기 <paramref name="ghostSeconds"/>, 원거리 피해율 <paramref name="rangedDamagePercent"/>을 고정한다.</summary>
-        internal BattleDefenseRules(int scoutStepFrames, int scoutHealth, int scoutAttack, int ghostAttack, int ghostSeconds, int rangedDamagePercent)
+        private BattleDefenseRules(int scoutStepFrames, int scoutHealth, int scoutAttack, int ghostAttack, int ghostSeconds, int rangedDamagePercent)
             : this(scoutStepFrames, scoutHealth)
         {
             if (scoutAttack < 1 || ghostAttack < 1 || ghostSeconds < 1 || rangedDamagePercent < 1)
@@ -159,18 +213,28 @@ namespace Puzzle.Core
             {
                 return new BattleDefenseRules(record.ScoutStepFrames, record.ScoutHealth);
             }
+            if (record.defenseRuleVersion == 3)
+            {
+                return new BattleDefenseRules(record.ScoutStepFrames, record.ScoutHealth, record.ScoutAttack,
+                    record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent);
+            }
             if (record.defenseRuleVersion != CurrentVersion)
             {
                 throw new ArgumentException("지원하지 않는 방어 판정 버전입니다.", nameof(record));
             }
             return new BattleDefenseRules(record.ScoutStepFrames, record.ScoutHealth, record.ScoutAttack,
-                record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent);
+                record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent, record.CardPivot);
         }
 
         /// <summary>새 완주 또는 연습 기록 <paramref name="record"/>에 양쪽 전장에 적용한 규칙을 저장한다.</summary>
         internal void WriteTo(ReplayData record)
         {
-            record.defenseRuleVersion = UsesBlockade ? CurrentVersion : 2;
+            record.defenseRuleVersion = UsesBlockade ? 3 : 2;
+            if (CardPivot.IsValid)
+            {
+                record.defenseRuleVersion = CurrentVersion;
+            }
+            record.CardPivot = CardPivot;
             record.ScoutStepFrames = ScoutStepFrames;
             record.ScoutHealth = ScoutHealth;
             record.ScoutAttack = ScoutAttack;
@@ -181,13 +245,14 @@ namespace Puzzle.Core
 
         /// <summary><paramref name="record"/>가 현재 판정 버전과 이 규칙의 정찰병 수치로 진행한 경기인지 확인한다.</summary>
         internal bool Matches(ReplayData record) =>
-            UsesBlockade && record.defenseRuleVersion == CurrentVersion && record.ScoutStepFrames == ScoutStepFrames && record.ScoutHealth == ScoutHealth &&
+            CardPivot.IsValid && CardPivot.Equals(record.CardPivot) &&
+            record.defenseRuleVersion == CurrentVersion && record.ScoutStepFrames == ScoutStepFrames && record.ScoutHealth == ScoutHealth &&
             record.ScoutAttack == ScoutAttack && record.GhostAttack == GhostAttack && record.GhostSeconds == GhostSeconds &&
             record.RangedDamagePercent == RangedDamagePercent;
     }
 
     /// <summary>상대 매칭으로 정찰병을 소환하고 시작 배치의 경로, 트랩과 카드별 기본 공격으로 전투를 진행한다.
-    /// 정수 논리 틱만 사용하므로 같은 배치와 같은 매칭 집계에서는 기기와 서버가 같은 결과를 낸다.</summary>
+    /// 정수 논리 틱만 사용하므로 같은 배치와 소환·피벗 기록에서는 기기와 서버가 같은 결과를 낸다.</summary>
     internal sealed class BattleSummonField : ITraitField
     {
         private readonly TraitState[] _skills;
@@ -293,6 +358,7 @@ namespace Puzzle.Core
             public readonly int Attack;
             public readonly int Defense;
             public readonly bool IsRanged;
+            public readonly CardPivotSetting Pivot;
             public readonly AttackArea Area;
             public readonly ulong ShotInterval;
             public readonly ulong RechargeFrames;
@@ -301,13 +367,14 @@ namespace Puzzle.Core
             public readonly TrapEffect Effect;
             public readonly int EffectValue;
 
-            /// <summary><paramref name="card"/>의 배치 능력치와 공격 범위 <paramref name="area"/>, <paramref name="shotInterval"/> 공격 주기와 원거리 여부 <paramref name="ranged"/>를 고정한다.</summary>
-            public FieldCard(BattleDefenseSnapshot.PlacedCard card, AttackArea area, int shotInterval, bool ranged)
+            /// <summary><paramref name="card"/>의 배치 능력치와 공격 범위 <paramref name="area"/>, <paramref name="shotInterval"/> 공격 주기와 원거리 여부 <paramref name="ranged"/>, 피벗 <paramref name="pivot"/>을 고정한다.</summary>
+            public FieldCard(BattleDefenseSnapshot.PlacedCard card, AttackArea area, int shotInterval, bool ranged, CardPivotSetting pivot)
             {
                 Cell = card.Cell;
                 Attack = card.Attack;
                 Defense = card.Defense;
                 IsRanged = ranged;
+                Pivot = pivot;
                 Area = area;
                 ShotInterval = (ulong)shotInterval;
                 RechargeFrames = (ulong)card.RechargeSeconds * GameSpec.LogicFramesPerSecond;
@@ -334,7 +401,14 @@ namespace Puzzle.Core
         private readonly int[] _cellCounts;
         private readonly FieldCard[] _cardsByCell;
         private readonly List<FieldCard> _shooters = new List<FieldCard>();
-        private readonly ulong[] _trapReadyFrames;
+        // 발동 직전까지의 가속 소수부를 재충전에 넘기지 않도록 시작·완료 시각을 모두 1/100틱으로 보관한다.
+        private const ulong TrapUnitsPerFrame = 100;
+        private readonly ulong[] _trapReadyUnits;
+        private readonly int[] _pivotDamageRemainders;
+        private bool _pivotActive;
+        private int _pivotTicks;
+        private ulong TrapClock => CurrentFrame * TrapUnitsPerFrame +
+            (ulong)(_pivotTicks * _rules.CardPivot.Trap.Rate(CardPivotEffect.RechargeSpeed));
         private readonly CombatHit[] _lastHits;
         private readonly List<int> _trapTargets = new List<int>();
         private readonly List<CombatHit>[] _extraHits;
@@ -362,7 +436,7 @@ namespace Puzzle.Core
         internal bool HasHitSource(int cell) => _health[cell] > 0 || _cardsByCell[cell].RechargeFrames > 0;
 
         /// <summary><paramref name="cell"/>에 설치된 트랩의 재충전이 현재 논리 틱에 끝났는지 확인한다.</summary>
-        internal bool IsTrapReady(int cell) => CurrentFrame >= _trapReadyFrames[cell];
+        internal bool IsTrapReady(int cell) => TrapClock >= _trapReadyUnits[cell];
 
         /// <summary><paramref name="cell"/>의 트랩이 다시 준비되기까지 남은 논리 초를 올림한다.</summary>
         internal int RechargeSecondsLeft(int cell)
@@ -371,8 +445,8 @@ namespace Puzzle.Core
             {
                 return 0;
             }
-            const ulong frames = GameSpec.LogicFramesPerSecond;
-            return (int)((_trapReadyFrames[cell] - CurrentFrame + frames - 1) / frames);
+            const ulong unitsPerSecond = GameSpec.LogicFramesPerSecond * TrapUnitsPerFrame;
+            return (int)((_trapReadyUnits[cell] - TrapClock + unitsPerSecond - 1) / unitsPerSecond);
         }
 
         /// <summary>지금까지의 소환·처치·생존 수와 진행 검증값이다. 종료 뒤에는 기록에 저장해 서버 재계산과 대조한다.</summary>
@@ -404,17 +478,23 @@ namespace Puzzle.Core
             _nextCells = new int[cells];
             _distances = new int[cells];
             _health = new int[cells];
+            _pivotDamageRemainders = new int[cells];
             _contacts = new Contact[cells];
             _cellCounts = new int[_nextCells.Length];
             _cardsByCell = new FieldCard[_nextCells.Length];
             _skills = new TraitState[_nextCells.Length];
-            _trapReadyFrames = new ulong[_nextCells.Length];
+            _trapReadyUnits = new ulong[_nextCells.Length];
             _lastHits = new CombatHit[_nextCells.Length];
             _extraHits = new List<CombatHit>[_nextCells.Length];
             foreach (BattleDefenseSnapshot.PlacedCard card in defense.Cards)
             {
                 bool ranged = defense.Version >= 8 && card.IsRanged;
-                _cardsByCell[card.Cell] = new FieldCard(card, defense.GetAttackArea(card), defense.GetAttackIntervalFrames(card), ranged);
+                CardPivotSetting pivot = ranged ? rules.CardPivot.Archer : rules.CardPivot.Wall;
+                if (card.RechargeSeconds > 0)
+                {
+                    pivot = rules.CardPivot.Trap;
+                }
+                _cardsByCell[card.Cell] = new FieldCard(card, defense.GetAttackArea(card), defense.GetAttackIntervalFrames(card), ranged, pivot);
                 if (card.RechargeSeconds == 0)
                 {
                     _health[card.Cell] = card.RemainingHealth;
@@ -422,7 +502,7 @@ namespace Puzzle.Core
                 if (card.RemainingRechargeSeconds > 0)
                 {
                     // 0번 틱이 첫 경과 틱이므로 처음 1초의 재충전은 49번 틱에 끝난다.
-                    _trapReadyFrames[card.Cell] = (ulong)card.RemainingRechargeSeconds * GameSpec.LogicFramesPerSecond - 1;
+                    _trapReadyUnits[card.Cell] = ((ulong)card.RemainingRechargeSeconds * GameSpec.LogicFramesPerSecond - 1) * TrapUnitsPerFrame;
                 }
             }
             BuildRoute();
@@ -471,6 +551,7 @@ namespace Puzzle.Core
                 attack = attack * _rules.RangedDamagePercent / 100;
             }
             long damage = Math.Max(1L, attack - card.Defense);
+            damage -= PivotDamage(card, CardPivotEffect.DamageReduction, damage);
             _health[target] = (int)Math.Max(0L, _health[target] - damage);
             _contacts[target] = new Contact { Frame = CurrentFrame, From = from };
             Fold(ghost ? GhostStrike : ScoutStrike, CurrentFrame, ((ulong)from << 32) | (uint)target, (ulong)_health[target]);
@@ -540,14 +621,19 @@ namespace Puzzle.Core
         }
 
         /// <summary><paramref name="frame"/>에 이동·트랩과 봉쇄 공격, 유령 행동, <paramref name="summonCount"/>마리의 신규 소환, 카드 사격을 차례로 처리한다.
-        /// 퍼즐을 모르고 소환 수만 받으므로 실시간 경기와 방어 리플레이가 같은 판정을 쓴다.</summary>
-        internal void Advance(ulong frame, int summonCount)
+        /// <paramref name="pivotActive"/>는 이 전장을 방어하는 보드의 피벗 상태다.</summary>
+        internal void Advance(ulong frame, int summonCount, bool pivotActive = false)
         {
             if (frame >= GameSpec.BattleFrameCount || frame < _processedFrameCount)
             {
                 return;
             }
             _processedFrameCount = frame + 1;
+            _pivotActive = pivotActive;
+            if (_pivotActive)
+            {
+                _pivotTicks++;
+            }
             MoveMonsters(frame);
             if (_rules.UsesBlockade)
             {
@@ -571,7 +657,7 @@ namespace Puzzle.Core
                 if (fire >= 0)
                 {
                     _monsters[index] = monster;
-                    if (ApplyHit(index, _cardsByCell[fire], false, 2))
+                    if (ApplyHit(index, _cardsByCell[fire], false, 2, true))
                     {
                         index--;
                         continue;
@@ -612,7 +698,7 @@ namespace Puzzle.Core
                 {
                     monster.Marks.Steps--;
                     _monsters[index] = monster;
-                    if (ApplyHit(index, _cardsByCell[monster.Marks.Slime - 1], false, 2))
+                    if (ApplyHit(index, _cardsByCell[monster.Marks.Slime - 1], false, 2, true))
                     {
                         index--;
                         continue;
@@ -628,10 +714,11 @@ namespace Puzzle.Core
                 OccupancyVersion++;
                 Fold(MoveEvent, frame, (ulong)monster.Id, (ulong)next);
                 FieldCard trap = _cardsByCell[next];
-                if (trap.RechargeFrames > 0 && frame >= _trapReadyFrames[next])
+                if (trap.RechargeFrames > 0 && IsTrapReady(next))
                 {
                     ulong reduction = (ulong)TraitRules.Repair(this, next) * GameSpec.LogicFramesPerSecond;
-                    _trapReadyFrames[next] = frame + Math.Max((ulong)GameSpec.LogicFramesPerSecond, trap.RechargeFrames - reduction);
+                    ulong duration = Math.Max((ulong)GameSpec.LogicFramesPerSecond, trap.RechargeFrames - reduction);
+                    _trapReadyUnits[next] = TrapClock + duration * TrapUnitsPerFrame;
                     index = TriggerTrap(index, trap, frame);
                 }
                 // 트랩 연쇄 처치로 목록의 인덱스가 바뀌어도 원래 밟은 생존자만 밀어낸다.
@@ -692,6 +779,19 @@ namespace Puzzle.Core
             }
         }
 
+        /// <summary><paramref name="card"/>의 <paramref name="effect"/>에 따른 <paramref name="damage"/> 증감량을 구한다.
+        /// 한 칸에는 한 효과만 적용한다. 소수부를 모아 피해가 1인 경우에도 효과율을 유지한다.</summary>
+        private long PivotDamage(FieldCard card, CardPivotEffect effect, long damage)
+        {
+            if (!_pivotActive || card.Pivot.Effect != effect)
+            {
+                return 0;
+            }
+            long scaled = damage * card.Pivot.Percent + _pivotDamageRemainders[card.Cell];
+            _pivotDamageRemainders[card.Cell] = (int)(scaled % 100);
+            return scaled / 100;
+        }
+
         /// <summary><paramref name="frame"/>에 공격 주기가 찬 카드가 각각 공격 범위 안의 정찰병 한 마리를 공격한다.</summary>
         private void FireShots(ulong frame)
         {
@@ -711,6 +811,14 @@ namespace Puzzle.Core
                         Chill(shooter.Cell);
                     }
                 }
+                // 활성 틱 누계가 이 카드의 속도 보너스 한 틱을 채운 순간에만 사격을 당긴다.
+                int rate = shooter.Pivot.Rate(CardPivotEffect.AttackSpeed);
+                bool faster = _pivotActive && _pivotTicks * rate % 100 < rate;
+                bool carryToNextShot = faster && state.NextShot == time;
+                if (faster && state.NextShot > time)
+                {
+                    state.NextShot--;
+                }
                 if (time < state.NextShot)
                 {
                     continue;
@@ -720,7 +828,12 @@ namespace Puzzle.Core
                 {
                     continue;
                 }
+                // 원래 발사하는 틱과 추가 틱이 겹치면 다음 사격에 한 틱을 넘긴다.
                 state.NextShot = time + interval;
+                if (carryToNextShot && interval > 1)
+                {
+                    state.NextShot--;
+                }
                 int target = FindTarget(shooter);
                 if (target < 0)
                 {
@@ -840,11 +953,16 @@ namespace Puzzle.Core
         }
 
         /// <summary><paramref name="card"/>가 <paramref name="index"/>의 정찰병을 처치했는지 반환한다.
-        /// <paramref name="extra"/>이면 첫 발동 연출을 보존하고 <paramref name="damage"/>가 없으면 기본 피해를 적용한다.</summary>
-        private bool ApplyHit(int index, FieldCard card, bool extra, int damage = -1)
+        /// <paramref name="extra"/>이면 첫 연출을 보존한다. <paramref name="damage"/> 생략 시 기본 피해를 쓰며 <paramref name="ongoing"/>은 피벗 증가에서 제외한다.</summary>
+        private bool ApplyHit(int index, FieldCard card, bool extra, int damage = -1, bool ongoing = false)
         {
             Monster monster = _monsters[index];
-            int health = monster.Health - TrapRules.Damage(damage < 0 ? card.Attack : damage, CurrentFrame < monster.WetUntil);
+            int direct = damage < 0 ? card.Attack : damage;
+            if (!ongoing)
+            {
+                direct = (int)Math.Min(int.MaxValue, direct + PivotDamage(card, CardPivotEffect.AttackPower, direct));
+            }
+            int health = monster.Health - TrapRules.Damage(direct, CurrentFrame < monster.WetUntil);
             bool defeated = health <= 0;
             CombatHit hit = new CombatHit(CurrentFrame, monster, health, card.RechargeFrames > 0);
             if (extra)

@@ -24,7 +24,7 @@ namespace Puzzle.Core
 
     /// <summary>실시간 경기에서 두 보드, 피벗과 양쪽 전장을 하나의 틱 순서로 진행하는 Unity 비의존 엔진이다.
     /// 틱마다 내 보드 → 상대 보드 → 내 전장 → 상대 전장 순서를 지키며, 화면은 이 결과를 읽어 그리기만 한다.
-    /// 전장은 보드가 아니라 틱별 소환 수만 받으므로, 서버는 퍼즐 재생과 방어 재생을 따로 돌려 같은 결과를 얻는다.</summary>
+    /// 전장은 틱별 소환 수와 자기 보드의 피벗 상태를 받으므로, 서버는 퍼즐 재생과 방어 재생을 따로 돌려 같은 결과를 얻는다.</summary>
     internal sealed class BattleSimulation
     {
         private readonly IPuzzleBoard _playerBoard;
@@ -57,7 +57,7 @@ namespace Puzzle.Core
         /// <summary>내 쪽도 기록인 <paramref name="playerReplay"/>로 재생하고 전장은 <paramref name="rules"/>로 연다. 서버 검증과 테스트가 사용한다.</summary>
         internal BattleSimulation(ReplayRunner playerReplay, ReplayRunner opponent,
             BattleDefenseSnapshot playerDefense, BattleDefenseSnapshot opponentDefense, BattleDefenseRules rules)
-            : this(playerReplay.Board, null, playerReplay, opponent, playerDefense, opponentDefense, rules)
+            : this(playerReplay.Board, playerReplay.Pivot, playerReplay, opponent, playerDefense, opponentDefense, rules)
         {
         }
 
@@ -111,8 +111,10 @@ namespace Puzzle.Core
             // 두 보드가 같은 틱을 마친 뒤에 전장을 진행해야 양쪽 소환 시점이 입력 순서와 무관하게 고정된다.
             if (PlayerField != null && advancePlayerBoard)
             {
-                PlayerField.Advance(frame, _opponentAttack.Take(frame));
-                OpponentField.Advance(frame, _playerAttack.Take(frame));
+                bool playerPivot = _playerPivot != null && _playerPivot.Mode.IsActive;
+                bool opponentPivot = _opponent.Pivot != null && _opponent.Pivot.Mode.IsActive;
+                PlayerField.Advance(frame, _opponentAttack.Take(frame, playerPivot), playerPivot);
+                OpponentField.Advance(frame, _playerAttack.Take(frame, opponentPivot), opponentPivot);
             }
         }
 
@@ -171,13 +173,16 @@ namespace Puzzle.Core
                 for (ulong frame = 0; frame < GameSpec.BattleFrameCount && !playerRunner.IsComplete; frame++)
                 {
                     playerRunner.Advance();
-                    playerAttack.Take(frame);
                     // 화면이 없으므로 보드가 쌓는 연출 목록을 틱마다 버려 검증 한 번의 메모리를 일정하게 유지한다.
                     playerRunner.Board.SwapActions(ref discarded);
                     if (opponentRunner != null)
                     {
                         opponentRunner.Advance();
-                        opponentAttack.Take(frame);
+                        if (expectsFields)
+                        {
+                            opponentAttack.Take(frame, playerRunner.Pivot != null && playerRunner.Pivot.Mode.IsActive);
+                            playerAttack.Take(frame, opponentRunner.Pivot != null && opponentRunner.Pivot.Mode.IsActive);
+                        }
                         opponentRunner.Board.SwapActions(ref discarded);
                     }
                 }
@@ -193,7 +198,7 @@ namespace Puzzle.Core
                 {
                     return BattleVerdict.Valid;
                 }
-                // 2단계 방어 재생: 퍼즐에서 얻은 소환 기록만으로 각 전장을 따로 진행한다.
+                // 2단계 방어 재생: 퍼즐에서 얻은 소환·피벗 기록으로 각 전장을 따로 진행한다.
                 playerField = BattleDefenseReplay.Run(record.playerDefense, opponentAttack.Timeline, rules);
                 opponentField = BattleDefenseReplay.Run(record.opponentDefense, playerAttack.Timeline, rules);
                 bool sameSummons = BattleSummonTimeline.HasSameContent(record.playerFieldSummons, opponentAttack.Timeline) &&

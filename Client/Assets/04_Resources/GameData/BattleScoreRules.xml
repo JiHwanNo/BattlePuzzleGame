@@ -7,4 +7,11 @@
   <Scout health="40" stepFrames="50" />
   <!-- 봉쇄 시 로비 1단계 기준 공격력과 원거리 피해 배율(%), 등불유령 합류 간격(초) -->
   <Blockade scoutAttack="3" ghostAttack="3" ghostSeconds="5" rangedDamagePercent="200" />
+  <!-- 역할별 피벗 효과 하나와 효과율(0~100%, 0은 끔). AttackPower는 모든 역할의 직접 공격에 적용 -->
+  <!-- Archer·Wall은 AttackSpeed 또는 DamageReduction, Trap은 RechargeSpeed도 선택 가능 -->
+  <CardPivot>
+    <Archer effect="AttackSpeed" percent="20" />
+    <Wall effect="DamageReduction" percent="20" />
+    <Trap effect="RechargeSpeed" percent="20" />
+  </CardPivot>
 </BattleScoreRules>

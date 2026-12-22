@@ -13,13 +13,15 @@ namespace Puzzle.Core
         public int count;
     }
 
-    /// <summary>한 전장에 정찰병이 언제 몇 마리 들어왔는지를 틱 순서로 담은 소환 기록이다.
+    /// <summary>한 전장의 정찰병 소환과 해당 방어선의 피벗 전환을 틱 순서로 담는다.
     /// 퍼즐 재생의 결과물이자 방어 재생의 유일한 입력이어서, 방어 리플레이는 퍼즐 없이 이 기록만으로 돈다.</summary>
     [Serializable]
     public sealed class BattleSummonTimeline
     {
         /// <summary>소환이 있었던 틱만 틱 번호 오름차순으로 담는다.</summary>
         public List<SummonRecord> entries = new List<SummonRecord>();
+        /// <summary>방어하는 쪽의 피벗이 켜지고 꺼진 틱을 교대로 담는다. 구형 기록에는 없다.</summary>
+        public List<ulong> pivotFrames = new List<ulong>();
 
         /// <summary><paramref name="frame"/>에 <paramref name="count"/>마리가 소환됐음을 끝에 덧붙인다. 마지막 항목과 같은 틱이면 그 항목에 더한다.</summary>
         internal void Add(ulong frame, int count)
@@ -33,7 +35,7 @@ namespace Puzzle.Core
             entries.Add(new SummonRecord { frame = frame, count = count });
         }
 
-        /// <summary>틱이 소환 중단 전 범위에서 오름차순이고 수가 양수여서 방어 재생에 쓸 수 있는지 확인한다.</summary>
+        /// <summary>소환 수가 양수이고 소환과 피벗 전환 틱이 각각 허용된 구간에서 오름차순인지 확인한다.</summary>
         internal bool IsValid()
         {
             if (entries == null)
@@ -49,17 +51,36 @@ namespace Puzzle.Core
                     return false;
                 }
             }
+            if (pivotFrames != null)
+            {
+                for (int i = 0; i < pivotFrames.Count; i++)
+                {
+                    if (pivotFrames[i] >= GameSpec.BattleFrameCount || (i > 0 && pivotFrames[i] <= pivotFrames[i - 1]))
+                    {
+                        return false;
+                    }
+                }
+            }
             return true;
         }
 
-        /// <summary><paramref name="first"/>와 <paramref name="second"/>의 소환 틱과 수가 모두 같은지 확인한다. 없는 기록은 빈 기록과 같다.</summary>
+        /// <summary><paramref name="first"/>와 <paramref name="second"/>의 소환과 피벗 전환 기록이 같은지 확인한다. 없는 기록은 빈 기록과 같다.</summary>
         internal static bool HasSameContent(BattleSummonTimeline first, BattleSummonTimeline second)
         {
             int firstCount = first == null || first.entries == null ? 0 : first.entries.Count;
             int secondCount = second == null || second.entries == null ? 0 : second.entries.Count;
-            if (firstCount != secondCount)
+            int firstPivots = first == null || first.pivotFrames == null ? 0 : first.pivotFrames.Count;
+            int secondPivots = second == null || second.pivotFrames == null ? 0 : second.pivotFrames.Count;
+            if (firstCount != secondCount || firstPivots != secondPivots)
             {
                 return false;
+            }
+            for (int i = 0; i < firstPivots; i++)
+            {
+                if (first.pivotFrames[i] != second.pivotFrames[i])
+                {
+                    return false;
+                }
             }
             for (int index = 0; index < firstCount; index++)
             {
@@ -72,7 +93,7 @@ namespace Puzzle.Core
         }
     }
 
-    /// <summary>퍼즐 보드의 매칭 누적을 틱마다 읽어 그 틱의 소환 수로 바꾸고 소환 기록에 남긴다.
+    /// <summary>한 전장에 도착한 상대의 매칭 소환 수와 자기 피벗 전환을 기록한다.
     /// 퍼즐과 방어 사이의 유일한 연결점이며 방어 결과는 퍼즐로 되돌아가지 않는다.</summary>
     internal sealed class BattleSummonCounter
     {
@@ -92,9 +113,14 @@ namespace Puzzle.Core
             _attacker = attacker;
         }
 
-        /// <summary>보드가 <paramref name="frame"/>을 마친 뒤 새로 쌓인 매칭 수를 반환하고 기록한다. 소환 중단 틱부터는 세지 않는다.</summary>
-        internal int Take(ulong frame)
+        /// <summary><paramref name="frame"/>의 소환 수와 방어하는 쪽의 <paramref name="defenderPivot"/> 전환을 기록한다.
+        /// 소환이 멈춘 뒤에도 남은 전투에 피벗을 적용한다.</summary>
+        internal int Take(ulong frame, bool defenderPivot)
         {
+            if ((Timeline.pivotFrames.Count % 2 == 1) != defenderPivot)
+            {
+                Timeline.pivotFrames.Add(frame);
+            }
             if (frame >= BattleDefenseRules.StopFrame)
             {
                 return 0;
@@ -111,12 +137,13 @@ namespace Puzzle.Core
         }
     }
 
-    /// <summary>방어선 배치와 소환 기록만으로 한 전장을 0번 틱부터 다시 진행하는 방어 리플레이다.
+    /// <summary>방어선 배치와 소환·피벗 기록만으로 한 전장을 0번 틱부터 다시 진행하는 방어 리플레이다.
     /// 퍼즐 보드가 필요 없어 서버의 방어 재계산, 복귀 보상과 방어만 보여 주는 화면이 같은 판정을 쓴다.</summary>
     internal sealed class BattleDefenseReplay
     {
         private readonly BattleSummonTimeline _timeline;
         private int _index;
+        private int _pivotIndex;
 
         /// <summary>재생 중인 전장 모델이다. 화면은 이 모델을 읽어 그린다.</summary>
         internal BattleSummonField Field { get; }
@@ -149,7 +176,11 @@ namespace Puzzle.Core
                 count = _timeline.entries[_index].count;
                 _index++;
             }
-            Field.Advance(Frame, count);
+            if (_timeline.pivotFrames != null && _pivotIndex < _timeline.pivotFrames.Count && _timeline.pivotFrames[_pivotIndex] == Frame)
+            {
+                _pivotIndex++;
+            }
+            Field.Advance(Frame, count, _pivotIndex % 2 == 1);
             Frame++;
         }
 

@@ -30,6 +30,8 @@ internal static partial class DefenseRouteRegression
         CheckDetour(rules);
         CheckBlockade(rules);
         CheckBattleBlockade(rules, battle.Defense);
+        CheckCardPivot(rules, battle.Defense);
+        CheckPivotData(rules, XDocument.Load(Path.Combine(dir, "BattleScoreRules.xml")));
         CheckBattleBreakthrough(rules, battle.Defense);
         CheckBattleGhosts(rules, battle.Defense);
         CheckBurnAfterDestruction(rules, battle.Defense);
@@ -241,6 +243,131 @@ internal static partial class DefenseRouteRegression
         Require(first.StrikeSecond > 0 && blocker.Cell < 0 && board.RouteLength == 17, "봉쇄 공격과 경로 복구");
         board.Tick();
         Require(first.Cell == gap, "파괴된 방벽 칸으로 이동 재개");
+    }
+
+    /// <summary><paramref name="rules"/>의 카드로 <paramref name="xml"/>의 유형·수치 교체, 기록 복원과 잘못된 설정 거부를 검증한다.</summary>
+    private static void CheckPivotData(LobbyStageRules rules, XDocument xml)
+    {
+        XElement pivot = xml.Root.Element("CardPivot");
+        XElement archer = pivot.Element("Archer");
+        XElement wall = pivot.Element("Wall");
+        XElement trap = pivot.Element("Trap");
+        archer.SetAttributeValue("effect", "AttackPower");
+        archer.SetAttributeValue("percent", 50);
+        wall.SetAttributeValue("effect", "AttackSpeed");
+        wall.SetAttributeValue("percent", 25);
+        trap.SetAttributeValue("percent", 0);
+        Require(BattleScoreRules.TryParse(xml.ToString(), out BattleScoreRules data, out string error), error);
+        ReplayData record = new ReplayData();
+        data.Defense.WriteTo(record);
+        BattleDefenseRules custom = BattleDefenseRules.ForReplay(record);
+        Require(custom.Matches(record), "역할별 유형·수치 복원");
+
+        Board board = new Board(rules, 11, null);
+        int rabbit = Place(board, 4, 5, Rabbit).Cell;
+        BattleSummonField field = new BattleSummonField(board.CaptureDefense(), custom);
+        for (ulong tick = 0; tick < 60; tick++)
+        {
+            field.Advance(tick, tick == 0 ? 1 : 0, true);
+        }
+        Require(field.LastHits[rabbit].Frame == 59 && field.Monsters[0].Health == custom.ScoutHealth - 9,
+            "공격력 50%만 적용한 토끼 사수의 첫 사격");
+
+        board = new Board(rules, 11, null);
+        int floor = Place(board, 4, 5, Trap).Cell;
+        field = new BattleSummonField(board.CaptureDefense(), custom);
+        for (ulong tick = 0; tick <= 450; tick++)
+        {
+            field.Advance(tick, tick == 0 ? 1 : 0, true);
+            if (tick >= 150)
+            {
+                Require(field.LastHits[floor].Frame == 150 && field.IsTrapReady(floor) == (tick == 450),
+                    "트랩 0%에서 기본 재충전 시간 유지");
+            }
+        }
+
+        // 피벗 도중 새로 밟은 트랩에 발동 전 가속의 소수부가 더해지면 한 틱 일찍 충전된다.
+        trap.SetAttributeValue("percent", 33);
+        Require(BattleScoreRules.TryParse(xml.ToString(), out BattleScoreRules fractional, out error), error);
+        field = new BattleSummonField(board.CaptureDefense(), fractional.Defense);
+        for (ulong tick = 0; tick <= 376; tick++)
+        {
+            field.Advance(tick, tick == 0 ? 1 : 0, tick >= 148);
+            if (tick >= 375)
+            {
+                Require(field.LastHits[floor].Frame == 150 && field.IsTrapReady(floor) == (tick == 376) &&
+                    field.RechargeSecondsLeft(floor) == (tick == 375 ? 1 : 0), "트랩 가속 33%의 소수 틱 경계");
+            }
+        }
+
+        board = new Board(rules, 11, null);
+        int turtle = Place(board, 4, 5, "Prefab/LobbyTurtle").Cell;
+        field = new BattleSummonField(board.CaptureDefense(), custom);
+        for (ulong tick = 0; tick < 64; tick++)
+        {
+            field.Advance(tick, tick == 0 ? 1 : 0, true);
+        }
+        Require(field.LastHits[turtle].Frame == 63, "근접 카드 공격 속도 25% 적용");
+
+        trap.SetAttributeValue("percent", 101);
+        Require(!BattleScoreRules.TryParse(xml.ToString(), out _, out _), "피벗 효과율 상한 검증");
+        trap.SetAttributeValue("percent", 20);
+        trap.SetAttributeValue("effect", "AttackSpeed");
+        Require(!BattleScoreRules.TryParse(xml.ToString(), out _, out _), "트랩에 사격 가속을 적용할 수 없음");
+        trap.SetAttributeValue("effect", "RechargeSpeed");
+        archer.SetAttributeValue("effect", "Unknown");
+        Require(!BattleScoreRules.TryParse(xml.ToString(), out _, out _), "알 수 없는 피벗 유형 거부");
+        archer.SetAttributeValue("effect", "AttackPower");
+        wall.Remove();
+        Require(!BattleScoreRules.TryParse(xml.ToString(), out _, out _), "누락된 역할 거부");
+        pivot.Add(new XElement(archer));
+        Require(!BattleScoreRules.TryParse(xml.ToString(), out _, out _), "중복된 역할 거부");
+    }
+
+    /// <summary><paramref name="rules"/>의 실제 카드를 배치해 <paramref name="battle"/> 피벗 20%의 적용과 종료, 구형 판정을 확인한다.</summary>
+    private static void CheckCardPivot(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        int rabbit = Place(board, 4, 5, Rabbit).Cell;
+        BattleDefenseSnapshot start = board.CaptureDefense();
+        BattleSummonField field = new BattleSummonField(start, battle);
+        ReplayData old = new ReplayData();
+        battle.WriteTo(old);
+        old.defenseRuleVersion = 3;
+        old.CardPivot = default;
+        BattleSummonField legacy = new BattleSummonField(start, BattleDefenseRules.ForReplay(old));
+        for (ulong tick = 0; tick < 110; tick++)
+        {
+            field.Advance(tick, tick == 0 ? 1 : 0, tick < 50);
+            legacy.Advance(tick, tick == 0 ? 1 : 0, true);
+            Require(field.LastHits[rabbit].HasHit == (tick >= 49) && legacy.LastHits[rabbit].HasHit == (tick >= 59),
+                "사수의 60틱 주기와 피벗 50틱 주기");
+        }
+        Require(field.LastHits[rabbit].Frame == 109 && legacy.LastHits[rabbit].Frame == 59, "피벗 종료 후 기본 사격 주기 복구");
+
+        board = new Board(rules, 11, null);
+        int trap = Place(board, 4, 5, Trap).Cell;
+        field = new BattleSummonField(board.CaptureDefense(), battle);
+        for (ulong tick = 0; tick <= 400; tick++)
+        {
+            field.Advance(tick, tick == 0 ? 1 : 0, tick > 150);
+            if (tick >= 150)
+            {
+                Require(field.IsTrapReady(trap) == (tick == 400), "피벗 중 이미 발동한 6초 트랩의 5초 재충전");
+            }
+        }
+
+        board = new Board(rules, 11, null);
+        Barrier(board, 10, 0);
+        start = board.CaptureDefense();
+        int wall = start.Entrance + 9;
+        field = new BattleSummonField(start, battle);
+        for (ulong tick = 0; tick <= 450; tick++)
+        {
+            field.Advance(tick, tick == 0 ? 5 : 0, tick == 450);
+        }
+        Require(field.UnitHealth[wall] == board.CardAt(wall).RemainingHealth - 4, "근접 유닛의 최소 피해 5회 중 1회 방어");
+        Console.WriteLine("카드 피벗 20% 검증 통과 — 사격 60→50틱, 재충전 6→5초, 봉쇄 피해 5→4");
     }
 
     /// <summary><paramref name="rules"/>의 10열을 막고 <paramref name="battle"/>에서 정찰병과 유령의 합류, 파괴와 재생을 검증한다.</summary>

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
+using Puzzle.Core;
 
 /// <summary>90초 대전의 종료 점수 규칙을 XML에서 검증해 승패 판정에 제공한다.</summary>
 internal sealed class BattleScoreRules
@@ -51,16 +52,54 @@ internal sealed class BattleScoreRules
         {
             throw new FormatException("Blockade 항목은 하나여야 합니다.");
         }
-        Defense = new Puzzle.Core.BattleDefenseRules(stepFrames, health, Positive(blockade, "scoutAttack"),
-            Positive(blockade, "ghostAttack"), Positive(blockade, "ghostSeconds"), Positive(blockade, "rangedDamagePercent"));
+        XElement pivot = root.Element("CardPivot");
+        if (pivot == null || pivot.ElementsAfterSelf("CardPivot").Any())
+        {
+            throw new FormatException("CardPivot 항목은 하나여야 합니다.");
+        }
+        if (pivot.HasAttributes || pivot.Elements().Count() != 3)
+        {
+            throw new FormatException("CardPivot에는 Archer, Wall, Trap을 하나씩 지정해야 합니다.");
+        }
+        CardPivotRules effects = new CardPivotRules
+        {
+            Archer = ReadPivot(pivot, "Archer", false),
+            Wall = ReadPivot(pivot, "Wall", false),
+            Trap = ReadPivot(pivot, "Trap", true)
+        };
+        Defense = new BattleDefenseRules(stepFrames, health, Positive(blockade, "scoutAttack"),
+            Positive(blockade, "ghostAttack"), Positive(blockade, "ghostSeconds"), Positive(blockade, "rangedDamagePercent"),
+            effects);
     }
 
-    /// <summary>봉쇄 규칙 <paramref name="element"/>에서 <paramref name="name"/>에 해당하는 양의 정수를 읽는다.</summary>
+    /// <summary><paramref name="pivot"/>의 <paramref name="role"/> 설정을 읽고 <paramref name="trap"/> 여부와 효과의 호환성을 확인한다.</summary>
+    private static CardPivotSetting ReadPivot(XElement pivot, string role, bool trap)
+    {
+        XElement row = pivot.Element(role);
+        if (row == null || row.HasElements || row.Attributes().Count() != 2)
+        {
+            throw new FormatException($"CardPivot의 {role}에는 effect와 percent가 필요합니다.");
+        }
+        string name = (string)row.Attribute("effect");
+        if (!Enum.TryParse(name, out CardPivotEffect effect) || effect.ToString() != name ||
+            !int.TryParse((string)row.Attribute("percent"), NumberStyles.None, CultureInfo.InvariantCulture, out int percent))
+        {
+            throw new FormatException($"CardPivot의 {role} 효과 이름이나 백분율이 잘못됐습니다.");
+        }
+        CardPivotSetting setting = new CardPivotSetting { Effect = effect, Percent = percent };
+        if (!setting.IsValid(trap))
+        {
+            throw new FormatException($"CardPivot의 {role}에 적용할 수 없는 효과이거나 0~100% 범위를 벗어났습니다.");
+        }
+        return setting;
+    }
+
+    /// <summary>전장 규칙 <paramref name="element"/>에서 <paramref name="name"/>에 해당하는 양의 정수를 읽는다.</summary>
     private static int Positive(XElement element, string name)
     {
         if (!int.TryParse((string)element.Attribute(name), NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value < 1)
         {
-            throw new FormatException($"Blockade의 {name}은 1 이상의 정수여야 합니다.");
+            throw new FormatException($"{element.Name}의 {name}은 1 이상의 정수여야 합니다.");
         }
         return value;
     }

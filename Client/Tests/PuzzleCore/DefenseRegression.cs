@@ -56,7 +56,13 @@ internal static class DefenseRegression
     private const int BoardSize = 6;
     private static readonly string[] _colors = { "A", "B", "C" };
     // 게임 데이터의 정찰병 수치를 대신하는 검증용 값이다.
-    private static readonly BattleDefenseRules _rules = new BattleDefenseRules(GameSpec.LogicFramesPerSecond, 12, 3, 3, 5, 200);
+    internal static readonly CardPivotRules TestPivot = new CardPivotRules
+    {
+        Archer = new CardPivotSetting { Effect = CardPivotEffect.AttackSpeed, Percent = 20 },
+        Wall = new CardPivotSetting { Effect = CardPivotEffect.DamageReduction, Percent = 20 },
+        Trap = new CardPivotSetting { Effect = CardPivotEffect.RechargeSpeed, Percent = 20 }
+    };
+    private static readonly BattleDefenseRules _rules = new BattleDefenseRules(GameSpec.LogicFramesPerSecond, 12, 3, 3, 5, 200, TestPivot);
 
     /// <summary>양쪽 전장의 길이 끊긴 경기에서 실시간 결과와 서버의 양쪽 재계산을 대조한다.</summary>
     private static void CheckBlockedMatch()
@@ -111,6 +117,7 @@ internal static class DefenseRegression
             throw new InvalidOperationException("실시간 진행과 기록 재계산의 방어 결과 불일치");
         }
         Expect(BattleVerdict.Valid, PlaySolo(11, 5), null, "첫 기록 도전");
+        CheckIndependentPivots(opponent);
         CheckExpandedDefense(opponent);
         CheckBlockedMatch();
         CheckTrapClock();
@@ -322,6 +329,12 @@ internal static class DefenseRegression
         Expect(BattleVerdict.DefenseMismatch, record, opponent, "진행 검증값 조작");
         record.opponentFieldResult.Checksum--;
 
+        record.CardPivot.Trap.Percent++;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "카드 피벗 배율 조작");
+        record.CardPivot.Trap.Percent--;
+        record.CardPivot.Wall.Effect = CardPivotEffect.AttackSpeed;
+        Expect(BattleVerdict.UnsupportedRules, record, opponent, "카드 피벗 유형 조작");
+        record.CardPivot.Wall.Effect = _rules.CardPivot.Wall.Effect;
         record.GhostAttack++;
         Expect(BattleVerdict.UnsupportedRules, record, opponent, "봉쇄 피해 조작");
         record.GhostAttack--;
@@ -333,7 +346,7 @@ internal static class DefenseRegression
         record.ScoutHealth--;
 
         // 게임 데이터의 체력을 바꾸면 같은 입력에서도 전투 결과가 달라져야 한다.
-        BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3, 3, 3, 5, 200);
+        BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3, 3, 3, 5, 200, TestPivot);
         record.ScoutHealth = tougher.ScoutHealth;
         if (BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), tougher, true, out _, out _) != BattleVerdict.DefenseMismatch)
         {
@@ -437,6 +450,15 @@ internal static class DefenseRegression
         {
             throw new InvalidOperationException("방어 리플레이의 틱 단위 진행 결과가 다름");
         }
+
+        List<ulong> pivots = record.playerFieldSummons.pivotFrames;
+        if (pivots.Count == 0 || record.opponentFieldSummons.pivotFrames.Count == 0)
+        {
+            throw new InvalidOperationException("양쪽 보드의 카드 피벗 발동 기록 누락");
+        }
+        pivots[0]++;
+        Expect(BattleVerdict.DefenseMismatch, record, opponent, "피벗 전환 시점 조작");
+        pivots[0]--;
 
         SummonRecord first = record.playerFieldSummons.entries[0];
         record.playerFieldSummons.entries[0] = new SummonRecord { frame = first.frame, count = first.count + 1 };
@@ -602,6 +624,27 @@ internal static class DefenseRegression
         return stage;
     }
 
+    /// <summary>매칭이 잦은 <paramref name="opponent"/>의 피벗이 한 번만 입력한 내 방어선으로 넘어오지 않는지 확인한다.</summary>
+    private static void CheckIndependentPivots(ReplayData opponent)
+    {
+        ReplayData match = PlayMatch(29, GameSpec.BattleFrameCount, opponent, CreateDefense(6), out _, out _);
+        if (match.playerFieldSummons.pivotFrames.Count != 0 || match.opponentFieldSummons.pivotFrames.Count == 0)
+        {
+            throw new InvalidOperationException("피벗이 발동한 보드와 방어선이 다름");
+        }
+        Expect(BattleVerdict.Valid, match, opponent, "상대만 피벗을 발동한 경기");
+
+        IPuzzleBoard board = StartBoard(11, out BattlePivotSession pivot);
+        BattleSummonCounter counter = new BattleSummonCounter(board.Objective);
+        ulong stop = BattleDefenseRules.StopFrame;
+        if (counter.Take(stop, true) != 0 || counter.Take(stop + 1, false) != 0 ||
+            counter.Timeline.pivotFrames.Count != 2 || !counter.Timeline.IsValid())
+        {
+            throw new InvalidOperationException("소환 중단 후에도 피벗 전환을 기록해야 함");
+        }
+        pivot.Dispose();
+    }
+
     /// <summary>트랩 발동 직후와 초 경계에서 로비 공용 재충전 배지의 남은 초를 검증한다.</summary>
     private static void CheckTrapClock()
     {
@@ -694,7 +737,7 @@ internal static class DefenseRegression
             {
                 new BattleDefenseSnapshot.PlacedCard
                 {
-                    UnitKey = "archer", Cell = entrance - width + 6, Attack = archerAttack, MaxHealth = 10, RemainingHealth = 10,
+                    UnitKey = "archer", IsRanged = true, Cell = entrance - width + 6, Attack = archerAttack, MaxHealth = 10, RemainingHealth = 10,
                     Range = 3, ReachLeft = 3, ReachRight = 3, ReachUp = 3, ReachDown = 3,
                     AttackIntervalFrames = GameSpec.LogicFramesPerSecond
                 },

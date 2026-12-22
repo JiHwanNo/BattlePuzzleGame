@@ -826,7 +826,11 @@ class LocalApiTests(unittest.TestCase):
         snapshot = (assets / "02_Scripts/PuzzleCore/Module/ReplayData.cs").read_text(encoding="utf-8-sig")
         version = int(re.search(r"public const int CurrentVersion = (\d+)", snapshot.split("class BattleDefenseSnapshot", 1)[1])[1])
         score = (assets / "04_Resources/GameData/BattleScoreRules.xml").read_text(encoding="utf-8-sig")
-        blockade = ElementTree.fromstring(score).find("Blockade")
+        score_rules = ElementTree.fromstring(score)
+        blockade = score_rules.find("Blockade")
+        effects = {"AttackSpeed": 1, "DamageReduction": 2, "RechargeSpeed": 3, "AttackPower": 4}
+        pivot = {row.tag: dict(Effect=effects[row.get("effect")], Percent=int(row.get("percent")))
+                 for row in score_rules.find("CardPivot")}
         health, step = map(int, re.search(r'<Scout health="(\d+)" stepFrames="(\d+)"', score).groups())
         layout = ElementTree.parse(getattr(self, "rules_root", DATA) / "LobbyStageRules.xml").find("DefenseBoard")
         width, height, spawn, goal = (int(layout.get(key)) for key in ("width", "height", "spawnColumns", "exitColumns"))
@@ -834,7 +838,8 @@ class LocalApiTests(unittest.TestCase):
         return dict(recordId=record_id, formatVersion=1, mode=1, timeLimit=90, frameCount=4500,
                     ruleAddress="TapMatchRule", stageAddress="Stage", ruleFingerprint=fingerprint, puzzleType=3, finalScore=0,
                     numericRuleVersion=3, comboRuleVersion=1, randomVersion=1, randomSeed=73,
-                    inputs=[], inputEnds=[], pivotSettings=rules["pivotSettings"], defenseRuleVersion=3,
+                    inputs=[], inputEnds=[], pivotSettings=rules["pivotSettings"], defenseRuleVersion=4,
+                    CardPivot=pivot,
                     ScoutAttack=int(blockade.get("scoutAttack")), GhostAttack=int(blockade.get("ghostAttack")),
                     GhostSeconds=int(blockade.get("ghostSeconds")), RangedDamagePercent=int(blockade.get("rangedDamagePercent")),
                     ScoutHealth=health, ScoutStepFrames=step,

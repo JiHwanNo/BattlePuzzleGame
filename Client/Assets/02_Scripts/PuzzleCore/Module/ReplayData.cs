@@ -49,6 +49,8 @@ namespace Puzzle.Core
         public int GhostAttack;
         public int GhostSeconds;
         public int RangedDamagePercent;
+        /// <summary>방어 판정 4부터 양쪽 전장에 적용한 역할별 피벗 효과와 백분율이다.</summary>
+        public CardPivotRules CardPivot;
         /// <summary>기록을 구분하는 식별값이다. 저장할 때 한 번 발급하며 구형 기록에는 없다.</summary>
         public string recordId;
         /// <summary>소환·이동·사격 판정에 적용한 방어 규칙 버전이다. 결과를 남기지 않던 구형 기록은 0이다.</summary>
@@ -63,9 +65,9 @@ namespace Puzzle.Core
         public BattleDefenseResult playerFieldResult;
         /// <summary>상대 방어선에 내 정찰병이 들어간 전투의 종료 결과다.</summary>
         public BattleDefenseResult opponentFieldResult;
-        /// <summary>상대 매칭으로 내 전장에 들어온 소환 기록입니다. 방어 리플레이는 내 방어선과 이 기록만으로 재생합니다.</summary>
+        /// <summary>상대가 보낸 정찰병 소환과 내 피벗 전환 기록입니다. 방어 리플레이는 내 방어선과 이 기록만으로 재생합니다.</summary>
         public BattleSummonTimeline playerFieldSummons;
-        /// <summary>내 매칭으로 상대 전장에 들어간 소환 기록입니다. 서버는 퍼즐 재생에서 다시 센 값과 대조합니다.</summary>
+        /// <summary>내가 보낸 정찰병 소환과 상대 피벗 전환 기록입니다. 서버는 퍼즐 재생에서 다시 센 값과 대조합니다.</summary>
         public BattleSummonTimeline opponentFieldSummons;
 
         /// <summary> 기록 당시 피벗 규칙입니다. 없는 기존 기록은 기본 설정으로 표시합니다. </summary>
