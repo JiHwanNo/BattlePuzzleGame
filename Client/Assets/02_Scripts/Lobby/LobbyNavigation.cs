@@ -483,7 +483,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>서버 응답 대기 중에는 재화를 쓰거나 배치를 바꾸는 확정만 막고 취소와 탐색은 유지한다.</summary>
     private void RefreshCardAvailability()
     {
-        bool ready = ServerProgress.CanAct;
+        bool ready = ServerProgress.CanAct && !_savingGrowth;
         if (_canSubmitCard == ready && _draw.interactable == ServerProgress.SupportsPacks)
         {
             return;
@@ -732,6 +732,11 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             _placementGlow.canvasRenderer.SetAlpha(brightness);
         }
         LayoutResourceBar();
+        if (_savingGrowth)
+        {
+            CompleteGrowth();
+            return;
+        }
         RefreshResources();
         RefreshIdleReward();
         if (_current == _target)

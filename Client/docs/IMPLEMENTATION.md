@@ -51,7 +51,7 @@
 |---|---|---|
 | 카드 개별 능력치·별 | 구현 | [카드](../Assets/02_Scripts/Lobby/LobbyUnit.cs)는 저장한 ID로 기본값을 찾고 보너스 합으로 은별 1~3성·금별 4성을 표시한다. [공격 간격](LOBBY-CARDS.md#뽑기-보너스와-별-등급)에 따라 뽑기 공격력만 보정하며 상세·전투·배틀 배치에 같은 합계를 쓴다. |
 | 유닛·시설 분류와 카드별 전투 | 부분 구현 | 로비·배틀이 [특성 19종](LOBBY-CARDS.md#특성-발동과-수치)과 공격 셀·간격·대상 선정을 공유한다. 방벽은 길만 막고 [트랩 6종](LOBBY-TRAPS.md)은 밟으면 발동한다. 근접 반사는 0%다. 로비는 초당 마지막 공격만 연출하고 `RecordContact`는 봉쇄 피격을 우선한다. [출시 후보](LOBBY-CARD-CANDIDATES.md)는 미확정이다. |
-| 상점 도감·인벤토리·카드 상세 | 구현 | 도감은 기본값과 보유 수량을, [인벤토리](LOBBY-TABS.md#인벤토리)는 낱장별 합산값을 표시한다. 미보유는 회색 실루엣으로 표시한다. 저장 중에는 성장 버튼의 문구를 유지하고 입력만 막는다. [태그·정렬](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) 상태를 탭 간 유지한다. [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs)에서 모래 잔액·특성·시연·치료를 확인한다. |
+| 상점 도감·인벤토리·카드 상세 | 구현 | 카드 성장 결과는 서버 승인 후 표시한다. 도감은 기본값과 보유 수량을, [인벤토리](LOBBY-TABS.md#인벤토리)는 낱장별 합산값을 표시한다. 미보유는 회색 실루엣으로 표시한다. 저장 중에는 성장 버튼의 문구를 유지하고 입력만 막는다. [태그·정렬](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) 상태를 탭 간 유지한다. [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs)에서 모래 잔액·특성·시연·치료를 확인한다. |
 | 상점 1·5·10팩 개봉 | 구현 | 보유 한도와 빈칸 검사 후 [서버](../../Server/CardPack.cs)가 일괄 결제한다. [팩 개봉](LOBBY-CARDS.md#상점-카드-팩-개봉)은 다섯 장 중 한 장 선택, 자동 선택·등급 연출과 재접속을 지원한다. |
 | 분해·모래 강화 | 구현 | [성장](../Assets/02_Scripts/Lobby/LobbyNavigation.Growth.cs)은 마지막 장 분해와 방벽 공격력 강화를 막는다. 배치 재료는 재확인하고 황금 모래는 점별로 선택한다. [비용·상한](LOBBY-CARDS.md#별의-모래와-능력치-강화) |
 | 합성 | 구현 | 같은 종류 두 장의 능력치·예상 등급·강화 손실·배치·비용을 [비교](../Assets/Resources/Prefab/UI/Lobby/Fusion.prefab)한다. 확정 시 능력치별로 추첨하고 결과 한 장과 골드를 저장한다. [합성 규칙](LOBBY-CARDS.md#합성으로-능력치-섞기) |

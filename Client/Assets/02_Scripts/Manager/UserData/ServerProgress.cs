@@ -126,6 +126,8 @@ internal static class ServerProgress
     internal static int PendingPuzzleGold { get; private set; }
     /// <summary>현재 잔액과 이미 적립된 금액을 제외하고 다음 재도전으로 받을 수 있는 골드다.</summary>
     internal static int RetryGold => Math.Min(SpendingCosts.Current.RetryGold, Math.Max(0, int.MaxValue - Board.Gold - PendingPuzzleGold));
+    /// <summary>승인이 끝나지 않은 카드 성장 요청은 재전송 중에도 같은 결과창에서 기다린다.</summary>
+    internal static bool SavingGrowth => _pending?.kind is "salvage" or "upgrade" or "fuse";
     internal static bool Busy { get; private set; }
     internal static bool Failed { get; private set; }
     internal static bool NeedsReload { get; private set; }

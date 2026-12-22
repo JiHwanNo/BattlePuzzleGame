@@ -24,6 +24,38 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _selectionHint;
     [SerializeField] private TMP_Text _selectionBack;
     private GrowthMode _growthMode;
+    private bool _savingGrowth;
+    private LobbyCard _pendingFusion;
+    private int _beforeUpgrade;
+
+    /// <summary>서버의 성공 응답을 받기 전까지 결과와 예측 잔액을 표시하지 않는다.</summary>
+    private void WaitForGrowth(int before, LobbyCard fusion)
+    {
+        _savingGrowth = true;
+        _beforeUpgrade = before;
+        _pendingFusion = fusion;
+        Button confirm = fusion == null ? _growthConfirm : _fusionConfirm;
+        confirm.interactable = false;
+        TMP_Text label = fusion == null ? _growthConfirmText : _fusionConfirmText;
+        label.text = LocalizationManager.Text("growth.sending");
+    }
+
+    /// <summary>지연이나 재시도 중에는 기존 미리보기를 유지하고 거절 시 공용 로비 복구를 기다린다.</summary>
+    private void CompleteGrowth()
+    {
+        if (ServerProgress.SavingGrowth || ServerProgress.Failed || ServerProgress.NeedsReload)
+        {
+            return;
+        }
+        _savingGrowth = false;
+        if (_pendingFusion == null)
+        {
+            ShowGrowthResult(_beforeUpgrade);
+            return;
+        }
+        ShowFusionResult(_pendingFusion);
+        _pendingFusion = null;
+    }
     private LobbyCard _growthCard;
     private LobbyCard _fusionPartner;
     private readonly Dictionary<LobbyUnit, int> _fusionCounts = new Dictionary<LobbyUnit, int>();
@@ -171,6 +203,11 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void CancelSelection()
     {
+        if (_savingGrowth)
+        {
+            EndSelection();
+            return;
+        }
         if (ChoosingPartner)
         {
             ClearFusionSelection();
@@ -196,6 +233,8 @@ internal sealed partial class LobbyNavigation
     /// <summary>거래 완료와 탭 이탈 시 확인 창과 임시 선택을 모두 정리한다.</summary>
     private void EndSelection()
     {
+        _savingGrowth = false;
+        _pendingFusion = null;
         if (ChoosingPartner)
         {
             ClearFusionSelection();
@@ -380,7 +419,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ConfirmFusion()
     {
-        if (_fusionComplete || !_fusionOverlay.gameObject.activeSelf || !_fusionConfirm.interactable)
+        if (_savingGrowth || _fusionComplete || !_fusionOverlay.gameObject.activeSelf || !_fusionConfirm.interactable)
         {
             return;
         }
@@ -394,6 +433,12 @@ internal sealed partial class LobbyNavigation
             RefreshFusionPreview();
             return;
         }
+        WaitForGrowth(0, result);
+    }
+
+    /// <summary>서버에서 확정한 합성 카드 <paramref name="result"/>와 잔액을 표시한다.</summary>
+    private void ShowFusionResult(LobbyCard result)
+    {
         _fusionPartner = null;
         SetFusionResultVisible(true);
         LagoonUI.Surface(_fusionHeader, ForestGreen);
@@ -422,6 +467,11 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void CloseFusion()
     {
+        if (_savingGrowth)
+        {
+            EndSelection();
+            return;
+        }
         _resourceTip.HideWithin(_fusionOverlay);
         _fusionOverlay.gameObject.SetActive(false);
         SetInventoryInput(true);
@@ -455,7 +505,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ChooseGrowthStat(string stat)
     {
-        if (!_growthOverlay.gameObject.activeSelf || Salvaging || !int.TryParse(stat, out int index) || index < 0 || index >= _statChoices.Length)
+        if (_savingGrowth || !_growthOverlay.gameObject.activeSelf || Salvaging || !int.TryParse(stat, out int index) || index < 0 || index >= _statChoices.Length)
         {
             return;
         }
@@ -471,7 +521,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ToggleAllCardPoint()
     {
-        if (!_allCardPointOption.IsInteractable() || !_allCardPointOption.isActiveAndEnabled)
+        if (_savingGrowth || !_allCardPointOption.IsInteractable() || !_allCardPointOption.isActiveAndEnabled)
         {
             return;
         }
@@ -564,6 +614,11 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void CloseGrowth()
     {
+        if (_savingGrowth)
+        {
+            EndSelection();
+            return;
+        }
         if (_growthComplete)
         {
             EndSelection();
@@ -626,7 +681,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ConfirmGrowth()
     {
-        if (_growthComplete || !_growthOverlay.gameObject.activeSelf || !_growthConfirm.interactable)
+        if (_savingGrowth || _growthComplete || !_growthOverlay.gameObject.activeSelf || !_growthConfirm.interactable)
         {
             return;
         }
@@ -638,7 +693,7 @@ internal sealed partial class LobbyNavigation
             }
             if (_field.SalvageCard(_growthCard, _warningMask != 0))
             {
-                ShowGrowthResult(0);
+                WaitForGrowth(0, null);
                 return;
             }
         }
@@ -647,7 +702,7 @@ internal sealed partial class LobbyNavigation
             int before = _growthCard.TotalStat(_growthStat);
             if (_field.UpgradeCard(_growthCard, _growthStat, _useAllCardPoint))
             {
-                ShowGrowthResult(before);
+                WaitForGrowth(before, null);
                 return;
             }
         }

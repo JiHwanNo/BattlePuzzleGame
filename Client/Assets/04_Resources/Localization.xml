@@ -374,6 +374,7 @@
   <Text key="inv.lowest" en="Lowest first" ko="낮은 순" />
   <Text key="inv.no_tag" en="No matching tags" ko="일치하는 태그가 없습니다" />
   <Text key="inv.placed" en="Placed" ko="배치 중" />
+  <Text key="growth.sending" en="Saving..." ko="저장 중" />
   <Text key="growth.pick_salvage" en="Choose a card to salvage." ko="분해할 카드 한 장을 골라 주세요." />
   <Text key="growth.pick_upgrade" en="Choose one card to upgrade." ko="강화할 카드 한 장을 골라 주세요." />
   <Text key="growth.last_card" en="Last card" ko="마지막 장" />
