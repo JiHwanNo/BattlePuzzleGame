@@ -89,6 +89,14 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 - [토끼 사수 방향 시트](../Assets/04_Resources/Images/LobbyArcher8Way.png)는 S · SE · E · NE · N · NW · W · SW 순서로 대기·걷기·사격·특수 포즈를 담는다. 전장에서는 입구를 바라보고, 사격할 때 표적 방향으로 활을 내민다.
 - [새싹거북 프리팹](../Assets/Resources/Prefab/LobbyTurtle.prefab)은 [파츠 아틀라스](../Assets/Resources/Texture/LobbyTurtle/LobbyTurtleAtlas.png)의 몸통 5방향·발·움츠린 등딱지를 조합한다. 피격 시 적 쪽으로 몸을 숨겨도 떡잎과 금빛 잎 표식은 보인다. [남동쪽 초상](art/lobby-units/SproutTurtle-portrait.png)
 
+### 꼬마 해적단을 추가할 때
+
+다음 공격 몬스터를 만들기 전에 [선택한 3차 5번 원화](art/pirates/ref/pirates.png)와 [후속 15종 비교표](art/pirates/00-Compare.png)를 먼저 확인한다. 해골 정찰병·안대 병사·키 방패 호위병·민트색 등불유령이 기준이다. [부대별 원화와 프롬프트](art/pirates/index.html)는 로컬 브라우저에서 연다. 등장 순서와 능력은 시안 단계의 예시다.
+
+1. [제작 안내](art/pirates/README.txt) 순서대로 원화, 새싹거북, 크기 비교표, 로비 화면을 첨부한다. [세 명용](art/pirates/00-Template.txt) 또는 [한 명용](art/pirates/prompts/Single.txt) 프롬프트에서 마지막 역할·색·장비·자세만 바꾼다.
+2. 큰 상아색 해골, 안쪽으로 기운 짙은 눈구멍과 주황색 눈빛, 남색 콩알 몸통, 왼쪽 위 반사광을 유지한다. 실루엣을 바꾸는 장비 하나로 역할을 구분한다. 등불유령의 민트색 꼬리와 금빛 등불은 길 안내 표식으로 남긴다.
+3. [시안 선택 절차](DEVELOPMENT.md#이미지-생성과-시안-선택)에 따라 기존 해적·방어 동물·꽃 트랩과 나란히 놓고 전장 32·40px와 초상 90px를 비교한다. 선택된 원화와 생성 문장을 함께 보관하고 [Blender 제작 기준](BLENDER-CHARACTERS.md)을 따른다.
+
 ### 카드 포인트
 
 [별 모래더미](../Assets/04_Resources/Images/LobbyCardPoints.png)는 1983×793 PNG의 네 번째 열을 사용한다. 좌하단 기준으로 카드별 파란 별은 (1181, 404), 공용 금빛 왕관 별은 (1181, 22)에서 각각 380×380 영역이다. [강화와 분해](LOBBY-CARDS.md#별의-모래와-능력치-강화) 및 로비 보상 알림은 같은 원화를 사용한다. [인벤토리](LOBBY-TABS.md#인벤토리)의 [크림 골드 말풍선](../Assets/Resources/Texture/UI/Lobby/GoldenSandTip.png)은 금색 이중 테두리 안에 설명만 가운데 정렬한다. [카드 상세](LOBBY-CARDS.md#화면에-표시할-정보)는 체력바 아래에 카드별 파란 별과 공용 금빛 왕관 별을 나란히 배치한다. 아이콘 오른쪽에 이름과 잔액을 둔다. 아이템 탭에는 황금 모래만 표시한다. [공용 말풍선](../Assets/Resources/Prefab/UI/Module/UIResourceTooltip.prefab)은 같은 PNG에서 분리한 배경과 화살표를 사용한다. `TooltipPanelHalf`는 장식이 없는 오른쪽 끝을 좌우 대칭으로 배치하고 Sliced로 테두리를 유지한다. `TooltipArrow`는 배경과 분리해 [버튼 위치](LOBBY-TABS.md#인벤토리)에 맞춰 이동하고 상하로 뒤집는다.
