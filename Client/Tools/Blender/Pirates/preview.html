@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>꼬마 해적단 · Blender</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0; background:#142536; color:#102b41; font:16px "Malgun Gothic",sans-serif}
+nav {display:flex; flex-wrap:wrap; justify-content:center; gap:14px; padding:12px; position:sticky; top:0; background:#142536; z-index:2}
+button {padding:8px 12px; margin:2px; font:inherit; font-weight:bold; border:none; border-radius:8px; color:white; background:#344d65; cursor:pointer}
+button.selected,button:hover {background:#ffcd62; color:#162f45}
+main {width:1440px; padding:36px 44px 24px; background:#fcf8ee; margin:auto}
+header,.line,.sample {display:flex; justify-content:space-between; align-items:center}
+h1,h2,p {margin:0; letter-spacing:-.04em}
+h1 {font-size:44px; margin:5px 0}
+h2 {font-size:24px; margin:5px 0}
+small {font-size:14px; letter-spacing:.14em; font-weight:bold; color:#a74326}
+p {color:#597181; line-height:1.6}
+header {padding:0 0 20px}
+#state {font-weight:bold; border:1px solid #9aadb5; padding:10px 22px; border-radius:24px}
+.line {background:#fff; border:1px solid #e5dfd0; border-radius:21px; margin-bottom:10px; padding:10px 23px}
+.base {background:#faecc8}
+.summary {width:205px}
+a {flex:1; display:flex; align-items:center; flex-direction:column; text-decoration:none; color:inherit; font-weight:bold; font-size:17px; padding-bottom:6px}
+a:hover {background:#e5f4f5; border-radius:10px}
+.sprite {position:relative; overflow:hidden; display:block; flex:none}
+.sprite img {position:absolute; width:800%; height:400%}
+.sample {width:370px; padding:14px 20px; border-radius:12px; margin:7px 0}
+.sample b {width:52px; font-size:14px}
+.grass {background:#b7e458}
+.earth {background:#d89c69}
+.caption {padding:9px 0 0}
+@media print {nav{display:none}}
+</style>
+<nav><div id="poses"></div><div id="angles"></div></nav>
+<main>
+<header>
+<div><small>NEVER LAND &nbsp; / &nbsp; BLENDER 4.5 &nbsp; / &nbsp; 19 MODELS</small>
+<h1>꼬마 해적단</h1>
+<p>기본 4종과 다섯 부대의 해적 15종 &nbsp; · &nbsp; 직교 카메라로 렌더링한 3D 모델</p></div>
+<div id="state"></div>
+</header>
+<section id="gallery"></section>
+<p class="caption">각 캐릭터의 32개 구도는 대기 · 걷기 · 공격 · 특수 자세를 8방향으로 렌더링한 결과입니다. 오른쪽은 전장 크기 비교입니다.</p>
+</main>
+<script>
+const files = ['Scout','Cutlass','Helm','Lantern','Bomber','Barrel','Gunner','Hook','Drummer','Anchor','Diver','Coral','Claw','Potion','Banner','Moon','Coin','Chest','King'];
+const names = ['정찰병','병사','호위병','등불유령','폭탄병','나무통병','함포 대장','갈고리병','갑판 북잡이','닻 장군','잠수병','산호 창병','집게 선장','물약 운반병','검은깃발 기수','초승달 선장','금화 도둑','보물상자병','해적왕'];
+const teams = ['기본 해적단','화약 부대','갑판 돌격대','산호초 부대','달빛 부대','왕의 근위대'];
+const poses = ['대기','걷기','공격','특수'];
+const angles = ['남','남동','동','북동','북','북서','서','남서'];
+let pose=1, angle=1;
+const sheet = i => 'sheets/'+String(i+1).padStart(2,'0')+'-'+files[i]+'.png';
+function sprite(i,size) {
+    return '<span class="sprite" style="width:'+size+'px;height:'+size+'px"><img alt="'+names[i]+'" src="'+sheet(i)+'"></span>';
+}
+document.querySelector('#gallery').innerHTML = teams.map((t,j) => {
+    const ids = j ? [j*3+1,j*3+2,j*3+3] : [0,1,2,3];
+    const sample = (size,css) => '<div class="sample '+css+'"><b>'+size+' px</b>'+ids.map(i=>sprite(i,size)).join('')+'</div>';
+    return '<div class="line '+(j?'':'base')+'"><div class="summary"><small>'+(j?'CREW 0'+j:'ORIGINAL')+'</small><h2>'+t+'</h2><p>프레임 '+(ids[0]*32+1)+'–'+((ids.at(-1)+1)*32)+'</p></div>'+
+        ids.map(i=>'<a target="_blank" href="'+sheet(i)+'">'+sprite(i,j?156:170)+names[i]+'</a>').join('')+
+        '<div>'+sample(40,'grass')+sample(32,'earth')+'</div></div>';
+}).join('');
+function update() {
+    document.querySelector('#state').textContent = poses[pose]+'　/　'+angles[angle]+' 방향';
+    for (const el of document.querySelectorAll('.sprite img')) {
+        el.style.left = -angle*100+'%';
+        el.style.top = -pose*100+'%';
+    }
+    for (const [id,options,active] of [['poses',poses,pose],['angles',angles,angle]]) {
+        const box = document.getElementById(id);
+        box.replaceChildren();
+        options.forEach((text,i)=>{
+            const button = document.createElement('button');
+            button.textContent = text;
+            button.classList.toggle('selected',i===active);
+            button.onclick = ()=>{if(id==='poses') pose=i; else angle=i; update()};
+            box.append(button);
+        });
+    }
+}
+function fit() {document.querySelector('main').style.zoom = Math.min(1,innerWidth/1440)}
+addEventListener('resize',fit);
+fit();
+update();
+</script></html>

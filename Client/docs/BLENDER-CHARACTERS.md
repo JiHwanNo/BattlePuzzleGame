@@ -12,6 +12,33 @@
 - **방울펭귄**　[그림책 5번](../../Design/PenguinBubble/05-SoftCartoon/05.png)의 색과 명암을 [로비에서 비교](../../Design/PenguinBubble/06-LobbyCheck/index.html)한 뒤 [게임 시트](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)에 반영했다. [Blender 모델](../../Design/PenguinBubble/PenguinBubble.blend)은 이전 비교 시안으로 보관한다.
 - **변경하지 않는 영역**　전투 판정, 발사 시점, 카드 능력치, 서버와 리플레이 데이터는 그대로 둔다.
 
+## 꼬마 해적단 모델과 시트 재출력
+
+[Blender 원본](../Tools/Blender/Pirates/LittlePirates.blend)에는 기본 4종과 후속 15종을 번호순 컬렉션으로 담았다. [남동 걷기와 전장 크기 비교](art/pirates/Blender-Crew.png)에서 장비와 표정을 확인한다. 이 모델은 검토용이며 게임의 적이나 스테이지 편성을 바꾸지 않는다.
+
+- 머리, 몸통, 손, 발, 장비는 부모 오브젝트의 키로 움직인다. 카메라와 조명은 선택한 캐릭터로 이동한다. 타임라인은 방향별 대표 자세를 모은 것으로 연속 재생용 동작은 별도로 만든다.
+- 캐릭터 번호가 1부터 시작할 때 첫 프레임은 `(번호 - 1) × 32 + 1`이다. 정찰병 1–32, 병사 33–64, 호위병 65–96, 등불유령 97–128, 화약 부대부터 왕의 근위대까지 129–608이다. 각 8칸은 남·남동·동·북동·북·북서·서·남서 순서다. 4개 행은 대기·걷기·공격·특수 순서다.
+- 새 모델은 [생성기](../Tools/Blender/Pirates/build.py)의 `CREW` 끝에 넣는다. `costume`, `prop`, `torso`, `pirate`에서 장비와 자세를 설정하고 [미리보기](../Tools/Blender/Pirates/preview.html)의 캐릭터 이름과 부대 구성을 맞춘다. 기존 작업을 보존하려면 새 폴더로 출력하고 수동 편집한 모델과 비교한다.
+
+저장소 루트에서 아래 명령을 실행한다. `BLENDER_PATH`는 Blender 실행 파일 경로다. [구도 검사](../Tools/Blender/Pirates/check.py)는 메시와 곡선의 카메라 투영 범위를 검사한다. [시트 출력기](../Tools/Blender/Pirates/pack.py)는 빈 칸과 가장자리, 투명도 및 저장 후 픽셀 값을 검증한다.
+
+```powershell
+$tool = 'Client/Tools/Blender/Pirates'
+$model = "$tool/LittlePirates.blend"
+$out = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+$run = @('-b', '--disable-autoexec', $model, '--python-exit-code', '1')
+& $env:BLENDER_PATH @run --python "$tool/check.py"
+if ($LASTEXITCODE) { throw '구도 검사 실패' }
+& $env:BLENDER_PATH @run --python "$tool/build.py" -- "$out/frames" --reuse --all --size 256 --samples 10
+if ($LASTEXITCODE) { throw '렌더 실패' }
+& $env:BLENDER_PATH @run --python "$tool/pack.py" -- "$out/frames" "$out/sheets"
+if ($LASTEXITCODE) { throw '시트 검사 실패' }
+Copy-Item -LiteralPath "$tool/preview.html" -Destination $out.FullName
+Invoke-Item -LiteralPath "$out/preview.html"
+```
+
+모델 자체를 재생성할 때는 `& $env:BLENDER_PATH -b --factory-startup --disable-autoexec --python-exit-code 1 --python "$tool/build.py" -- "$out"`을 실행한다. 위 명령의 `$model`을 새 폴더의 `LittlePirates.blend`로 바꾸고 `$run`부터 다시 실행한다. 기존 모델의 한 장만 확인할 때는 렌더 명령에서 `--all` 대신 `--frames 10`처럼 프레임 번호를 지정한다.
+
 ## 편집기에서 사용하기
 
 검증 환경은 Windows x64, Unity 6000.3.28f1, [Blender 4.5 LTS](https://download.blender.org/release/Blender4.5/)의 4.5.16이다. 다른 PC에서는 Blender를 설치하거나 공식 ZIP을 풀고 다음 순서로 확인한다. 별도 Python 패키지는 필요 없다.
