@@ -62,7 +62,6 @@
   <Text key="inv.card_count_tip" en="Includes all cards you own,&#10;even those on the field." ko="배치한 카드까지 포함한&#10;전체 보유 수량이에요." />
   <Text key="inv.unit_sand_tip" en="Use this to upgrade&#10;{0} cards." ko="{0} 카드를 강화할 때 써요." />
   <Text key="inv.gold_tip" en="Use this to open packs&#10;or fuse cards." ko="카드 팩을 열거나&#10;카드를 합성할 때 써요." />
-  <Text key="inv.puzzle_gold_tip" en="Earn this in puzzles to open packs&#10;or fuse cards." ko="퍼즐에서 얻어 카드 뽑기와&#10;합성에 써요." />
   <Text key="inv.paid_gold_tip" en="Paid gold is spent&#10;after free gold." ko="무료 골드를 먼저 쓴 뒤&#10;사용하는 유료 골드예요." />
   <Text key="inv.life_tip" en="Use this to enter&#10;a puzzle match." ko="퍼즐 대전에 입장할 때 써요." />
   <Text key="inv.dia_tip" en="Free diamonds are spent&#10;before paid diamonds." ko="유료 다이아보다 먼저 쓰는&#10;무료 다이아예요." />
@@ -573,6 +572,15 @@
   <Text key="result.counting" en="Tallying scores" ko="결과 집계 중" />
   <Text key="result.checking" en="{0} - Checking scores" ko="{0} · 점수 확인 중" />
   <Text key="result.mode" en="{0} results" ko="{0} 대결 결과" />
+  <Text key="result.ranked" en="{0} - Ranked" ko="{0} · 공식전" />
+  <Text key="result.rematch" en="Retry - no LP change" ko="재도전 · 리그 점수 변동 없음" />
+  <Text key="result.gold" en="This round  +{0:N0} gold" ko="이번 판  +{0:N0} 골드" />
+  <Text key="result.pending" en="{0:N0} gold on return" ko="로비에서 총 {0:N0} 골드 지급" />
+  <Text key="result.free_retry" en="Free retry" ko="무료 재도전" />
+  <Text key="result.retry_reward" en="Finish a retry for {0:N0} gold. No LP change." ko="재도전 완주 시 {0:N0} 골드 · 리그 점수 제외" />
+  <Text key="result.retry_none" en="Retries earn no gold or LP." ko="재도전은 골드 보상과 리그 점수 제외" />
+  <Text key="result.solo_reward" en="Round +{0:N0} gold / {1:N0} on return" ko="이번 판 +{0:N0} 골드 · 로비 지급 총 {1:N0} 골드" />
+  <Text key="result.solo_retry" en="Free retry for {0:N0} gold - no LP change" ko="무료 재도전 완주 시 {0:N0} 골드 · 리그 점수 제외" />
   <Text key="result.puzzle" en="Puzzle score" ko="퍼즐 점수" />
   <Text key="result.scouts" en="Scouts left" ko="남은 정찰병" />
   <Text key="result.count" en="{0}" ko="{0}마리" />

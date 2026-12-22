@@ -65,7 +65,7 @@ internal static class LocalizationRegression
             }
             foreach (string key in new[] { "inv.cards", "inv.items", "inv.unit_sand", "inv.no_sand", "inv.potion_use", "inv.sand_use",
                 "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
-                "inv.puzzle_gold_tip", "inv.paid_gold_tip", "inv.life_tip", "inv.dia_tip", "inv.paid_dia_tip" })
+                "inv.paid_gold_tip", "inv.life_tip", "inv.dia_tip", "inv.paid_dia_tip" })
             {
                 string tip = table.Get(language, key);
                 if (string.IsNullOrWhiteSpace(tip) || tip == key || tip.Contains("{"))

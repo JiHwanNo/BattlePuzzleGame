@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Globalization;
 using Puzzle.Core;
 using TMPro;
@@ -70,6 +71,12 @@ public sealed class BattleResultView : MonoBehaviour
     [SerializeField] private TMP_Text _perScout;
     [SerializeField] private TMP_Text _leftPenalty;
     [SerializeField] private TMP_Text _rightPenalty;
+    [SerializeField] private RectTransform _settlement;
+    [SerializeField] private RectTransform _coin;
+    [SerializeField] private RectTransform[] _flyingCoins;
+    [SerializeField] private TMP_Text _roundGold;
+    [SerializeField] private TMP_Text _pendingGold;
+    [SerializeField] private TMP_Text _retryHint;
     [SerializeField] private CanvasGroup _actions;
     [SerializeField] private TMP_Text _retry;
     [SerializeField] private TMP_Text _lobby;
@@ -110,9 +117,10 @@ public sealed class BattleResultView : MonoBehaviour
     private Vector2 _buttons;
     private float _time;
     private bool _revealed;
-    private bool _leagueShown;
     private string _earnedRank;
     private int _earnedPoints;
+    private int _shownRoundGold = -1;
+    private int _shownPendingGold = -1;
 
     /// <summary><paramref name="controller"/>의 <paramref name="type"/> 대결에서 확정된 <paramref name="mine"/>과 <paramref name="theirs"/>를 표시한다.
     /// <paramref name="penalty"/>는 한 마리당 감점이며 방어선이 없는 구형 기록은 음수로 구분한다.</summary>
@@ -134,7 +142,8 @@ public sealed class BattleResultView : MonoBehaviour
         BindMode(type);
         _title.text = LocalizationManager.Text("result.counting");
         SetStatus("result.checking");
-        _retry.text = LocalizationManager.Text("defense.retry");
+        _settlement.gameObject.SetActive(false);
+        _retry.text = LocalizationManager.Text("result.free_retry");
         _lobby.text = LocalizationManager.Text("result.lobby");
         _puzzle.Bind("result.puzzle", mine.PuzzleScore, theirs.PuzzleScore);
         _scouts.Bind("result.scouts", mine.Survivors, theirs.Survivors);
@@ -186,25 +195,9 @@ public sealed class BattleResultView : MonoBehaviour
     {
         RefreshLayout();
         // 결과 연출보다 완주 응답이 늦어도 이번 판의 확정값만 표시한다.
-        LeagueData.Change change = ServerProgress.LeagueChange;
-        if (_revealed && !_leagueShown && ServerProgress.CanRetry && ServerProgress.League != null)
+        if (_revealed && !_settlement.gameObject.activeSelf && ServerProgress.CanRetry)
         {
-            _leagueShown = true;
-            if (change != null && change.season > 0 && ServerProgress.LeagueRules != null &&
-                change.season == ServerProgress.League.current.id)
-            {
-                ShowLeague(change);
-            }
-            else
-            {
-                _resultContent.anchoredPosition = Vector2.down * 110f;
-                _buttons = Vector2.down * 302f;
-                ((RectTransform)_actions.transform).anchoredPosition = _buttons;
-                _modeIcon.gameObject.SetActive(false);
-                _status.text = change != null && change.season > 0 ?
-                    LocalizationManager.Text("league.result", LeagueData.LocalRank(change.rank), change.delta) :
-                    LocalizationManager.Text("league.unranked");
-            }
+            ShowSettlement();
         }
         if (_promotion.activeSelf && ServerProgress.Motion)
         {
@@ -214,6 +207,119 @@ public sealed class BattleResultView : MonoBehaviour
         {
             _time = Mathf.Min(EndTime, _time + Time.unscaledDeltaTime);
             Animate();
+        }
+    }
+
+    /// <summary>완주 적립액과 복귀 지급액을 구분하고 점수 변동이 없는 공식전도 시즌으로 판별한다.</summary>
+    private void ShowSettlement()
+    {
+        int reward = ServerProgress.RetryGold;
+        _retryHint.text = reward > 0 ? LocalizationManager.Text("result.retry_reward", reward) :
+            LocalizationManager.Text("result.retry_none");
+        _settlement.gameObject.SetActive(true);
+        StartCoroutine(CountGold(ShowGold, AnimateCoins));
+
+        LeagueData.Change change = ServerProgress.LeagueChange;
+        bool ranked = change != null && change.season > 0;
+        if (ranked && ServerProgress.LeagueRules != null && ServerProgress.League != null &&
+            change.season == ServerProgress.League.current.id)
+        {
+            SetStatus("result.ranked");
+            ShowLeague(change);
+            return;
+        }
+
+        // 리그 패널이 없는 결과는 점수표 아래로 보상과 버튼을 함께 올린다.
+        _resultContent.anchoredPosition = Vector2.down * 40f;
+        _settlement.anchoredPosition = Vector2.down * 292f;
+        _buttons = Vector2.down * 434f;
+        ((RectTransform)_actions.transform).anchoredPosition = _buttons;
+        _modeIcon.gameObject.SetActive(false);
+        _status.text = ranked ? LocalizationManager.Text("league.result", LeagueData.LocalRank(change.rank), change.delta) :
+            LocalizationManager.Text(ServerProgress.IsRetry ? "result.rematch" : "league.unranked");
+    }
+
+    /// <summary>이번 판 증가분과 누적액을 차례로 세어 <paramref name="display"/>에 전달한다.
+    /// 대결 결과창의 <paramref name="animate"/>는 같은 시간으로 동전을 움직인다.</summary>
+    internal static IEnumerator CountGold(Action<int, int> display, Action<float> animate = null)
+    {
+        int reward = ServerProgress.RoundGold;
+        int total = ServerProgress.PendingPuzzleGold;
+        if (!ServerProgress.Motion || reward == 0)
+        {
+            display(reward, total);
+            yield break;
+        }
+
+        // 표시만 보간한다. 재도전 전까지 쌓인 금액은 그대로 두고 이번 판 몫만 더한다.
+        int lastRound = -1;
+        int lastTotal = -1;
+        float elapsed = 0f;
+        const float duration = 1.95f;
+        while (true)
+        {
+            float earned = Mathf.SmoothStep(0f, 1f, (elapsed - 0.15f) / 0.75f);
+            float received = Mathf.SmoothStep(0f, 1f, (elapsed - 1.05f) / 0.7f);
+            int round = (int)Math.Round(reward * (double)earned);
+            int pending = total - reward + (int)Math.Round(reward * (double)received);
+            if (round != lastRound || pending != lastTotal)
+            {
+                display(round, pending);
+                lastRound = round;
+                lastTotal = pending;
+            }
+            animate?.Invoke(elapsed);
+            if (elapsed >= duration)
+            {
+                yield break;
+            }
+            yield return null;
+            if (!Main.Instance.IsAppInactive)
+            {
+                elapsed = Mathf.Min(duration, elapsed + Time.unscaledDeltaTime);
+            }
+        }
+    }
+
+    /// <summary>이번 판 <paramref name="round"/>와 로비 지급 예정액 <paramref name="pending"/>을 표시한다.</summary>
+    private void ShowGold(int round, int pending)
+    {
+        if (round != _shownRoundGold)
+        {
+            _shownRoundGold = round;
+            _roundGold.text = LocalizationManager.Text("result.gold", round);
+        }
+        if (pending != _shownPendingGold)
+        {
+            _shownPendingGold = pending;
+            _pendingGold.text = LocalizationManager.Text("result.pending", pending);
+        }
+    }
+
+    /// <summary>정산 시작 후 <paramref name="elapsed"/>초에 맞춰 동전을 날리고 도착한 쪽의 숫자를 강조한다.</summary>
+    private void AnimateCoins(float elapsed)
+    {
+        float earned = Mathf.Sin(Mathf.PI * Mathf.Clamp01(elapsed / 1.05f));
+        float received = Mathf.Sin(Mathf.PI * Mathf.Clamp01((elapsed - 1.05f) / 0.9f));
+        _coin.localScale = Vector3.one * (1f + 0.24f * earned);
+        _roundGold.rectTransform.localScale = Vector3.one * (1f + 0.09f * earned);
+        _pendingGold.rectTransform.localScale = Vector3.one * (1f + 0.1f * received);
+        _pendingGold.color = Color.Lerp(Color.white, _roundGold.color, received);
+        for (int i = 0; i < _flyingCoins.Length; i++)
+        {
+            RectTransform coin = _flyingCoins[i];
+            float t = Mathf.Clamp01((elapsed - 0.62f - i * 0.13f) / 0.54f);
+            bool visible = t > 0f && t < 1f;
+            if (coin.gameObject.activeSelf != visible)
+            {
+                coin.gameObject.SetActive(visible);
+            }
+            if (visible)
+            {
+                Vector2 path = Vector2.Lerp(_coin.anchoredPosition, _pendingGold.rectTransform.anchoredPosition, t);
+                coin.anchoredPosition = path + Vector2.up * (208f * t * (1f - t));
+                coin.localScale = Vector3.one * Mathf.Min(1f, 5f * Mathf.Min(t, 1f - t));
+            }
         }
     }
 

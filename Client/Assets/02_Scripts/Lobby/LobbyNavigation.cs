@@ -68,7 +68,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private UIResourceAmount _rewardPrefab;
     private readonly List<UIResourceAmount> _returnItems = new List<UIResourceAmount>();
     private double _hideReturnRewardAt;
-    private readonly Queue<(AssetType Type, int Amount, string UnitKey, bool Puzzle)> _rewardMessages = new Queue<(AssetType, int, string, bool)>();
+    private readonly Queue<ServerProgress.Grant> _rewardMessages = new Queue<ServerProgress.Grant>();
     [SerializeField] private TMP_Text _gemAmount;
     [SerializeField] private TMP_Text _profileName;
     [SerializeField] private TMP_Text _profileRank;
@@ -199,8 +199,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     }
 
     /// <summary><paramref name="view"/>에 <paramref name="type"/>의 아이콘과 용도를 연결한다.
-    /// <paramref name="unitKey"/>로 전용 보상의 대상을, <paramref name="puzzle"/>로 골드의 출처를 구분한다.</summary>
-    private void BindResource(UIResourceAmount view, AssetType type, string unitKey = null, bool puzzle = false)
+    /// <paramref name="unitKey"/>로 전용 보상의 대상을 구분한다.</summary>
+    private void BindResource(UIResourceAmount view, AssetType type, string unitKey = null)
     {
         Color sky = new Color32(211, 241, 255, 255);
         Color gold = new Color32(255, 240, 182, 255);
@@ -233,7 +233,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             AssetType.FreeDia => (_gemIcon, "inv.dia_tip", sky),
             AssetType.PaidDia => (_gemIcon, "inv.paid_dia_tip", sky),
             AssetType.PaidGold => (_goldIcon, "inv.paid_gold_tip", gold),
-            AssetType.FreeGold when puzzle => (_goldIcon, "inv.puzzle_gold_tip", gold),
             AssetType.FreeGold => (_goldIcon, "inv.gold_tip", gold),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "재화 아이콘이 없습니다.")
         };
@@ -296,16 +295,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary>지급한 <paramref name="puzzleGold"/>와 <paramref name="rewards"/>를 전장 아래에 잠시 표시한다.</summary>
-    private void ShowReturnReward(int puzzleGold, ServerProgress.Grant[] rewards)
+    /// <summary>수령한 방치형 보상 <paramref name="rewards"/>를 전장 아래에 잠시 표시한다.</summary>
+    private void ShowReturnReward(ServerProgress.Grant[] rewards)
     {
-        if (puzzleGold > 0)
-        {
-            _rewardMessages.Enqueue((AssetType.FreeGold, puzzleGold, null, true));
-        }
         foreach (ServerProgress.Grant grant in rewards)
         {
-            _rewardMessages.Enqueue((grant.currency.ToAssetType(), grant.amount, grant.unitKey, false));
+            _rewardMessages.Enqueue(grant);
         }
         if (!_returnReward.gameObject.activeSelf)
         {
@@ -331,9 +326,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         ArrangeRewards(_returnItems, _returnReward, count, 2);
         for (int i = 0; i < count; i++)
         {
-            (AssetType type, int amount, string unitKey, bool puzzle) = _rewardMessages.Dequeue();
-            BindResource(_returnItems[i], type, unitKey, puzzle);
-            _returnItems[i].SetReward(amount);
+            ServerProgress.Grant grant = _rewardMessages.Dequeue();
+            BindResource(_returnItems[i], grant.currency.ToAssetType(), grant.unitKey);
+            _returnItems[i].SetReward(grant.amount);
         }
         _hideReturnRewardAt = Time.unscaledTimeAsDouble + (_rewardMessages.Count == 0 ? 8d : 4d);
         _returnReward.gameObject.SetActive(true);

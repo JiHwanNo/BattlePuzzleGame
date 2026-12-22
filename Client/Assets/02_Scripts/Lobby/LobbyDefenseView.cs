@@ -51,7 +51,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private LobbyCard _selectedCard;
     internal LobbyCard SelectedCard => _selectedCard;
     internal event System.Action PlacementChanged;
-    internal event System.Action<int, ServerProgress.Grant[]> ReturnRewardsReceived;
+    internal event System.Action<ServerProgress.Grant[]> ReturnRewardsReceived;
     [SerializeField] private RectTransform _actorsRoot;
     private int _selected = -1;
     private int _moving = -1;
@@ -177,12 +177,12 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return true;
     }
 
-    /// <summary>서버에서 정산을 마친 퍼즐과 방치형 보상을 로비에 한 번 표시한다.</summary>
+    /// <summary>서버에서 정산을 마친 방치형 보상을 로비에 한 번 표시한다.</summary>
     internal void ShowReturnRewards()
     {
-        if (ReturnRewardsReceived != null && ServerProgress.TakeRewards(out int gold, out ServerProgress.Grant[] grants))
+        if (ReturnRewardsReceived != null && ServerProgress.TakeRewards(out ServerProgress.Grant[] grants))
         {
-            ReturnRewardsReceived(gold, grants);
+            ReturnRewardsReceived(grants);
         }
     }
 

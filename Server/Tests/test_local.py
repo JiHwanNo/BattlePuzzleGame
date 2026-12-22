@@ -876,6 +876,22 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.action("open")["puzzleGold"], 15)
         self.assertEqual(self.action("lobby")["puzzleGold"], 0)
 
+    def test_pending_gold_at_balance_limit(self):
+        """보유 한도까지 남은 금액만 안내하고 재도전과 복귀 때 중복 지급하지 않는다."""
+        limit = 2**31 - 1
+        self.player["freeGold"] = limit - self.player["paidGold"] - 3
+        self.write(self.player)
+        self.action("open")
+        for i, kind in enumerate(("enter", "retry")):
+            self.assertEqual(self.action(kind)["pendingPuzzleGold"], 0 if i == 0 else 3)
+            self.shift_clock(RoundStart=90)
+            receipt = self.action("finish", replay=json.dumps(self.solo(f"cap-{i}")))
+            self.assertEqual(receipt["pendingPuzzleGold"], 3)
+        returned = self.action("lobby")
+        self.assertEqual((returned["puzzleGold"], returned["pendingPuzzleGold"]), (3, 0))
+        self.assertEqual(returned["user"]["freeGold"] + returned["user"]["paidGold"], limit)
+        self.assertEqual(self.action("lobby")["puzzleGold"], 0)
+
     def test_configurable_round_gold(self):
         """무입력 완주도 설정대로 적립하며 재시작·가격 변경·중복 복귀로 지급액이 바뀌지 않는다."""
         app = self.copy_test_app("rewards")
@@ -890,9 +906,10 @@ class LocalApiTests(unittest.TestCase):
         self.start_server(app / DLL.name)
         self.action("open")
         for i, kind in enumerate(("enter", "retry", "retry")):
-            self.action(kind)
+            self.assertEqual(self.action(kind)["pendingPuzzleGold"], (0, 23, 27)[i])
             self.shift_clock(RoundStart=90)
-            self.action("finish", replay=json.dumps(self.solo(f"reward-{i}")))
+            receipt = self.action("finish", replay=json.dumps(self.solo(f"reward-{i}")))
+            self.assertEqual((receipt["pendingPuzzleGold"], receipt["puzzleGold"]), (23 + 4 * i, 0))
         self.assertEqual(self.part("User")["PendingPuzzleGold"], 31)
         self.action("pause")
         self.assertEqual(self.action("resume")["puzzleGold"], 0)
@@ -900,12 +917,14 @@ class LocalApiTests(unittest.TestCase):
         reward.set("retryGold", "0")
         table.write(path, encoding="utf-8")
         self.start_server(app / DLL.name)
-        self.assertEqual(self.action("open")["puzzleGold"], 31)
+        returned = self.action("open")
+        self.assertEqual((returned["puzzleGold"], returned["pendingPuzzleGold"]), (31, 0))
         self.assertEqual(self.action("lobby")["puzzleGold"], 0)
         for kind in ("enter", "retry"):
             self.action(kind)
             self.shift_clock(RoundStart=90)
-            self.action("finish", replay=json.dumps(self.solo(kind)))
+            receipt = self.action("finish", replay=json.dumps(self.solo(kind)))
+            self.assertEqual(receipt["pendingPuzzleGold"], 23)
         self.assertEqual(self.action("lobby")["puzzleGold"], 23)
 
     def test_ranked_rounds(self):
@@ -939,16 +958,20 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual((current["games"], current["points"]), (number, points))
             self.assertEqual(result["leagueChange"]["delta"], delta)
             self.assertEqual(result["leagueChange"]["season"], current["id"])
+            self.assertEqual(result["pendingPuzzleGold"], FIRST_GOLD)
             again = self.action("finish", data="0" * 64, **request)
             self.assertEqual(again["league"], result["league"])
+            self.assertEqual(again["pendingPuzzleGold"], FIRST_GOLD)
             self.assertEqual(again["user"]["revision"], result["user"]["revision"])
-            self.action("retry")
+            self.assertEqual(self.action("retry")["pendingPuzzleGold"], FIRST_GOLD)
             self.shift_clock(RoundStart=90)
             replay["recordId"] = f"retry-{number}"
             retry = self.action("finish", replay=json.dumps(replay))
             self.assertEqual(retry["league"]["current"], current)
             self.assertIsNone(retry["leagueChange"])
+            self.assertEqual(retry["pendingPuzzleGold"], FIRST_GOLD + RETRY_GOLD)
             lobby = self.action("lobby")
+            self.assertEqual(lobby["pendingPuzzleGold"], 0)
             self.assertEqual(lobby["puzzleGold"], FIRST_GOLD + RETRY_GOLD)
             self.assertEqual(lobby["user"]["lives"], lives - number)
         self.assertEqual((current["wins"], current["draws"]), (1, 1))

@@ -90,11 +90,11 @@
     "serverUtc":1800000000,"revision":2
   },
   "seed":17,"lastRequest":"10101010101010101010101010101010","supportsSnapshot":true,
-  "rewards":[],"puzzleGold":0,"allCardPoint":0,"idleWaves":0,"potions":3,"potions30":0,"potions50":0,"potions100":0,"actionUtc":1800000000
+  "rewards":[],"puzzleGold":0,"pendingPuzzleGold":0,"allCardPoint":0,"idleWaves":0,"potions":3,"potions30":0,"potions50":0,"potions100":0,"actionUtc":1800000000
 }
 ```
 
-`seed`는 로비 뽑기·합성용이다. `puzzleGold`는 이번에 지급한 완주 골드다. 첫 입장과 무료 재도전의 완주 금액은 각각 서버 게임 데이터로 정한다. `rewards`는 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 경기별 점수는 이력에서 확인한다.
+`seed`는 로비 뽑기·합성용이다. `pendingPuzzleGold`는 행동 처리 후 보유 한도 안에서 지급할 수 있는 미정산 완주 골드의 합계다. `puzzleGold`는 이번에 지급한 완주 골드다. 첫 입장과 무료 재도전의 완주 금액은 각각 서버 게임 데이터로 정한다. `rewards`는 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 경기별 점수는 이력에서 확인한다.
 
 | 리그 응답 필드 | 포함 조건과 용도 |
 |---|---|

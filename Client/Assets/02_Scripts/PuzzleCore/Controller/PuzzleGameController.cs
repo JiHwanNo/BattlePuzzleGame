@@ -570,7 +570,17 @@ public class PuzzleGameController : MonoBehaviour
             !replayController.HasCompatibleBattleRules(_pivotSettings))
         {
             string key = _opponent == null ? "game.result_tutorial" : "game.result_unverified";
-            ShowRoundResult(LocalizationManager.Text(key, score) + SaveWarning(saveFailed));
+            string message = LocalizationManager.Text(key, score) + SaveWarning(saveFailed);
+            ShowRoundResult(message);
+            if (_opponent == null && !saveFailed && ServerProgress.CanRetry)
+            {
+                string retry = LocalizationManager.Text("result.solo_retry", ServerProgress.RetryGold);
+                StartCoroutine(BattleResultView.CountGold((round, pending) =>
+                {
+                    string gold = LocalizationManager.Text("result.solo_reward", round, pending);
+                    _summaryText.text = message + "\n" + gold + "\n" + retry;
+                }));
+            }
             return;
         }
 

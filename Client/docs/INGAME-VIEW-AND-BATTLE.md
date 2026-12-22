@@ -144,7 +144,7 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 - 대전 종료 시 승리/패배/무승부와 양쪽 점수를 표시한다. 첫 기록 도전이면 본인 점수를 표시한다. 서버가 검증한 90초 완주 기록을 해당 퍼즐의 최신 기록으로 저장한다. 통신이 끊기면 재시도를 기다린다. 재도전은 같은 규칙·맵·상대로 내 보드를 새 시드에서 시작한다.
 - 기록의 종료 틱·최종 점수가 재생 결과와 다르면 오류 상태를 표시하고 승패 비교에서 제외한다.
 - [일시정지](INGAME-BATTLE.md#일시정지와-도움말) 창은 [PopupPause 프리팹](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 `Popup` 정렬 레이어(순서 1)에 그린다. 자체 `GraphicRaycaster`로 버튼과 스크롤 입력을 받는다. `_topics`에서 대상(`Audience`)을 걸러 현재 조작법(`Mode`)을 첫 장으로 옮긴다. 각 장에 예시(`Illustration`)와 [번역 표](../Assets/04_Resources/Localization.xml)의 제목(`TitleKey`), 요약(`BodyKey`), 상세(`DetailKey`)를 연결한다. 상세 창만 번역 길이에 맞춰 세로로 스크롤한다. 방어선 요약과 상세의 `{0}`은 현재 정찰병 한 마리의 감점이다.
-- `PuzzleGameController.ShowBattleResult`는 대결의 두 `BattleScore`를 [BattleResultView](../Assets/02_Scripts/UI/Popup/BattleResultView.cs)에 전달한다. 결과창은 전장 위에 표시하도록 `Popup` 정렬 레이어(순서 2)와 전용 `GraphicRaycaster`를 쓴다. 프로필은 매칭 때 받은 이름·등급을 쓰고, [막대](../Assets/02_Scripts/UI/Popup/BattleScoreBars.cs)는 각 행의 큰 값이 절반 너비를 채우며 두 값이 모두 0이면 비운다. [공개 순서](INGAME-BATTLE.md#현재-승패와-기록)는 화면 애니메이션 설정을 따른다. 첫 기록·스테이지·오류는 `ShowRoundResult`가 HUD를 숨기고 민트색 결과 카드를 띄운다.
+- `PuzzleGameController.ShowBattleResult`는 대결의 두 `BattleScore`를 [BattleResultView](../Assets/02_Scripts/UI/Popup/BattleResultView.cs)에 전달한다. 결과창은 전장 위에 표시하도록 `Popup` 정렬 레이어(순서 2)와 전용 `GraphicRaycaster`를 쓴다. 프로필은 매칭 때 받은 이름·등급을 쓰고, [막대](../Assets/02_Scripts/UI/Popup/BattleScoreBars.cs)는 각 행의 큰 값이 절반 너비를 채우며 두 값이 모두 0이면 비운다. [공개 순서](INGAME-BATTLE.md#현재-승패와-기록)는 화면 애니메이션 설정을 따른다. `ShowSettlement`가 완주 승인 후 무료 재도전 조건과 리그 반영 여부를 표시한다. `CountGold`는 서버 확정값을 기준으로 이번 판·누적 골드의 표시 숫자만 변경한다. 대결은 `AnimateCoins`로 양쪽 숫자 사이에 동전을 이동시키고 첫 기록은 요약 문구만 갱신한다. 첫 기록·스테이지·오류는 `ShowRoundResult`가 HUD를 숨기고 민트색 결과 카드를 띄운다.
 
 ## 대전 전용 피벗 모드
 

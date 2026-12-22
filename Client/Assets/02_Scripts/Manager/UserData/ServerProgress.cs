@@ -54,7 +54,7 @@ internal static class ServerProgress
         public HealingState healed;
         public long actionUtc;
         public int idleWaves;
-        public int puzzleGold;
+        public int pendingPuzzleGold;
         public bool supportsSnapshot;
         public bool supportsPacks;
         public PackState pack;
@@ -113,7 +113,6 @@ internal static class ServerProgress
     private static string _uid;
     private static double _receivedAt;
     private static long _serverUtc;
-    private static int _puzzleGold;
     private static readonly List<Grant> _awards = new List<Grant>();
     private static int _verifiedAwards;
     internal static LobbyDefenseBoard.Progress Board { get; private set; }
@@ -122,6 +121,11 @@ internal static class ServerProgress
     internal static PackState Pack { get; private set; }
     internal static bool RoundActive { get; private set; }
     internal static bool CanRetry { get; private set; }
+    internal static bool IsRetry { get; private set; }
+    internal static int RoundGold { get; private set; }
+    internal static int PendingPuzzleGold { get; private set; }
+    /// <summary>현재 잔액과 이미 적립된 금액을 제외하고 다음 재도전으로 받을 수 있는 골드다.</summary>
+    internal static int RetryGold => Math.Min(SpendingCosts.Current.RetryGold, Math.Max(0, int.MaxValue - Board.Gold - PendingPuzzleGold));
     internal static bool Busy { get; private set; }
     internal static bool Failed { get; private set; }
     internal static bool NeedsReload { get; private set; }
@@ -159,7 +163,8 @@ internal static class ServerProgress
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
         _verifiedAwards = 0;
         Board = null;
-        _puzzleGold = 0;
+        IsRetry = false;
+        RoundGold = PendingPuzzleGold = 0;
         _awards.Clear();
         LobbyDefenseView.ResetSession();
     }
@@ -276,10 +281,16 @@ internal static class ServerProgress
         if (sent.kind == "enter" || sent.kind == "retry" || sent.kind == "lobby")
         {
             LeagueChange = null;
+            IsRetry = sent.kind == "retry";
+            RoundGold = 0;
+            PendingPuzzleGold = result.pendingPuzzleGold;
         }
         if (sent.kind == "finish")
         {
             LeagueChange = result.leagueChange;
+            // 승인된 입장과 완주 사이의 증가분만 이번 판에 표시한다. 실제 잔액 반영은 복귀 응답에서 한다.
+            RoundGold = Math.Max(0, result.pendingPuzzleGold - PendingPuzzleGold);
+            PendingPuzzleGold = result.pendingPuzzleGold;
         }
         FullAt = result.user.fullAtUtc;
         ExtraLives = Math.Max(0, result.user.lives - PlayerLives.Capacity);
@@ -362,7 +373,6 @@ internal static class ServerProgress
                 _awards.Add(grant);
             }
         }
-        _puzzleGold += result.puzzleGold;
         switch (sent.kind)
         {
             case "pause": _paused = true; _pauseRequested = false; break;
@@ -531,18 +541,15 @@ internal static class ServerProgress
         }
     }
 
-    /// <summary>표시할 퍼즐 보상 <paramref name="gold"/>와 방치형 보상 <paramref name="grants"/>를 한 번만 전달한다.</summary>
-    internal static bool TakeRewards(out int gold, out Grant[] grants)
+    /// <summary>로비에 수령 알림을 띄울 방치형 보상 <paramref name="grants"/>를 한 번만 전달한다.</summary>
+    internal static bool TakeRewards(out Grant[] grants)
     {
-        if (_puzzleGold == 0 && _awards.Count == 0)
+        if (_awards.Count == 0)
         {
-            gold = 0;
             grants = Array.Empty<Grant>();
             return false;
         }
-        gold = _puzzleGold;
         grants = _awards.ToArray();
-        _puzzleGold = 0;
         _awards.Clear();
         _verifiedAwards = 0;
         return true;

@@ -254,6 +254,7 @@ internal sealed class AccountStore
         league = IncludesLeague(account) ? new { account.League!.Current, account.League.History } : null,
         leagueRules = IncludesLeague(account) ? account.League!.Rules : null,
         leagueChange = account.LastKind == "finish" ? account.Change : null,
+        pendingPuzzleGold = Math.Min(account.PendingPuzzleGold, int.MaxValue - account.Board.Gold),
         supportsPacks = true, potions = account.Board.Potions, account.Board.Potions30, account.Board.Potions50,
         account.Board.Potions100, actionUtc = account.LastSeen,
         healed = account.LastKind == "heal" ? new
