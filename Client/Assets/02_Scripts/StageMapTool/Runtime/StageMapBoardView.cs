@@ -74,7 +74,9 @@ public class StageMapBoardView : MonoBehaviour
     /// <param name="hexLayout">헥사 오프셋(Link 모드) 적용 여부입니다.</param>
     public void Build(StageData stageData, bool hexLayout)
     {
-        Clear();
+        int keep = stageData != null && _cellPrefab != null && _cellRoot != null
+            ? stageData.stage_width * stageData.stage_height : 0;
+        Clear(keep);
 
         if (stageData == null)
         {
@@ -93,22 +95,42 @@ public class StageMapBoardView : MonoBehaviour
         int width = stageData.stage_width;
         int height = stageData.stage_height;
         _cellViews = new StageMapCellView[width, height];
+        // 일괄 생성할 때만 색인한다. 개별 편집은 교체·삭제된 원본 셀을 다시 읽는다.
+        CellData[,] cells = new CellData[width, height];
+        if (stageData.cells != null)
+        {
+            foreach (CellData cell in stageData.cells)
+            {
+                if (cell != null && IsInBounds(cell.x, cell.y))
+                {
+                    cells[cell.x, cell.y] ??= cell;
+                }
+            }
+        }
 
         // 데이터 유무와 무관하게 전체 격자를 빈 칸("+")까지 모두 생성한다.
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
-                StageMapCellView view = Instantiate(_cellPrefab, _cellRoot);
+                int index = y * width + x;
+                if (index == _spawned.Count)
+                {
+                    _spawned.Add(Instantiate(_cellPrefab, _cellRoot));
+                }
+                else if (_spawned[index] == null)
+                {
+                    _spawned[index] = Instantiate(_cellPrefab, _cellRoot);
+                }
+                StageMapCellView view = _spawned[index];
                 RectTransform rect = view.transform as RectTransform;
                 if (rect != null)
                 {
                     rect.anchoredPosition = GetCellPosition(x, y);
                 }
 
-                view.Bind(x, y, FindCell(x, y), HandleCellClicked);
+                view.Bind(x, y, cells[x, y], HandleCellClicked);
                 _cellViews[x, y] = view;
-                _spawned.Add(view);
             }
         }
 
@@ -152,6 +174,10 @@ public class StageMapBoardView : MonoBehaviour
         float step = _cellSize + _cellSpacing;
         float spanX = (_stageData.stage_width - 1) * step + _cellSize;
         float spanY = (_stageData.stage_height - 1) * step + _cellSize;
+        if (_hexLayout && _stageData.stage_width > 1)
+        {
+            spanY += step * .5f;
+        }
         if (spanX <= 0f || spanY <= 0f)
         {
             return;
@@ -243,28 +269,38 @@ public class StageMapBoardView : MonoBehaviour
         float yPos = y * step - halfSpanY;
 
         // 헥사(Even-Q Flat-Top): 짝수 열을 반 칸 아래로 배치 (인게임 PuzzleBoardView와 동일 규칙).
-        if (_hexLayout && x % 2 == 0)
+        if (_hexLayout && width > 1)
         {
-            yPos -= step * 0.5f;
+            yPos += (x % 2 == 0 ? -.25f : .25f) * step;
         }
 
         return new Vector2(xPos, yPos);
     }
 
     /// <summary>
-    /// 생성된 셀 뷰를 모두 제거하고 선택을 초기화합니다.
+    /// 다시 쓸 <paramref name="keep"/>개까지 남기고 이전 배치와 선택을 초기화한다.
     /// </summary>
-    private void Clear()
+    private void Clear(int keep)
     {
-        for (int i = 0; i < _spawned.Count; i++)
+        for (int i = _spawned.Count - 1; i >= 0 && i >= keep; i--)
         {
-            if (_spawned[i] != null)
+            StageMapCellView view = _spawned[i];
+            _spawned.RemoveAt(i);
+            if (view == null)
             {
-                Destroy(_spawned[i].gameObject);
+                continue;
+            }
+            if (Application.IsPlaying(gameObject))
+            {
+                view.gameObject.SetActive(false);
+                Destroy(view.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(view.gameObject);
             }
         }
 
-        _spawned.Clear();
         _cellViews = null;
         _stageData = null;
         _selectedX = -1;
