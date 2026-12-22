@@ -7,7 +7,7 @@
 전장 32~40px에서 유닛의 역할과 공격 방향을 알아보고, 카드 초상 90px에서 표정과 장비가 선명하게 보이도록 한다. 모델링과 렌더링은 제작 PC에서 진행한다. 게임에는 기존 2D 시트와 Unity 애니메이션을 사용한다.
 
 - **완료**　Unity 편집기에서 Blender Python API 연결을 확인하고, 저장된 모델의 구성과 한 프레임을 검사할 수 있다.
-- **다음 작업**　방울펭귄 한 종으로 8방향 원화와 공격 동작을 검증한다. 이번 연동에는 캐릭터 모델, 32칸 일괄 출력, 게임 원화 교체가 포함되지 않는다.
+- **방울펭귄**　[아군 비교](../../Design/PenguinBubble/UnityComparison/Close.png)에서 선택한 기존 원화와 작은 실크햇을 [게임 시트](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)에 반영했다. [Blender 모델](../../Design/PenguinBubble/PenguinBubble.blend)은 이전 비교 시안으로 보관한다.
 - **변경하지 않는 영역**　전투 판정, 발사 시점, 카드 능력치, 서버와 리플레이 데이터는 그대로 둔다.
 
 ## 편집기에서 사용하기
@@ -35,12 +35,47 @@
 | 모델 검사·단일 렌더 | [character_bridge.py](../Tools/Blender/character_bridge.py) | `main`, `render_preview` |
 | 회귀 검사 | [test_character_bridge.py](../Tools/Blender/test_character_bridge.py) | `CharacterBridgeTests` |
 | 게임의 8방향과 동작 선택 | [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [LobbyUnitRig.cs](../Assets/02_Scripts/Lobby/LobbyUnitRig.cs) | `ShowUnit`, `PoseState`, `AnimateRabbit`, `Load` |
+| 방울펭귄 마무리 사격 | [유닛 동작](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [로비](../Assets/02_Scripts/Lobby/LobbyDefenseView.Combat.cs) · [배틀](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) · [물방울](../Assets/02_Scripts/Battle/BattleHitGraphic.cs) | `AnimateShot`, `BeginEffect`, `ShowBubble`, `DrawBubble`, `AnimateUnits` |
+
+## 방울펭귄 게임 시트 재출력
+
+[기존 시트](../../Design/PenguinBubble/03/assets/original.png)와 [클래식 실크햇](../../Design/PenguinBubble/03/assets/1.png)을 [출력기](../../Design/PenguinBubble/pack.cjs)로 한 장에 배치한다. 기존 발 위치와 얼굴 크기를 유지하고 각 동작에 맞게 모자 중심과 기울기를 정한다. 별도 모자 오브젝트는 사용하지 않는다.
+
+Chrome과 Node.js가 있는 환경에서 저장소 루트 기준으로 실행한다. `playwright-core`가 이미 설치돼 있으면 첫 두 줄은 생략한다. 출력기는 32칸의 여백과 불투명 영역을 검사한다. 출력 후 [현재 게임 시트](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)와 대조한다.
+
+```powershell
+npm install --prefix "$env:TEMP/penguin-tools" playwright-core@1.66.1
+$env:NODE_PATH = "$env:TEMP/penguin-tools/node_modules"
+node Design/PenguinBubble/pack.cjs "$env:TEMP/PenguinBubble.png"
+```
+
+[특수 자세](../Assets/Resources/Animation/LobbyRoster/Special_SE.anim)가 0.24초에 나타나면 총구의 방울에서 0.28초에 탄이 출발해 0.48초에 착탄한다. 총구가 바뀌면 클립의 발 피벗·회전·크기를 반영해 `BattleHitGraphic.BubbleTips`와 [미리보기](../../Design/PenguinBubble/preview.js)의 `tips`를 함께 맞춘다.
+
+Unity 6000.3.14f1에서 프로젝트 복사본과 별도 테스트 서버를 사용해 [기본 배율](../../Design/PenguinBubble/Final/Lobby.png)과 [아군 확대](../../Design/PenguinBubble/Final/Team.png)를 확인했다. [로비 녹화](../../Design/PenguinBubble/Final/UnityLobby.mp4)는 첫 웨이브에 펭귄을 한 장 배치하고 초당 25프레임으로 진행한 화면이다. [마무리 사격 확대](../../Design/PenguinBubble/Final/BubbleSlow.mp4)는 0.5배속이다.
+
+## 이전 Blender 시안 재출력
+
+[시안](../../Design/PenguinBubble/index.html)의 부품을 [추출기](../../Design/PenguinBubble/export.cjs)로 옮겼다. 모델은 뼈대 없이 부모 오브젝트에 연결한 부품별 키로 움직인다. 프레임 1~8은 대기, 9~16은 걷기, 17~24는 공격, 25~32는 특수다. 각 행의 두 번째 프레임이 남동이다.
+
+저장된 모델을 다시 렌더링하려면 아래 명령을 실행한다. `BLENDER_PATH`는 Blender 4.5 실행 파일의 경로다. [출력 스크립트](../../Design/PenguinBubble/build.py)는 투명 여백과 32칸의 내용을 확인한다.
+
+```powershell
+$out = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+& $env:BLENDER_PATH -b --disable-autoexec Design/PenguinBubble/PenguinBubble.blend --python-exit-code 1 --python Design/PenguinBubble/build.py -- $out.FullName sheet
+```
+
+시안부터 재생성할 때만 Chrome과 Node.js의 `playwright-core`를 준비한 후 같은 출력 폴더를 사용한다. 아래 명령은 출력 폴더에 새 모델을 만든다.
+
+```powershell
+node Design/PenguinBubble/export.cjs "$out/penguin.json"
+& $env:BLENDER_PATH -b --factory-startup --disable-autoexec --python-exit-code 1 --python Design/PenguinBubble/build.py -- $out.FullName build sheet
+```
 
 ## 제작 계획과 완료 기준
 
 ### 1. 방울펭귄 원화와 기준 화면 고정
 
-- [방울펭귄 원본](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)과 [프리팹](../Assets/Resources/Prefab/LobbyRoster/PenguinBubble.prefab)을 기준으로 남동 대기·공격과 정면·측면·후면을 기록한다.
+- [방울펭귄 게임 시트](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)와 [프리팹](../Assets/Resources/Prefab/LobbyRoster/PenguinBubble.prefab)을 기준으로 남동 대기·공격과 정면·측면·후면을 기록한다.
 - 몸통 대비 얼굴 크기, 부리, 물방울 발사기, 접지점과 장비를 드는 손을 표시한다. 실제 로비와 대결에서 원본의 크기와 발사 시점, 프레임 시간과 메모리도 기록한다.
 - [시안 선택 절차](DEVELOPMENT.md#이미지-생성과-시안-선택)에 따라 최소 5개 시안을 실제 표시 크기로 비교한다. 선택된 시안의 실루엣과 표식을 모델링 기준으로 확정한다.
 
@@ -52,13 +87,13 @@
 
 ### 3. 8방향 출력기와 시트 검증
 
-- 후속 도구에서 조명·카메라를 유지한 채 모델을 45도씩 돌린다. 열 순서는 S, SE, E, NE, N, NW, W, SW이고 행 순서는 위부터 대기·걷기·공격·특수다.
+- 조명·카메라를 유지한 채 모델을 45도씩 돌린다. 열 순서는 S, SE, E, NE, N, NW, W, SW이고 행 순서는 위부터 대기·걷기·공격·특수다.
 - 한 칸 256×256, 총 2048×1024 RGBA 시트를 임시 경로에 만든다. 방향별 표식 반전, 빈 칸, 불투명 배경, 잘린 장비, 발 기준점 흔들림을 검토하고 통과한 결과만 가져온다.
 - 현재 공용 시트의 Android·iOS 최대 크기는 1024px다. 한 칸이 128×128로 줄어드는 조건에서 윤곽·색 번짐을 확인한다. 추가 자세가 필요하면 방울펭귄 전용 시트와 클립에서 먼저 시험한다.
 
 ### 4. Unity 적용과 확대 판단
 
-- 공용 컨트롤러는 [카탈로그](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 일반 캐릭터 18종과 등불유령이 공유한다. 첫 실험은 복제한 방울펭귄 프리팹으로 격리한다. 토끼 사수의 별도 시트 판정과 새싹거북의 파츠 리그는 별도 작업으로 남긴다.
+- 공용 컨트롤러는 [카탈로그](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 일반 캐릭터 18종과 등불유령이 공유한다. 방울펭귄은 기존 프리팹의 전용 텍스처와 공용 클립을 유지하고 전용 텍스처의 그림을 바꾼다. 토끼 사수의 별도 시트 판정과 새싹거북의 파츠 리그는 별도 작업으로 남긴다.
 - 로비·배치 확대·카드 상세·대결에서 방향 8개와 동작 4개를 점검한다. 재생 종료 후 방향 유지, 발 미끄러짐, 이웃 칸 침범과 효과 잘림이 없어야 한다.
 - 같은 기기·같은 전장·같은 배치 수로 기존판과 후보의 프레임 시간, 드로우 콜, 텍스처 메모리를 비교한다. 원화와 수치를 함께 검토한 뒤 적용한다. 문제가 있으면 후보만 비활성화하고 기존 시트와 클립을 유지한다.
 - 한 종의 검증이 끝나면 원거리·근접·방어 유닛별로 하나씩 확장해 리그 재사용 범위를 결정한다.

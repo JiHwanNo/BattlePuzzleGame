@@ -137,7 +137,12 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         }
         Vector2 center = hit.IsTrap ? _board.CellPosition(hit.TargetCell) : _board.BattlePosition(card.Cell, true);
         Vector2 source = card.Effect == TrapEffect.Lightning && previous >= 0 ? _board.CellPosition(previous) : center;
-        flash.Show(card.Cell, center, _board.FiresArrow(card.Cell), hit, now, card.Effect, source);
+        int bubbleDirection = -1;
+        if (previous < 0 && card.Trait == UnitTrait.Bubble && hit.Defeated && !hit.IsTrap)
+        {
+            bubbleDirection = LobbyDefenseView.DirectionIndex(_board.BattleAim(card.Cell, hit.TargetCell));
+        }
+        flash.Show(card.Cell, center, _board.FiresArrow(card.Cell), hit, now, card.Effect, source, bubbleDirection);
         _visibleHits.Add(flash);
     }
 

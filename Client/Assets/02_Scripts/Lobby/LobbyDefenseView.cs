@@ -20,6 +20,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private readonly List<UnitArt> _loadedArt = new List<UnitArt>();
     private readonly List<FieldActor> _walkingGhosts = new List<FieldActor>();
     private readonly HashSet<int> _shownGhostCells = new HashSet<int>();
+    private readonly List<FieldActor> _celebratingPenguins = new List<FieldActor>();
     private static readonly string[] _directions = { "S", "SE", "E", "NE", "N", "NW", "W", "SW" };
     private readonly List<RawImage> _unitIcons = new List<RawImage>();
     private readonly List<int> _visibleCells = new List<int>();
@@ -428,6 +429,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     {
         _visibleCells.Clear();
         _walkingGhosts.Clear();
+        _celebratingPenguins.Clear();
         foreach (UnitArt art in _loadedArt)
         {
             art.Used = 0;
@@ -496,7 +498,12 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             pose = contact.Defending || rangedFinish ? "Special_" : "Attack_";
             actionSecond = contact.Id;
         }
-        ShowActor(GetArt(unit), size, cell, null, pose, direction, actionSecond);
+        FieldActor actor = ShowActor(GetArt(unit), size, cell, null, pose, direction, actionSecond);
+        if (unit.Trait == Puzzle.Core.UnitTrait.Bubble && contact.FinishingBlow && pose == "Special_")
+        {
+            actor.Start = actor.Rect.anchoredPosition;
+            _celebratingPenguins.Add(actor);
+        }
     }
 
     /// <summary>전장 칸 크기 <paramref name="size"/>로 배틀 유령의 소환·이동·공격을 논리 틱에 맞춰 표시한다.</summary>
@@ -630,6 +637,15 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>화면에 보이는 유닛만 마지막 교전 방향으로 움직이고 타격 후 같은 방향의 대기로 되돌린다.</summary>
     private void AnimateUnits()
     {
+        foreach (FieldActor penguin in _celebratingPenguins)
+        {
+            float age = _battle == null ? _elapsed :
+                (float)(_battle.CurrentFrame - (ulong)penguin.ActionSecond) / Puzzle.Core.GameSpec.LogicFramesPerSecond;
+            float leap = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.26f, .51f, age));
+            float hop = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.51f, .7f, age));
+            float height = penguin.Rect.localScale.y * (20f * leap + 8f * hop);
+            penguin.Rect.anchoredPosition = penguin.Start + Vector2.up * height;
+        }
         float progress = Mathf.Clamp01(_elapsed / 0.35f);
         foreach (FieldActor ghost in _walkingGhosts)
         {

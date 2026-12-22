@@ -136,7 +136,12 @@ internal sealed partial class LobbyDefenseView
             };
         }
         BattleSummonField.Contact strike = _battle.Contacts[cell];
-        if (strike.Frame > 0 && _battle.CurrentFrame - strike.Frame < GameSpec.LogicFramesPerSecond)
+        BattleSummonField.CombatHit hit = _battle.LastHits[cell];
+        // 봉쇄 피격과 처치가 겹쳐도 물방울의 방향과 점프는 사격 시점을 따른다.
+        bool bubbleFinish = hit.HasHit && hit.Defeated && !hit.IsTrap &&
+            _battle.CurrentFrame - hit.Frame < GameSpec.LogicFramesPerSecond &&
+            _battleUnits[cell] != null && _battleUnits[cell].Trait == UnitTrait.Bubble;
+        if (!bubbleFinish && strike.Frame > 0 && _battle.CurrentFrame - strike.Frame < GameSpec.LogicFramesPerSecond)
         {
             // 로비와 같이 방어 동작을 우선하고, 끝나면 아직 진행 중인 사격 동작으로 돌아간다.
             _nextIdle = System.Math.Min(_nextIdle, strike.Frame + GameSpec.LogicFramesPerSecond);
@@ -148,7 +153,6 @@ internal sealed partial class LobbyDefenseView
                 Defending = true
             };
         }
-        BattleSummonField.CombatHit hit = _battle.LastHits[cell];
         if (!hit.HasHit)
         {
             return new AttackPose { Age = 1f };
@@ -158,14 +162,20 @@ internal sealed partial class LobbyDefenseView
         {
             _nextIdle = idle;
         }
-        int width = Columns;
         return new AttackPose
         {
-            Aim = new Vector2(hit.TargetCell % width - cell % width, cell / width - hit.TargetCell / width),
+            Aim = BattleAim(cell, hit.TargetCell),
             Age = (float)(_battle.CurrentFrame - hit.Frame) / GameSpec.LogicFramesPerSecond,
             Id = (int)hit.Frame,
             FinishingBlow = hit.Defeated
         };
+    }
+
+    /// <summary>사격 자세와 투사체가 공유하는 <paramref name="cell"/>에서 <paramref name="target"/>까지의 격자 방향을 구한다.</summary>
+    internal Vector2 BattleAim(int cell, int target)
+    {
+        int width = Columns;
+        return new Vector2(target % width - cell % width, cell / width - target / width);
     }
 
     /// <summary><paramref name="cell"/>의 사수가 로비 토끼의 화살을 쓰는지 판정한다.</summary>
@@ -195,6 +205,7 @@ internal sealed partial class LobbyDefenseView
         public int From;
         public LobbyDefenseBoard.Monster Target;
         public bool Arrow;
+        public int BubbleDirection;
     }
 
     /// <summary>캔버스 중심 기준의 <paramref name="bounds"/>에 스테이지 제목과 배치 전장을 맞춘다.</summary>
@@ -300,6 +311,12 @@ internal sealed partial class LobbyDefenseView
             shot.From = card.Cell;
             shot.Target = hit.Target;
             shot.Arrow = card.Unit.Visual == LobbyUnit.VisualStyle.RabbitAtlas;
+            shot.BubbleDirection = -1;
+            if (card.Unit.Trait == Puzzle.Core.UnitTrait.Bubble && hit.FinishingBlow)
+            {
+                shot.BubbleDirection = DirectionIndex(new Vector2(hit.ColumnDelta, -hit.RowDelta));
+                shot.Image.enabled = false;
+            }
         }
         for (int i = _shotCount; i < _shots.Count; i++)
         {
@@ -360,34 +377,41 @@ internal sealed partial class LobbyDefenseView
                 AnimateRaider(actor);
             }
         }
+        int effects = 0;
         for (int i = 0; i < _shotCount; i++)
         {
-            AnimateShot(_shots[i]);
+            AnimateShot(_shots[i], ref effects);
         }
-        AnimateTraps();
+        AnimateTraps(effects);
     }
 
-    /// <summary>발동한 칸마다 배틀과 같은 파동을 그린다. 처치로 적이 사라져도 번개의 타격 순서를 유지한다.</summary>
-    private void AnimateTraps()
+    /// <summary>마스크 안의 전장 전체를 덮는 물방울·트랩 효과 중 <paramref name="index"/>번째를 재사용한다.</summary>
+    private BattleHitGraphic TakeFlash(int index)
+    {
+        if (index == _trapFlashes.Count)
+        {
+            BattleHitGraphic graphic = Instantiate(_trapHitPrefab, _effects, false);
+            graphic.rectTransform.pivot = new Vector2(.5f, .5f);
+            graphic.rectTransform.sizeDelta = rectTransform.rect.size;
+            _trapFlashes.Add(graphic);
+        }
+        BattleHitGraphic flash = _trapFlashes[index];
+        flash.gameObject.SetActive(true);
+        return flash;
+    }
+
+    /// <summary>물방울이 사용한 <paramref name="used"/>개 다음부터 트랩 파동을 그리고 남은 효과를 숨긴다.</summary>
+    private void AnimateTraps(int used)
     {
         float time = _elapsed - 0.3f;
         int count = time >= 0f && time < BattleHitGraphic.TrapDuration ? _session.TrapHits.Count : 0;
         for (int i = 0; i < count; i++)
         {
-            if (i == _trapFlashes.Count)
-            {
-                // 효과 레이어는 중앙 원점만 제공한다. 확대 중 화면 밖 원점 때문에 보이는 칸까지 마스크가 지우지 않도록 전장 크기로 맞춘다.
-                BattleHitGraphic graphic = Instantiate(_trapHitPrefab, _effects, false);
-                graphic.rectTransform.pivot = new Vector2(.5f, .5f);
-                graphic.rectTransform.sizeDelta = rectTransform.rect.size;
-                _trapFlashes.Add(graphic);
-            }
             (TrapEffect effect, int from, int to) = _session.TrapHits[i];
-            BattleHitGraphic flash = _trapFlashes[i];
-            flash.gameObject.SetActive(true);
+            BattleHitGraphic flash = TakeFlash(used++);
             flash.ShowTrap(effect, CellPosition(from), CellPosition(to), time);
         }
-        for (int i = count; i < _trapFlashes.Count; i++)
+        for (int i = used; i < _trapFlashes.Count; i++)
         {
             _trapFlashes[i].gameObject.SetActive(false);
         }
@@ -416,11 +440,20 @@ internal sealed partial class LobbyDefenseView
         actor.SetHealth(health, monster.MaxHealth, !_placing);
     }
 
-    /// <summary><paramref name="shot"/>의 화살 또는 마법탄을 사수에서 움직이는 실제 표적으로 보내고 착탄을 표시한다.</summary>
-    private void AnimateShot(Shot shot)
+    /// <summary><paramref name="shot"/>을 표적으로 보내고 물방울이면 사용한 효과 수 <paramref name="used"/>를 늘린다.</summary>
+    private void AnimateShot(Shot shot, ref int used)
     {
         Vector2 from = ActorCenter(shot.From, CellWidth, defender: true);
         Vector2 to = RaiderPosition(shot.Target);
+        if (shot.BubbleDirection >= 0)
+        {
+            if (_elapsed > BattleHitGraphic.BubbleRelease && _elapsed < ImpactEnd)
+            {
+                float size = CellWidth * (_placing ? 1.12f : 1.92f);
+                TakeFlash(used++).ShowBubble(from, to, shot.BubbleDirection, _elapsed, size);
+            }
+            return;
+        }
         RenderProjectile(shot.Image, from, to, shot.Arrow, _elapsed, _placing ? 24f : 38f);
     }
 

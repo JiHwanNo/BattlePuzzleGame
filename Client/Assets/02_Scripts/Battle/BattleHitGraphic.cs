@@ -2,7 +2,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>로비 아틀라스의 화살·마법탄과 착탄 섬광, 트랩 보석에서 번지는 전격을 재생한다.</summary>
+/// <summary>화살·마법탄, 방울펭귄의 마무리 사격과 트랩 전격을 표시한다.</summary>
 [RequireComponent(typeof(CanvasRenderer))]
 internal sealed class BattleHitGraphic : MaskableGraphic
 {
@@ -12,6 +12,22 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     private float _start;
     private float _trapProgress;
     private bool _drawTrap;
+    private int _bubbleDirection = -1;
+    private float _bubbleAge;
+    private float _bubbleSize;
+    private Vector2 _bubbleTarget;
+    // 0.24초에 특수 그림이 바뀌고 첫 점프를 시작한 뒤 총구의 방울을 날린다.
+    internal const float BubbleRelease = .28f;
+    private static readonly Vector2[] DropRing = BuildRing(16, Vector2.right, Vector2.up);
+    private static readonly Vector2[] ShineRing = BuildRing(12, new Vector2(.25f, .15f), new Vector2(-.1f, .17f));
+    // 특수 자세의 회전과 발 피벗을 반영한 총구 방울 중심이다. 남쪽부터 8방향 순서다.
+    private static readonly Vector2[] BubbleTips =
+    {
+        new Vector2(.229f, -.037f), new Vector2(.282f, -.027f),
+        new Vector2(.316f, .018f), new Vector2(.298f, .076f),
+        new Vector2(.258f, .098f), new Vector2(-.298f, .076f),
+        new Vector2(-.316f, .018f), new Vector2(-.282f, -.027f)
+    };
     private Color _tint;
     private Vector2 _previous;
     internal BattleSummonField.CombatHit Hit { get; private set; }
@@ -19,10 +35,12 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     internal int CardCell { get; private set; } = -1;
 
     /// <summary><paramref name="cardCell"/>의 <paramref name="source"/> 지점에서 <paramref name="hit"/>에 해당하는 연출을 <paramref name="now"/>부터 시작한다.
-    /// <paramref name="arrow"/>는 화살 여부, <paramref name="effect"/>는 색, <paramref name="previous"/>는 번개의 출발점이다.</summary>
-    internal void Show(int cardCell, Vector2 source, bool arrow, BattleSummonField.CombatHit hit, float now, TrapEffect effect, Vector2 previous)
+    /// <paramref name="arrow"/>는 화살 여부, <paramref name="effect"/>는 색, <paramref name="previous"/>는 번개 출발점, <paramref name="bubbleDirection"/>은 물방울 방향(-1은 일반 탄)이다.</summary>
+    internal void Show(int cardCell, Vector2 source, bool arrow, BattleSummonField.CombatHit hit, float now, TrapEffect effect, Vector2 previous, int bubbleDirection = -1)
     {
         _drawTrap = false;
+        _bubbleDirection = bubbleDirection;
+        _bubbleAge = 0f;
         CardCell = cardCell;
         _source = source;
         _arrow = arrow;
@@ -45,6 +63,7 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     {
         Projectile.enabled = false;
         _drawTrap = true;
+        _bubbleDirection = -1;
         _source = target;
         _previous = previous;
         _tint = effect == TrapEffect.Stun ? new Color(0.53f, 0.24f, 0.88f) : LobbyDefenseView.TrapTint(effect);
@@ -62,14 +81,106 @@ internal sealed class BattleHitGraphic : MaskableGraphic
             SetVerticesDirty();
             return _trapProgress < 1f;
         }
+        if (_bubbleDirection >= 0)
+        {
+            if (elapsed > BubbleRelease && elapsed < LobbyDefenseView.ImpactEnd)
+            {
+                ShowBubble(_source, target, _bubbleDirection, elapsed, LobbyDefenseView.CellWidth * 1.92f);
+            }
+            return elapsed < LobbyDefenseView.ImpactEnd;
+        }
         LobbyDefenseView.RenderProjectile(Projectile, _source, target, _arrow, elapsed, 38f);
         return elapsed < LobbyDefenseView.ImpactEnd;
     }
 
-    /// <summary><paramref name="mesh"/>에 트랩 보석을 둘러싼 파동과 짧게 솟는 섬광을 그린다.</summary>
+    /// <summary><paramref name="source"/>의 사수가 <paramref name="target"/>으로 쏜 물방울을 표시한다.
+    /// <paramref name="direction"/>은 총구 방향, <paramref name="age"/>는 경과 초, <paramref name="size"/>는 유닛 한 칸의 표시 너비다.</summary>
+    internal void ShowBubble(Vector2 source, Vector2 target, int direction, float age, float size)
+    {
+        Projectile.enabled = false;
+        _drawTrap = false;
+        _bubbleDirection = direction;
+        _bubbleAge = age;
+        _bubbleSize = size;
+        _bubbleTarget = target;
+        _source = source;
+        SetVerticesDirty();
+    }
+
+    /// <summary><paramref name="mesh"/>에 총구에서 자라는 물방울과 착탄 후 여덟 갈래로 퍼지는 물방울을 그린다.</summary>
+    private void DrawBubble(VertexHelper mesh)
+    {
+        float travel = Mathf.InverseLerp(BubbleRelease, LobbyDefenseView.ImpactTime, _bubbleAge);
+        float burst = Mathf.InverseLerp(LobbyDefenseView.ImpactTime, LobbyDefenseView.ImpactEnd, _bubbleAge);
+        if (travel <= 0f || burst >= 1f)
+        {
+            return;
+        }
+        float radius = _bubbleSize * (.085f + .045f * travel);
+        if (burst > 0f)
+        {
+            float spread = radius * (1f + burst * 1.6f);
+            float dropRadius = radius * .33f * (1f - burst);
+            for (int i = 0; i < DropRing.Length; i += 2)
+            {
+                WaterDrop(mesh, _bubbleTarget + DropRing[i] * spread, dropRadius);
+            }
+            return;
+        }
+        Vector2 tip = _source + BubbleTips[_bubbleDirection] * _bubbleSize;
+        Vector2 center = Vector2.Lerp(tip, _bubbleTarget, travel);
+        center.y += _bubbleSize * .16f * Mathf.Sin(Mathf.PI * travel);
+        WaterDrop(mesh, center, radius);
+    }
+
+    /// <summary>두 축 <paramref name="major"/>, <paramref name="minor"/>로 만든 타원의 둘레를
+    /// <paramref name="sides"/>등분해 모든 물방울이 공유할 좌표를 한 번 계산한다.</summary>
+    private static Vector2[] BuildRing(int sides, Vector2 major, Vector2 minor)
+    {
+        Vector2[] ring = new Vector2[sides];
+        for (int i = 0; i < sides; i++)
+        {
+            float angle = i * 2f * Mathf.PI / sides;
+            ring[i] = major * Mathf.Cos(angle) + minor * Mathf.Sin(angle);
+        }
+        return ring;
+    }
+
+    /// <summary><paramref name="mesh"/>의 <paramref name="center"/>에 반지름 <paramref name="radius"/>의 투명한 방울과 반사광을 그린다.</summary>
+    private static void WaterDrop(VertexHelper mesh, Vector2 center, float radius)
+    {
+        int start = mesh.currentVertCount;
+        mesh.AddVert(center, new Color32(75, 230, 215, 235), Vector2.zero);
+        foreach (Vector2 point in DropRing)
+        {
+            mesh.AddVert(center + point * radius, new Color32(146, 255, 237, 235), Vector2.zero);
+        }
+        for (int i = 0; i < DropRing.Length; i++)
+        {
+            mesh.AddTriangle(start, start + 1 + (i + 1) % DropRing.Length, start + 1 + i);
+        }
+        Vector2 shine = center + new Vector2(-.35f, .46f) * radius;
+        start = mesh.currentVertCount;
+        mesh.AddVert(shine, Color.white, Vector2.zero);
+        foreach (Vector2 point in ShineRing)
+        {
+            mesh.AddVert(shine + point * radius, Color.white, Vector2.zero);
+        }
+        for (int i = 0; i < ShineRing.Length; i++)
+        {
+            mesh.AddTriangle(start, start + 1 + (i + 1) % ShineRing.Length, start + 1 + i);
+        }
+    }
+
+    /// <summary><paramref name="mesh"/>에 마무리 물방울 또는 트랩의 파동과 섬광을 그린다.</summary>
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
+        if (_bubbleDirection >= 0)
+        {
+            DrawBubble(mesh);
+            return;
+        }
         if (!_drawTrap)
         {
             return;
