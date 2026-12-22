@@ -182,7 +182,6 @@ RectTransform:
   - {fileID: 3702960130988246320}
   - {fileID: 1837724448746486447}
   - {fileID: 2275936305071967522}
-  - {fileID: 524371957205639282}
   - {fileID: 2107485850640628440}
   - {fileID: 1920684216291812594}
   - {fileID: 8449628122487892641}
@@ -195,6 +194,7 @@ RectTransform:
   - {fileID: 8251837687691389271}
   - {fileID: 1478115044626930860}
   - {fileID: 7395728856174901501}
+  - {fileID: 524371957205639282}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -403,13 +403,10 @@ MonoBehaviour:
   _navigationArt:
   - {fileID: 2456315290509477580}
   - {fileID: 7405129084796054265}
-  - {fileID: 2591510694765755178}
-  - {fileID: 7193775116747191102}
   - {fileID: 5623747780315472596}
   - {fileID: 6949067519921443409}
   - {fileID: 8515849365061244729}
   - {fileID: 7185790501911221765}
-  - {fileID: 6476101233994826024}
   - {fileID: 44809979082042719}
   _lifeIcon: {fileID: 4447671874514162453}
   _goldIcon: {fileID: 5744096892802779451}
@@ -478,7 +475,6 @@ MonoBehaviour:
   - {fileID: 856598411578895519}
   - {fileID: 4696156474410627675}
   - {fileID: 8541148046250224977}
-  - {fileID: 7347289591751075693}
   - {fileID: 1043759832891397713}
   - {fileID: 966640523805140789}
   - {fileID: 7751354562308080541}
@@ -560,10 +556,6 @@ MonoBehaviour:
     Key: inv.no_tag
   - Label: {fileID: 6552060185785596213}
     Key: inv.no_match
-  - Label: {fileID: 6373542334838221550}
-    Key: league.title
-  - Label: {fileID: 1913172787098367744}
-    Key: league.title
   - Label: {fileID: 2543563638281521296}
     Key: nav.options
   - Label: {fileID: 2789301387954940028}
@@ -2880,66 +2872,11 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5093626026685441477, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
   m_PrefabInstance: {fileID: 4753198001528112567}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1913172787098367744 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6591639164588864183, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
-  m_PrefabInstance: {fileID: 4753198001528112567}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
---- !u!114 &2591510694765755178 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7061685279984025245, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
-  m_PrefabInstance: {fileID: 4753198001528112567}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
---- !u!114 &6373542334838221550 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1839050407932604249, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
-  m_PrefabInstance: {fileID: 4753198001528112567}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!225 &6679880071737634477 stripped
 CanvasGroup:
   m_CorrespondingSourceObject: {fileID: 2109219469721070362, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
   m_PrefabInstance: {fileID: 4753198001528112567}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &7193775116747191102 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 2459999197989746313, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
-  m_PrefabInstance: {fileID: 4753198001528112567}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
---- !u!114 &7347289591751075693 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 2594091608342356698, guid: 5b5be78479bd24c8b8809c9bd69ad2a3, type: 3}
-  m_PrefabInstance: {fileID: 4753198001528112567}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1001 &5430927937002738480
 PrefabInstance:
   m_ObjectHideFlags: 0

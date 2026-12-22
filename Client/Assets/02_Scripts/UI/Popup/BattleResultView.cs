@@ -80,6 +80,25 @@ public sealed class BattleResultView : MonoBehaviour
     [SerializeField] private Color _defeat;
     [SerializeField] private Color _winner;
 
+    [SerializeField] private RectTransform _resultContent;
+    [SerializeField] private GameObject _leaguePanel;
+    [SerializeField] private LeagueBadge _resultBadge;
+    [SerializeField] private TMP_Text _resultRank;
+    [SerializeField] private TMP_Text _delta;
+    [SerializeField] private RawImage _fill;
+    [SerializeField] private TMP_Text _change;
+    [SerializeField] private GameObject _promotionButton;
+    [SerializeField] private GameObject _promotion;
+    [SerializeField] private RectTransform _rays;
+    [SerializeField] private TMP_Text _season;
+    [SerializeField] private TMP_Text _promoted;
+    [SerializeField] private LeagueBadge _before;
+    [SerializeField] private LeagueBadge _after;
+    [SerializeField] private TMP_Text _fromRank;
+    [SerializeField] private TMP_Text _toRank;
+    [SerializeField] private TMP_Text _achieved;
+    [SerializeField] private LeaguePage.Caption[] _labels;
+
     private PuzzleGameController _controller;
     private UILayout.Viewport _viewport;
     private BattleScore _mine;
@@ -92,6 +111,8 @@ public sealed class BattleResultView : MonoBehaviour
     private float _time;
     private bool _revealed;
     private bool _leagueShown;
+    private string _earnedRank;
+    private int _earnedPoints;
 
     /// <summary><paramref name="controller"/>의 <paramref name="type"/> 대결에서 확정된 <paramref name="mine"/>과 <paramref name="theirs"/>를 표시한다.
     /// <paramref name="penalty"/>는 한 마리당 감점이며 방어선이 없는 구형 기록은 음수로 구분한다.</summary>
@@ -169,22 +190,90 @@ public sealed class BattleResultView : MonoBehaviour
         if (_revealed && !_leagueShown && ServerProgress.CanRetry && ServerProgress.League != null)
         {
             _leagueShown = true;
-            _modeIcon.gameObject.SetActive(false);
-            if (change != null && change.season > 0)
+            if (change != null && change.season > 0 && ServerProgress.LeagueRules != null &&
+                change.season == ServerProgress.League.current.id)
             {
-                string key = change.promoted ? "league.promoted" : "league.result";
-                _status.text = LocalizationManager.Text(key, LeagueData.LocalRank(change.rank), change.delta);
+                ShowLeague(change);
             }
             else
             {
-                _status.text = LocalizationManager.Text("league.unranked");
+                _resultContent.anchoredPosition = Vector2.down * 110f;
+                _buttons = Vector2.down * 302f;
+                ((RectTransform)_actions.transform).anchoredPosition = _buttons;
+                _modeIcon.gameObject.SetActive(false);
+                _status.text = change != null && change.season > 0 ?
+                    LocalizationManager.Text("league.result", LeagueData.LocalRank(change.rank), change.delta) :
+                    LocalizationManager.Text("league.unranked");
             }
+        }
+        if (_promotion.activeSelf && ServerProgress.Motion)
+        {
+            _rays.Rotate(Vector3.forward, Time.unscaledDeltaTime * 9f);
         }
         if (_time < EndTime && !Main.Instance.IsAppInactive)
         {
             _time = Mathf.Min(EndTime, _time + Time.unscaledDeltaTime);
             Animate();
         }
+    }
+
+    /// <summary>서버에서 확정한 <paramref name="change"/>로 이전 점수와 이번 승급을 표시한다.</summary>
+    private void ShowLeague(LeagueData.Change change)
+    {
+        foreach (LeaguePage.Caption caption in _labels)
+        {
+            caption.Label.text = LocalizationManager.Text(caption.Key);
+        }
+        int points = ServerProgress.League.current.points;
+        int previous = points - change.delta;
+        _leaguePanel.SetActive(true);
+        _delta.text = LocalizationManager.Text("league.delta", change.delta);
+        if (change.delta < 0)
+        {
+            _delta.color = new Color32(255, 162, 138, 255);
+        }
+        _change.text = LocalizationManager.Text("league.change", previous, points);
+        _earnedRank = change.rank;
+        _earnedPoints = points;
+        _promotionButton.SetActive(change.promoted);
+        if (!change.promoted)
+        {
+            ShowConfirmedRank();
+            return;
+        }
+        LeagueBadge.Progress(_fill, points, true);
+        _resultBadge.SetPoints(previous);
+        _resultRank.text = ServerProgress.LeagueRules.Rank(previous);
+        _actions.gameObject.SetActive(false);
+        _season.text = LeagueBadge.Season(change.season);
+        _before.SetPoints(previous);
+        _after.Show(change.rank);
+        _fromRank.text = _resultRank.text;
+        _toRank.text = _promoted.text = LeagueData.LocalRank(change.rank);
+        _achieved.text = LocalizationManager.Text("league.lp", points);
+    }
+
+    /// <summary>승급 확인 <paramref name="command"/>로 축하 화면을 열거나 결과창 조작을 복구한다.</summary>
+    [Preserve]
+    public void OnClickPromotion(string command)
+    {
+        bool show = command == "view";
+        _resultContent.gameObject.SetActive(!show);
+        _promotion.SetActive(show);
+        _promotionButton.SetActive(false);
+        _actions.gameObject.SetActive(!show);
+        if (!show)
+        {
+            ShowConfirmedRank();
+        }
+    }
+
+    /// <summary>강등과 승급 연출 종료 후에는 이번 판의 확정 등급과 그 단계의 진행률을 함께 표시한다.</summary>
+    private void ShowConfirmedRank()
+    {
+        _resultBadge.Show(_earnedRank);
+        _resultRank.text = LeagueData.LocalRank(_earnedRank);
+        LeagueBadge.Progress(_fill, _earnedPoints, false);
     }
 
     /// <summary>세로 화면이 짧을 때도 타이틀과 두 버튼이 안전 영역 안에 들어오게 한다.</summary>

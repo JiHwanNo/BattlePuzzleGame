@@ -124,6 +124,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     internal void Bind(LobbyDefenseView field, Action join)
     {
         _leaguePage.Join = join;
+        _leaguePage.Close = () => Select(MainPage);
         _field = field;
         _motion = ServerProgress.Motion;
         BindArtwork();
@@ -419,7 +420,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             if (_pages[i] != null)
             {
                 RectTransform page = (RectTransform)_pages[i].transform;
-                page.SetAnchors(0f, tabTop - .0075f, 1f, pageTop);
+                page.SetAnchors(0f, i == 3 ? 0f : tabTop - .0075f, 1f, i == 3 ? 1f : pageTop);
             }
         }
     }
@@ -639,6 +640,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
         else
         {
+            if (_target == 3)
+            {
+                _field.ShowField(true);
+            }
             _pages[_target].gameObject.SetActive(true);
             if (_target < MainPage)
             {
@@ -774,7 +779,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _pages[_current].blocksRaycasts = true;
         }
-        _field.ShowField(_current == MainPage);
+        _field.ShowField(_current == MainPage || _current == 3);
         _shield.SetActive(_current != MainPage);
         RefreshBottomBar();
         if (_requested != _current)

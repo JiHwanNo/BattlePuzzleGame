@@ -216,6 +216,54 @@
   <Text key="lobby.unranked" en="Unranked" ko="미배치" />
   <Text key="lobby.join" en="Join" ko="참여하기" />
   <Text key="lobby.placement" en="Place" ko="배치" />
+  <Text key="league.season" en="SEASON  {0:00}" ko="SEASON  {0:00}" />
+  <Text key="league.year" en="{0} S{1:00}" ko="{0} S{1:00}" />
+  <Text key="league.dia" en="Gems" ko="다이아" />
+  <Text key="league.points" en="League points" ko="리그 포인트" />
+  <Text key="league.estimate" en="Season rewards" ko="예상 시즌 보상" />
+  <Text key="league.compare" en="Compare &gt;" ko="등급 비교 ›" />
+  <Text key="league.standings" en="My stats" ko="내 성적" />
+  <Text key="league.archive" en="History" ko="시즌 기록" />
+  <Text key="league.standingtitle" en="My season" ko="내 리그 성적" />
+  <Text key="league.private" en="Only your own ranked matches are shown." ko="내가 참여한 공식전 기록만 표시됩니다." />
+  <Text key="league.main" en="League home" ko="리그 메인" />
+  <Text key="league.tiers" en="Season rewards by tier" ko="등급별 시즌 보상" />
+  <Text key="league.lasttier" en="Final tier" ko="최종 등급" />
+  <Text key="league.once" en="Rewards are based on your final tier and paid once." ko="시즌 종료 시 최종 등급으로 한 번 지급해요." />
+  <Text key="league.archives" en="Season history" ko="역대 시즌 기록" />
+  <Text key="league.prev" en="Newer" ko="최근" />
+  <Text key="league.more" en="Older" ko="이전" />
+  <Text key="league.summary" en="Season results" ko="시즌 최종 결과" />
+  <Text key="league.personal" en="My season stats" ko="이번 시즌 나의 기록" />
+  <Text key="league.played" en="Played" ko="총 대결" />
+  <Text key="league.wins" en="Wins" ko="승리" />
+  <Text key="league.winrate" en="Win rate" ko="승률" />
+  <Text key="league.seasonreward" en="Season rewards" ko="시즌 보상" />
+  <Text key="league.start" en="New season!" ko="새 시즌 시작!" />
+  <Text key="league.assigned" en="Season placement" ko="새 시즌 배치 결과" />
+  <Text key="league.carry" en="Based on your last season.&#10;Cards, balances and stages carry over." ko="지난 성적을 반영해 등급을 배치했어요.&#10;카드, 재화, 스테이지 진행은 유지돼요." />
+  <Text key="league.enter" en="Enter league" ko="새 리그 입장" />
+  <Text key="league.short" en="{0:N0} games  -  {1:0.#}% wins" ko="{0:N0}전  ·  승률 {1:0.#}%" />
+  <Text key="league.goal" en="{0:N0} / {1:N0}" ko="{0:N0} / {1:N0}" />
+  <Text key="league.rules" en="Win +{0}   -   Draw 0   -   Loss -{1}" ko="승리 +{0}   ·   무승부 0   ·   패배 -{1}" />
+  <Text key="league.initial" en="Started at {0}" ko="이번 시즌 배치  ·  {0}" />
+  <Text key="league.state" en="{0}   -   {1}" ko="{0}   ·   {1}" />
+  <Text key="league.ready" en="Available" ko="수령 가능" />
+  <Text key="league.endpoints" en="Final score   {0:N0} LP" ko="최종 리그 포인트   {0:N0}점" />
+  <Text key="league.games" en="{0:N0}" ko="{0:N0}전" />
+  <Text key="league.victories" en="{0:N0}" ko="{0:N0}승" />
+  <Text key="league.rate" en="{0:0.#}%" ko="{0:0.#}%" />
+  <Text key="league.peak" en="Best streak  {0}      Peak tier  {1}" ko="최고 연승  {0}연승      최고 등급  {1}" />
+  <Text key="league.earned" en="{0} rewards" ko="{0} 달성 보상" />
+  <Text key="league.basis" en="Based on your tier at the end of the season." ko="시즌 종료 시점의 등급으로 정산했어요." />
+  <Text key="league.begin" en="New placement" ko="새 시즌 확인" />
+  <Text key="league.period" en="{0:yyyy.MM.dd} - {1:MM.dd}" ko="{0:yyyy.MM.dd} – {1:MM.dd}" />
+  <Text key="league.lp" en="{0:N0} LP" ko="{0:N0} LP" />
+  <Text key="league.view" en="View promotion" ko="승급 확인" />
+  <Text key="league.promotion" en="Promoted!" ko="리그 승급!" />
+  <Text key="league.threshold" en="Promotion score" ko="승급 포인트 달성" />
+  <Text key="league.delta" en="{0:+0;-0;0} LP" ko="{0:+0;-0;0} LP" />
+  <Text key="league.change" en="{0:N0}  -&gt;  {1:N0}" ko="{0:N0}  →  {1:N0}" />
   <Text key="league.title" en="Battle League" ko="배틀 리그" />
   <Text key="league.notice" en="League !" ko="리그 !" />
   <Text key="league.tab" en="League" ko="리그" />
@@ -395,7 +443,7 @@
   <Text key="detail.breakdown" en="Base {0}  +  Draw {1}  +  Upgrade {2}  =  Total {3}" ko="기본 {0}  +  뽑기 {1}  +  강화 {2}  =  합계 {3}" />
   <Text key="detail.grade_line" en="{0} ({1}) - Draw +{2} - Growth left {3}" ko="{0} ({1}) · 뽑기 +{2} · 남은 성장 {3}" />
   <Text key="lobby.field_failed" en="Could not prepare the lobby field. Please restart the game." ko="로비 전장을 준비하지 못했습니다. 게임을 다시 실행해 주세요." />
-  <Text key="lobby.need_lives" en="Needs {0} lives - next refill {1:00}:{2:00}" ko="입장 라이프 {0}개 필요 · 다음 충전 {1:00}:{2:00}" />
+  <Text key="lobby.need_lives" en="Life cost {0} - next refill {1:00}:{2:00}" ko="입장 라이프 {0}개 필요 · 다음 충전 {1:00}:{2:00}" />
   <Text key="defense.stage_data_failed" en="Could not read stage data. Please restart." ko="스테이지 데이터를 읽지 못했습니다. 다시 실행해 주세요." />
   <Text key="defense.server_cards_failed" en="Could not verify the cards and placement from the server." ko="서버에서 받은 카드와 배치를 확인하지 못했습니다." />
   <Text key="defense.next_stage" en="Next stage" ko="다음 스테이지" />
