@@ -627,6 +627,25 @@ public class AssetManager
         yield return Resources.UnloadUnusedAssets();
     }
 
+    /// <summary>씬이 바뀌기 전에 끝난 <paramref name="path"/>의 비동기 로드만 캐시하고 <paramref name="completed"/>에 전달한다.</summary>
+    internal IEnumerator LoadResourceAsync<T>(string path, Action<T> completed) where T : UnityEngine.Object
+    {
+        if (_resourcePacket.TryGetValue((path, typeof(T)), out UnityEngine.Object cached) && cached != null)
+        {
+            completed((T)cached);
+            yield break;
+        }
+        ulong version = _sceneVersion;
+        ResourceRequest request = Resources.LoadAsync<T>(path);
+        yield return request;
+        T result = version == _sceneVersion ? request.asset as T : null;
+        if (result != null)
+        {
+            _resourcePacket[(path, typeof(T))] = result;
+        }
+        completed(result);
+    }
+
     /// <summary>
     /// Resources 폴더에서 에셋을 동기적으로 로드합니다. 이미 캐싱된 경우 즉시 반환합니다.
     /// </summary>

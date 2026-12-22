@@ -507,10 +507,11 @@ internal sealed partial class LobbyDefenseView
         int seals = 0;
         int timers = 0;
         Vector2 tile = Vector2.one * CellWidth;
-        for (int cell = 0; cell < Columns * Rows; cell++)
+        int count = _battle == null ? _occupiedCells.Count : Columns * Rows;
+        for (int index = 0; index < count; index++)
         {
-            bool occupied = _battle == null ? _session.HasUnit(cell) : _battleUnits[cell] != null;
-            if (!occupied)
+            int cell = _battle == null ? _occupiedCells[index] : index;
+            if (_battle != null && _battleUnits[cell] == null)
             {
                 continue;
             }

@@ -19,7 +19,11 @@ public class LobbyMain : MonoBehaviour
         AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
         LobbyDefenseView.PreloadField(art);
         art.Add<Texture2D>("LobbyPlaceIcon", "LobbyNavigation", "LobbyInventoryCard", "LobbyResourceBar",
-            "LobbyCardDetailIcons", "LobbyCardPoints", "InventoryClock", "InventorySort", "ForestPackBack", "ForestPackGrove");
+            "LobbyCardDetailIcons", "LobbyCardPoints", "InventoryClock", "InventorySort");
+        if (ServerProgress.Pack != null)
+        {
+            art.Add<Texture2D>("ForestPackBack", "ForestPackGrove");
+        }
         art.Add<Sprite>("LobbyCardBack");
         return art;
     }

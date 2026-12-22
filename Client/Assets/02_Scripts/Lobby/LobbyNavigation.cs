@@ -90,6 +90,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private int _requested = MainPage;
     private float _elapsed;
     private bool _motion;
+    /// <summary>저장 응답을 기다리는 동안에도 목록 초상에 현재 화면의 모션 설정을 적용한다.</summary>
+    internal bool MotionEnabled => _motion;
 
     /// <summary>상점 도감 한 칸에 종류별 초상과 이름, 보유 수량, 기본 능력치와 역할을 표시한다.</summary>
     [System.Serializable]
@@ -173,6 +175,11 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         LagoonUI.Surface(_healthTrack, _healthTrack.color);
         LagoonUI.Surface(_healthFill, _healthFill.color);
         BindAtlas(_navigationArt, "LobbyNavigation");
+        LobbyFrames tab = AssetManager.Instance.LoadResource<LobbyFrames>("Texture/UI/Lobby/LeagueTab");
+        if (tab == null || !tab.Bind(_tabIcons[3], "Texture/UI/Lobby/LeagueArt"))
+        {
+            _tabIcons[3].texture = AssetManager.Instance.LoadResource<Texture2D>("Texture/UI/Lobby/LeagueArt");
+        }
         BindAtlas(new RawImage[] { _lifeIcon, _goldIcon, _gemIcon }, "LobbyResourceBar");
         BindAtlas(_detailArt, "LobbyCardDetailIcons");
         _cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
@@ -368,8 +375,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>등급을 받기 전에는 미배치로 안내한다.</summary>
     private void RefreshProfile(UserProfile profile)
     {
-        _profileName.text = profile == null || string.IsNullOrWhiteSpace(profile.Nickname)
-            ? LocalizationManager.Text("lobby.player_default") : profile.Nickname;
+        LocalizationManager.ShowNickname(_profileName, profile?.Nickname);
         _profileRank.text = LeagueData.LocalRank(profile == null ? null : profile.LeagueRank);
         LeagueData league = ServerProgress.League;
         bool pending = league != null && league.PendingCount > 0;
@@ -538,11 +544,67 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     }
 
     private ForestPackView _packView;
+    private AssetManager.PreloadBatch _packArt;
+    private bool _openingPack;
+    private bool _loadingLeague;
+    private bool _wantsLeague;
+
+    /// <summary>상점을 여는 동안 원화를 미리 받는다. 미완료 팩은 상점을 거치지 않아도 준비한다.</summary>
+    private void PreloadPack()
+    {
+        if (_packArt == null || (!_packArt.keepWaiting && _packArt.Failed))
+        {
+            _packArt = new AssetManager.PreloadBatch();
+            _packArt.Add<Texture2D>("ForestPackBack", "ForestPackGrove");
+        }
+    }
+
+    /// <summary>리그를 기다리다 다른 탭을 누른 경우 원화만 보관하고 화면은 전환하지 않는다.</summary>
+    private System.Collections.IEnumerator PrepareLeague()
+    {
+        _loadingLeague = true;
+        yield return AssetManager.Instance.LoadResourceAsync<Texture2D>("Texture/UI/Lobby/LeagueArt", _leaguePage.BindArt);
+        _loadingLeague = false;
+        if (!_leaguePage.ArtReady)
+        {
+            _wantsLeague = false;
+            yield break;
+        }
+        if (_wantsLeague)
+        {
+            Select(3);
+        }
+    }
 
     /// <summary>상점 또는 재접속에서 같은 팩 화면을 열고 진행 중인 구매를 이어간다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void DrawCard()
     {
+        if (!_openingPack)
+        {
+            StartCoroutine(OpenPack());
+        }
+    }
+
+    /// <summary>완료된 요청만 사용한다. 로드 도중 상점을 떠나면 미결제 팩을 뒤늦게 열지 않는다.</summary>
+    private System.Collections.IEnumerator OpenPack()
+    {
+        _openingPack = true;
+        PreloadPack();
+        if (_packArt.keepWaiting)
+        {
+            yield return _packArt;
+        }
+        _openingPack = false;
+        if (_packArt.Failed)
+        {
+            _drawCost.text = LocalizationManager.Text("common.prepare_failed");
+            yield break;
+        }
+        if (ServerProgress.Pack == null && (_requested != 0 || _wantsLeague))
+        {
+            yield break;
+        }
         if (_packView == null)
         {
             GameObject popup = AssetManager.Instance.LoadGameObjectFromResources("Prefab/UI/Lobby/ForestPack", transform);
@@ -591,6 +653,19 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary><paramref name="index"/>를 마지막 요청으로 기억하고 선택 표시를 갱신한다.</summary>
     private void Select(int index)
     {
+        _wantsLeague = index == 3;
+        if (_wantsLeague && !_leaguePage.ArtReady)
+        {
+            if (!_loadingLeague)
+            {
+                StartCoroutine(PrepareLeague());
+            }
+            return;
+        }
+        if (index == 0)
+        {
+            PreloadPack();
+        }
         _sortMenu.CloseSortMenu();
         _resourceTip.Hide();
         if (index != 1 && _growthMode != GrowthMode.None)

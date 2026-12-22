@@ -24,13 +24,15 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     private Rect _idleRegion;
     private RawImage _gem;
     private float _breathTime;
+    private bool _still;
+    private bool _useFrame;
     private float _specialLeft;
     private float _attackLeft;
 
-    /// <summary><paramref name="unit"/>의 전장 배우를 표시하고 시트 초상은 <paramref name="field"/>에서 가져온다.</summary>
-    internal void Bind(LobbyUnit unit, LobbyDefenseView field)
+    /// <summary><paramref name="unit"/>의 전장 배우를 표시하고 <paramref name="useFrame"/>이면 <paramref name="field"/>의 정지 초상을 쓴다.</summary>
+    internal void Bind(LobbyUnit unit, LobbyDefenseView field, bool useFrame = false)
     {
-        if (_unit == unit)
+        if (_unit == unit && _useFrame == useFrame)
         {
             return;
         }
@@ -45,16 +47,18 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         _rabbit = null;
         _gem = null;
         _breathTime = 0f;
+        _still = false;
         _specialLeft = 0f;
         _attackLeft = 0f;
         _pendingState = 0;
         _unit = unit;
+        _useFrame = useFrame;
         if (unit == null)
         {
             return;
         }
 
-        if (unit.PrefabPath != null)
+        if (!_useFrame && unit.PrefabPath != null)
         {
             LobbyUnitRig prefab = LobbyUnitRig.Load(unit.PrefabPath);
             if (prefab != null)
@@ -178,6 +182,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         {
             return;
         }
+        _animator.speed = 1f;
         _animator.Play(_pendingState, 0, 0f);
         _animator.Update(0f);
         _pendingState = 0;
@@ -233,6 +238,21 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         }
         if (_sprite == null)
         {
+            if (_animator != null && _animator.isActiveAndEnabled)
+            {
+                if (ServerProgress.Motion)
+                {
+                    if (_animator.speed == 0f)
+                    {
+                        _animator.speed = 1f;
+                    }
+                }
+                else if (_animator.speed > 0f && !_animator.IsInTransition(0) &&
+                    _animator.GetCurrentAnimatorStateInfo(0).fullPathHash == _idleState)
+                {
+                    _animator.speed = 0f;
+                }
+            }
             if (_specialLeft > 0f && _pendingState == 0)
             {
                 _specialLeft = Mathf.Max(0f, _specialLeft - Time.unscaledDeltaTime);
@@ -241,7 +261,12 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
             }
             return;
         }
-        _breathTime += Time.unscaledDeltaTime;
+        if (_still && !ServerProgress.Motion && _attackLeft <= 0f && _specialLeft <= 0f)
+        {
+            return;
+        }
+        _still = !ServerProgress.Motion && _attackLeft <= 0f && _specialLeft <= 0f;
+        _breathTime = ServerProgress.Motion ? _breathTime + Time.unscaledDeltaTime : 0f;
         if (_attackLeft > 0f)
         {
             _attackLeft = Mathf.Max(0f, _attackLeft - Time.unscaledDeltaTime);

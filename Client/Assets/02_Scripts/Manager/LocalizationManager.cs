@@ -12,6 +12,42 @@ public class LocalizationManager : MonoBehaviour
     private LocalizationTable _table;
     private string _requestedCode;
     private string _fontCode;
+    private bool _checkedNicknameFont;
+
+    /// <summary>사용자 입력 <paramref name="name"/>은 태그로 해석하지 않는다. 한국어 팩이 없을 때 한글 닉네임에만 기기 글꼴을 연결한다.</summary>
+    internal static void ShowNickname(TMP_Text label, string name)
+    {
+        label.richText = false;
+        label.overflowMode = TextOverflowModes.Truncate;
+        if (_instance != null && !_instance._checkedNicknameFont && !string.IsNullOrEmpty(name))
+        {
+            foreach (char letter in name)
+            {
+                if (letter < '가' || letter > '힣')
+                {
+                    continue;
+                }
+                _instance._checkedNicknameFont = true;
+                if (!label.font.HasCharacter(letter, true))
+                {
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                    const string family = "Malgun Gothic";
+#elif UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX || UNITY_IOS
+                    const string family = "Apple SD Gothic Neo";
+#else
+                    const string family = "Noto Sans CJK KR";
+#endif
+                    TMP_FontAsset fallback = TMP_FontAsset.CreateFontAsset(family, "Regular");
+                    if (fallback != null)
+                    {
+                        TMP_Settings.fallbackFontAssets.Add(fallback);
+                    }
+                }
+                break;
+            }
+        }
+        label.text = string.IsNullOrWhiteSpace(name) ? Text("lobby.player_default") : name;
+    }
 
     /// <summary> 전역 접근을 위한 싱글톤 인스턴스 </summary>
     public static LocalizationManager Instance => _instance;

@@ -7,7 +7,7 @@
 | 콘텐츠 | 파일 | 주요 심볼 |
 |---|---|---|
 | [문구 표](../Assets/04_Resources/Localization.xml)의 언어·폰트 팩·로컬 키 검증 | [LocalizationTable.cs](../Assets/02_Scripts/Manager/LocalizationTable.cs) | `TryParse`, `Languages`, `DefaultCode`, `Find`, `Get` |
-| 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
+| 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `ShowNickname`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
 | CDN의 콘텐츠 팩 수신·검증·설치와 다음 시작 때의 교체 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `Install`, `ApplyStaged`, `Platform`, `AssetManager.HasPack`, `RefreshCatalogs` |
 | 시작 로딩에서 문구 표 적용과 언어 폰트 준비 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `LoadTexts`, `EnsureLanguageFont`, `EnsureLobbyData` |
 | 문구 표와 [일시정지 도움말](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 제목·요약·상세 한영 키 연결과 정찰병 감점 치환 검사 | [LocalizationRegression.cs](../Tests/PuzzleCore/LocalizationRegression.cs) | `Run`, `CheckPauseGuide`, `CheckTranslation` |
@@ -60,6 +60,7 @@
 | `font_Jp`, `font_Ch`, `font_Tw`, Noto Sans CJK 원본 TTC | `Assets/04_Resources/Font/` | 어느 그룹에도 없어 빌드에 들어가지 않는다. 언어를 추가할 때 그룹을 만든다. |
 
 - 씬·프리팹의 글자는 모두 `font_En`을 가리킨다. 앱에 넣지 않을 폰트를 씬이나 TMP 설정의 대체 폰트 목록에서 직접 참조하면 앱에 딸려 들어가므로 참조하지 않는다.
+- 닉네임은 서식 태그를 해석하지 않고 긴 이름은 잘라 표시한다. 한글 글리프가 없으면 기기의 한국어 글꼴을 한 번 찾아 대체 폰트에 추가한다.
 - 내려받은 폰트는 `TMP_Settings.fallbackFontAssets`의 맨 앞에 넣는다. 기본 폰트에 없는 글자만 이 폰트에서 찾으므로 한글 문장 안의 영문과 숫자는 `font_En`으로 그린다.
 - 에디터는 어드레서블을 에셋 데이터베이스에서 읽으므로 팩 없이도 한글이 나온다.
 

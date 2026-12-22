@@ -113,6 +113,7 @@ internal sealed class LeaguePage : MonoBehaviour
         public TMP_Text Stats;
     }
 
+    [SerializeField] private RawImage[] _art;
     [SerializeField] private RawImage _shade;
     [SerializeField] private RectTransform _layout;
     [SerializeField] private RawImage _rays;
@@ -176,6 +177,17 @@ internal sealed class LeaguePage : MonoBehaviour
     private bool _available;
     private bool _hasLives;
     private float _elapsed;
+    internal bool ArtReady => _shade.texture != null;
+
+    /// <summary>첫 리그 탭 진입 때만 공용 원화 <paramref name="atlas"/>를 프리팹의 지정 이미지에 연결한다.</summary>
+    internal void BindArt(Texture2D atlas)
+    {
+        foreach (RawImage image in _art)
+        {
+            image.texture = atlas;
+        }
+    }
+
     internal Action Join { private get; set; }
     internal Action Close { private get; set; }
 
@@ -246,7 +258,7 @@ internal sealed class LeaguePage : MonoBehaviour
         switch (command)
         {
             case "join":
-                if (_hasLives && ServerProgress.CanAct && Join != null)
+                if (_join.interactable && Join != null)
                 {
                     Join();
                 }
@@ -409,7 +421,7 @@ internal sealed class LeaguePage : MonoBehaviour
         Amounts(_preview, rules.tiers[level / 3]);
         RefreshEntry(season, rules);
         _notice.text = _shown.PendingCount > 0 ? "!" : string.Empty;
-        _playerName.text = profile.Nickname;
+        LocalizationManager.ShowNickname(_playerName, profile.Nickname);
         _playerScore.text = Text("league.score", rank, season.points);
         _stats.text = Text("league.stats", season.games, season.wins, season.draws, season.games - season.wins - season.draws,
             Rate(season), season.best, season.games > 0 ? rules.Rank(season.peak) : "-");

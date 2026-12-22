@@ -65,7 +65,7 @@ internal sealed class InventoryCardView : MonoBehaviour
     {
         _field = field;
         Card = owned;
-        Portrait.Bind(owned.Unit, field);
+        Portrait.Bind(owned.Unit, field, useFrame: !_navigation.MotionEnabled);
         CardName.text = LocalizationManager.Text(owned.Unit.Name);
         Stats.text = LocalizationManager.Text("inv.card_stats", owned.TotalAttack, owned.TotalDefense);
         Bonus.text = LocalizationManager.Text("inv.bonus", owned.BonusTotal);

@@ -26,6 +26,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private static readonly int _penguinSmile = Animator.StringToHash("Base Layer.Special_SW");
     private static readonly string[] _directions = { "S", "SE", "E", "NE", "N", "NW", "W", "SW" };
     private readonly List<RawImage> _unitIcons = new List<RawImage>();
+    private readonly List<int> _occupiedCells = new List<int>();
+    private readonly List<LobbyCard> _traps = new List<LobbyCard>();
+    private int _groundVersion = -1;
+    private bool _groundPlacing;
+    private bool _groundCharging;
     private readonly List<int> _visibleCells = new List<int>();
     private static readonly Color DeepTeal = new Color32(10, 89, 100, 255);
     private static readonly Color Honey = new Color32(255, 220, 85, 255);
@@ -379,6 +384,13 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         else if (unit.PrefabPath != null)
         {
+            LobbyFrames catalog = AssetManager.Instance.LoadResource<LobbyFrames>("Texture/UI/Lobby/Catalog");
+            if (catalog != null && catalog.Bind(icon, unit.PrefabPath))
+            {
+                icon.enabled = true;
+                return;
+            }
+            // 카탈로그에 새로 추가한 유닛은 정지 프레임을 등록하기 전에도 표시한다.
             RawImage portrait = GetArt(unit).Prefab?.Portrait;
             if (portrait != null)
             {
@@ -441,8 +453,10 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             art.Used = 0;
         }
         float size = rectTransform.rect.width / Columns;
-        for (int cell = 0; cell < Columns * Rows; cell++)
+        int count = _battle == null ? _occupiedCells.Count : Columns * Rows;
+        for (int index = 0; index < count; index++)
         {
+            int cell = _battle == null ? _occupiedCells[index] : index;
             LobbyUnit unit = _battle == null ? _session.UnitAt(cell) : _battleUnits[cell];
             if (HasUnitArt(unit))
             {
@@ -988,9 +1002,44 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         FitBattlefield();
         _controls.RefreshStageControls(_session);
         RefreshPlacementControls();
-        RefreshGround();
+        bool layoutChanged = _groundVersion != _session.RosterVersion || _groundPlacing != _placing;
+        if (layoutChanged)
+        {
+            _groundVersion = _session.RosterVersion;
+            _groundPlacing = _placing;
+            _occupiedCells.Clear();
+            _traps.Clear();
+            for (int cell = 0; cell < Columns * Rows; cell++)
+            {
+                if (_session.HasUnit(cell))
+                {
+                    _occupiedCells.Add(cell);
+                    if (_session.PieceAt(cell) == LobbyDefenseBoard.Piece.Trap)
+                    {
+                        _traps.Add(_session.CardAt(cell));
+                    }
+                }
+            }
+        }
+        bool charging = false;
+        foreach (LobbyCard trap in _traps)
+        {
+            if (trap.ReadyAt > _session.Seconds)
+            {
+                charging = true;
+                break;
+            }
+        }
+        if (layoutChanged || charging || _groundCharging)
+        {
+            RefreshGround();
+            _groundCharging = charging;
+        }
         RefreshUnitIcons();
-        SetVerticesDirty();
+        if (layoutChanged || _placing)
+        {
+            SetVerticesDirty();
+        }
     }
 
     /// <summary>배치 모드의 조작 도구와 선택한 셀의 유닛 미리보기 및 경로를 갱신한다.</summary>

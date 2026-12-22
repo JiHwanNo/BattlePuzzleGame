@@ -6,8 +6,6 @@
 
 [전체 작업 지도](MAP.md) · [문서 목록](README.md) · [게임 사양서](SPEC.md) · [구현 현황](IMPLEMENTATION.md)
 
-파일 링크는 이 문서 기준 상대 경로이며, 마지막 열의 이름을 파일 안에서 검색하면 구현 위치를 찾을 수 있습니다.
-
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
 | SharedScene 로드·빌드 환경·계정 확인·씬 전환·앱 비활성 시간 기록·종료 정리 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `SceneEnum`, `AutoCreate`, `ReadBuildEnvironment`, `MoveScene`, `CoMoveScene`, `RequireAccount`, `EnsureLobbyData`, `EnsureLobbyArt`, `IsMovingScene`, `UpdateAwayClock`, `OnApplicationPause`, `OnApplicationFocus`, `OnApplicationQuit` |
@@ -15,7 +13,8 @@
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
 | 로비 대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
-| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadGameObject`, `LoadGameObjectAsync`, `AddChecked`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
+| 하단 리그 아이콘과 모션 해제 시 목록 초상 | [LobbyFrameImporter.cs](../Assets/02_Scripts/Lobby/LobbyFrameImporter.cs) · [LobbyFrames.cs](../Assets/02_Scripts/Lobby/LobbyFrames.cs) · [탭](../Assets/Resources/Texture/UI/Lobby/LeagueTab.lobbyframes) · [초상 목록](../Assets/Resources/Texture/UI/Lobby/Catalog.lobbyframes) | `OnImportAsset`, `Bind` |
+| 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadResourceAsync`, `LoadGameObject`, `LoadGameObjectAsync`, `AddChecked`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
 | 모바일 설치 팩과 주소 우선순위 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` |
 | 오브젝트 풀 대여·반환·씬 전환 시 정리 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | `Get`, `Release`, `ClearIfCreated`, `Clear` |
 | 메인 카메라 접근·중복 처리 | [CameraController.cs](../Assets/02_Scripts/CameraController.cs) | `MainCamera` |
@@ -71,7 +70,7 @@ Main.MoveScene(preScene, nextScene)
 ```
 
 - `_isMovingScene`으로 중복 전환을 막는다. `RequireAccount`는 전환 중 실패 시 같은 로딩에서 재시도를 기다린다. 직접 실행과 진행 중 재확인에는 [계정 확인 경로](SERVER.md#콘텐츠와-c-매핑)를 통해 기존 씬을 보존한다. 서버 대기는 자리 비움 시간에 포함하지 않는다.
-- `LobbyMain.PreloadArt`와 `PuzzleGameController.Start`는 `AssetManager.PreloadBatch`로 필요한 화면 원화를 동시에 요청한다. 로비 원화 로드에 실패하면 로딩 화면에서 재시도하고, 대전 원화 로드에 실패하면 라이프 차감 전에 재도전과 복귀를 안내한다.
+- `LobbyMain.PreloadArt`와 `PuzzleGameController.Start`는 `AssetManager.PreloadBatch`로 필요한 화면 원화를 동시에 요청한다. 리그 화면은 첫 선택 때, 팩 원화는 상점 접근 때 별도로 읽는다. 미완료 팩은 로비 복귀 로딩에 포함해 실패 시 재시도한다. 로비 원화 로드에 실패하면 로딩 화면에서 재시도하고, 대전 원화 로드에 실패하면 라이프 차감 전에 재도전과 복귀를 안내한다.
 
 ## 매니저 시스템
 
@@ -97,7 +96,7 @@ Main.MoveScene(preScene, nextScene)
 | UIManager | 공통 UI 연출 (토스트, 로딩 등) |
 
 ## AssetManager 상세
-
+- `.lobbyframes`는 키, Resources 기준 PNG 경로, 왼쪽 아래 픽셀 좌표와 폭·높이를 한 줄씩 지정한다. 원본을 바꿀 때 초상 UV와 목록을 맞춘다. 로비는 `LoadResource`로 탭 아이콘 한 장을 읽고 `LoadResourceAsync`로 탭 진입 때 리그 시트를 연결한다.
 데이터는 Addressables, 프리팹은 Resources에서 로드한다.
 
 | 메서드 | 용도 |
@@ -138,15 +137,11 @@ Main.MoveScene(preScene, nextScene)
 
 - 인스턴스 → 프리팹 역참조 딕셔너리로 반환 시 올바른 풀에 배치.
 - 이미 풀에서 대기 중인 인스턴스의 중복 반환은 무시한다. 대여할 때는 큐에서 파괴된 항목을 건너뛰고 남은 인스턴스를 먼저 재사용한다.
-- 이전 씬의 대여 객체가 언로드된 후 `ClearIfCreated()`가 대기 객체를 파괴 예약하고 역참조를 비운다. 이어서 `AssetManager.ReleaseAll()`이 비영구 핸들과 Resources 캐시 참조를 놓는다. 로비를 떠날 때는 다음 프레임에 `UnloadUnusedResources()`로 더 이상 사용하지 않는 도감 프리팹과 원화를 회수한다.
+- 이전 씬의 대여 객체가 언로드된 후 `ClearIfCreated()`가 대기 객체를 파괴 예약하고 역참조를 비운다. 이어서 `AssetManager.ReleaseAll()`이 비영구 핸들과 Resources 캐시 참조를 놓는다. 로비를 떠날 때는 다음 프레임에 `UnloadUnusedResources()`로 더 이상 사용하지 않는 상점 프리팹과 원화를 회수한다.
 
 ## CameraController 상세
 
-메인 카메라 싱글톤. SharedScene에 배치.
-
-- `CameraController.MainCamera`: 전역 카메라 접근.
-- `_isMainCamera` 플래그 기반으로 중복 카메라 자동 제거.
-- 씬 로드 시 새 카메라가 있으면 SharedScene의 카메라만 유지.
+SharedScene의 메인 카메라는 `CameraController.MainCamera`로 참조한다. 씬 전환 시 `_isMainCamera` 플래그를 확인해 공용 카메라만 남기고 중복 카메라를 제거한다.
 
 ## 씬별 초기화 흐름
 
@@ -166,6 +161,7 @@ LobbyMain.OnClickPlay()
 ```
 
 ### GameScene
+
 ```
 PuzzleGameController.Start()
   → StageInjection.GetGameSpec()
