@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "Local": {
+      "commandName": "Project"
+    },
+    "S3": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ReplayS3__Bucket": "neverland-s3",
+        "ReplayS3__Region": "ap-northeast-2"
+      }
+    }
+  }
+}

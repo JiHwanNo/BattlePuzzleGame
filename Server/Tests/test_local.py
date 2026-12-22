@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import http.client
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -55,9 +56,11 @@ class LocalApiTests(unittest.TestCase):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             self.port = listener.getsockname()[1]
+        environment = dict(os.environ, ReplayS3__Bucket="")
+        environment.update(getattr(self, "replay_environment", {}))
         self.process = subprocess.Popen(
             ["dotnet", str(dll), "--LocalPort", str(self.port)], cwd=root,
-            stdout=subprocess.DEVNULL)
+            stdout=subprocess.DEVNULL, env=environment)
         self.addCleanup(self.stop_server)
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
@@ -928,6 +931,112 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(receipt["pendingPuzzleGold"], 23)
         self.assertEqual(self.action("lobby")["puzzleGold"], 23)
 
+    def match_mode(self, mode=3):
+        for _ in range(5):
+            match = self.get("replays?match=1")
+            if json.loads(match["records"][0])["puzzleType"] == mode:
+                return match
+        self.fail(f"두 묶음 안에 모드 {mode}가 없습니다.")
+
+    def duel(self, mine, opponent):
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        return json.loads(subprocess.check_output(
+            ["dotnet", str(core / "bin/Debug/net10.0/PuzzleCore.dll"), "--league-match"],
+            input=json.dumps([mine, opponent]), text=True))
+
+    def test_s3_match(self):
+        """두 계정이 한 버킷의 최신 기록을 교환하고 상대가 갱신해도 기존 원문으로 정산한다."""
+        from replay_bucket import ReplayBucket
+        bucket = ReplayBucket()
+        self.addCleanup(bucket.close)
+        self.stop_server()
+        self.replay_environment = bucket.environment
+        self.start_server()
+        self.action("open")
+        self.assertEqual(self.get("replays?match=1")["records"], [])
+        self.action("enter")
+        self.shift_clock(RoundStart=90)
+        self.action("finish", 422, replay=json.dumps(dict(self.played("bad"), finalScore=10)))
+        self.assertFalse(bucket.objects)
+        self.action("finish", replay=json.dumps(self.played("first")))
+        self.action("lobby")
+        self.assertEqual(self.match_mode()["opponent"]["nickname"], "CPU")
+        self.assertEqual(len(bucket.objects), 1)
+        key = next(iter(bucket.objects))
+        self.assertTrue(key.startswith("replays/v1/TapMatch/"))
+        original = bucket.objects[key]
+
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        other = LocalApiTests()
+        self.addCleanup(other.doCleanups)
+        other.replay_environment = bucket.environment
+        other.setUp()
+        other.player.update(uid="other", nickname="다른 유저")
+        other.write(other.player)
+        other.action("open")
+        other.action("enter")
+        other.shift_clock(RoundStart=90)
+        other.action("finish", replay=json.dumps(other.solo("second")))
+        other.action("lobby")
+        self.assertEqual(len(bucket.objects), 2)
+        bucket.deny = True
+        self.assertEqual(other.request("/user/replays?match=1")[0], 503)
+        bucket.deny = False
+        bucket.objects[key] = b"{}"
+        self.assertEqual(other.match_mode()["opponent"]["nickname"], "CPU")
+        bucket.objects[key] = original
+        match = other.match_mode()
+        self.assertEqual(match["opponent"]["nickname"], self.player["nickname"])
+        self.assertEqual(match["records"], self.get("replays")["records"])
+        opponent = json.loads(match["records"][0])
+        replay = self.duel(other.solo("duel"), opponent)
+        lives = other.get("identity")["lives"]
+        other.action("enter", 422, opponent="wrong")
+        other.action("enter", 422)
+        self.assertEqual(other.get("identity")["lives"], lives)
+
+        # 첫 계정이 같은 모드를 새로 완주한다. 쓰기 실패 시 이전 기록과 로컬 정산을 유지한다.
+        rival = json.loads(self.match_mode()["records"][0])
+        replacement = self.duel(self.solo("replacement"), rival)
+        self.action("enter", opponent=replacement["opponentInputHash"])
+        self.shift_clock(RoundStart=90)
+        request = dict(replay=json.dumps(replacement), requestId=uuid.uuid4().hex,
+                       revision=self.get("identity")["revision"])
+        bucket.deny = True
+        self.action("finish", 503, **request)
+        self.assertEqual(bucket.objects[key], original)
+        self.assertEqual(self.get("identity")["revision"], request["revision"])
+        bucket.deny = False
+        self.action("finish", **request)
+        self.action("finish", **request)
+        self.assertEqual(bucket.puts, 3)
+        self.assertEqual(len(bucket.objects), 2)
+        self.assertEqual(json.loads(bucket.objects[key])["Replay"]["recordId"], "replacement")
+        other.action("enter", opponent=replay["opponentInputHash"])
+        self.assertEqual(json.loads(other.part("User")["Opponent"])["recordId"], "first")
+        other.stop_server()
+        other.start_server()
+        other.shift_clock(RoundStart=90)
+        result = other.action("finish", replay=json.dumps(replay))
+        self.assertEqual(result["league"]["current"]["games"], 1)
+        other.action("lobby")
+        self.assertEqual(json.loads(other.match_mode()["records"][0])["recordId"], "replacement")
+
+        # 탭 매치 기록을 유지한 채 나머지 두 모드에서 CPU전으로 첫 기록을 만든다.
+        self.action("lobby")
+        for mode in (1, 2):
+            cpu = json.loads(self.match_mode(mode)["records"][0])
+            mine = dict(cpu, recordId=f"new-{mode}", playerDefense=self.solo("empty")["playerDefense"])
+            duel = self.duel(mine, cpu)
+            self.action("enter", opponent=duel["opponentInputHash"])
+            self.shift_clock(RoundStart=90)
+            self.assertIsNone(self.action("finish", replay=json.dumps(duel))["leagueChange"])
+            self.action("lobby")
+            self.assertEqual(json.loads(other.match_mode(mode)["records"][0])["recordId"], mine["recordId"])
+        self.assertEqual(len(bucket.objects), 4)
+        self.assertEqual(json.loads(bucket.objects[key])["Replay"]["recordId"], "replacement")
+
     def test_ranked_rounds(self):
         """개인 기록 상대와 승·무·패, 분기 경계, 재전송과 무료 재도전을 실제 전투로 검사한다."""
         core = SERVER.parent / "Client/Tests/PuzzleCore"
@@ -1301,9 +1410,10 @@ class LocalApiTests(unittest.TestCase):
         self.stop_server()
         app = self.root / folder
         shutil.copytree(DLL.parent / "Rules", app / "Rules")
-        for name in ("PuzzleGame.Engine.dll", DLL.name, "PuzzleGame.Server.deps.json",
-                     "PuzzleGame.Server.runtimeconfig.json"):
+        for name in ("PuzzleGame.Server.deps.json", "PuzzleGame.Server.runtimeconfig.json"):
             shutil.copyfile(DLL.parent / name, app / name)
+        for library in DLL.parent.glob("*.dll"):
+            shutil.copyfile(library, app / library.name)
         return app
 
     def test_board_resize(self):

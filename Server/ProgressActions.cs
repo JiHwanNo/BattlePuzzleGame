@@ -150,8 +150,9 @@ internal sealed class ProgressActions
         account.LastSeen = now;
     }
 
-    /// <summary>서버 <paramref name="account"/>에 <paramref name="cmd"/>를 <paramref name="now"/> 기준으로 적용한다. 거부하면 사본을 폐기한다.</summary>
-    internal bool Apply(Account account, Command cmd, long now)
+    /// <summary>서버 <paramref name="account"/>에 <paramref name="cmd"/>를 <paramref name="now"/> 기준으로 적용한다.
+    /// S3 매칭은 입장 전에 확인한 <paramref name="selected"/>를 그대로 사용한다.</summary>
+    internal bool Apply(Account account, Command cmd, long now, ReplayMatch? selected)
     {
         if (!CanApply(account, cmd.Kind))
         {
@@ -255,8 +256,16 @@ internal sealed class ProgressActions
                         return false;
                     }
                     bool ranked = false;
-                    account.Opponent = string.IsNullOrEmpty(cmd.Opponent) ? null :
-                        _rules.Matches.FindOpponent(account, cmd.Opponent, out ranked);
+                    account.Opponent = null;
+                    if (selected != null)
+                    {
+                        account.Opponent = selected.Record;
+                        ranked = selected.Ranked;
+                    }
+                    else if (!string.IsNullOrEmpty(cmd.Opponent))
+                    {
+                        account.Opponent = _rules.Matches.FindOpponent(account, cmd.Opponent, out ranked);
+                    }
                     account.Ranked = ranked;
                     if (!string.IsNullOrEmpty(cmd.Opponent) && account.Opponent == null)
                     {

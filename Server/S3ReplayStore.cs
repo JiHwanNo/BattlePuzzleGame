@@ -1,0 +1,155 @@
+﻿using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Amazon;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Puzzle.Core;
+
+namespace PuzzleGame.Server;
+
+/// <summary>서버가 선택한 한 건의 원문과 매칭 화면에 공개할 프로필이다.</summary>
+internal sealed record ReplayMatch(string Record, string Nickname, string? LeagueRank, bool Ranked);
+
+/// <summary>같은 버킷의 계정별·퍼즐별 최신 완주본을 교환한다. AWS 인증과 객체 선택은 서버에서만 수행한다.</summary>
+internal sealed class S3ReplayStore : IDisposable
+{
+    private const string Prefix = "replays/v1/";
+    private const int MaxBytes = 32 * 1024 * 1024;
+    private readonly AmazonS3Client? _s3;
+    private readonly string? _bucket;
+    private readonly GameRules _rules;
+    internal bool Enabled => _s3 != null;
+
+    /// <summary>게임 판정에 사용한 데이터 버전과 표시용 프로필을 검증된 기록과 함께 저장한다.</summary>
+    private sealed record StoredReplay(string DataVersion, string Nickname, string? LeagueRank, JsonElement Replay);
+
+    /// <summary>서버 <paramref name="configuration"/>에서 버킷과 리전을 읽고 <paramref name="rules"/>로 기록 호환성을 확인한다.</summary>
+    public S3ReplayStore(IConfiguration configuration, GameRules rules)
+    {
+        _rules = rules;
+        _bucket = configuration["ReplayS3:Bucket"];
+        if (string.IsNullOrWhiteSpace(_bucket))
+        {
+            return;
+        }
+        string region = configuration["ReplayS3:Region"] ?? "ap-northeast-2";
+        AmazonS3Config config = new AmazonS3Config
+        {
+            RegionEndpoint = RegionEndpoint.GetBySystemName(region),
+            MaxErrorRetry = 1,
+            ForcePathStyle = true
+        };
+        _s3 = new AmazonS3Client(config);
+    }
+
+    /// <summary>계정 <paramref name="uid"/>를 경로 구분자가 없는 고정 길이 파일명으로 변환한다.</summary>
+    private static string FileName(string uid) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(uid))) + ".json";
+
+    /// <summary>검증을 마친 <paramref name="account"/>의 최신 한 판과 <paramref name="profile"/>의 <paramref name="now"/> 시점 등급을 한 번에 교체한다.</summary>
+    internal async Task UploadAsync(Account account, PlayerProfile profile, long now)
+    {
+        string record = account.Records[0];
+        PuzzleType mode = GameRules.Parse(record).RecordedPuzzleType;
+        using JsonDocument document = JsonDocument.Parse(record);
+        StoredReplay value = new StoredReplay(_rules.DataVersion, profile.Nickname, account.Rank(profile, now), document.RootElement);
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        if (bytes.Length > MaxBytes)
+        {
+            throw new InvalidDataException("리플레이 크기 초과");
+        }
+        using MemoryStream body = new MemoryStream(bytes, false);
+        using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(7));
+        // 삭제 후 쓰면 요청이 실패한 동안 정상 기록까지 사라진다. 같은 키를 PUT으로 교체한다.
+        await _s3!.PutObjectAsync(new PutObjectRequest
+        {
+            BucketName = _bucket, Key = Prefix + mode + "/" + FileName(account.Uid),
+            ContentType = "application/json", InputStream = body, UseChunkEncoding = false
+        }, timeout.Token);
+    }
+
+    /// <summary>목록의 <paramref name="key"/>가 지정된 <paramref name="folder"/>의 계정 파일인지 검사한다.</summary>
+    private static bool IsReplayKey(string key, string folder)
+    {
+        return key.Length == folder.Length + 69 && key.StartsWith(folder, StringComparison.Ordinal) &&
+            key.EndsWith(".json", StringComparison.Ordinal) && !key.AsSpan(folder.Length, 64).ContainsAnyExcept("0123456789abcdef");
+    }
+
+    /// <summary><paramref name="mode"/>의 전체 페이지에서 <paramref name="uid"/> 본인을 제외하고 섞은 뒤
+    /// <paramref name="cancellation"/>이 취소되기 전까지 재생 가능한 상대 한 건을 찾는다.</summary>
+    internal async Task<ReplayMatch?> DrawAsync(string uid, PuzzleType mode, CancellationToken cancellation)
+    {
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(7));
+        string folder = Prefix + mode + "/";
+        string own = folder + FileName(uid);
+        List<string> keys = [];
+        ListObjectsV2Request request = new ListObjectsV2Request { BucketName = _bucket, Prefix = folder };
+        do
+        {
+            ListObjectsV2Response page = await _s3!.ListObjectsV2Async(request, timeout.Token);
+            foreach (S3Object item in page.S3Objects ?? [])
+            {
+                if (item.Size is > 0 and <= MaxBytes && item.Key != own && IsReplayKey(item.Key, folder))
+                {
+                    keys.Add(item.Key);
+                }
+            }
+            request.ContinuationToken = page.NextContinuationToken;
+        } while (!string.IsNullOrEmpty(request.ContinuationToken));
+
+        foreach (string key in keys.Shuffle())
+        {
+            try
+            {
+                ReplayMatch? match = await DownloadAsync(key, mode, timeout.Token);
+                if (match != null)
+                {
+                    return match;
+                }
+            }
+            catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound && error.ErrorCode == "NoSuchKey")
+            {
+                // 목록을 받은 뒤 없어진 객체는 건너뛴다.
+            }
+            catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException)
+            {
+                // 한 건의 손상된 JSON은 다른 상대 선택에 영향을 주지 않는다.
+            }
+        }
+        return null;
+    }
+
+    /// <summary>서버가 고른 <paramref name="key"/>를 <paramref name="cancellation"/> 범위에서 읽어 <paramref name="mode"/>와 입력 재생 결과를 확인한다.</summary>
+    private async Task<ReplayMatch?> DownloadAsync(string key, PuzzleType mode, CancellationToken cancellation)
+    {
+        using GetObjectResponse response = await _s3!.GetObjectAsync(_bucket, key, cancellation);
+        if (response.ContentLength is <= 0 or > MaxBytes)
+        {
+            return null;
+        }
+        StoredReplay? value = await JsonSerializer.DeserializeAsync<StoredReplay>(response.ResponseStream, cancellationToken: cancellation);
+        if (value == null || value.DataVersion != _rules.DataVersion || string.IsNullOrWhiteSpace(value.Nickname) ||
+            value.Replay.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+        string text = value.Replay.GetRawText();
+        ReplayData record = GameRules.Parse(text);
+        if (string.IsNullOrWhiteSpace(record.recordId) || record.RecordedPuzzleType != mode ||
+            !BattleDefenseSnapshot.IsPresent(record.playerDefense))
+        {
+            return null;
+        }
+        string[] valid = _rules.CompatibleRecords([text]);
+        if (valid.Length != 1)
+        {
+            return null;
+        }
+        return new ReplayMatch(valid[0], value.Nickname, value.LeagueRank, true);
+    }
+
+    /// <summary>서버 종료 시 SDK 연결을 반환한다.</summary>
+    public void Dispose() => _s3?.Dispose();
+}

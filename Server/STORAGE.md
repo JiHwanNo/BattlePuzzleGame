@@ -6,11 +6,13 @@
 
 ## 서비스 데이터베이스
 
-서비스 데이터베이스는 **Supabase PostgreSQL**, [리플레이](#리플레이) 원본 저장소는 **Amazon S3**로 정했다. 현재 [AccountStore](AccountStore.cs)는 로컬 파일을 읽고 쓰며 두 서비스와의 연동은 아직 구현하지 않았다.
+계정과 정산은 [로컬 파일](AccountStore.cs)을 사용한다. [S3 실행](README.md#s3-리플레이)에서는 [검증된 리플레이](S3ReplayStore.cs)를 `replays/v1/{ThreeMatch|Link|TapMatch}/{UID의 SHA-256 소문자 64자리}.json`에 저장한다. 각 객체는 `DataVersion`, `Nickname`, `LeagueRank`, `Replay`를 담는다. 같은 모드의 다음 완주가 이 키를 덮어쓴다. 개인 조회용 최신 세 건과 입장한 상대 사본은 로컬에도 남는다.
 
-- **연동 설계안** — Unity가 [HTTPS로 JSON](JSON-API.md)을 보내면 ASP.NET Core 서버가 경기를 검증한다. 승인된 리플레이 JSON 원본은 S3에 보관하고, PostgreSQL에는 경기 ID·기록 ID·최종 점수·S3 객체 키를 저장해 원본을 찾을 수 있게 한다.
+버킷이 [버전 관리](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html)를 사용하면 이전 버전이 보관된다. 게임은 최신 버전만 읽으며 버킷의 버전 관리와 수명 주기 설정을 변경하지 않는다.
+
+- **연동 설계안** — Supabase PostgreSQL에 경기 ID·기록 ID·최종 점수를 저장한다. S3 키는 모드별로 재사용하므로 과거 경기 원본을 가리키지 않는다.
 - **이전 시 유지할 동작** — 계정별로 변경 번호를 확인하고, 한 행동의 잔액·진행도·이력을 한 트랜잭션에 반영한다. 같은 요청을 재시도해도 재화를 한 번만 지급하거나 차감한다.
-- **미정** — 테이블별 컬럼과 키, Supabase Auth 사용 여부, S3 객체 키 규칙과 원본 보관 기간.
+- **미정** — 테이블별 컬럼과 키, Supabase Auth 사용 여부.
 
 ## 파일과 조회 경로
 
@@ -72,7 +74,7 @@
 | `Records` | string[] | 개인 완주 리플레이를 각각 JSON 문자열로 저장. 연습 상대는 제외 |
 | `HasCompletedBattle` | bool | 서버 완주 또는 호환 기록 이관 시 유지. 기존 계정은 `open`에서 최근 이력과 [보관 이력](HistoryArchive.cs)으로도 복원 |
 | `InRound`, `CanRetry` | bool | 경기 진행 여부, 직전 완주 후 무료 재도전 가능 여부 |
-| `Opponent` | string? | 입장 때 선택한 개인 또는 연습 상대의 리플레이 원문. 단독 경기는 null. 재도전까지 유지 |
+| `Opponent` | string? | 입장 때 선택한 다른 계정·개인·연습 상대의 리플레이 원문. 단독 경기는 null. 재도전까지 유지 |
 | `RoundStart` | long | 입장 또는 재도전 승인 시각 |
 | `RoundPausedSeconds` | long | 경기 중 복귀할 때마다 합산한 정지 시간. 다음 입장·재도전·로비 복귀 때 초기화 |
 | `RoundRule` | string? | 완주 시 확정한 규칙 주소. 같은 상대와 재도전할 때 유지 |

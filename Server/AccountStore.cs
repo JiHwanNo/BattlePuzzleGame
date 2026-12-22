@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Amazon.Runtime;
 
 namespace PuzzleGame.Server;
 
@@ -11,19 +12,26 @@ internal sealed class AccountStore
     private readonly LocalProfileStore _profiles;
     private readonly ProgressActions _actions;
     private readonly GameRules _rules;
+    private readonly S3ReplayStore _replays;
+    private ReplayMatch? _offer;
+    private string? _offeredTo;
+    private long _offerUntil;
     private readonly string _path;
     private readonly HistoryArchive _history;
     private readonly ILogger<AccountStore> _log;
     private AccountFiles? _lastTick;
 
-    /// <summary><paramref name="environment"/>의 저장 경로와 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기, 데이터 버전을 대조할 <paramref name="rules"/>, <paramref name="log"/>를 연결한다.</summary>
-    public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules, ILogger<AccountStore> log)
+    /// <summary><paramref name="environment"/>의 저장 경로에 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기,
+    /// <paramref name="rules"/> 게임 규칙, <paramref name="log"/>와 <paramref name="replays"/> 저장소를 연결한다.</summary>
+    public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules,
+        ILogger<AccountStore> log, S3ReplayStore replays)
     {
         _path = Path.Combine(environment.ContentRootPath, "App_Data", "progress.json");
         _history = new HistoryArchive(Path.Combine(environment.ContentRootPath, "App_Data", "History"));
         _profiles = profiles;
         _actions = actions;
         _rules = rules;
+        _replays = replays;
         _log = log;
     }
 
@@ -59,6 +67,10 @@ internal sealed class AccountStore
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (command == null)
             {
+                if (name == "replays" && request.Query["match"] == "1" && account != null && _replays.Enabled)
+                {
+                    return await MatchAsync(account, now, request.HttpContext.RequestAborted);
+                }
                 if (name == "history" && account != null)
                 {
                     List<History> events = await _history.ReadAsync(account, offset.GetValueOrDefault(), limit.GetValueOrDefault(int.MaxValue));
@@ -67,6 +79,11 @@ internal sealed class AccountStore
                 return Read(name, account, profile, now, request.Query);
             }
             return await Commit(command, profile, files, now);
+        }
+        catch (Exception error) when (error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
+        {
+            _log.LogWarning("S3 리플레이 요청 실패 {Type} {Code}", error.GetType().Name, (error as AmazonServiceException)?.ErrorCode);
+            return Results.StatusCode(503);
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -77,6 +94,31 @@ internal sealed class AccountStore
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>첫 완주 이후 <paramref name="account"/>에 제시할 상대를 <paramref name="now"/>부터 5분간 보관한다.
+    /// 매칭 취소 시 <paramref name="cancellation"/>으로 다운로드를 중단한다.</summary>
+    private async Task<IResult> MatchAsync(Account account, long now, CancellationToken cancellation)
+    {
+        _offer = null;
+        if (!account.HasCompletedBattle)
+        {
+            return Results.Ok(new { account.Revision, records = Array.Empty<string>(), opponent = (object?)null });
+        }
+        string practice = _rules.Matches.Draw([], out _);
+        ReplayMatch? match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation);
+        if (match == null)
+        {
+            match = new ReplayMatch(practice, "CPU", null, false);
+        }
+        _offer = match;
+        _offeredTo = account.Uid;
+        _offerUntil = now + 300;
+        return Results.Ok(new
+        {
+            account.Revision, records = new[] { match.Record },
+            opponent = new { match.Nickname, match.LeagueRank }
+        });
     }
 
     /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="name"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.
@@ -205,7 +247,24 @@ internal sealed class AccountStore
             {
                 return Results.UnprocessableEntity();
             }
-            if (!_actions.Apply(account, cmd, now))
+            ReplayMatch? selected = null;
+            if (cmd.Kind == "enter" && _replays.Enabled)
+            {
+                if (account.HasCompletedBattle)
+                {
+                    if (_offer == null || _offeredTo != account.Uid || now >= _offerUntil ||
+                        GameRules.Parse(_offer.Record).ComputeInputHash() != cmd.Opponent)
+                    {
+                        return Results.UnprocessableEntity();
+                    }
+                    selected = _offer;
+                }
+                else if (!string.IsNullOrEmpty(cmd.Opponent))
+                {
+                    return Results.UnprocessableEntity();
+                }
+            }
+            if (!_actions.Apply(account, cmd, now, selected))
             {
                 return Results.UnprocessableEntity();
             }
@@ -225,7 +284,15 @@ internal sealed class AccountStore
         }
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         await _history.ArchiveAsync(account);
+        if (cmd.Kind == "finish" && _replays.Enabled)
+        {
+            await _replays.UploadAsync(account, profile, now);
+        }
         await files.SaveAsync(account);
+        if (cmd.Kind is "enter" or "open" or "lobby")
+        {
+            _offer = null;
+        }
         if (cmd.Kind == "tick")
         {
             files.RememberFiles();

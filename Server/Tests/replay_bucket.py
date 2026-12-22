@@ -1,0 +1,81 @@
+"""AWS SDK의 실제 HTTP 요청을 로컬에서 받아 버킷 동작만 모의한다."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from urllib.parse import parse_qs, urlsplit
+from xml.etree import ElementTree as ET
+
+
+class ReplayBucket:
+    def __init__(self):
+        self.objects = {}
+        self.puts = 0
+        self.deny = False
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.bucket = self
+        self.thread = Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.environment = dict(
+            ReplayS3__Bucket="test-replays", ReplayS3__Region="ap-northeast-2",
+            AWS_ENDPOINT_URL_S3=f"http://127.0.0.1:{self.server.server_port}",
+            AWS_ACCESS_KEY_ID="local-test", AWS_SECRET_ACCESS_KEY="local-test",
+            AWS_EC2_METADATA_DISABLED="true")
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, body, status=200):
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def denied(self):
+        if self.server.bucket.deny or not self.path.startswith("/test-replays") or not self.headers.get("Authorization"):
+            self.reply(b"<Error><Code>AccessDenied</Code></Error>", 403)
+            return True
+        return False
+
+    def do_PUT(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.denied():
+            return
+        key = urlsplit(self.path).path.removeprefix("/test-replays/")
+        self.server.bucket.objects[key] = body
+        self.server.bucket.puts += 1
+        self.reply(b"")
+
+    def do_GET(self):
+        if self.denied():
+            return
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        objects = self.server.bucket.objects
+        if "list-type" in query:
+            page = ET.Element("ListBucketResult", xmlns="http://s3.amazonaws.com/doc/2006-03-01/")
+            keys = sorted(k for k in objects if k.startswith(query["prefix"][0]))
+            index = int(query.get("continuation-token", ["0"])[0])
+            for key in keys[index:index+1]:
+                row = ET.SubElement(page, "Contents")
+                ET.SubElement(row, "Key").text = key
+                ET.SubElement(row, "Size").text = str(len(objects[key]))
+            more = index + 1 < len(keys)
+            ET.SubElement(page, "IsTruncated").text = str(more).lower()
+            if more:
+                ET.SubElement(page, "NextContinuationToken").text = str(index + 1)
+            self.reply(ET.tostring(page))
+            return
+        key = url.path.removeprefix("/test-replays/")
+        if key in objects:
+            self.reply(objects[key])
+        else:
+            self.reply(b"<Error><Code>NoSuchKey</Code></Error>", 404)

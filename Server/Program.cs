@@ -11,6 +11,7 @@ internal static class Program
         builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port));
         builder.Services.AddSingleton<LocalProfileStore>();
         builder.Services.AddSingleton<GameRules>();
+        builder.Services.AddSingleton<S3ReplayStore>();
         builder.Services.AddSingleton<ProgressActions>();
         builder.Services.AddSingleton<AccountStore>();
 
