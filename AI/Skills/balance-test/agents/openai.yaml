@@ -1,0 +1,4 @@
+interface:
+  display_name: "카드·스테이지 밸런스 테스트"
+  short_description: "로비의 카드 조합과 단계별 난이도를 같은 시드로 측정하고 비교합니다"
+  default_prompt: "$balance-test 스킬로 현재 카드와 스테이지 밸런스를 검사하고 결과를 Markdown으로 정리해 줘."
