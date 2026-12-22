@@ -46,7 +46,21 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary>빈 땅, 공격 유닛, 길막 유닛, 통과 가능한 트랩을 구분한다.</summary>
     internal enum Piece { Empty, Archer, Wall, Trap }
     /// <summary>스테이지 편성에서 체력과 봉쇄 공격력이 다른 세 종류의 적을 구분한다. 수치는 로비 스테이지 규칙 데이터에 있다.</summary>
-    internal enum EnemyKind { Scout, Soldier, Guard }
+    // 기존 저장 기록에 사용한 처음 세 값은 유지하고 새 해적은 뒤에 추가한다.
+    internal enum EnemyKind
+    {
+        Scout, Soldier, Guard,
+        Bomber, Barrel, Gunner,
+        Hook, Drummer, Anchor,
+        Diver, Coral, Claw,
+        Potion, Banner, Moon,
+        Coin, Chest, King
+    }
+
+    /// <summary>해적단의 마지막 적 <paramref name="kind"/>가 보스인지 판별한다.</summary>
+    internal static bool IsBoss(EnemyKind kind) =>
+        kind == EnemyKind.Gunner || kind == EnemyKind.Anchor || kind == EnemyKind.Claw ||
+        kind == EnemyKind.Moon || kind == EnemyKind.King;
 
     /// <summary>진행 중인 방어와 이번 도전의 종료 사유를 구분한다.</summary>
     internal enum StageResult { Active, Breached, TimedOut, Cleared }
@@ -250,7 +264,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                     return false;
                 }
             }
-            if (Version < 1 || Version > 3 || !ValidLayout(savedWidth, savedHeight))
+            if (Version < 1 || Version > 3 || !ValidLayout(savedWidth, savedHeight, rules))
             {
                 return false;
             }
@@ -373,8 +387,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
             (long)card.Unit.BaseDefense + card.Defense + card.DefenseGrowth <= int.MaxValue &&
             (long)card.Unit.BaseHealth + card.Health + card.HealthGrowth <= int.MaxValue;
 
-        /// <summary>해당 저장본의 <paramref name="width"/>열과 <paramref name="height"/>행을 기준으로 카드와 적의 좌표 및 진행 수치를 검사한다.</summary>
-        private bool ValidLayout(int width, int height)
+        /// <summary>저장된 <paramref name="width"/>열과 <paramref name="height"/>행의 좌표와 <paramref name="rules"/>의 증원·진행 수치를 검사한다.</summary>
+        private bool ValidLayout(int width, int height, LobbyStageRules rules)
         {
             int entrance = CentralCell(width, height);
             int exit = entrance + width - 1;
@@ -407,6 +421,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 }
             }
             int regular = 0;
+            int reinforcements = 0;
             foreach (Monster monster in Monsters)
             {
                 if (monster == null || monster.Cell < 0 || monster.Cell >= width * height || monster.Cell == exit ||
@@ -414,13 +429,38 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 {
                     return false;
                 }
-                if (!monster.Ghost)
+                if (monster.Ghost)
                 {
-                    if (monster.Health <= 0 || monster.Health > monster.MaxHealth)
+                    if (monster.Kind != EnemyKind.Scout || monster.Reinforcement)
                     {
                         return false;
                     }
-                    regular++;
+                    continue;
+                }
+                if (monster.Health <= 0 || monster.Health > monster.MaxHealth ||
+                    (uint)monster.Kind > (uint)EnemyKind.King)
+                {
+                    return false;
+                }
+                if (monster.Reinforcement)
+                {
+                    if (monster.Kind != EnemyKind.Scout || ++reinforcements > 2)
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+                regular++;
+            }
+            // 증원은 처치 대상이지만 정규 소환 수에 포함되지 않는다.
+            if (reinforcements > 0)
+            {
+                bool active = Result == StageResult.Active;
+                int stage = active ? Stage : Math.Max(1, HighestClearedStage);
+                int count = rules.GetEnemyCount(stage);
+                if ((active ? Spawned : IdleSpawned) != count || rules.GetEnemyKind(stage, count - 1) != EnemyKind.King)
+                {
+                    return false;
                 }
             }
             if (IdleTime < 0 || IdleSpawned < 0 || IdleLastSpawnTime < 0 || IdleLastSpawnTime > IdleTime)
@@ -485,6 +525,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     private readonly UnitContact[] _contacts;
     // 처치된 적도 해당 논리 초의 피격 연출이 끝날 때까지 뷰에 전달한다.
     private readonly List<Monster> _defeated = new List<Monster>();
+    private readonly HashSet<int> _clampedCells = new HashSet<int>();
     internal IReadOnlyList<Monster> Defeated => _defeated;
     private int _regularCount;
     private readonly List<int> _trapTargets = new List<int>();
@@ -508,6 +549,11 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public int MaxHealth;
         public EnemyKind Kind;
         public bool Ghost;
+        // 재접속 후에도 일회성 기술과 해적왕의 무보상 증원 여부를 보존한다.
+        public bool UsedSkill;
+        public bool Reinforcement;
+        public bool Shielded;
+        [NonSerialized] public int SkillSecond = -1;
         public int PreviousCell;
         public int FacingCell;
         public int SpawnSecond;
@@ -961,8 +1007,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     private void SpawnMonster(bool awaitingAttack)
     {
         int index = Finished ? Save.IdleSpawned : Save.Spawned;
-        LobbyStageRules.Stage plan = _rules.GetStage(CombatStage);
-        EnemyKind kind = plan.Enemies[index % plan.Enemies.Count];
+        EnemyKind kind = _rules.GetEnemyKind(CombatStage, index);
         int health = _rules.GetHealth(kind, CombatStage);
         int spawnCell = GetSpawnCell(index);
         Save.Monsters.Add(new Monster
@@ -1002,6 +1047,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         Array.Clear(_contacts, 0, _contacts.Length);
         _defeated.Clear();
         TrapHits.Clear();
+        _clampedCells.Clear();
         Save.Result = StageResult.Active;
         Save.AwardedGold = 0;
         Save.AwardedPotions = 0;
@@ -1395,6 +1441,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         }
         _defeated.Clear();
         TrapHits.Clear();
+        _clampedCells.Clear();
         Save.Seconds++;
         if (Finished)
         {
@@ -1505,7 +1552,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
             while (card.Skill.NextShot <= time)
             {
                 card.Skill.NextShot += interval;
-                Attack(card.Cell);
+                if (!_clampedCells.Contains(card.Cell))
+                {
+                    Attack(card.Cell);
+                }
             }
         }
         // 같은 초의 모든 사격을 끝낸 뒤 셀 순서대로 다음 사격 시각을 앞당긴다.
@@ -1524,6 +1574,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="monster"/>의 다음 두 걸음을 늦춘다. 같은 둔화는 겹쳐서 기다리지 않는다.</summary>
     private static void Slow(Monster monster)
     {
+        if (ResistSlow(monster))
+        {
+            return;
+        }
         if (monster.SlowSteps == 0)
         {
             monster.SlowWait = true;
@@ -1604,6 +1658,121 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="cell"/>의 우회로를 우선하며 고립된 적은 출구 방향의 방벽으로 접근한다.</summary>
     private int StepTowardExit(int cell) => DefenseGridPath.StepTowardExit(Width, Exit, _distance, cell);
 
+    /// <summary>잠수병 <paramref name="monster"/>의 잠수모로 첫 감속을 막는다.</summary>
+    private static bool ResistSlow(Monster monster)
+    {
+        if (monster.Kind != EnemyKind.Diver || monster.UsedSkill)
+        {
+            return false;
+        }
+        monster.UsedSkill = true;
+        return true;
+    }
+
+    /// <summary><paramref name="source"/> 주변 두 칸 안에서 <paramref name="kind"/>에 맞는 가장 가까운 동료를 찾는다. 동률은 출현순이다.</summary>
+    private Monster NearbyPirate(Monster source, EnemyKind? kind)
+    {
+        Monster result = null;
+        int best = 3;
+        foreach (Monster ally in Save.Monsters)
+        {
+            if (ally == source || ally.Ghost || (kind.HasValue && (kind.Value != ally.Kind || ally.Stun > 0)))
+            {
+                continue;
+            }
+            int distance = Math.Abs(ally.Cell % Width - source.Cell % Width) + Math.Abs(ally.Cell / Width - source.Cell / Width);
+            if (distance < best)
+            {
+                best = distance;
+                result = ally;
+            }
+        }
+        return result;
+    }
+
+    /// <summary>이동 직전 <paramref name="monster"/>의 회복·보호막·증원을 한 번만 발동한다.</summary>
+    private void SupportPirates(Monster monster)
+    {
+        if (monster.UsedSkill)
+        {
+            return;
+        }
+        if (monster.Kind == EnemyKind.Moon)
+        {
+            Monster ally = NearbyPirate(monster, null);
+            if (ally == null)
+            {
+                ally = monster;
+            }
+            ally.Shielded = true;
+        }
+        else if (monster.Kind == EnemyKind.Potion && monster.Health <= monster.MaxHealth / 2)
+        {
+            monster.Health += monster.MaxHealth / 5;
+        }
+        else if (monster.Kind == EnemyKind.King && monster.Health <= monster.MaxHealth / 2)
+        {
+            // 정규 편성과 웨이브 보상은 그대로 두고 두 정찰병도 처치해야 완료한다.
+            for (int i = 0; i < 2; i++)
+            {
+                int cell = GetSpawnCell(i);
+                int health = Math.Max(1, _rules.GetHealth(EnemyKind.Scout, CombatStage) / 3);
+                Save.Monsters.Add(new Monster
+                {
+                    Kind = EnemyKind.Scout, Cell = cell, PreviousCell = cell, FacingCell = cell + 1,
+                    Health = health, MaxHealth = health, SpawnSecond = Seconds, AwaitingSpawnAttack = true,
+                    Reinforcement = true
+                });
+                _regularCount++;
+            }
+        }
+        else
+        {
+            return;
+        }
+        monster.UsedSkill = true;
+        monster.SkillSecond = Seconds;
+    }
+
+    /// <summary><paramref name="monster"/>가 빈 칸 <paramref name="next"/> 너머를 찌르거나 직선으로 한 칸 더 달릴 수 있는지 판정한다.</summary>
+    private int PirateStep(Monster monster, int next)
+    {
+        bool drummerTarget = (monster.Kind == EnemyKind.Soldier || monster.Kind == EnemyKind.Guard) &&
+            CombatStage > _rules.StageCount;
+        if (!drummerTarget && monster.Kind != EnemyKind.Coral && monster.Kind != EnemyKind.Hook && monster.Kind != EnemyKind.Coin)
+        {
+            return next;
+        }
+        if (monster.Ghost || next == monster.Cell || IsExitCell(next) || PieceAt(next) != Piece.Empty)
+        {
+            return next;
+        }
+        int beyond = StepTowardExit(next);
+        if (monster.Kind == EnemyKind.Coral && BlocksRoute(beyond))
+        {
+            return beyond;
+        }
+        if (monster.UsedSkill || monster.SlowSteps > 0 || monster.Marks.Steps > 0 ||
+            beyond - next != next - monster.Cell || IsExitCell(beyond) || PieceAt(beyond) != Piece.Empty ||
+            Save.Sprouts.Contains(next))
+        {
+            return next;
+        }
+        bool dash = monster.Kind == EnemyKind.Hook && Seconds - monster.SpawnSecond >= 3;
+        dash |= monster.Kind == EnemyKind.Coin && monster.Health <= monster.MaxHealth / 2;
+        if (drummerTarget)
+        {
+            dash = NearbyPirate(monster, EnemyKind.Drummer) != null;
+        }
+        if (!dash)
+        {
+            return next;
+        }
+        monster.UsedSkill = true;
+        monster.SkillSecond = Seconds;
+        return beyond;
+    }
+
     /// <summary>소환 순서로 이동하고 막힌 유닛의 체력과 트랩 재충전 시각을 공유한다.</summary>
     private void AdvanceMonsters()
     {
@@ -1633,7 +1802,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 monster.SlowWait = false;
                 continue;
             }
-            int next = StepTowardExit(monster.Cell);
+            SupportPirates(monster);
+            int next = PirateStep(monster, StepTowardExit(monster.Cell));
             Piece piece = PieceAt(next);
             monster.FacingCell = next;
             if (piece == Piece.Archer || piece == Piece.Wall)
@@ -1647,6 +1817,20 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 LobbyCard blocker = _lineup[next];
                 // 공격력과 원거리 유닛 배율, 반사 비율은 로비 스테이지 규칙 데이터에서 온다.
                 long impact = monster.Ghost ? _rules.GetGhostAttack(Stage) : _rules.GetAttack(monster.Kind, CombatStage);
+                if (!monster.UsedSkill && (monster.Kind == EnemyKind.Bomber || monster.Kind == EnemyKind.Gunner ||
+                    monster.Kind == EnemyKind.Anchor || monster.Kind == EnemyKind.Claw))
+                {
+                    monster.UsedSkill = true;
+                    monster.SkillSecond = Seconds;
+                    if (monster.Kind == EnemyKind.Claw)
+                    {
+                        _clampedCells.Add(next);
+                    }
+                    else
+                    {
+                        impact *= 2;
+                    }
+                }
                 if (piece == Piece.Archer)
                 {
                     impact = impact * _rules.RangedDamagePercent / 100;
@@ -1816,6 +2000,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
                     target.Stun = Math.Max(target.Stun, power);
                     break;
                 case TrapEffect.Ice:
+                    if (ResistSlow(target))
+                    {
+                        break;
+                    }
                     target.SlowSteps = Math.Max(target.SlowSteps, power);
                     target.SlowWait = true;
                     break;
@@ -1830,7 +2018,25 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="target"/>에 <paramref name="damage"/>를 주고 처치 시 한 번만 보상을 지급한다.</summary>
     private bool Damage(Monster target, int damage)
     {
+        if (damage > 0 && (target.Shielded || (target.Kind == EnemyKind.Barrel && !target.UsedSkill)))
+        {
+            if (target.Shielded)
+            {
+                target.Shielded = false;
+            }
+            else
+            {
+                target.UsedSkill = true;
+            }
+            target.SkillSecond = Seconds;
+            return false;
+        }
         damage = TrapRules.Damage(damage, Seconds < target.WetUntil);
+        if (damage >= 5 && target.Kind != EnemyKind.Banner && CombatStage > _rules.StageCount &&
+            NearbyPirate(target, EnemyKind.Banner) != null)
+        {
+            damage -= damage / 5;
+        }
         if (damage > 0 && target.HitSecond != Seconds)
         {
             target.HealthBeforeHit = target.Health;
@@ -1841,11 +2047,21 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return false;
         }
+        if (target.Kind == EnemyKind.Chest)
+        {
+            target.Kind = EnemyKind.Scout;
+            target.Health = Math.Max(1, target.MaxHealth / 5);
+            target.SkillSecond = Seconds;
+            return false;
+        }
         TraitRules.Killed(this, target.Cell);
         Save.Monsters.Remove(target);
         _defeated.Add(target);
         _regularCount--;
-        Save.Credit(RewardType.FreeGold.ToAssetType(), _rules.KillGold);
+        if (!target.Reinforcement)
+        {
+            Save.Credit(RewardType.FreeGold.ToAssetType(), _rules.KillGold);
+        }
         return true;
     }
 }

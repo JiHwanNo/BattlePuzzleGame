@@ -14,9 +14,10 @@
 
 ## 꼬마 해적단 모델과 시트 재출력
 
-[Blender 원본](../Tools/Blender/Pirates/LittlePirates.blend)에는 기본 4종과 후속 15종을 번호순 컬렉션으로 담았다. [남동 걷기와 전장 크기 비교](art/pirates/Blender-Crew.png)에서 장비와 표정을 확인한다. 이 모델은 검토용이며 게임의 적이나 스테이지 편성을 바꾸지 않는다.
+[Blender 원본](../Tools/Blender/Pirates/LittlePirates.blend)에는 기본 4종과 후속 15종을 번호순 컬렉션으로 담았다. [남동 걷기와 전장 크기 비교](art/pirates/Blender-Crew.png)에서 장비와 표정을 확인한다. [로비·대전](LOBBY-DEFENSE.md#배치-캐릭터와-등불유령)에서 렌더 시트를 사용한다. 원본 파일을 열거나 재출력해도 게임 리소스는 자동으로 바뀌지 않는다.
 
 - 머리, 몸통, 손, 발, 장비는 부모 오브젝트의 키로 움직인다. 카메라와 조명은 선택한 캐릭터로 이동한다. 타임라인은 방향별 대표 자세를 모은 것으로 연속 재생용 동작은 별도로 만든다.
+- 시트 출력 후 [게임 텍스처 폴더](../Assets/Resources/Texture/LobbyRoster/)에서 등불유령은 `GhostLantern.png`, 나머지는 `Pirate` 뒤에 번호를 뺀 이름을 붙인 PNG로 교체한다. 병사는 `PirateCutlass`, 호위병은 `PirateHelm`이다. [로비 배우](../Assets/02_Scripts/Lobby/LobbyRaiderView.cs)가 방향과 자세를 고르고, 등불유령은 기존 프리팹의 애니메이션을 쓴다. 해적 18장의 원본과 모바일 시트는 2048×1024로 유지한다. PC는 Standalone에만 1024×512 BC7을 적용하고 읽기/쓰기는 끈다.
 - 캐릭터 번호가 1부터 시작할 때 첫 프레임은 `(번호 - 1) × 32 + 1`이다. 정찰병 1–32, 병사 33–64, 호위병 65–96, 등불유령 97–128, 화약 부대부터 왕의 근위대까지 129–608이다. 각 8칸은 남·남동·동·북동·북·북서·서·남서 순서다. 4개 행은 대기·걷기·공격·특수 순서다.
 - 새 모델은 [생성기](../Tools/Blender/Pirates/build.py)의 `CREW` 끝에 넣는다. `costume`, `prop`, `torso`, `pirate`에서 장비와 자세를 설정하고 [미리보기](../Tools/Blender/Pirates/preview.html)의 캐릭터 이름과 부대 구성을 맞춘다. 기존 작업을 보존하려면 새 폴더로 출력하고 수동 편집한 모델과 비교한다.
 

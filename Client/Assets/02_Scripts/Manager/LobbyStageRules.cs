@@ -6,6 +6,7 @@ using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
 using Puzzle.Core;
+using EnemyKind = LobbyDefenseBoard.EnemyKind;
 
 /// <summary>로비 방어전의 적 능력치, 스테이지 편성과 성장 곡선, 봉쇄·유령·보상 수치를 XML에서 검증해 제공한다.</summary>
 internal sealed class LobbyStageRules
@@ -105,6 +106,10 @@ internal sealed class LobbyStageRules
             for (int index = 0; index < names.Length; index++)
             {
                 enemies[index] = ReadKind(names[index]);
+                if (enemies[index] > EnemyKind.Guard)
+                {
+                    throw new FormatException("Stage에는 기본 적만 배치하고 추가 해적과 보스는 Pirates에서 편성해야 합니다.");
+                }
             }
             Enemies = enemies;
             IdleWaves = Number(row, "idleWaves", 1, MaxValue);
@@ -138,6 +143,8 @@ internal sealed class LobbyStageRules
 
     private readonly int[] _health;
     private readonly int[] _attack;
+    private const int CrewStages = 5;
+    private readonly (EnemyKind First, EnemyKind Second, EnemyKind Boss)[] _crews;
     private readonly Stage[] _stages;
     private readonly int _loopStart;
     // 실제 단계 번호를 키로 사용해 같은 편성을 쓰는 다른 회차와 보상을 유지한다.
@@ -226,8 +233,9 @@ internal sealed class LobbyStageRules
         }
         if (_health.Contains(0))
         {
-            throw new FormatException("Enemies에 Scout·Soldier·Guard가 모두 있어야 합니다.");
+            throw new FormatException("Enemies에 기본 적과 해적단 전원의 능력치가 필요합니다.");
         }
+        _crews = ReadCrews(Single(root, "Pirates"));
         XElement growth = Single(root, "Growth");
         HealthPercentPerStage = Number(growth, "healthPercentPerStage", 0, 10000);
         AttackPercentPerStage = Number(growth, "attackPercentPerStage", 0, 10000);
@@ -263,6 +271,54 @@ internal sealed class LobbyStageRules
             }
             _repeatOverrides.Add(stage, (Number(row, "healthPercent", 1, 10000), Number(row, "timeLimit", 1, 36000)));
         }
+    }
+
+    /// <summary><paramref name="pirates"/>의 해적을 한 부대에 한 번만 배정하고 보스와 일반 적의 자리를 확인한다.</summary>
+    private static (EnemyKind First, EnemyKind Second, EnemyKind Boss)[] ReadCrews(XElement pirates)
+    {
+        HashSet<EnemyKind> assigned = new HashSet<EnemyKind> { EnemyKind.Scout, EnemyKind.Soldier, EnemyKind.Guard };
+        List<(EnemyKind, EnemyKind, EnemyKind)> crews = new List<(EnemyKind, EnemyKind, EnemyKind)>();
+        foreach (XElement row in pirates.Elements("Crew"))
+        {
+            EnemyKind first = ReadKind((string)row.Attribute("first"));
+            EnemyKind second = ReadKind((string)row.Attribute("second"));
+            EnemyKind boss = ReadKind((string)row.Attribute("boss"));
+            if (LobbyDefenseBoard.IsBoss(first) || LobbyDefenseBoard.IsBoss(second) || !LobbyDefenseBoard.IsBoss(boss) ||
+                !assigned.Add(first) || !assigned.Add(second) || !assigned.Add(boss))
+            {
+                throw new FormatException("Crew의 일반 해적 둘과 보스 한 명은 다른 부대나 기본 적과 중복될 수 없습니다.");
+            }
+            crews.Add((first, second, boss));
+        }
+        if (crews.Count == 0 || assigned.Count != Enum.GetValues(typeof(EnemyKind)).Length)
+        {
+            throw new FormatException("Pirates에 모든 해적단을 편성해야 합니다.");
+        }
+        return crews.ToArray();
+    }
+
+    /// <summary><paramref name="stage"/>의 0부터 세는 <paramref name="index"/>번째 적이다.
+    /// 기존 웨이브 수와 보상을 유지하고 마지막 소환 한 자리만 보스로 바꾼다.</summary>
+    internal EnemyKind GetEnemyKind(int stage, int index)
+    {
+        Stage plan = GetStage(stage);
+        EnemyKind original = plan.Enemies[index % plan.Enemies.Count];
+        if (stage <= StageCount)
+        {
+            return original;
+        }
+        int offset = stage - StageCount - 1;
+        int step = offset % CrewStages;
+        (EnemyKind first, EnemyKind second, EnemyKind boss) = _crews[offset / CrewStages % _crews.Length];
+        if (step == CrewStages - 1 && index == GetEnemyCount(stage) - 1)
+        {
+            return boss;
+        }
+        if (step >= 2 && index > 0 && (index == 1 || original == EnemyKind.Soldier))
+        {
+            return second;
+        }
+        return index == 0 || original == EnemyKind.Scout ? first : original;
     }
 
     /// <summary>1부터 세는 <paramref name="stage"/>단계가 따르는 편성을 반환한다.</summary>

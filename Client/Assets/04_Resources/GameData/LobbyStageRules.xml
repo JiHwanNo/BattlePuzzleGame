@@ -9,7 +9,30 @@
     <Enemy kind="Scout" health="14" attack="3" />
     <Enemy kind="Soldier" health="20" attack="4" />
     <Enemy kind="Guard" health="32" attack="6" />
+    <Enemy kind="Bomber" health="14" attack="5" />
+    <Enemy kind="Barrel" health="21" attack="3" />
+    <Enemy kind="Gunner" health="38" attack="8" />
+    <Enemy kind="Hook" health="13" attack="5" />
+    <Enemy kind="Drummer" health="19" attack="4" />
+    <Enemy kind="Anchor" health="40" attack="9" />
+    <Enemy kind="Diver" health="15" attack="3" />
+    <Enemy kind="Coral" health="20" attack="6" />
+    <Enemy kind="Claw" health="39" attack="8" />
+    <Enemy kind="Potion" health="13" attack="3" />
+    <Enemy kind="Banner" health="19" attack="4" />
+    <Enemy kind="Moon" health="37" attack="7" />
+    <Enemy kind="Coin" health="13" attack="4" />
+    <Enemy kind="Chest" health="22" attack="4" />
+    <Enemy kind="King" health="42" attack="9" />
   </Enemies>
+  <!-- 기본 편성 이후 부대마다 5단계. 첫 단계부터 선발대, 세 번째부터 지원병, 다섯 번째 마지막에 보스. -->
+  <Pirates>
+    <Crew first="Bomber" second="Barrel" boss="Gunner" />
+    <Crew first="Hook" second="Drummer" boss="Anchor" />
+    <Crew first="Diver" second="Coral" boss="Claw" />
+    <Crew first="Potion" second="Banner" boss="Moon" />
+    <Crew first="Coin" second="Chest" boss="King" />
+  </Pirates>
   <!-- 단계마다 1단계 값 대비 더하는 체력·공격력 비율(%)과, 반복 구간을 한 바퀴 돌 때마다 단계별로 추가하는 적 수 -->
   <Growth healthPercentPerStage="320" attackPercentPerStage="10" enemiesPerCycle="3" />
   <!-- 길이 막힌 적이 투사체 유닛을 칠 때의 피해 배율(%)과, 근접 유닛이 맞을 때 자기 공격력 중 되돌려 주는 비율(%) -->
@@ -33,9 +56,14 @@
     <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="25" healthPercent="132" idleWaves="190" idleReward="all_CardPoint:2" enemies="Soldier Soldier Guard Scout Soldier Guard Soldier Scout Guard Soldier Soldier Scout Guard Soldier" />
     <Stage interval="2" waveSize="5" timeLimit="225" firstClearGold="30" healthPercent="137" idleWaves="135" idleReward="all_CardPoint:3" enemies="Soldier Guard Soldier Guard Scout Soldier Guard Soldier Soldier Guard Scout Guard Soldier Guard Guard" />
     <!-- 해당 반복 단계만 편성의 체력 보정률을 교체하고 적 수 증가분을 포함한 최종 제한 시간(초)을 지정한다. -->
+    <RepeatOverride stage="20" healthPercent="137" timeLimit="327" />
     <RepeatOverride stage="24" healthPercent="125" timeLimit="362" />
-    <RepeatOverride stage="25" healthPercent="128" timeLimit="392" />
-    <RepeatOverride stage="29" healthPercent="120" timeLimit="437" />
-    <RepeatOverride stage="30" healthPercent="118" timeLimit="486" />
+    <RepeatOverride stage="25" healthPercent="126" timeLimit="396" />
+    <RepeatOverride stage="29" healthPercent="116" timeLimit="444" />
+    <RepeatOverride stage="30" healthPercent="115" timeLimit="491" />
+    <RepeatOverride stage="32" healthPercent="105" timeLimit="505" />
+    <RepeatOverride stage="33" healthPercent="103" timeLimit="490" />
+    <RepeatOverride stage="34" healthPercent="107" timeLimit="519" />
+    <RepeatOverride stage="35" healthPercent="106" timeLimit="572" />
   </Stages>
 </LobbyStageRules>

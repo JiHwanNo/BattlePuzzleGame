@@ -1,0 +1,975 @@
+fileFormatVersion: 2
+guid: 04d668063a6776e4c94b744d88e08c14
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 6739101364377981232
+    second: PirateBanner_0
+  - first:
+      213: 4704504090421028387
+    second: PirateBanner_1
+  - first:
+      213: 6265179992818559157
+    second: PirateBanner_2
+  - first:
+      213: -8758519802719619523
+    second: PirateBanner_3
+  - first:
+      213: 593353127753894634
+    second: PirateBanner_4
+  - first:
+      213: 8134491139517179419
+    second: PirateBanner_5
+  - first:
+      213: 6395875593845370540
+    second: PirateBanner_6
+  - first:
+      213: 6394608757598479173
+    second: PirateBanner_7
+  - first:
+      213: -6557001007157072938
+    second: PirateBanner_8
+  - first:
+      213: 6793960685597107449
+    second: PirateBanner_9
+  - first:
+      213: 146933999394389722
+    second: PirateBanner_10
+  - first:
+      213: 1917005480440554998
+    second: PirateBanner_11
+  - first:
+      213: 6761856259849576846
+    second: PirateBanner_12
+  - first:
+      213: 8422653950804211702
+    second: PirateBanner_13
+  - first:
+      213: 7277058627321707312
+    second: PirateBanner_14
+  - first:
+      213: 2977987375069134002
+    second: PirateBanner_15
+  - first:
+      213: -3701449768839711667
+    second: PirateBanner_16
+  - first:
+      213: 1229011817911346711
+    second: PirateBanner_17
+  - first:
+      213: -501190945334380620
+    second: PirateBanner_18
+  - first:
+      213: -4761207400049481009
+    second: PirateBanner_19
+  - first:
+      213: 8159226291028916934
+    second: PirateBanner_20
+  - first:
+      213: 7375445598473612093
+    second: PirateBanner_21
+  - first:
+      213: 883236012671909498
+    second: PirateBanner_22
+  - first:
+      213: 7715188700750865486
+    second: PirateBanner_23
+  - first:
+      213: 1181279696332064409
+    second: PirateBanner_24
+  - first:
+      213: -7171595518295956389
+    second: PirateBanner_25
+  - first:
+      213: -4875986513849743801
+    second: PirateBanner_26
+  - first:
+      213: -3952652509795270638
+    second: PirateBanner_27
+  - first:
+      213: 1794194432572853656
+    second: PirateBanner_28
+  - first:
+      213: 1440787837511449602
+    second: PirateBanner_29
+  - first:
+      213: 691998546340085905
+    second: PirateBanner_30
+  - first:
+      213: -6402538633551358987
+    second: PirateBanner_31
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 0
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: 25
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 47
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 50
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: PirateBanner_0
+      rect:
+        serializedVersion: 2
+        x: 69
+        y: 780
+        width: 134
+        height: 190
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 03199115cf8168d50800000000000000
+      internalID: 6739101364377981232
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_1
+      rect:
+        serializedVersion: 2
+        x: 328
+        y: 778
+        width: 146
+        height: 197
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 326eae17b81c94140800000000000000
+      internalID: 4704504090421028387
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_2
+      rect:
+        serializedVersion: 2
+        x: 590
+        y: 778
+        width: 115
+        height: 205
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5b8a5d5520462f650800000000000000
+      internalID: 6265179992818559157
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_3
+      rect:
+        serializedVersion: 2
+        x: 842
+        y: 779
+        width: 119
+        height: 207
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d363ca0e4ac737680800000000000000
+      internalID: -8758519802719619523
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_4
+      rect:
+        serializedVersion: 2
+        x: 1077
+        y: 781
+        width: 134
+        height: 200
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: aea4326a6830c3800800000000000000
+      internalID: 593353127753894634
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_5
+      rect:
+        serializedVersion: 2
+        x: 1318
+        y: 779
+        width: 143
+        height: 193
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b16eb7fc79483e070800000000000000
+      internalID: 8134491139517179419
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_6
+      rect:
+        serializedVersion: 2
+        x: 1600
+        y: 778
+        width: 114
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cae6ebe37f6b2c850800000000000000
+      internalID: 6395875593845370540
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_7
+      rect:
+        serializedVersion: 2
+        x: 1856
+        y: 778
+        width: 120
+        height: 193
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5436242f8c63eb850800000000000000
+      internalID: 6394608757598479173
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_8
+      rect:
+        serializedVersion: 2
+        x: 69
+        y: 519
+        width: 134
+        height: 195
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6db2680135ad005a0800000000000000
+      internalID: -6557001007157072938
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_9
+      rect:
+        serializedVersion: 2
+        x: 328
+        y: 523
+        width: 154
+        height: 193
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9f42cf26f3ff84e50800000000000000
+      internalID: 6793960685597107449
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_10
+      rect:
+        serializedVersion: 2
+        x: 590
+        y: 526
+        width: 125
+        height: 199
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ade7457a1b30a0200800000000000000
+      internalID: 146933999394389722
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_11
+      rect:
+        serializedVersion: 2
+        x: 842
+        y: 525
+        width: 119
+        height: 205
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6f5e226e3529a9a10800000000000000
+      internalID: 1917005480440554998
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_12
+      rect:
+        serializedVersion: 2
+        x: 1077
+        y: 527
+        width: 134
+        height: 198
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e81e5964170f6dd50800000000000000
+      internalID: 6761856259849576846
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_13
+      rect:
+        serializedVersion: 2
+        x: 1310
+        y: 525
+        width: 151
+        height: 194
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6f7b9b3a42743e470800000000000000
+      internalID: 8422653950804211702
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_14
+      rect:
+        serializedVersion: 2
+        x: 1589
+        y: 521
+        width: 125
+        height: 194
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 03bb33b144e4df460800000000000000
+      internalID: 7277058627321707312
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_15
+      rect:
+        serializedVersion: 2
+        x: 1856
+        y: 519
+        width: 120
+        height: 196
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2bcf7945dbfe35920800000000000000
+      internalID: 2977987375069134002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_16
+      rect:
+        serializedVersion: 2
+        x: 69
+        y: 267
+        width: 139
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d447b5edb0fc1acc0800000000000000
+      internalID: -3701449768839711667
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_17
+      rect:
+        serializedVersion: 2
+        x: 340
+        y: 267
+        width: 160
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 716ec5f9cb35e0110800000000000000
+      internalID: 1229011817911346711
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_18
+      rect:
+        serializedVersion: 2
+        x: 607
+        y: 266
+        width: 129
+        height: 202
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4b7b3ba9d796b09f0800000000000000
+      internalID: -501190945334380620
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_19
+      rect:
+        serializedVersion: 2
+        x: 855
+        y: 266
+        width: 121
+        height: 209
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fcae61a781bccedb0800000000000000
+      internalID: -4761207400049481009
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_20
+      rect:
+        serializedVersion: 2
+        x: 1072
+        y: 268
+        width: 139
+        height: 203
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6ca7ece05156b3170800000000000000
+      internalID: 8159226291028916934
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_21
+      rect:
+        serializedVersion: 2
+        x: 1292
+        y: 267
+        width: 157
+        height: 198
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d3bec3de1b8da5660800000000000000
+      internalID: 7375445598473612093
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_22
+      rect:
+        serializedVersion: 2
+        x: 1568
+        y: 266
+        width: 129
+        height: 194
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a7e34245972e14c00800000000000000
+      internalID: 883236012671909498
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_23
+      rect:
+        serializedVersion: 2
+        x: 1841
+        y: 265
+        width: 123
+        height: 190
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e44ec5b1f3bd11b60800000000000000
+      internalID: 7715188700750865486
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_24
+      rect:
+        serializedVersion: 2
+        x: 60
+        y: 16
+        width: 119
+        height: 210
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 996014800afb46010800000000000000
+      internalID: 1181279696332064409
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_25
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 14
+        width: 127
+        height: 216
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b54af237fdf597c90800000000000000
+      internalID: -7171595518295956389
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_26
+      rect:
+        serializedVersion: 2
+        x: 589
+        y: 14
+        width: 114
+        height: 219
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 74604688914055cb0800000000000000
+      internalID: -4875986513849743801
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_27
+      rect:
+        serializedVersion: 2
+        x: 849
+        y: 15
+        width: 117
+        height: 225
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 210c8110c7b5529c0800000000000000
+      internalID: -3952652509795270638
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_28
+      rect:
+        serializedVersion: 2
+        x: 1101
+        y: 16
+        width: 119
+        height: 225
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89d0d73945246e810800000000000000
+      internalID: 1794194432572853656
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_29
+      rect:
+        serializedVersion: 2
+        x: 1345
+        y: 15
+        width: 125
+        height: 223
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 20cb29397e4bef310800000000000000
+      internalID: 1440787837511449602
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_30
+      rect:
+        serializedVersion: 2
+        x: 1601
+        y: 14
+        width: 114
+        height: 217
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 19000b3f2097a9900800000000000000
+      internalID: 691998546340085905
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBanner_31
+      rect:
+        serializedVersion: 2
+        x: 1849
+        y: 14
+        width: 121
+        height: 212
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5f3d47ee80d9527a0800000000000000
+      internalID: -6402538633551358987
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID:
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      PirateBanner_0: 6739101364377981232
+      PirateBanner_1: 4704504090421028387
+      PirateBanner_10: 146933999394389722
+      PirateBanner_11: 1917005480440554998
+      PirateBanner_12: 6761856259849576846
+      PirateBanner_13: 8422653950804211702
+      PirateBanner_14: 7277058627321707312
+      PirateBanner_15: 2977987375069134002
+      PirateBanner_16: -3701449768839711667
+      PirateBanner_17: 1229011817911346711
+      PirateBanner_18: -501190945334380620
+      PirateBanner_19: -4761207400049481009
+      PirateBanner_2: 6265179992818559157
+      PirateBanner_20: 8159226291028916934
+      PirateBanner_21: 7375445598473612093
+      PirateBanner_22: 883236012671909498
+      PirateBanner_23: 7715188700750865486
+      PirateBanner_24: 1181279696332064409
+      PirateBanner_25: -7171595518295956389
+      PirateBanner_26: -4875986513849743801
+      PirateBanner_27: -3952652509795270638
+      PirateBanner_28: 1794194432572853656
+      PirateBanner_29: 1440787837511449602
+      PirateBanner_3: -8758519802719619523
+      PirateBanner_30: 691998546340085905
+      PirateBanner_31: -6402538633551358987
+      PirateBanner_4: 593353127753894634
+      PirateBanner_5: 8134491139517179419
+      PirateBanner_6: 6395875593845370540
+      PirateBanner_7: 6394608757598479173
+      PirateBanner_8: -6557001007157072938
+      PirateBanner_9: 6793960685597107449
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:

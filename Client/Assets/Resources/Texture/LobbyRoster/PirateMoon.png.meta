@@ -1,0 +1,975 @@
+fileFormatVersion: 2
+guid: 13a012bb12107294696afe7ec0707a59
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -3288106767657598308
+    second: PirateMoon_0
+  - first:
+      213: -958374133404208610
+    second: PirateMoon_1
+  - first:
+      213: 5955358260731818508
+    second: PirateMoon_2
+  - first:
+      213: -5024706753543838156
+    second: PirateMoon_3
+  - first:
+      213: 8749066398862026986
+    second: PirateMoon_4
+  - first:
+      213: 4497571160445379918
+    second: PirateMoon_5
+  - first:
+      213: 3087554667996689157
+    second: PirateMoon_6
+  - first:
+      213: 6708759597032776575
+    second: PirateMoon_7
+  - first:
+      213: -2625519879759891342
+    second: PirateMoon_8
+  - first:
+      213: 622829624383749499
+    second: PirateMoon_9
+  - first:
+      213: 9219715822013214553
+    second: PirateMoon_10
+  - first:
+      213: -4114541702851220645
+    second: PirateMoon_11
+  - first:
+      213: -833723394522079815
+    second: PirateMoon_12
+  - first:
+      213: -3972662181194379569
+    second: PirateMoon_13
+  - first:
+      213: -7780574581327056945
+    second: PirateMoon_14
+  - first:
+      213: -3754878174264127070
+    second: PirateMoon_15
+  - first:
+      213: 7834849515136366588
+    second: PirateMoon_16
+  - first:
+      213: -5079517674378847373
+    second: PirateMoon_17
+  - first:
+      213: -1778199157022060887
+    second: PirateMoon_18
+  - first:
+      213: -5395571217462054708
+    second: PirateMoon_19
+  - first:
+      213: -8432681679623992068
+    second: PirateMoon_20
+  - first:
+      213: -3289548754496726454
+    second: PirateMoon_21
+  - first:
+      213: -5058245419722644333
+    second: PirateMoon_22
+  - first:
+      213: 8435219717171517028
+    second: PirateMoon_23
+  - first:
+      213: 5526258388512912256
+    second: PirateMoon_24
+  - first:
+      213: -8024639625912745916
+    second: PirateMoon_25
+  - first:
+      213: 1577590880779806676
+    second: PirateMoon_26
+  - first:
+      213: -1869295061786059068
+    second: PirateMoon_27
+  - first:
+      213: 1175368110934959475
+    second: PirateMoon_28
+  - first:
+      213: -2922999168370306871
+    second: PirateMoon_29
+  - first:
+      213: -571385940275141339
+    second: PirateMoon_30
+  - first:
+      213: -6837495477295669428
+    second: PirateMoon_31
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 0
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: 25
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 47
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 50
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: PirateMoon_0
+      rect:
+        serializedVersion: 2
+        x: 47
+        y: 781
+        width: 166
+        height: 178
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c920632e05c4e52d0800000000000000
+      internalID: -3288106767657598308
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_1
+      rect:
+        serializedVersion: 2
+        x: 314
+        y: 779
+        width: 170
+        height: 180
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e12f488adcb23b2f0800000000000000
+      internalID: -958374133404208610
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_2
+      rect:
+        serializedVersion: 2
+        x: 580
+        y: 779
+        width: 131
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c02bb1909cea5a250800000000000000
+      internalID: 5955358260731818508
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_3
+      rect:
+        serializedVersion: 2
+        x: 831
+        y: 779
+        width: 156
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 436638664d7a44ab0800000000000000
+      internalID: -5024706753543838156
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_4
+      rect:
+        serializedVersion: 2
+        x: 1067
+        y: 782
+        width: 166
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ae82a74098dea6970800000000000000
+      internalID: 8749066398862026986
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_5
+      rect:
+        serializedVersion: 2
+        x: 1308
+        y: 780
+        width: 170
+        height: 190
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e45636a24259a6e30800000000000000
+      internalID: 4497571160445379918
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_6
+      rect:
+        serializedVersion: 2
+        x: 1592
+        y: 778
+        width: 132
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 503ba8aac9239da20800000000000000
+      internalID: 3087554667996689157
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_7
+      rect:
+        serializedVersion: 2
+        x: 1824
+        y: 778
+        width: 164
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f73a1a81f4d4a1d50800000000000000
+      internalID: 6708759597032776575
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_8
+      rect:
+        serializedVersion: 2
+        x: 48
+        y: 520
+        width: 165
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2747f287497409bd0800000000000000
+      internalID: -2625519879759891342
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_9
+      rect:
+        serializedVersion: 2
+        x: 314
+        y: 523
+        width: 174
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b7dbbf45e3cb4a800800000000000000
+      internalID: 622829624383749499
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_10
+      rect:
+        serializedVersion: 2
+        x: 580
+        y: 527
+        width: 138
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 95f652521b203ff70800000000000000
+      internalID: 9219715822013214553
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_11
+      rect:
+        serializedVersion: 2
+        x: 830
+        y: 527
+        width: 156
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b5ba50cfe1636e6c0800000000000000
+      internalID: -4114541702851220645
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_12
+      rect:
+        serializedVersion: 2
+        x: 1067
+        y: 528
+        width: 165
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9bd149c6df40e64f0800000000000000
+      internalID: -833723394522079815
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_13
+      rect:
+        serializedVersion: 2
+        x: 1303
+        y: 525
+        width: 175
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fcec7455bc44ed8c0800000000000000
+      internalID: -3972662181194379569
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_14
+      rect:
+        serializedVersion: 2
+        x: 1586
+        y: 522
+        width: 138
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fcf219b34a8d50490800000000000000
+      internalID: -7780574581327056945
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_15
+      rect:
+        serializedVersion: 2
+        x: 1825
+        y: 519
+        width: 164
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2a19e18d13ef3ebc0800000000000000
+      internalID: -3754878174264127070
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_16
+      rect:
+        serializedVersion: 2
+        x: 47
+        y: 265
+        width: 171
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cf7385a8f1afabc60800000000000000
+      internalID: 7834849515136366588
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_17
+      rect:
+        serializedVersion: 2
+        x: 322
+        y: 268
+        width: 183
+        height: 178
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 37b945c669de189b0800000000000000
+      internalID: -5079517674378847373
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_18
+      rect:
+        serializedVersion: 2
+        x: 604
+        y: 266
+        width: 133
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9ae0dc9b9419257e0800000000000000
+      internalID: -1778199157022060887
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_19
+      rect:
+        serializedVersion: 2
+        x: 848
+        y: 267
+        width: 156
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cc03ade80941f15b0800000000000000
+      internalID: -5395571217462054708
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_20
+      rect:
+        serializedVersion: 2
+        x: 1062
+        y: 269
+        width: 171
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cfc411ec0b819fa80800000000000000
+      internalID: -8432681679623992068
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_21
+      rect:
+        serializedVersion: 2
+        x: 1287
+        y: 268
+        width: 183
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a4ad4e826dc2952d0800000000000000
+      internalID: -3289548754496726454
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_22
+      rect:
+        serializedVersion: 2
+        x: 1567
+        y: 266
+        width: 133
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3946faa27908dc9b0800000000000000
+      internalID: -5058245419722644333
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_23
+      rect:
+        serializedVersion: 2
+        x: 1807
+        y: 261
+        width: 165
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 466116c14abef0570800000000000000
+      internalID: 8435219717171517028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_24
+      rect:
+        serializedVersion: 2
+        x: 34
+        y: 17
+        width: 163
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 083b55899b631bc40800000000000000
+      internalID: 5526258388512912256
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_25
+      rect:
+        serializedVersion: 2
+        x: 306
+        y: 15
+        width: 162
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 44082fec6c0c2a090800000000000000
+      internalID: -8024639625912745916
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_26
+      rect:
+        serializedVersion: 2
+        x: 577
+        y: 15
+        width: 134
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4d7a6c13c8ab4e510800000000000000
+      internalID: 1577590880779806676
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_27
+      rect:
+        serializedVersion: 2
+        x: 836
+        y: 16
+        width: 156
+        height: 196
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4ce99d59b0eee06e0800000000000000
+      internalID: -1869295061786059068
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_28
+      rect:
+        serializedVersion: 2
+        x: 1083
+        y: 18
+        width: 163
+        height: 198
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 375a99cc11fbf4010800000000000000
+      internalID: 1175368110934959475
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_29
+      rect:
+        serializedVersion: 2
+        x: 1328
+        y: 16
+        width: 155
+        height: 199
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9c0968a3ebb6f67d0800000000000000
+      internalID: -2922999168370306871
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_30
+      rect:
+        serializedVersion: 2
+        x: 1593
+        y: 15
+        width: 134
+        height: 196
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5256f30c3870218f0800000000000000
+      internalID: -571385940275141339
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateMoon_31
+      rect:
+        serializedVersion: 2
+        x: 1818
+        y: 15
+        width: 164
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c4f937a07165c11a0800000000000000
+      internalID: -6837495477295669428
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID:
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      PirateMoon_0: -3288106767657598308
+      PirateMoon_1: -958374133404208610
+      PirateMoon_10: 9219715822013214553
+      PirateMoon_11: -4114541702851220645
+      PirateMoon_12: -833723394522079815
+      PirateMoon_13: -3972662181194379569
+      PirateMoon_14: -7780574581327056945
+      PirateMoon_15: -3754878174264127070
+      PirateMoon_16: 7834849515136366588
+      PirateMoon_17: -5079517674378847373
+      PirateMoon_18: -1778199157022060887
+      PirateMoon_19: -5395571217462054708
+      PirateMoon_2: 5955358260731818508
+      PirateMoon_20: -8432681679623992068
+      PirateMoon_21: -3289548754496726454
+      PirateMoon_22: -5058245419722644333
+      PirateMoon_23: 8435219717171517028
+      PirateMoon_24: 5526258388512912256
+      PirateMoon_25: -8024639625912745916
+      PirateMoon_26: 1577590880779806676
+      PirateMoon_27: -1869295061786059068
+      PirateMoon_28: 1175368110934959475
+      PirateMoon_29: -2922999168370306871
+      PirateMoon_3: -5024706753543838156
+      PirateMoon_30: -571385940275141339
+      PirateMoon_31: -6837495477295669428
+      PirateMoon_4: 8749066398862026986
+      PirateMoon_5: 4497571160445379918
+      PirateMoon_6: 3087554667996689157
+      PirateMoon_7: 6708759597032776575
+      PirateMoon_8: -2625519879759891342
+      PirateMoon_9: 622829624383749499
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:

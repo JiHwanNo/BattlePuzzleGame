@@ -1,0 +1,975 @@
+fileFormatVersion: 2
+guid: 5113eaf54b3be4b4ba4a27df33f64137
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 1271196713713699997
+    second: PirateChest_0
+  - first:
+      213: 141985617284365495
+    second: PirateChest_1
+  - first:
+      213: -190251949055171806
+    second: PirateChest_2
+  - first:
+      213: 2688928776450467609
+    second: PirateChest_3
+  - first:
+      213: -2499348980257095968
+    second: PirateChest_4
+  - first:
+      213: -2613282965706134115
+    second: PirateChest_5
+  - first:
+      213: 5926640773109065715
+    second: PirateChest_6
+  - first:
+      213: 6091841841390239240
+    second: PirateChest_7
+  - first:
+      213: -337059687095285340
+    second: PirateChest_8
+  - first:
+      213: -8800284529220880923
+    second: PirateChest_9
+  - first:
+      213: -1736156118832896497
+    second: PirateChest_10
+  - first:
+      213: -2836085973812503811
+    second: PirateChest_11
+  - first:
+      213: -3050849699765576974
+    second: PirateChest_12
+  - first:
+      213: -7774513014728798715
+    second: PirateChest_13
+  - first:
+      213: 7046585819849722706
+    second: PirateChest_14
+  - first:
+      213: -5315909364658264694
+    second: PirateChest_15
+  - first:
+      213: -6004265103548261053
+    second: PirateChest_16
+  - first:
+      213: 889872579796232465
+    second: PirateChest_17
+  - first:
+      213: -3963134807026732983
+    second: PirateChest_18
+  - first:
+      213: 3632455475302425736
+    second: PirateChest_19
+  - first:
+      213: 7798149871589110652
+    second: PirateChest_20
+  - first:
+      213: 4628677551897596601
+    second: PirateChest_21
+  - first:
+      213: -6895023032516862859
+    second: PirateChest_22
+  - first:
+      213: 6935484889245930128
+    second: PirateChest_23
+  - first:
+      213: 6495222544409954065
+    second: PirateChest_24
+  - first:
+      213: 6738282470370014143
+    second: PirateChest_25
+  - first:
+      213: -3864319453777298531
+    second: PirateChest_26
+  - first:
+      213: 4840526800457050282
+    second: PirateChest_27
+  - first:
+      213: -275212375314470845
+    second: PirateChest_28
+  - first:
+      213: 1733519785759534992
+    second: PirateChest_29
+  - first:
+      213: -506431786433486026
+    second: PirateChest_30
+  - first:
+      213: 88102830049701667
+    second: PirateChest_31
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 0
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: 25
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 47
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 50
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: PirateChest_0
+      rect:
+        serializedVersion: 2
+        x: 21
+        y: 781
+        width: 179
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d9c8c801da234a110800000000000000
+      internalID: 1271196713713699997
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_1
+      rect:
+        serializedVersion: 2
+        x: 304
+        y: 779
+        width: 149
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7bcf279aa2f68f100800000000000000
+      internalID: 141985617284365495
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_2
+      rect:
+        serializedVersion: 2
+        x: 578
+        y: 778
+        width: 124
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 223adbe3cd61c5df0800000000000000
+      internalID: -190251949055171806
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_3
+      rect:
+        serializedVersion: 2
+        x: 816
+        y: 779
+        width: 165
+        height: 184
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 917e7a2c97ef05520800000000000000
+      internalID: 2688928776450467609
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_4
+      rect:
+        serializedVersion: 2
+        x: 1080
+        y: 782
+        width: 179
+        height: 180
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0ee7a063857805dd0800000000000000
+      internalID: -2499348980257095968
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_5
+      rect:
+        serializedVersion: 2
+        x: 1339
+        y: 780
+        width: 149
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d9da18b0df0cbbbd0800000000000000
+      internalID: -2613282965706134115
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_6
+      rect:
+        serializedVersion: 2
+        x: 1602
+        y: 778
+        width: 124
+        height: 184
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3f72388e168af3250800000000000000
+      internalID: 5926640773109065715
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_7
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 779
+        width: 180
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 80e3de7f0e19a8450800000000000000
+      internalID: 6091841841390239240
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_8
+      rect:
+        serializedVersion: 2
+        x: 22
+        y: 519
+        width: 179
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4a9c49a1006825bf0800000000000000
+      internalID: -337059687095285340
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_9
+      rect:
+        serializedVersion: 2
+        x: 304
+        y: 523
+        width: 149
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5e57c69b8db1fd580800000000000000
+      internalID: -8800284529220880923
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_10
+      rect:
+        serializedVersion: 2
+        x: 578
+        y: 527
+        width: 124
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f06285e553fe7e7e0800000000000000
+      internalID: -1736156118832896497
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_11
+      rect:
+        serializedVersion: 2
+        x: 816
+        y: 527
+        width: 165
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dfa107245d234a8d0800000000000000
+      internalID: -2836085973812503811
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_12
+      rect:
+        serializedVersion: 2
+        x: 1079
+        y: 527
+        width: 179
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2fa9d56bc5439a5d0800000000000000
+      internalID: -3050849699765576974
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_13
+      rect:
+        serializedVersion: 2
+        x: 1339
+        y: 526
+        width: 149
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 50e407faa916b1490800000000000000
+      internalID: -7774513014728798715
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_14
+      rect:
+        serializedVersion: 2
+        x: 1602
+        y: 521
+        width: 124
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 25b827ff7708ac160800000000000000
+      internalID: 7046585819849722706
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_15
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 518
+        width: 180
+        height: 190
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a852f5509981a36b0800000000000000
+      internalID: -5315909364658264694
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_16
+      rect:
+        serializedVersion: 2
+        x: 21
+        y: 268
+        width: 179
+        height: 179
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 34d5bb543b09caca0800000000000000
+      internalID: -6004265103548261053
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_17
+      rect:
+        serializedVersion: 2
+        x: 314
+        y: 268
+        width: 154
+        height: 180
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1196d168566795c00800000000000000
+      internalID: 889872579796232465
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_18
+      rect:
+        serializedVersion: 2
+        x: 599
+        y: 266
+        width: 125
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9407f2ef3ed1009c0800000000000000
+      internalID: -3963134807026732983
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_19
+      rect:
+        serializedVersion: 2
+        x: 826
+        y: 267
+        width: 171
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 884e2db5203196230800000000000000
+      internalID: 3632455475302425736
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_20
+      rect:
+        serializedVersion: 2
+        x: 1080
+        y: 268
+        width: 179
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c73b359edf7983c60800000000000000
+      internalID: 7798149871589110652
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_21
+      rect:
+        serializedVersion: 2
+        x: 1327
+        y: 268
+        width: 151
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9b25eaca5bd5c3040800000000000000
+      internalID: 4628677551897596601
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_22
+      rect:
+        serializedVersion: 2
+        x: 1581
+        y: 266
+        width: 125
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 57c12b45515ff40a0800000000000000
+      internalID: -6895023032516862859
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_23
+      rect:
+        serializedVersion: 2
+        x: 1804
+        y: 266
+        width: 186
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 092d790d2cacf3060800000000000000
+      internalID: 6935484889245930128
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_24
+      rect:
+        serializedVersion: 2
+        x: 10
+        y: 17
+        width: 178
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1170aa0bd7aa32a50800000000000000
+      internalID: 6495222544409954065
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_25
+      rect:
+        serializedVersion: 2
+        x: 297
+        y: 15
+        width: 154
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fb375a2b430338d50800000000000000
+      internalID: 6738282470370014143
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_26
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 15
+        width: 125
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d9bf8fa4eed2f5ac0800000000000000
+      internalID: -3864319453777298531
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_27
+      rect:
+        serializedVersion: 2
+        x: 820
+        y: 16
+        width: 167
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: aa820039a710d2340800000000000000
+      internalID: 4840526800457050282
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_28
+      rect:
+        serializedVersion: 2
+        x: 1092
+        y: 18
+        width: 178
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 348e6938dcf3e2cf0800000000000000
+      internalID: -275212375314470845
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_29
+      rect:
+        serializedVersion: 2
+        x: 1341
+        y: 16
+        width: 154
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 09fee418f03be0810800000000000000
+      internalID: 1733519785759534992
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_30
+      rect:
+        serializedVersion: 2
+        x: 1603
+        y: 15
+        width: 125
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6336aa239fac8f8f0800000000000000
+      internalID: -506431786433486026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateChest_31
+      rect:
+        serializedVersion: 2
+        x: 1813
+        y: 16
+        width: 183
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 32fa1d0ae01093100800000000000000
+      internalID: 88102830049701667
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID:
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      PirateChest_0: 1271196713713699997
+      PirateChest_1: 141985617284365495
+      PirateChest_10: -1736156118832896497
+      PirateChest_11: -2836085973812503811
+      PirateChest_12: -3050849699765576974
+      PirateChest_13: -7774513014728798715
+      PirateChest_14: 7046585819849722706
+      PirateChest_15: -5315909364658264694
+      PirateChest_16: -6004265103548261053
+      PirateChest_17: 889872579796232465
+      PirateChest_18: -3963134807026732983
+      PirateChest_19: 3632455475302425736
+      PirateChest_2: -190251949055171806
+      PirateChest_20: 7798149871589110652
+      PirateChest_21: 4628677551897596601
+      PirateChest_22: -6895023032516862859
+      PirateChest_23: 6935484889245930128
+      PirateChest_24: 6495222544409954065
+      PirateChest_25: 6738282470370014143
+      PirateChest_26: -3864319453777298531
+      PirateChest_27: 4840526800457050282
+      PirateChest_28: -275212375314470845
+      PirateChest_29: 1733519785759534992
+      PirateChest_3: 2688928776450467609
+      PirateChest_30: -506431786433486026
+      PirateChest_31: 88102830049701667
+      PirateChest_4: -2499348980257095968
+      PirateChest_5: -2613282965706134115
+      PirateChest_6: 5926640773109065715
+      PirateChest_7: 6091841841390239240
+      PirateChest_8: -337059687095285340
+      PirateChest_9: -8800284529220880923
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:

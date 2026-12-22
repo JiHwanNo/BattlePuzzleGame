@@ -27,6 +27,7 @@ internal static partial class DefenseRouteRegression
         }
         CheckZones(rules, battle.Defense);
         CheckRepeatOverrides(rules, XElement.Load(Path.Combine(dir, "LobbyStageRules.xml")));
+        CheckPirates(rules, XElement.Load(Path.Combine(dir, "LobbyStageRules.xml")));
         CheckCustomZones(dir, battle.Defense);
         CheckPaths(rules, battle.Defense);
         CheckDetour(rules);

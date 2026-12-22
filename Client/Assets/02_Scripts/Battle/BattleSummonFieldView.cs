@@ -236,7 +236,7 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         actor.Seen = false;
         actor.Companion = false;
         actor.Visual.Root.localScale = Vector3.one;
-        actor.Visual.FacesLeft = false;
+        actor.Visual.Face(Vector2.right);
         actor.Falling = false;
         actor.RecoilAt = float.NegativeInfinity;
         actor.Root.SetParent(_board.ActorRow(monster.Cell), false);
@@ -340,7 +340,7 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
                 float age = (_field.CurrentFrame - monster.StrikeFrame) / (.5f * _field.StepFrames);
                 if (age < 1f)
                 {
-                    scout.FacesLeft = monster.StrikeTarget % _field.Defense.Width < monster.Cell % _field.Defense.Width;
+                    scout.Face(ScoutCenter(monster.StrikeTarget) - ScoutCenter(monster.Cell));
                     strike = Mathf.Sin(age * Mathf.PI);
                 }
             }
@@ -368,10 +368,7 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
             return end;
         }
         Vector2 delta = ScoutCenter(monster.Cell) - ScoutCenter(monster.PreviousCell);
-        if (delta.x != 0f)
-        {
-            actor.Visual.FacesLeft = delta.x < 0f;
-        }
+        actor.Visual.Face(delta);
         if (monster.StunUntil > monster.EnteredFrame)
         {
             return end;

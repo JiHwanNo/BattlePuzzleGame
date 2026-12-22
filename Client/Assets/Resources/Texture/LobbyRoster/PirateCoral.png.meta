@@ -1,0 +1,975 @@
+fileFormatVersion: 2
+guid: 205ca34ba9fdea6478fa375975fbb8cc
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 1033403823774843444
+    second: PirateCoral_0
+  - first:
+      213: 6742285912631975833
+    second: PirateCoral_1
+  - first:
+      213: -3645921429431641147
+    second: PirateCoral_2
+  - first:
+      213: 4826170409747159231
+    second: PirateCoral_3
+  - first:
+      213: -5862710910859468449
+    second: PirateCoral_4
+  - first:
+      213: -9204022152984108976
+    second: PirateCoral_5
+  - first:
+      213: -6553273024461530142
+    second: PirateCoral_6
+  - first:
+      213: 1281905520391953834
+    second: PirateCoral_7
+  - first:
+      213: 8506473648616084964
+    second: PirateCoral_8
+  - first:
+      213: -5945812878325991523
+    second: PirateCoral_9
+  - first:
+      213: 5589546886457712473
+    second: PirateCoral_10
+  - first:
+      213: -210576612128302444
+    second: PirateCoral_11
+  - first:
+      213: 8986437778804028867
+    second: PirateCoral_12
+  - first:
+      213: -1317831227377206390
+    second: PirateCoral_13
+  - first:
+      213: -6211002612271827180
+    second: PirateCoral_14
+  - first:
+      213: -6184646045121208157
+    second: PirateCoral_15
+  - first:
+      213: 5712114083310413548
+    second: PirateCoral_16
+  - first:
+      213: 1054556039467052165
+    second: PirateCoral_17
+  - first:
+      213: -5920827085369923550
+    second: PirateCoral_18
+  - first:
+      213: 5788641665237601665
+    second: PirateCoral_19
+  - first:
+      213: 7686810133117412958
+    second: PirateCoral_20
+  - first:
+      213: 341599654169033407
+    second: PirateCoral_21
+  - first:
+      213: 7899129043867671447
+    second: PirateCoral_22
+  - first:
+      213: -5676758183146474928
+    second: PirateCoral_23
+  - first:
+      213: 9001644790480189141
+    second: PirateCoral_24
+  - first:
+      213: 7666756418030499400
+    second: PirateCoral_25
+  - first:
+      213: -2002262280959163203
+    second: PirateCoral_26
+  - first:
+      213: 1019909204420917278
+    second: PirateCoral_27
+  - first:
+      213: 8548288820667775303
+    second: PirateCoral_28
+  - first:
+      213: 5162257600644132989
+    second: PirateCoral_29
+  - first:
+      213: -6901528747820821113
+    second: PirateCoral_30
+  - first:
+      213: 2933116832902829255
+    second: PirateCoral_31
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 0
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: 25
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 47
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 50
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: PirateCoral_0
+      rect:
+        serializedVersion: 2
+        x: 60
+        y: 781
+        width: 159
+        height: 195
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 43241a17d43675e00800000000000000
+      internalID: 1033403823774843444
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_1
+      rect:
+        serializedVersion: 2
+        x: 322
+        y: 779
+        width: 164
+        height: 198
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 99f9c8cb059619d50800000000000000
+      internalID: 6742285912631975833
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_2
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 778
+        width: 129
+        height: 201
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5cb1ebfd6c5176dc0800000000000000
+      internalID: -3645921429431641147
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_3
+      rect:
+        serializedVersion: 2
+        x: 837
+        y: 779
+        width: 132
+        height: 201
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fb81b72ea600af240800000000000000
+      internalID: 4826170409747159231
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_4
+      rect:
+        serializedVersion: 2
+        x: 1061
+        y: 782
+        width: 159
+        height: 199
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f512a611d7773aea0800000000000000
+      internalID: -5862710910859468449
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_5
+      rect:
+        serializedVersion: 2
+        x: 1306
+        y: 779
+        width: 161
+        height: 201
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0506e8aed9eb44080800000000000000
+      internalID: -9204022152984108976
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_6
+      rect:
+        serializedVersion: 2
+        x: 1590
+        y: 778
+        width: 129
+        height: 201
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2eb12dca7e81e05a0800000000000000
+      internalID: -6553273024461530142
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_7
+      rect:
+        serializedVersion: 2
+        x: 1846
+        y: 778
+        width: 136
+        height: 199
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: aad139a674e3ac110800000000000000
+      internalID: 1281905520391953834
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_8
+      rect:
+        serializedVersion: 2
+        x: 62
+        y: 520
+        width: 157
+        height: 203
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4e59bf4d6b01d0670800000000000000
+      internalID: 8506473648616084964
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_9
+      rect:
+        serializedVersion: 2
+        x: 322
+        y: 523
+        width: 168
+        height: 200
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d97bf6e70ba3c7da0800000000000000
+      internalID: -5945812878325991523
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_10
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 527
+        width: 135
+        height: 198
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 95fd3be474f029d40800000000000000
+      internalID: 5589546886457712473
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_11
+      rect:
+        serializedVersion: 2
+        x: 837
+        y: 526
+        width: 130
+        height: 200
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 49a561cdfa1e31df0800000000000000
+      internalID: -210576612128302444
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_12
+      rect:
+        serializedVersion: 2
+        x: 1061
+        y: 528
+        width: 157
+        height: 199
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3c5b3c13c8d36bc70800000000000000
+      internalID: 8986437778804028867
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_13
+      rect:
+        serializedVersion: 2
+        x: 1302
+        y: 525
+        width: 165
+        height: 202
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a8bb34a1b7f16bde0800000000000000
+      internalID: -1317831227377206390
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_14
+      rect:
+        serializedVersion: 2
+        x: 1584
+        y: 521
+        width: 135
+        height: 204
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 417b38c08061ec9a0800000000000000
+      internalID: -6211002612271827180
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_15
+      rect:
+        serializedVersion: 2
+        x: 1848
+        y: 519
+        width: 133
+        height: 204
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3a0a60b8039bb2aa0800000000000000
+      internalID: -6184646045121208157
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_16
+      rect:
+        serializedVersion: 2
+        x: 60
+        y: 266
+        width: 163
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ce62934ae71854f40800000000000000
+      internalID: 5712114083310413548
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_17
+      rect:
+        serializedVersion: 2
+        x: 335
+        y: 268
+        width: 171
+        height: 191
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 58c2d20712982ae00800000000000000
+      internalID: 1054556039467052165
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_18
+      rect:
+        serializedVersion: 2
+        x: 604
+        y: 266
+        width: 136
+        height: 197
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 228a300c22ff4dda0800000000000000
+      internalID: -5920827085369923550
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_19
+      rect:
+        serializedVersion: 2
+        x: 850
+        y: 267
+        width: 137
+        height: 200
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 18d438ccce2655050800000000000000
+      internalID: 5788641665237601665
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_20
+      rect:
+        serializedVersion: 2
+        x: 1056
+        y: 269
+        width: 164
+        height: 200
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e562650f6190daa60800000000000000
+      internalID: 7686810133117412958
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_21
+      rect:
+        serializedVersion: 2
+        x: 1286
+        y: 268
+        width: 168
+        height: 199
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fba342a531b9db400800000000000000
+      internalID: 341599654169033407
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_22
+      rect:
+        serializedVersion: 2
+        x: 1564
+        y: 266
+        width: 137
+        height: 197
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 79b14b693085f9d60800000000000000
+      internalID: 7899129043867671447
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_23
+      rect:
+        serializedVersion: 2
+        x: 1828
+        y: 263
+        width: 141
+        height: 196
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 05233c9528a1831b0800000000000000
+      internalID: -5676758183146474928
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_24
+      rect:
+        serializedVersion: 2
+        x: 47
+        y: 17
+        width: 140
+        height: 201
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5d631d28e344cec70800000000000000
+      internalID: 9001644790480189141
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_25
+      rect:
+        serializedVersion: 2
+        x: 315
+        y: 16
+        width: 148
+        height: 202
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 846772c875ac56a60800000000000000
+      internalID: 7666756418030499400
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_26
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 15
+        width: 129
+        height: 204
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: db4044c50198634e0800000000000000
+      internalID: -2002262280959163203
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_27
+      rect:
+        serializedVersion: 2
+        x: 844
+        y: 16
+        width: 130
+        height: 205
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e18f8a88402772e00800000000000000
+      internalID: 1019909204420917278
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_28
+      rect:
+        serializedVersion: 2
+        x: 1093
+        y: 18
+        width: 140
+        height: 204
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7497851446f91a670800000000000000
+      internalID: 8548288820667775303
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_29
+      rect:
+        serializedVersion: 2
+        x: 1329
+        y: 16
+        width: 144
+        height: 207
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d70347ddfe504a740800000000000000
+      internalID: 5162257600644132989
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_30
+      rect:
+        serializedVersion: 2
+        x: 1590
+        y: 15
+        width: 129
+        height: 206
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7855ef27b28d830a0800000000000000
+      internalID: -6901528747820821113
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateCoral_31
+      rect:
+        serializedVersion: 2
+        x: 1840
+        y: 16
+        width: 135
+        height: 204
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7c454ed183684b820800000000000000
+      internalID: 2933116832902829255
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID:
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      PirateCoral_0: 1033403823774843444
+      PirateCoral_1: 6742285912631975833
+      PirateCoral_10: 5589546886457712473
+      PirateCoral_11: -210576612128302444
+      PirateCoral_12: 8986437778804028867
+      PirateCoral_13: -1317831227377206390
+      PirateCoral_14: -6211002612271827180
+      PirateCoral_15: -6184646045121208157
+      PirateCoral_16: 5712114083310413548
+      PirateCoral_17: 1054556039467052165
+      PirateCoral_18: -5920827085369923550
+      PirateCoral_19: 5788641665237601665
+      PirateCoral_2: -3645921429431641147
+      PirateCoral_20: 7686810133117412958
+      PirateCoral_21: 341599654169033407
+      PirateCoral_22: 7899129043867671447
+      PirateCoral_23: -5676758183146474928
+      PirateCoral_24: 9001644790480189141
+      PirateCoral_25: 7666756418030499400
+      PirateCoral_26: -2002262280959163203
+      PirateCoral_27: 1019909204420917278
+      PirateCoral_28: 8548288820667775303
+      PirateCoral_29: 5162257600644132989
+      PirateCoral_3: 4826170409747159231
+      PirateCoral_30: -6901528747820821113
+      PirateCoral_31: 2933116832902829255
+      PirateCoral_4: -5862710910859468449
+      PirateCoral_5: -9204022152984108976
+      PirateCoral_6: -6553273024461530142
+      PirateCoral_7: 1281905520391953834
+      PirateCoral_8: 8506473648616084964
+      PirateCoral_9: -5945812878325991523
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:

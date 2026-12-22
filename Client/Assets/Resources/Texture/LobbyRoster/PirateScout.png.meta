@@ -1,0 +1,975 @@
+fileFormatVersion: 2
+guid: 30e3ebc4fac9a6b419c6606f3dd9a721
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -4344008740615610365
+    second: PirateScout_0
+  - first:
+      213: 7952143263653097827
+    second: PirateScout_1
+  - first:
+      213: 2345410956931622990
+    second: PirateScout_2
+  - first:
+      213: 1035776811022752137
+    second: PirateScout_3
+  - first:
+      213: -5803748406484034109
+    second: PirateScout_4
+  - first:
+      213: -3599542916109824175
+    second: PirateScout_5
+  - first:
+      213: 3175700984497419644
+    second: PirateScout_6
+  - first:
+      213: -1424447234239879409
+    second: PirateScout_7
+  - first:
+      213: 928521974038726986
+    second: PirateScout_8
+  - first:
+      213: 1658047828912981055
+    second: PirateScout_9
+  - first:
+      213: -2051845694264833124
+    second: PirateScout_10
+  - first:
+      213: 3183870362132177319
+    second: PirateScout_11
+  - first:
+      213: 1818652837871728640
+    second: PirateScout_12
+  - first:
+      213: -8899950393056066186
+    second: PirateScout_13
+  - first:
+      213: -3978404853692828186
+    second: PirateScout_14
+  - first:
+      213: -7734254337383616265
+    second: PirateScout_15
+  - first:
+      213: -614748649791880567
+    second: PirateScout_16
+  - first:
+      213: -375977475969441340
+    second: PirateScout_17
+  - first:
+      213: 8350571681582638254
+    second: PirateScout_18
+  - first:
+      213: 6264538141561785584
+    second: PirateScout_19
+  - first:
+      213: -4944677890787435906
+    second: PirateScout_20
+  - first:
+      213: 2342093798430852998
+    second: PirateScout_21
+  - first:
+      213: 6251861501811294965
+    second: PirateScout_22
+  - first:
+      213: -1970733405245864240
+    second: PirateScout_23
+  - first:
+      213: 1519535103968906638
+    second: PirateScout_24
+  - first:
+      213: -6410387786178082449
+    second: PirateScout_25
+  - first:
+      213: -6939034915707707902
+    second: PirateScout_26
+  - first:
+      213: -4084053834737013589
+    second: PirateScout_27
+  - first:
+      213: 5306681156179895053
+    second: PirateScout_28
+  - first:
+      213: 8393791317636934511
+    second: PirateScout_29
+  - first:
+      213: 6630818502809578637
+    second: PirateScout_30
+  - first:
+      213: 7034623880180375637
+    second: PirateScout_31
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 0
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: 25
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 47
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 50
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: PirateScout_0
+      rect:
+        serializedVersion: 2
+        x: 21
+        y: 781
+        width: 179
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3002a62e01bf6b3c0800000000000000
+      internalID: -4344008740615610365
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_1
+      rect:
+        serializedVersion: 2
+        x: 311
+        y: 779
+        width: 141
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 361fe018a20bb5e60800000000000000
+      internalID: 7952143263653097827
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_2
+      rect:
+        serializedVersion: 2
+        x: 578
+        y: 778
+        width: 124
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e48e73cb6d29c8020800000000000000
+      internalID: 2345410956931622990
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_3
+      rect:
+        serializedVersion: 2
+        x: 831
+        y: 779
+        width: 150
+        height: 184
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 98919979581df5e00800000000000000
+      internalID: 1035776811022752137
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_4
+      rect:
+        serializedVersion: 2
+        x: 1080
+        y: 782
+        width: 179
+        height: 180
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3cd97c9e291f47fa0800000000000000
+      internalID: -5803748406484034109
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_5
+      rect:
+        serializedVersion: 2
+        x: 1342
+        y: 780
+        width: 137
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 15f008bf9cadb0ec0800000000000000
+      internalID: -3599542916109824175
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_6
+      rect:
+        serializedVersion: 2
+        x: 1602
+        y: 778
+        width: 124
+        height: 184
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c75b3d5483b521c20800000000000000
+      internalID: 3175700984497419644
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_7
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 779
+        width: 168
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f0728d999c85b3ce0800000000000000
+      internalID: -1424447234239879409
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_8
+      rect:
+        serializedVersion: 2
+        x: 22
+        y: 519
+        width: 179
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a4909bcd0d5c2ec00800000000000000
+      internalID: 928521974038726986
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_9
+      rect:
+        serializedVersion: 2
+        x: 312
+        y: 523
+        width: 141
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f3447f637b1920710800000000000000
+      internalID: 1658047828912981055
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_10
+      rect:
+        serializedVersion: 2
+        x: 578
+        y: 527
+        width: 124
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c9b0e6356316683e0800000000000000
+      internalID: -2051845694264833124
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_11
+      rect:
+        serializedVersion: 2
+        x: 830
+        y: 527
+        width: 151
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7a168c9b9316f2c20800000000000000
+      internalID: 3183870362132177319
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_12
+      rect:
+        serializedVersion: 2
+        x: 1079
+        y: 527
+        width: 179
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 008b913de172d3910800000000000000
+      internalID: 1818652837871728640
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_13
+      rect:
+        serializedVersion: 2
+        x: 1342
+        y: 526
+        width: 137
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6758b4f75460d7480800000000000000
+      internalID: -8899950393056066186
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_14
+      rect:
+        serializedVersion: 2
+        x: 1602
+        y: 521
+        width: 124
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6e5f2f23dddd9c8c0800000000000000
+      internalID: -3978404853692828186
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_15
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 518
+        width: 169
+        height: 190
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7f0b9b178a86aa490800000000000000
+      internalID: -7734254337383616265
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_16
+      rect:
+        serializedVersion: 2
+        x: 21
+        y: 268
+        width: 179
+        height: 179
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 982010f2c59f777f0800000000000000
+      internalID: -614748649791880567
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_17
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 268
+        width: 145
+        height: 180
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4c12b454a7248caf0800000000000000
+      internalID: -375977475969441340
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_18
+      rect:
+        serializedVersion: 2
+        x: 601
+        y: 266
+        width: 123
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ea46b2083b033e370800000000000000
+      internalID: 8350571681582638254
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_19
+      rect:
+        serializedVersion: 2
+        x: 847
+        y: 267
+        width: 150
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0fc0da1bf3c10f650800000000000000
+      internalID: 6264538141561785584
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_20
+      rect:
+        serializedVersion: 2
+        x: 1080
+        y: 268
+        width: 179
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e7a13e608a9f06bb0800000000000000
+      internalID: -4944677890787435906
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_21
+      rect:
+        serializedVersion: 2
+        x: 1327
+        y: 268
+        width: 142
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 687cd1696e9c08020800000000000000
+      internalID: 2342093798430852998
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_22
+      rect:
+        serializedVersion: 2
+        x: 1581
+        y: 266
+        width: 122
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5f2076089e213c650800000000000000
+      internalID: 6251861501811294965
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_23
+      rect:
+        serializedVersion: 2
+        x: 1804
+        y: 266
+        width: 168
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0d60359c86c86a4e0800000000000000
+      internalID: -1970733405245864240
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_24
+      rect:
+        serializedVersion: 2
+        x: 10
+        y: 17
+        width: 178
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e8d8dcf4029761510800000000000000
+      internalID: 1519535103968906638
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_25
+      rect:
+        serializedVersion: 2
+        x: 302
+        y: 15
+        width: 141
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f694a5ca54ab907a0800000000000000
+      internalID: -6410387786178082449
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_26
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 15
+        width: 125
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 20e953d328893bf90800000000000000
+      internalID: -6939034915707707902
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_27
+      rect:
+        serializedVersion: 2
+        x: 836
+        y: 16
+        width: 151
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bacade0fca68257c0800000000000000
+      internalID: -4084053834737013589
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_28
+      rect:
+        serializedVersion: 2
+        x: 1092
+        y: 18
+        width: 178
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d03ac52456e15a940800000000000000
+      internalID: 5306681156179895053
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_29
+      rect:
+        serializedVersion: 2
+        x: 1353
+        y: 16
+        width: 130
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f6be18e2bbcbc7470800000000000000
+      internalID: 8393791317636934511
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_30
+      rect:
+        serializedVersion: 2
+        x: 1603
+        y: 15
+        width: 125
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d8c6d06fb46650c50800000000000000
+      internalID: 6630818502809578637
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateScout_31
+      rect:
+        serializedVersion: 2
+        x: 1813
+        y: 16
+        width: 169
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 550a1a2e52100a160800000000000000
+      internalID: 7034623880180375637
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID:
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      PirateScout_0: -4344008740615610365
+      PirateScout_1: 7952143263653097827
+      PirateScout_10: -2051845694264833124
+      PirateScout_11: 3183870362132177319
+      PirateScout_12: 1818652837871728640
+      PirateScout_13: -8899950393056066186
+      PirateScout_14: -3978404853692828186
+      PirateScout_15: -7734254337383616265
+      PirateScout_16: -614748649791880567
+      PirateScout_17: -375977475969441340
+      PirateScout_18: 8350571681582638254
+      PirateScout_19: 6264538141561785584
+      PirateScout_2: 2345410956931622990
+      PirateScout_20: -4944677890787435906
+      PirateScout_21: 2342093798430852998
+      PirateScout_22: 6251861501811294965
+      PirateScout_23: -1970733405245864240
+      PirateScout_24: 1519535103968906638
+      PirateScout_25: -6410387786178082449
+      PirateScout_26: -6939034915707707902
+      PirateScout_27: -4084053834737013589
+      PirateScout_28: 5306681156179895053
+      PirateScout_29: 8393791317636934511
+      PirateScout_3: 1035776811022752137
+      PirateScout_30: 6630818502809578637
+      PirateScout_31: 7034623880180375637
+      PirateScout_4: -5803748406484034109
+      PirateScout_5: -3599542916109824175
+      PirateScout_6: 3175700984497419644
+      PirateScout_7: -1424447234239879409
+      PirateScout_8: 928521974038726986
+      PirateScout_9: 1658047828912981055
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:

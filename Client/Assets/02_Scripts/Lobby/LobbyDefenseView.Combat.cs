@@ -194,7 +194,7 @@ internal sealed partial class LobbyDefenseView
     internal LobbyRaiderView CreateRaider(Transform parent)
     {
         LobbyRaiderView actor = Instantiate(_raiderPrefab, parent, false);
-        actor.Initialize(_raiders);
+        actor.Initialize();
         return actor;
     }
 
@@ -347,22 +347,20 @@ internal sealed partial class LobbyDefenseView
         }
         if (actor.Monster != monster)
         {
-            actor.FacesLeft = false;
+            actor.Face(Vector2.right);
         }
         actor.Monster = monster;
         actor.Seen = true;
         int dx = monster.FacingCell % Columns - monster.PreviousCell % Columns;
-        if (dx != 0)
-        {
-            actor.FacesLeft = dx < 0;
-        }
+        int dy = monster.PreviousCell / Columns - monster.FacingCell / Columns;
+        actor.Face(new Vector2(dx, dy));
         actor.Root.SetParent(_rows[monster.Cell / Columns], false);
-        actor.SetAppearance(AtlasRegion((int)monster.Kind, true), size, _placing, monster.Stun > 0);
+        actor.SetAppearance(monster.Kind, size, _placing, monster.Stun > 0);
     }
 
     /// <summary>배틀 <paramref name="actor"/>도 로비 정찰병의 원화와 <paramref name="stunned"/> 상태를 공유한다.</summary>
     internal static void BindScout(LobbyRaiderView actor, bool stunned) =>
-        actor.SetAppearance(AtlasRegion((int)LobbyDefenseBoard.EnemyKind.Scout, true), CellWidth, false, stunned);
+        actor.SetAppearance(LobbyDefenseBoard.EnemyKind.Scout, CellWidth, false, stunned);
 
     /// <summary><paramref name="index"/>번째 적 또는 효과의 행 <paramref name="upper"/>를 아틀라스 UV로 반환한다.</summary>
     private static Rect AtlasRegion(int index, bool upper) => new Rect(index / 3f, upper ? 0.5f : 0f, 1f / 3f, 0.5f);
@@ -435,7 +433,8 @@ internal sealed partial class LobbyDefenseView
         float walk = _elapsed < 0.85f && monster.Cell != monster.PreviousCell ? Mathf.Sin(_elapsed / 0.85f * 4f * Mathf.PI) : 0f;
         float strike = monster.StrikeSecond == _session.Seconds ? Mathf.Sin(Mathf.Clamp01(_elapsed / 0.45f) * Mathf.PI) : 0f;
         actor.SetStatus(monster.SlowSteps > 0, monster.WetUntil > _session.Seconds);
-        actor.Move(RaiderPosition(monster), walk, recoil, fade, strike);
+        bool special = monster.SkillSecond == _session.Seconds && _elapsed < .42f;
+        actor.Move(RaiderPosition(monster), walk, recoil, fade, strike, special);
         int health = hit && _elapsed < ImpactTime ? monster.HealthBeforeHit : monster.Health;
         actor.SetHealth(health, monster.MaxHealth, !_placing);
     }

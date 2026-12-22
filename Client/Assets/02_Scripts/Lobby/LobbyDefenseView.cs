@@ -633,7 +633,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     {
         int dx = to % Columns - from % Columns;
         int dy = from / Columns - to / Columns;
-        return DirectionIndex(new Vector2(dx, dy));
+        return LobbyRaiderView.WalkingDirection(DirectionIndex(new Vector2(dx, dy)));
     }
 
     /// <summary>화면상 <paramref name="aim"/>을 여덟 방향으로 바꾸고 첫 교전 전에는 서쪽 입구를 바라본다.</summary>

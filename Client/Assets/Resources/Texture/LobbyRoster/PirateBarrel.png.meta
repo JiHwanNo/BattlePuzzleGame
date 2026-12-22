@@ -1,0 +1,975 @@
+fileFormatVersion: 2
+guid: 64b98b5546cdf214ea32209b60ef3012
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 118637535525903812
+    second: PirateBarrel_0
+  - first:
+      213: -2102216098937737925
+    second: PirateBarrel_1
+  - first:
+      213: -6022080533458542763
+    second: PirateBarrel_2
+  - first:
+      213: 541923814652763629
+    second: PirateBarrel_3
+  - first:
+      213: -7555399897883995537
+    second: PirateBarrel_4
+  - first:
+      213: 4568270376020976223
+    second: PirateBarrel_5
+  - first:
+      213: -5264831710408092799
+    second: PirateBarrel_6
+  - first:
+      213: -7379074178121535285
+    second: PirateBarrel_7
+  - first:
+      213: 2684788106310716679
+    second: PirateBarrel_8
+  - first:
+      213: 5354180638129936276
+    second: PirateBarrel_9
+  - first:
+      213: 7264302286961540728
+    second: PirateBarrel_10
+  - first:
+      213: -4301979888220724633
+    second: PirateBarrel_11
+  - first:
+      213: -3969176161440222892
+    second: PirateBarrel_12
+  - first:
+      213: 5434871122384514839
+    second: PirateBarrel_13
+  - first:
+      213: -6516338059753176508
+    second: PirateBarrel_14
+  - first:
+      213: 4632523001454300585
+    second: PirateBarrel_15
+  - first:
+      213: -5682944323850057242
+    second: PirateBarrel_16
+  - first:
+      213: 8244430949041283687
+    second: PirateBarrel_17
+  - first:
+      213: 1876754597497383642
+    second: PirateBarrel_18
+  - first:
+      213: -6116376467763600988
+    second: PirateBarrel_19
+  - first:
+      213: 1821725818701513811
+    second: PirateBarrel_20
+  - first:
+      213: 4399750849000882965
+    second: PirateBarrel_21
+  - first:
+      213: 3351557201801988050
+    second: PirateBarrel_22
+  - first:
+      213: 8999744494411849121
+    second: PirateBarrel_23
+  - first:
+      213: 8121632654229374689
+    second: PirateBarrel_24
+  - first:
+      213: 4797971154291320750
+    second: PirateBarrel_25
+  - first:
+      213: -3053295087531196899
+    second: PirateBarrel_26
+  - first:
+      213: 2693460392798691684
+    second: PirateBarrel_27
+  - first:
+      213: 235923171369870703
+    second: PirateBarrel_28
+  - first:
+      213: -2122661161796322344
+    second: PirateBarrel_29
+  - first:
+      213: -2169539008089373570
+    second: PirateBarrel_30
+  - first:
+      213: -8015794955849715678
+    second: PirateBarrel_31
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 0
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: 25
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 47
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 50
+    textureCompression: 1
+    compressionQuality: 70
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: PirateBarrel_0
+      rect:
+        serializedVersion: 2
+        x: 21
+        y: 780
+        width: 179
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4cd9c02c53c75a100800000000000000
+      internalID: 118637535525903812
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_1
+      rect:
+        serializedVersion: 2
+        x: 311
+        y: 779
+        width: 141
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b3d65b5989d63d2e0800000000000000
+      internalID: -2102216098937737925
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_2
+      rect:
+        serializedVersion: 2
+        x: 578
+        y: 778
+        width: 124
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 55f986249a54d6ca0800000000000000
+      internalID: -6022080533458542763
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_3
+      rect:
+        serializedVersion: 2
+        x: 831
+        y: 779
+        width: 150
+        height: 184
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dedd3b396dc458700800000000000000
+      internalID: 541923814652763629
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_4
+      rect:
+        serializedVersion: 2
+        x: 1080
+        y: 780
+        width: 179
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f621a96b2d3d52790800000000000000
+      internalID: -7555399897883995537
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_5
+      rect:
+        serializedVersion: 2
+        x: 1342
+        y: 780
+        width: 132
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f52aba804b1c56f30800000000000000
+      internalID: 4568270376020976223
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_6
+      rect:
+        serializedVersion: 2
+        x: 1602
+        y: 778
+        width: 124
+        height: 184
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 183d9e2247f8fe6b0800000000000000
+      internalID: -5264831710408092799
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_7
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 779
+        width: 168
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bc0fec98123489990800000000000000
+      internalID: -7379074178121535285
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_8
+      rect:
+        serializedVersion: 2
+        x: 22
+        y: 519
+        width: 179
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 70d08ddde88424520800000000000000
+      internalID: 2684788106310716679
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_9
+      rect:
+        serializedVersion: 2
+        x: 312
+        y: 523
+        width: 141
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 49752073ceedd4a40800000000000000
+      internalID: 5354180638129936276
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_10
+      rect:
+        serializedVersion: 2
+        x: 578
+        y: 526
+        width: 124
+        height: 184
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 87e766b217cffc460800000000000000
+      internalID: 7264302286961540728
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_11
+      rect:
+        serializedVersion: 2
+        x: 830
+        y: 526
+        width: 151
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 762aab3a51c4c44c0800000000000000
+      internalID: -4301979888220724633
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_12
+      rect:
+        serializedVersion: 2
+        x: 1079
+        y: 526
+        width: 179
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 451386e8f47aae8c0800000000000000
+      internalID: -3969176161440222892
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_13
+      rect:
+        serializedVersion: 2
+        x: 1342
+        y: 526
+        width: 132
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 71fe1c99d7a8c6b40800000000000000
+      internalID: 5434871122384514839
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_14
+      rect:
+        serializedVersion: 2
+        x: 1602
+        y: 521
+        width: 124
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 442cd084f015195a0800000000000000
+      internalID: -6516338059753176508
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_15
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 518
+        width: 169
+        height: 190
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9ad828b20270a4040800000000000000
+      internalID: 4632523001454300585
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_16
+      rect:
+        serializedVersion: 2
+        x: 21
+        y: 266
+        width: 179
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6e9489a3f302221b0800000000000000
+      internalID: -5682944323850057242
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_17
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 266
+        width: 144
+        height: 182
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 762a7dc644a1a6270800000000000000
+      internalID: 8244430949041283687
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_18
+      rect:
+        serializedVersion: 2
+        x: 599
+        y: 266
+        width: 125
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: adaa96aec529b0a10800000000000000
+      internalID: 1876754597497383642
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_19
+      rect:
+        serializedVersion: 2
+        x: 847
+        y: 267
+        width: 150
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4a1646e22044e1ba0800000000000000
+      internalID: -6116376467763600988
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_20
+      rect:
+        serializedVersion: 2
+        x: 1080
+        y: 268
+        width: 179
+        height: 185
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3548cddeaf1184910800000000000000
+      internalID: 1821725818701513811
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_21
+      rect:
+        serializedVersion: 2
+        x: 1327
+        y: 268
+        width: 130
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 513cbe6161e0f0d30800000000000000
+      internalID: 4399750849000882965
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_22
+      rect:
+        serializedVersion: 2
+        x: 1581
+        y: 266
+        width: 124
+        height: 183
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2d74fc9848f138e20800000000000000
+      internalID: 3351557201801988050
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_23
+      rect:
+        serializedVersion: 2
+        x: 1804
+        y: 266
+        width: 168
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1ad12ba5fe385ec70800000000000000
+      internalID: 8999744494411849121
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_24
+      rect:
+        serializedVersion: 2
+        x: 10
+        y: 17
+        width: 180
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1e60e876ed5d5b070800000000000000
+      internalID: 8121632654229374689
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_25
+      rect:
+        serializedVersion: 2
+        x: 302
+        y: 15
+        width: 141
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ea7ea161851d59240800000000000000
+      internalID: 4797971154291320750
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_26
+      rect:
+        serializedVersion: 2
+        x: 576
+        y: 15
+        width: 125
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d1ef1418b4480a5d0800000000000000
+      internalID: -3053295087531196899
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_27
+      rect:
+        serializedVersion: 2
+        x: 836
+        y: 16
+        width: 151
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 461a959e4f7116520800000000000000
+      internalID: 2693460392798691684
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_28
+      rect:
+        serializedVersion: 2
+        x: 1091
+        y: 18
+        width: 179
+        height: 186
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f65e8c7dfda264300800000000000000
+      internalID: 235923171369870703
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_29
+      rect:
+        serializedVersion: 2
+        x: 1351
+        y: 16
+        width: 131
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8dbbc907beaca82e0800000000000000
+      internalID: -2122661161796322344
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_30
+      rect:
+        serializedVersion: 2
+        x: 1603
+        y: 15
+        width: 125
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e74ca7054cf34e1e0800000000000000
+      internalID: -2169539008089373570
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: PirateBarrel_31
+      rect:
+        serializedVersion: 2
+        x: 1813
+        y: 16
+        width: 169
+        height: 188
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 220b53805fc22c090800000000000000
+      internalID: -8015794955849715678
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    customData:
+    physicsShape: []
+    bones: []
+    spriteID:
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      PirateBarrel_0: 118637535525903812
+      PirateBarrel_1: -2102216098937737925
+      PirateBarrel_10: 7264302286961540728
+      PirateBarrel_11: -4301979888220724633
+      PirateBarrel_12: -3969176161440222892
+      PirateBarrel_13: 5434871122384514839
+      PirateBarrel_14: -6516338059753176508
+      PirateBarrel_15: 4632523001454300585
+      PirateBarrel_16: -5682944323850057242
+      PirateBarrel_17: 8244430949041283687
+      PirateBarrel_18: 1876754597497383642
+      PirateBarrel_19: -6116376467763600988
+      PirateBarrel_2: -6022080533458542763
+      PirateBarrel_20: 1821725818701513811
+      PirateBarrel_21: 4399750849000882965
+      PirateBarrel_22: 3351557201801988050
+      PirateBarrel_23: 8999744494411849121
+      PirateBarrel_24: 8121632654229374689
+      PirateBarrel_25: 4797971154291320750
+      PirateBarrel_26: -3053295087531196899
+      PirateBarrel_27: 2693460392798691684
+      PirateBarrel_28: 235923171369870703
+      PirateBarrel_29: -2122661161796322344
+      PirateBarrel_3: 541923814652763629
+      PirateBarrel_30: -2169539008089373570
+      PirateBarrel_31: -8015794955849715678
+      PirateBarrel_4: -7555399897883995537
+      PirateBarrel_5: 4568270376020976223
+      PirateBarrel_6: -5264831710408092799
+      PirateBarrel_7: -7379074178121535285
+      PirateBarrel_8: 2684788106310716679
+      PirateBarrel_9: 5354180638129936276
+  mipmapLimitGroupName:
+  pSDRemoveMatte: 0
+  userData:
+  assetBundleName:
+  assetBundleVariant:
