@@ -127,7 +127,7 @@ internal sealed class Account
     public int FreeDia { get; set; }
     public int PaidDia { get; set; }
     public string[] Records { get; set; } = [];
-    /// <summary>규칙이 바뀌어 상대 기록이 사라져도 첫 판 안내를 반복하지 않도록 완주 여부를 보존한다.</summary>
+    /// <summary>규칙 변경으로 기록이 사라져도 다른 계정과 매칭할 수 있도록 완주 여부를 보존한다.</summary>
     public bool HasCompletedBattle { get; set; }
     public BattleLeague? League { get; set; }
     public bool Ranked { get; set; }

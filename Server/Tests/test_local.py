@@ -803,11 +803,30 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.request("/user/replays?match=1")[0], 409)
         self.action("open")
         result = self.get("replays?match=1")
-        public = result.pop("opponent")
-        self.assertEqual(public, dict(nickname=self.player["nickname"], leagueRank="Gold II"))
-        self.assertEqual(self.get("identity")["leagueRank"], public["leagueRank"])
-        self.assertEqual(result, self.get("replays"))
-        self.assertEqual(result["records"], [])
+        self.assertEqual(result["opponent"], dict(nickname="CPU", leagueRank=None))
+        self.assertEqual(len(result["records"]), 1)
+        self.assertEqual(self.get("identity")["leagueRank"], "Gold II")
+        self.assertEqual(self.get("replays"), dict(revision=result["revision"], records=[]))
+
+    def test_first_cpu_battle(self):
+        """신규 계정은 첫 대전부터 세 보드의 CPU와 매칭되고 리그 점수 없이 완주·재도전한다."""
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        self.action("open")
+        matches = [self.get("replays?match=1") for _ in range(3)]
+        self.assertEqual({json.loads(m["records"][0])["puzzleType"] for m in matches}, {1, 2, 3})
+        self.assertTrue(all(m["opponent"]["nickname"] == "CPU" for m in matches))
+        cpu = json.loads(matches[-1]["records"][0])
+        mine = dict(cpu, recordId="first-cpu", playerDefense=self.solo("empty")["playerDefense"])
+        replay = self.duel(mine, cpu)
+        self.action("enter", 422, opponent="wrong")
+        self.assertEqual(self.action("enter", opponent=replay["opponentInputHash"])["user"]["lives"], 4)
+        self.shift_clock(RoundStart=90)
+        result = self.action("finish", replay=json.dumps(replay))
+        self.assertIsNone(result["leagueChange"])
+        self.assertEqual(result["league"]["current"]["games"], 0)
+        self.assertEqual(json.loads(self.get("replays")["records"][0])["recordId"], "first-cpu")
+        self.assertEqual(self.action("retry")["user"]["lives"], 4)
 
     def test_life_and_records(self):
         self.action("open")
@@ -953,12 +972,20 @@ class LocalApiTests(unittest.TestCase):
         self.replay_environment = bucket.environment
         self.start_server()
         self.action("open")
-        self.assertEqual(self.get("replays?match=1")["records"], [])
-        self.action("enter")
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        bucket.deny = True
+        match = self.match_mode()
+        bucket.deny = False
+        self.assertEqual(match["opponent"], dict(nickname="CPU", leagueRank=None))
+        first = self.duel(self.played("first"), json.loads(match["records"][0]))
+        self.action("enter", 422, opponent="wrong")
+        self.action("enter", opponent=first["opponentInputHash"])
         self.shift_clock(RoundStart=90)
-        self.action("finish", 422, replay=json.dumps(dict(self.played("bad"), finalScore=10)))
+        self.action("finish", 422, replay=json.dumps(dict(first, finalScore=10)))
         self.assertFalse(bucket.objects)
-        self.action("finish", replay=json.dumps(self.played("first")))
+        result = self.action("finish", replay=json.dumps(first))
+        self.assertIsNone(result["leagueChange"])
         self.action("lobby")
         self.assertEqual(self.match_mode()["opponent"]["nickname"], "CPU")
         self.assertEqual(len(bucket.objects), 1)
@@ -966,8 +993,6 @@ class LocalApiTests(unittest.TestCase):
         self.assertTrue(key.startswith("replays/v1/TapMatch/"))
         original = bucket.objects[key]
 
-        core = SERVER.parent / "Client/Tests/PuzzleCore"
-        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
         other = LocalApiTests()
         self.addCleanup(other.doCleanups)
         other.replay_environment = bucket.environment
@@ -1192,9 +1217,9 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.action("heartbeat")["league"]["history"], [])
         self.action("enter")
         self.shift_clock(RoundStart=90)
-        tutorial = self.action("finish", replay=json.dumps(self.solo("tutorial")))
-        self.assertEqual(tutorial["league"]["current"]["games"], 0)
-        self.assertIsNone(tutorial["leagueChange"])
+        legacy_solo = self.action("finish", replay=json.dumps(self.solo("legacy_solo")))
+        self.assertEqual(legacy_solo["league"]["current"]["games"], 0)
+        self.assertIsNone(legacy_solo["leagueChange"])
         self.action("retry")
         self.assertFalse(self.part("User")["Ranked"])
 

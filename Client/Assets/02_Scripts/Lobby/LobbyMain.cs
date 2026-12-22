@@ -2,7 +2,7 @@
 using TMPro;
 using UnityEngine;
 
-/// <summary>로비의 첫 기록 튜토리얼과 리플레이 상대 대전 진입을 담당한다.</summary>
+/// <summary>로비의 리플레이 상대 대전 진입을 담당한다.</summary>
 public class LobbyMain : MonoBehaviour
 {
     [SerializeField] private TMP_Text _statusText;
@@ -65,7 +65,7 @@ public class LobbyMain : MonoBehaviour
         CanDismissLoadingScreen = true;
     }
 
-    /// <summary>입장 비용을 확인하고 튜토리얼과 대전에 공용으로 쓰는 준비 팝업을 한 번만 연다.</summary>
+    /// <summary>입장 비용을 확인하고 대전 준비 팝업을 한 번만 연다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OnClickPlay()
     {
@@ -83,7 +83,7 @@ public class LobbyMain : MonoBehaviour
     }
 
     /// <summary><paramref name="records"/>에서 최신 호환 <paramref name="opponent"/>와 대전 <paramref name="battle"/>을 찾는다.
-    /// 빈 응답만 첫 판으로 준비한다. 상대를 복원할 수 없으면 입장 전에 실패한다.</summary>
+    /// 응답이 비었거나 상대를 복원할 수 없으면 입장 전에 실패한다.</summary>
     internal static bool PrepareBattle(ReplayData[] records, out ReplayData opponent, out GameSpec battle)
     {
         opponent = null;
@@ -116,17 +116,7 @@ public class LobbyMain : MonoBehaviour
             battle = spec;
             return true;
         }
-        if (records.Length != 0)
-        {
-            return false;
-        }
-        if (!StageInjection.TryBuildRuleSpec(StageInjection.FirstBattleRule, "Stage", GameMode.Battle, null, out battle))
-        {
-            Debug.LogError("[LobbyMain] 첫 대전용 데이터를 준비하지 못했습니다.");
-            return false;
-        }
-        battle.rule.timeLimit = GameSpec.BattleDurationSeconds;
-        return true;
+        return false;
     }
 
     /// <summary>팝업 표시 중 바뀐 배치와 카드 체력까지 반영해 입장 직전의 방어선을 <paramref name="battle"/>에 저장한다.</summary>

@@ -153,7 +153,6 @@ internal static class UIPrefabValidation
                 EditorSceneManager.ClosePreviewScene(preview);
             }
         }
-        Check(Load<TutorialBackdrop>("TutorialBackdrop"));
         Check(Load<BattleRaiderView>("BattleRaider"));
         Check(Load<BattleHitGraphic>("BattleHit"));
         Check(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Prefab/LobbyTurtle.prefab").GetComponent<LobbyUnitRig>());

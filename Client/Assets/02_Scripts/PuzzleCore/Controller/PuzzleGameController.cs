@@ -118,17 +118,15 @@ public class PuzzleGameController : MonoBehaviour
             AssetManager.PreloadBatch art = new AssetManager.PreloadBatch();
             art.Add<Sprite>("PivotGaugeFrame", "PivotGaugeFill");
             art.Add<Texture2D>("LobbyResourceBar");
-            if (_opponent != null)
+            if (_opponent == null)
             {
-                art.Add<Shader>("BattleReplayInk");
-                if (spec.PlayerDefense != null && spec.OpponentDefense != null)
-                {
-                    LobbyDefenseView.PreloadField(art);
-                }
+                ShowStartError(LocalizationManager.Text("game.err_opponent_record"));
+                yield break;
             }
-            else
+            art.Add<Shader>("BattleReplayInk");
+            if (spec.PlayerDefense != null && spec.OpponentDefense != null)
             {
-                art.Add<Sprite>(TutorialBackdrop.Address);
+                LobbyDefenseView.PreloadField(art);
             }
             yield return art;
             if (art.Failed)
@@ -233,13 +231,16 @@ public class PuzzleGameController : MonoBehaviour
         boardView.DrawBoard(_board);
         _mainCamera = Camera.main;
 
-        _objectives = gameSpec.rule.objectives;
-        _playHint = gameSpec.rule.puzzleType switch
+        if (_mode == GameMode.Stage)
         {
-            PuzzleType.Link => LocalizationManager.Text("game.hint_link"),
-            PuzzleType.TapMatch => LocalizationManager.Text("game.hint_tap"),
-            _ => LocalizationManager.Text("game.hint_match3")
-        };
+            _objectives = gameSpec.rule.objectives;
+            _playHint = gameSpec.rule.puzzleType switch
+            {
+                PuzzleType.Link => LocalizationManager.Text("game.hint_link"),
+                PuzzleType.TapMatch => LocalizationManager.Text("game.hint_tap"),
+                _ => LocalizationManager.Text("game.hint_match3")
+            };
+        }
         if (_opponent != null)
         {
             GameSpec prepared = gameSpec.PlayerDefense != null ? gameSpec : null;
@@ -345,8 +346,8 @@ public class PuzzleGameController : MonoBehaviour
         if (_mode == GameMode.Stage)
         {
             _resultText.gameObject.SetActive(true);
+            UpdatePlayHint();
         }
-        UpdatePlayHint();
         _isInitialized = true;
 
         // 뷰가 이번 틱의 연출을 수집한 뒤에 확인한다. 카운트다운이나 연쇄 중 누른 손은 떼고 다시 눌러야 한다.
@@ -416,7 +417,7 @@ public class PuzzleGameController : MonoBehaviour
         if (_mode == GameMode.Battle && boardView != null && _mainCamera != null &&
             _timerText != null && _scoreText != null && _resultText != null)
         {
-            _battleHud = new BattleHudLayout(_hudPrefab, _fieldPrefab, _timerText, _scoreText, _resultText, boardView, _mainCamera, _opponent != null, _playerField != null);
+            _battleHud = new BattleHudLayout(_hudPrefab, _fieldPrefab, _timerText, _scoreText, _resultText, boardView, _mainCamera, _playerField != null);
             _pivotGaugeView = new PivotGaugeView(_battleHud.View, _pivotSession.Mode);
             if (_playerField != null)
             {
@@ -515,7 +516,10 @@ public class PuzzleGameController : MonoBehaviour
             StartCoroutine(ConfirmRoundResult());
             return;
         }
-        UpdatePlayHint();
+        if (_mode == GameMode.Stage)
+        {
+            UpdatePlayHint();
+        }
     }
 
     /// <summary>완주 시 계정을 다시 확인한 뒤에만 정산 시간과 기록을 저장하고 결과를 표시한다.</summary>
@@ -569,18 +573,7 @@ public class PuzzleGameController : MonoBehaviour
         if (_opponent == null || replayController == null || !replayController.HasValidResult ||
             !replayController.HasCompatibleBattleRules(_pivotSettings))
         {
-            string key = _opponent == null ? "game.result_tutorial" : "game.result_unverified";
-            string message = LocalizationManager.Text(key, score) + SaveWarning(saveFailed);
-            ShowRoundResult(message);
-            if (_opponent == null && !saveFailed && ServerProgress.CanRetry)
-            {
-                string retry = LocalizationManager.Text("result.solo_retry", ServerProgress.RetryGold);
-                StartCoroutine(BattleResultView.CountGold((round, pending) =>
-                {
-                    string gold = LocalizationManager.Text("result.solo_reward", round, pending);
-                    _summaryText.text = message + "\n" + gold + "\n" + retry;
-                }));
-            }
+            ShowRoundResult(LocalizationManager.Text("game.result_unverified", score) + SaveWarning(saveFailed));
             return;
         }
 
@@ -662,20 +655,6 @@ public class PuzzleGameController : MonoBehaviour
         ObjectiveManager objective = _board.Objective;
         if (_resultText == null)
         {
-            return;
-        }
-        if (_mode == GameMode.Battle)
-        {
-            bool showTutorial = _opponent == null && objective.TotalPlayerMatches == 0;
-            if (_resultText.gameObject.activeSelf != showTutorial)
-            {
-                _resultText.gameObject.SetActive(showTutorial);
-            }
-            if (showTutorial && _lastDestroyed < 0)
-            {
-                _resultText.text = _playHint.Replace('\n', ' ');
-                _lastDestroyed = 0;
-            }
             return;
         }
         if (_lastDestroyed == objective.TotalDestroyedBlocks)

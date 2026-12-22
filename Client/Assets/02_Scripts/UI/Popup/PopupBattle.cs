@@ -75,7 +75,7 @@ public sealed class PopupBattle : PopupHandler
     private Vector2 _left;
     private Vector2 _right;
 
-    /// <summary>상대 기록을 확인한 뒤 튜토리얼 안내 또는 매칭 연출 중 하나만 표시한다.</summary>
+    /// <summary>서버가 정한 상대와 퍼즐 모드를 공개한 뒤 대전에 입장한다.</summary>
     private IEnumerator Start()
     {
         UserProfile me = UserDataManager.Instance.Profile;
@@ -105,29 +105,21 @@ public sealed class PopupBattle : PopupHandler
             yield break;
         }
         _versus.gameObject.SetActive(true);
-        if (opponent == null)
+        _player.Root.gameObject.SetActive(true);
+        _opponent.Root.gameObject.SetActive(true);
+        _title.text = LocalizationManager.Text("match.title");
+        _searching = true;
+        while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
         {
-            ShowTutorial(index);
-            yield return new WaitForSecondsRealtime(3f);
+            yield return null;
         }
-        else
+        _searching = false;
+        if (!IsCurrent())
         {
-            _player.Root.gameObject.SetActive(true);
-            _opponent.Root.gameObject.SetActive(true);
-            _title.text = LocalizationManager.Text("match.title");
-            _searching = true;
-            while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
-            {
-                yield return null;
-            }
-            _searching = false;
-            if (!IsCurrent())
-            {
-                yield break;
-            }
-            Reveal(response.opponent, me, index);
-            yield return new WaitForSecondsRealtime(1.5f);
+            yield break;
         }
+        Reveal(response.opponent, me, index);
+        yield return new WaitForSecondsRealtime(1.5f);
         while (Main.Instance.IsAppInactive && !ServerProgress.Failed)
         {
             yield return null;
@@ -245,23 +237,6 @@ public sealed class PopupBattle : PopupHandler
         RectTransform target = (RectTransform)_modes[index].Group.transform;
         _highlight.rectTransform.anchoredPosition = target.anchoredPosition;
         _check.anchoredPosition = target.anchoredPosition;
-    }
-
-    /// <summary>첫 판의 <paramref name="index"/> 모드와 조작법을 상대 프로필이나 추첨 연출 없이 보여 준다.</summary>
-    private void ShowTutorial(int index)
-    {
-        _title.text = LocalizationManager.Text("match.tutorial");
-        _versus.rectTransform.SetFrame(_versus.rectTransform.anchoredPosition, new Vector2(680f, 178f));
-        _versus.text = LocalizationManager.Text("game.hint_tap");
-        _status.text = LocalizationManager.Text("ready.first_hint");
-        for (int i = 0; i < _modes.Length; i++)
-        {
-            _modes[i].Group.gameObject.SetActive(i == index);
-        }
-        RectTransform tile = (RectTransform)_modes[index].Group.transform;
-        tile.SetFrame(new Vector2(0f, tile.anchoredPosition.y), tile.sizeDelta);
-        Highlight(index);
-        _check.gameObject.SetActive(false);
     }
 
     /// <summary>상대 <paramref name="profile"/>과 <paramref name="index"/> 모드를 공개한다.

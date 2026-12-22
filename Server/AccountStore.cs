@@ -96,21 +96,18 @@ internal sealed class AccountStore
         }
     }
 
-    /// <summary>첫 완주 이후 <paramref name="account"/>에 제시할 상대를 <paramref name="now"/>부터 5분간 보관한다.
+    /// <summary><paramref name="account"/>에 제시할 상대를 <paramref name="now"/>부터 5분간 보관한다.
     /// 매칭 취소 시 <paramref name="cancellation"/>으로 다운로드를 중단한다.</summary>
     private async Task<IResult> MatchAsync(Account account, long now, CancellationToken cancellation)
     {
         _offer = null;
-        if (!account.HasCompletedBattle)
-        {
-            return Results.Ok(new { account.Revision, records = Array.Empty<string>(), opponent = (object?)null });
-        }
         string practice = _rules.Matches.Draw([], out _);
-        ReplayMatch? match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation);
-        if (match == null)
+        ReplayMatch? match = null;
+        if (account.HasCompletedBattle)
         {
-            match = new ReplayMatch(practice, "CPU", null, false);
+            match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation);
         }
+        match ??= new ReplayMatch(practice, "CPU", null, false);
         _offer = match;
         _offeredTo = account.Uid;
         _offerUntil = now + 300;
@@ -142,12 +139,7 @@ internal sealed class AccountStore
         {
             if (query["match"] == "1")
             {
-                string[] records = [];
-                bool practice = false;
-                if (account.HasCompletedBattle)
-                {
-                    records = [_rules.Matches.Draw(account.Records, out practice)];
-                }
+                string[] records = [_rules.Matches.Draw(account.Records, out bool practice)];
                 return Results.Ok(new
                 {
                     account.Revision, records,
@@ -250,7 +242,7 @@ internal sealed class AccountStore
             ReplayMatch? selected = null;
             if (cmd.Kind == "enter" && _replays.Enabled)
             {
-                if (account.HasCompletedBattle)
+                if (account.HasCompletedBattle || !string.IsNullOrEmpty(cmd.Opponent))
                 {
                     if (_offer == null || _offeredTo != account.Uid || now >= _offerUntil ||
                         GameRules.Parse(_offer.Record).ComputeInputHash() != cmd.Opponent)
@@ -258,10 +250,6 @@ internal sealed class AccountStore
                         return Results.UnprocessableEntity();
                     }
                     selected = _offer;
-                }
-                else if (!string.IsNullOrEmpty(cmd.Opponent))
-                {
-                    return Results.UnprocessableEntity();
                 }
             }
             if (!_actions.Apply(account, cmd, now, selected))

@@ -5,7 +5,6 @@ using UnityEngine.UI;
 /// <summary>배틀 전용 정보 줄의 고정 그래픽과 텍스트 위치를 프리팹에 보관한다.</summary>
 internal sealed class BattleHudView : MonoBehaviour
 {
-    [SerializeField] internal TutorialBackdrop TutorialPrefab;
     [SerializeField] internal RectTransform Row;
     [SerializeField] internal RectTransform TimePlate;
     [SerializeField] internal RectTransform ScoreSlot;

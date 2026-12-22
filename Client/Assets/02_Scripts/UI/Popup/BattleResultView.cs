@@ -217,7 +217,7 @@ public sealed class BattleResultView : MonoBehaviour
         _retryHint.text = reward > 0 ? LocalizationManager.Text("result.retry_reward", reward) :
             LocalizationManager.Text("result.retry_none");
         _settlement.gameObject.SetActive(true);
-        StartCoroutine(CountGold(ShowGold, AnimateCoins));
+        StartCoroutine(CountGold());
 
         LeagueData.Change change = ServerProgress.LeagueChange;
         bool ranked = change != null && change.season > 0;
@@ -239,15 +239,14 @@ public sealed class BattleResultView : MonoBehaviour
             LocalizationManager.Text(ServerProgress.IsRetry ? "result.rematch" : "league.unranked");
     }
 
-    /// <summary>이번 판 증가분과 누적액을 차례로 세어 <paramref name="display"/>에 전달한다.
-    /// 대결 결과창의 <paramref name="animate"/>는 같은 시간으로 동전을 움직인다.</summary>
-    internal static IEnumerator CountGold(Action<int, int> display, Action<float> animate = null)
+    /// <summary>이번 판 증가분과 누적액을 차례로 세며 동전을 움직인다.</summary>
+    private IEnumerator CountGold()
     {
         int reward = ServerProgress.RoundGold;
         int total = ServerProgress.PendingPuzzleGold;
         if (!ServerProgress.Motion || reward == 0)
         {
-            display(reward, total);
+            ShowGold(reward, total);
             yield break;
         }
 
@@ -264,11 +263,11 @@ public sealed class BattleResultView : MonoBehaviour
             int pending = total - reward + (int)Math.Round(reward * (double)received);
             if (round != lastRound || pending != lastTotal)
             {
-                display(round, pending);
+                ShowGold(round, pending);
                 lastRound = round;
                 lastTotal = pending;
             }
-            animate?.Invoke(elapsed);
+            AnimateCoins(elapsed);
             if (elapsed >= duration)
             {
                 yield break;

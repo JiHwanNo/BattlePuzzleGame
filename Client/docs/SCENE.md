@@ -14,7 +14,7 @@
 | 로딩·로비 재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) · [StartupRetry.cs](../Assets/02_Scripts/UI/StartupRetry.cs) · [내장 버튼](../Assets/Resources/Prefab/UI/StartupRetry.prefab) | `WaitForLobbyRetry`, `Show`, `OnClickRetry`, `Requested` |
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
-| 로비 튜토리얼·대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
+| 로비 대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `OnClickPlay`, `PrepareBattle`, `CanDismissLoadingScreen` |
 | 에셋 로딩 요청 공유·캐시·해제 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `RefreshCatalogs`, `ReadStartupText`, `LoadAsset`, `LoadAssetAsync`, `LoadGameObject`, `LoadGameObjectAsync`, `AddChecked`, `LoadTransientResourceTexture`, `ReleaseTransientResourceTexture`, `MarkPersistent`, `ReleaseAll`, `PreloadBatch`, `UnloadUnusedResources` |
 | 모바일 설치 팩과 주소 우선순위 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` |
 | 오브젝트 풀 대여·반환·씬 전환 시 정리 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | `Get`, `Release`, `ClearIfCreated`, `Clear` |

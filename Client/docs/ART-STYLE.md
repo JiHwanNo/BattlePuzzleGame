@@ -176,7 +176,7 @@ Unity에서 프리팹을 Canvas 아래에 두고 Animator에서 `Walk_SE`나 `Sp
 
 ## 보드 타일과 피벗 게이지
 
-- [첫 기록 튜토리얼의 버들 울타리 길](../Assets/04_Resources/Images/TutorialWillowPath.png)은 로비의 파란 탑과 울타리를 퍼즐판 위쪽에 배치한다. 배경만 부드럽게 흐리고 청록색 음영을 더해 블럭과 조작 안내가 또렷하게 보이도록 한다.
+- [버들 울타리 길 원화](../Assets/04_Resources/Images/TutorialWillowPath.png)는 나중에 사용할 수 있도록 보관하며 현재 빌드에서는 제외한다.
 - [사각 타일](../Assets/04_Resources/Images/LagoonSquare.png)과 [육각 타일](../Assets/04_Resources/Images/LagoonHex.png)은 청록색 에나멜에 오목하게 들어간 칸을 정면에서 본 모습이다. 생성 시 가운데를 비우고 왼쪽 위 가장자리만 밝게 잡아 젤리 블럭이 먼저 읽히게 했다.
 - [게이지 프레임](../Assets/04_Resources/Images/PivotGaugeFrame.png)은 금색 별이 달린 청록색 캡슐, [채움](../Assets/04_Resources/Images/PivotGaugeFill.png)은 색을 입힐 수 있는 진주색 젤리 막대다. 두 원화 모두 글자와 눈금 없이 투명 배경으로 생성했다. 피벗은 별과 막대만 표시한다. 충전 중에는 민트색으로 채우고 발동 순간 게이지를 살짝 키웠다가 금색으로 잔량을 표시한다. 활성 중에는 시계·피벗·점수 테두리 양 끝의 곡선을 각 캡슐 높이에 맞춘다.
 

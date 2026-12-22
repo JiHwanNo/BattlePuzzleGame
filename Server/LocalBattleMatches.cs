@@ -66,10 +66,6 @@ internal sealed class LocalBattleMatches
     internal string? FindOpponent(Account account, string hash, out bool ranked)
     {
         ranked = false;
-        if (!account.HasCompletedBattle)
-        {
-            return null;
-        }
         HashSet<PuzzleType> occupied = new HashSet<PuzzleType>();
         foreach (string text in account.Records)
         {

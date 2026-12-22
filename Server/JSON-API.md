@@ -144,9 +144,9 @@
 
 ## 리플레이와 이력
 
-`GET /user/replays?match=1`은 `revision`, `records`, `opponent`를 반환한다. 첫 판은 빈 배열, 일반 대전은 [서버가 선택한 모드](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)의 기록 한 건이다. `opponent.nickname`과 `opponent.leagueRank`는 개인 기록이면 해당 프로필, 연습 상대면 `CPU`와 null이다. 매칭 조회는 다음 모드를 뽑지만 라이프와 `revision`은 그대로 유지한다.
+`GET /user/replays?match=1`은 `revision`, `records`, `opponent`를 반환한다. 첫 판부터 [서버가 선택한 모드](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)의 기록 한 건이다. `opponent.nickname`과 `opponent.leagueRank`는 개인 기록이면 해당 프로필, 연습 상대면 `CPU`와 null이다. 매칭 조회는 다음 모드를 뽑지만 라이프와 `revision`은 그대로 유지한다.
 
-[S3 모드](README.md#s3-리플레이)는 다른 UID의 같은 퍼즐 최신 기록과 완주 당시의 닉네임·등급을 반환한다. 첫 판은 `opponent`가 null이다. 이후 `enter`는 방금 받은 기록의 입력 해시가 필요하다. 마지막 매칭 후 5분 경과, 입장 전 서버 재시작 또는 불일치 시 422이며 재매칭해야 한다. S3 접근 실패는 503이다. Unity는 버킷 키를 직접 지정할 수 없다.
+[S3 모드](README.md#s3-리플레이)는 다른 UID의 같은 퍼즐 최신 기록과 완주 당시의 닉네임·등급을 반환한다. 신규 계정은 첫 완주까지 S3 조회 없이 CPU와 대전한다. 대전 `enter`는 방금 받은 기록의 입력 해시가 필요하다. 마지막 매칭 후 5분 경과, 입장 전 서버 재시작 또는 불일치 시 422이며 재매칭해야 한다. S3 접근 실패는 503이다. Unity는 버킷 키를 직접 지정할 수 없다.
 
 `GET /user/replays`는 첫 `open` 이후 퍼즐별 최신 기록을 최신순으로 최대 세 건 반환한다. 처음 연결할 때 호환되는 기기 기록을 이관했다면 서버에서 아직 완주한 적이 없어도 해당 기록이 보인다. 이관한 기록도 완주한 기록도 없으면 아래처럼 빈 배열을 받는다.
 

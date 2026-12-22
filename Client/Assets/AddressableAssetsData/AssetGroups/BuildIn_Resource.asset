@@ -40,11 +40,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 451f370cf8dc84082b9a3a4dde13af6b
-    m_Address: TutorialWillowPath
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 42fad0631a9740b68b7b6fb5cffb50e6
     m_Address: LobbyBattleMeadow
     m_ReadOnly: 0

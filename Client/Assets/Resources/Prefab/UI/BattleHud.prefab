@@ -543,7 +543,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28952f8b6b007429ba5ed293613b0622, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::BattleHudView
-  TutorialPrefab: {fileID: 2091265176504393432, guid: 8f08b333dee824f2da8ec93ea758895f, type: 3}
   Row: {fileID: 2973023876678682230}
   TimePlate: {fileID: 3514414871201852176}
   ScoreSlot: {fileID: 6079910106012386408}

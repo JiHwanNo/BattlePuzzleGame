@@ -279,7 +279,7 @@
   <Text key="league.placement" en="Last played {0} Q{1}   -   {2}&#10;Started at {3}" ko="최근 참여 {0}년 {1}분기   ·   {2}&#10;이번 시즌 배치 {3}" />
   <Text key="league.qualify" en="Finish one ranked match this season to qualify for rewards." ko="이번 시즌 공식전 1판을 마치면 보상을 받을 수 있어요." />
   <Text key="league.capacity" en="Spend some {0} before claiming." ko="{0} 보유 한도를 넘어요. 사용 후 다시 받아 주세요." />
-  <Text key="league.eligibility" en="Win +{0}   -   Draw 0   -   Loss -{1}&#10;Finish one ranked game to qualify.&#10;Tutorials, CPU games and retries are unranked." ko="승리 +{0}   ·   무승부 0   ·   패배 -{1}&#10;공식전 1판을 마치면 시즌 보상을 받아요.&#10;튜토리얼, CPU전, 재도전은 제외돼요." />
+  <Text key="league.eligibility" en="Win +{0}   -   Draw 0   -   Loss -{1}&#10;Finish one ranked game to qualify.&#10;CPU games and retries are unranked." ko="승리 +{0}   ·   무승부 0   ·   패배 -{1}&#10;공식전 1판을 마치면 시즌 보상을 받아요.&#10;CPU전, 재도전은 제외돼요." />
   <Text key="league.join" en="Join battle" ko="참여하기" />
   <Text key="league.claim" en="View reward" ko="보상 확인" />
   <Text key="league.confirm" en="Claim reward" ko="보상 수령" />
@@ -477,15 +477,12 @@
   <Text key="defense.hint_paths" en="Small dots show other paths" ko="작은 점은 후속 적의 길입니다" />
   <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
   <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
-  <Text key="match.tutorial" en="Tutorial" ko="튜토리얼" />
   <Text key="match.prepare" en="Getting ready..." ko="플레이 준비 중…" />
   <Text key="match.title" en="Battle matchmaking" ko="배틀 매칭" />
   <Text key="match.searching" en="Searching" ko="탐색 중" />
   <Text key="match.choosing" en="Selecting mode..." ko="모드 선택 중" />
   <Text key="match.found" en="Match found" ko="매칭 완료" />
   <Text key="match.confirmed" en="{0} selected!" ko="{0} 확정!" />
-  <Text key="match.first" en="Set your first score!" ko="첫 기록 도전" />
-  <Text key="match.solo" en="Solo" ko="혼자 도전" />
   <Text key="match.entry" en="Entry: {0} life" ko="입장 {0}개" />
   <Text key="match.duration" en="90 seconds" ko="90초" />
   <Text key="match.error" en="Match unavailable" ko="매칭 실패" />
@@ -496,9 +493,6 @@
   <Text key="ready.matched" en="Opponent found!" ko="상대 매칭 완료!" />
   <Text key="ready.replay" en="Opponent replay" ko="상대 기록" />
   <Text key="ready.opponent_score" en="Opponent score - {0:N0}" ko="상대 기록 · {0:N0}점" />
-  <Text key="ready.first" en="First run" ko="첫 기록" />
-  <Text key="ready.first_challenge" en="Set your first score!" ko="첫 기록 도전!" />
-  <Text key="ready.first_hint" en="Play solo to set a score for your next battle." ko="혼자 완주하면 다음 대전의 상대가 생겨요." />
   <Text key="ready.select_mode" en="Puzzle mode" ko="퍼즐 모드 선택" />
   <Text key="ready.cost_failed" en="Could not load the entry cost." ko="입장 비용을 불러오지 못했습니다." />
   <Text key="ready.lives" en="Lives {0}/{1} - entry {2}" ko="라이프 {0}/{1} · 입장 {2}개" />
@@ -566,7 +560,6 @@
   <Text key="game.err_pivot_invalid" en="Battle pivot settings error: {0}" ko="대전 피벗 설정 오류: {0}" />
   <Text key="game.result_stage" en="{0}&#10;Final score {1}" ko="{0}&#10;최종 점수 {1}점" />
   <Text key="game.replay_save_failed" en="Could not save the replay" ko="리플레이를 저장하지 못했습니다" />
-  <Text key="game.result_tutorial" en="Tutorial complete - {0} pts" ko="튜토리얼 종료 · {0}점" />
   <Text key="game.result_unverified" en="Battle over - my score {0}&#10;Opponent record unverified - no win or loss" ko="대전 종료 · 내 점수 {0}&#10;상대 기록 확인 실패 · 승패 비교 제외" />
   <Text key="game.result_scores" en="{0}&#10;My score {1} : Opponent {2}" ko="{0}&#10;내 점수 {1} : 상대 점수 {2}" />
   <Text key="result.counting" en="Tallying scores" ko="결과 집계 중" />
@@ -579,8 +572,6 @@
   <Text key="result.free_retry" en="Free retry" ko="무료 재도전" />
   <Text key="result.retry_reward" en="Finish a retry for {0:N0} gold. No LP change." ko="재도전 완주 시 {0:N0} 골드 · 리그 점수 제외" />
   <Text key="result.retry_none" en="Retries earn no gold or LP." ko="재도전은 골드 보상과 리그 점수 제외" />
-  <Text key="result.solo_reward" en="Round +{0:N0} gold / {1:N0} on return" ko="이번 판 +{0:N0} 골드 · 로비 지급 총 {1:N0} 골드" />
-  <Text key="result.solo_retry" en="Free retry for {0:N0} gold - no LP change" ko="무료 재도전 완주 시 {0:N0} 골드 · 리그 점수 제외" />
   <Text key="result.puzzle" en="Puzzle score" ko="퍼즐 점수" />
   <Text key="result.scouts" en="Scouts left" ko="남은 정찰병" />
   <Text key="result.count" en="{0}" ko="{0}마리" />

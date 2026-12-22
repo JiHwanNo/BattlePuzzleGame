@@ -6,7 +6,7 @@
 
 [로컬 HTTP 규격](JSON-API.md) · [진행·보상·중복 요청](PROGRESS.md) · [저장 필드](STORAGE.md)
 
-세 퍼즐에서 기본 실행은 개인 기록, [S3 실행](#s3-리플레이)은 다른 계정의 최신 기록과 겨룬다. 호환 상대가 없는 모드는 CPU를 쓴다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 경기별 다시 보기는 미구현이다.
+신규 계정은 첫 완주까지 CPU와 대전한다. 이후 세 퍼즐에서 기본 실행은 개인 기록, [S3 실행](#s3-리플레이)은 다른 계정의 최신 기록과 겨룬다. 호환 상대가 없는 모드는 CPU를 쓴다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 경기별 다시 보기는 미구현이다.
 
 [서울 리전 ECS·EC2](DEPLOYMENT.md)와 [Supabase](STORAGE.md#서비스-데이터베이스)는 후속 작업이다.
 
@@ -27,7 +27,7 @@
 
 1. 서버 실행 계정에 AWS SDK가 읽을 수 있는 자격 증명을 설정한다. 기본 프로필 외에는 PowerShell에서 `$env:AWS_PROFILE = '프로필명'`을 지정한다. 서버 역할에는 아래 권한만 부여한다. 키를 프로젝트나 Unity에 넣지 않는다.
 2. 루트에서 `dotnet run --project Server --launch-profile S3`로 실행한다. [실행 설정](Properties/launchSettings.json)은 `neverland-s3`와 서울 리전을 쓴다. 배포 시 환경변수 `ReplayS3__Bucket`, `ReplayS3__Region`으로 지정한다. 버킷 설정이 없으면 로컬 매칭을 사용한다.
-3. 첫 완주 후 S3 콘솔에서 `replays/v1/TapMatch/`를 확인한다. 별도 서버 루트에 서로 다른 `Data/player.json` UID와 독립된 `App_Data`를 사용하면 두 계정으로 시험할 수 있다. 계정당 쓰기 서버는 한 개만 둔다.
+3. 첫 완주 후 S3 콘솔에서 해당 모드의 `replays/v1/{모드}/`를 확인한다. 별도 서버 루트에 서로 다른 `Data/player.json` UID와 독립된 `App_Data`를 사용하면 두 계정으로 시험할 수 있다. 계정당 쓰기 서버는 한 개만 둔다.
 
 ```json
 {
