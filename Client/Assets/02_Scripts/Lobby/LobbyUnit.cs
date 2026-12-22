@@ -35,6 +35,17 @@ internal sealed class LobbyUnit
     internal readonly AttackArea Area;
     /// <summary>기본 공격 주기(논리 틱)다. 공격하지 않는 카드는 0이다.</summary>
     internal readonly int AttackIntervalFrames;
+    private readonly int _attackReferenceTicks;
+
+    /// <summary>뽑기 공격 점수 <paramref name="points"/>를 기본 공격 주기에 비례해 반올림한다. 트랩과 방벽은 원래 점수를 유지한다.</summary>
+    internal long ScaleAttackBonus(int points)
+    {
+        if (AttackIntervalFrames == 0)
+        {
+            return points;
+        }
+        return ((long)points * AttackIntervalFrames + _attackReferenceTicks / 2) / _attackReferenceTicks;
+    }
     /// <summary>화면에 표시할 초 단위 공격 주기다.</summary>
     internal float AttackIntervalSeconds => (float)AttackIntervalFrames / GameSpec.LogicFramesPerSecond;
     internal readonly UnitTrait Trait;
@@ -138,7 +149,9 @@ internal sealed class LobbyUnit
             {
                 throw new FormatException("최상위 요소는 LobbyUnitCatalog여야 합니다.");
             }
-            DrawBonusMax = Number(Single(root, "Draw"), "maxBonus", 0, MaxSupportedBonus);
+            XElement draw = Single(root, "Draw");
+            DrawBonusMax = Number(draw, "maxBonus", 0, MaxSupportedBonus);
+            int referenceTicks = Number(draw, "attackReferenceTicks", 1, int.MaxValue);
             List<GradeRule> grades = new List<GradeRule>();
             foreach (XElement row in Rows(root, "Grades", "Grade"))
             {
@@ -166,7 +179,7 @@ internal sealed class LobbyUnit
             int maxGrowth = Growth.CapPerGrade * grades.Count;
             foreach (XElement row in Rows(root, "Cards", "Card"))
             {
-                LobbyUnit unit = new LobbyUnit(row, units.Count, maxGrowth);
+                LobbyUnit unit = new LobbyUnit(row, units.Count, maxGrowth, referenceTicks);
                 if (!ById.TryAdd(unit.Key, unit))
                 {
                     throw new FormatException($"중복된 카드 ID '{unit.Key}'입니다.");
@@ -182,7 +195,7 @@ internal sealed class LobbyUnit
                 units.Add(unit);
             }
             Units = units.AsReadOnly();
-            Ghost = new LobbyUnit(Single(root, "Ghost"), -1, maxGrowth);
+            Ghost = new LobbyUnit(Single(root, "Ghost"), -1, maxGrowth, referenceTicks);
             if (ById.ContainsKey(Ghost.Key))
             {
                 throw new FormatException("유령과 보유 카드의 ID가 겹칩니다.");
@@ -202,7 +215,8 @@ internal sealed class LobbyUnit
     }
 
     /// <summary><paramref name="row"/>의 영구 ID·표시·능력치를 <paramref name="index"/> 순서로 읽고 <paramref name="maxGrowth"/>를 더할 수 있는지 검사한다.</summary>
-    private LobbyUnit(XElement row, int index, int maxGrowth)
+    /// <remarks>공격 보너스의 기준 간격은 <paramref name="referenceTicks"/>다.</remarks>
+    private LobbyUnit(XElement row, int index, int maxGrowth, int referenceTicks)
     {
         Key = Text(row, "id");
         CatalogIndex = index;
@@ -240,6 +254,11 @@ internal sealed class LobbyUnit
             throw new FormatException($"카드 '{Key}'의 Diamond 범위는 네 방향 도달 칸 수가 같아야 합니다.");
         }
         AttackIntervalFrames = Number(row, "attackIntervalTicks", 0, int.MaxValue);
+        _attackReferenceTicks = referenceTicks;
+        if (BaseAttack + ScaleAttackBonus(MaxSupportedBonus) + maxGrowth > int.MaxValue)
+        {
+            throw new FormatException($"카드 '{Key}'의 보정 후 공격력이 정수 범위를 넘습니다.");
+        }
         bool attacks = AttackIntervalFrames > 0;
         if (row.Attribute("trait") != null)
         {
@@ -553,7 +572,8 @@ internal sealed class LobbyCard
             throw new InvalidOperationException($"카드 ID '{UnitKey}', 과거 번호 {Kind}에 해당하는 정의가 없습니다.");
         }
     }
-    internal int TotalAttack => Unit.BaseAttack + Attack + AttackGrowth;
+    internal int AttackBonus => (int)Unit.ScaleAttackBonus(Attack);
+    internal int TotalAttack => Unit.BaseAttack + AttackBonus + AttackGrowth;
     internal int TotalDefense => Unit.BaseDefense + Defense + DefenseGrowth;
     internal int TotalHealth => Unit.BaseHealth + Health + HealthGrowth;
     internal int BonusTotal => Attack + Defense + Health;

@@ -166,6 +166,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public int Spawned;
         public int Escaped;
         public int StageTime;
+        /// <summary>이번 도전에서 완전히 막힌 뒤 처음 맞은 시각이다. 0이면 아직 맞지 않았거나 길이 열렸다.</summary>
+        public int BlockadeStartSecond;
         public bool HasWaveProgress;
         public int LastSpawnTime;
         public int HighestClearedStage;
@@ -367,7 +369,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
 
         /// <summary>새 기본값에 <paramref name="card"/>의 과거 보너스와 강화량을 더할 때 전투 정수 범위를 넘지 않는지 검사한다.</summary>
         private static bool CanRepresentStats(LobbyCard card) =>
-            (long)card.Unit.BaseAttack + card.Attack + card.AttackGrowth <= int.MaxValue &&
+            card.Unit.BaseAttack + card.Unit.ScaleAttackBonus(card.Attack) + card.AttackGrowth <= int.MaxValue &&
             (long)card.Unit.BaseDefense + card.Defense + card.DefenseGrowth <= int.MaxValue &&
             (long)card.Unit.BaseHealth + card.Health + card.HealthGrowth <= int.MaxValue;
 
@@ -377,7 +379,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
             int entrance = CentralCell(width, height);
             int exit = entrance + width - 1;
             if (Cards == null || Cards.Count == 0 || Monsters == null || Stage < 1 || Gold < 0 ||
-                StageTime < 0 || Seconds < 0 || Escaped < 0 || Spawned < Escaped ||
+                StageTime < 0 || BlockadeStartSecond < 0 || BlockadeStartSecond > StageTime ||
+                Seconds < 0 || Escaped < 0 || Spawned < Escaped ||
                 AccountedAwaySeconds < 0 || PendingPuzzleFrames < 0 || IdleRemainder < 0 || IdleRemainder >= IdleSecondsPerUnit || IdleWaves < 0 || IdleWaveSeconds < 0)
             {
                 return false;
@@ -670,7 +673,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             RestoreLegacyAttempt();
         }
-        FindDistances(_distance, -1);
+        RebuildRoute();
     }
 
     /// <summary>웨이브 도입 전 기록의 소환 수와 정산된 골드를 유지하고 현재 판의 결과를 한 번 변환한다.</summary>
@@ -699,6 +702,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     private void FinishAttempt(StageResult result)
     {
         Save.Result = result;
+        Save.BlockadeStartSecond = 0;
         // 도전이 끝나면 반복 전투와 섞이지 않도록 유령까지 모두 퇴장시킨다.
         Save.Monsters.Clear();
         _regularCount = 0;
@@ -777,7 +781,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         }
         if (DetachMaterial(card))
         {
-            FindDistances(_distance, -1);
+            RebuildRoute();
         }
         Save.Cards.Remove(card);
         Save.Credit(RewardType.CardPoint.ToAssetType(), card.SalvageCardPoint, card.Unit.Key);
@@ -838,7 +842,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         routeChanged |= DetachMaterial(second);
         if (routeChanged)
         {
-            FindDistances(_distance, -1);
+            RebuildRoute();
         }
         Save.Cards.Remove(first);
         Save.Cards.Remove(second);
@@ -1003,6 +1007,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         Save.AwardedPotions = 0;
         Save.Escaped = 0;
         Save.StageTime = 0;
+        Save.BlockadeStartSecond = 0;
         Save.Spawned = 0;
         ResetRoundSkills(rechargeTraps: true);
         SpawnMonster(true);
@@ -1259,7 +1264,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         card.Cell = -1;
         card.BeginRecovery(0);
         RosterVersion++;
-        FindDistances(_distance, -1);
+        RebuildRoute();
         return true;
     }
 
@@ -1296,6 +1301,16 @@ internal sealed class LobbyDefenseBoard : ITraitField
 
     /// <summary><paramref name="cell"/>의 배치 캐릭터가 통행을 막는지 확인한다.</summary>
     private bool BlocksRoute(int cell) => _lineup[cell] != null && _lineup[cell].Unit.Role != Piece.Trap;
+
+    /// <summary>복원 또는 유닛 제거 직후 실제 경로가 열렸으면 같은 초의 후속 공격 전에 가중 피해를 해제한다.</summary>
+    private void RebuildRoute()
+    {
+        FindDistances(_distance, -1);
+        if (Finished || RouteLength >= 0 || Save.BlockadeStartSecond > Save.StageTime)
+        {
+            Save.BlockadeStartSecond = 0;
+        }
+    }
 
     /// <summary><paramref name="blocked"/>를 막은 출구 기준 거리표를 <paramref name="distances"/>에 채운다.</summary>
     private void FindDistances(int[] distances, int blocked)
@@ -1636,7 +1651,17 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 {
                     impact = impact * _rules.RangedDamagePercent / 100;
                 }
-                blocker.RemainingHealth -= (int)Math.Max(1, impact - blocker.TotalDefense);
+                int elapsed = 0;
+                if (RouteLength < 0)
+                {
+                    if (Save.BlockadeStartSecond == 0)
+                    {
+                        Save.BlockadeStartSecond = Save.StageTime;
+                    }
+                    elapsed = Save.StageTime - Save.BlockadeStartSecond;
+                }
+                long damage = _rules.Penalty.Damage(impact, blocker.TotalDefense, elapsed);
+                blocker.RemainingHealth = (int)Math.Max(0L, blocker.RemainingHealth - damage);
                 if (piece == Piece.Wall)
                 {
                     RecordContact(next, monster, false, defending: true);
@@ -1651,7 +1676,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                     blocker.BeginRecovery(0);
                     _lineup[next] = null;
                     RosterVersion++;
-                    FindDistances(_distance, -1);
+                    RebuildRoute();
                 }
                 continue;
             }

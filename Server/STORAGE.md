@@ -93,7 +93,7 @@
 | `Stage`, `HighestClearedStage` | int | 현재 스테이지와 최고 클리어 단계 |
 | `Started`, `HasWaveProgress` | bool | 방어 시작 여부와 웨이브 진행 형식 사용 여부 |
 | `Result` | StageResult | 0 진행, 1 돌파, 2 시간 초과, 3 클리어 |
-| `Seconds`, `StageTime`, `LastSpawnTime` | int | 방어 누적 초, 현재 시도 경과 초, 마지막 일반 적 소환 시점의 경과 초 |
+| `Seconds`, `StageTime`, `LastSpawnTime`, `BlockadeStartSecond` | int | 방어 누적 초, 현재 시도 경과 초, 마지막 일반 적 소환 시각, 완전 봉쇄 후 첫 타격 시각(도전 경과 초, 0이면 가중 없음) |
 | `Spawned`, `Escaped`, `AwardedGold` | int | 소환 수, 돌파 수, 최초 클리어로 받은 골드 |
 | `Monsters` | List&lt;Monster&gt; | 현재 적과 유령의 상태 |
 | `HasAwayBaseline`, `AccountedAwaySeconds` | bool, long | 기존 기기의 비활성 집계 기준과 이미 반영한 초 |
@@ -111,7 +111,7 @@
 |---|---|---|
 | `UnitKey`, `Kind` | string, int | [카드 카탈로그](../Client/Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 종류 ID와 이전 번호 |
 | `Attack`, `Defense`, `Health` | int | 뽑기 보너스. 이 세 값으로 별을 산출 |
-| `AttackGrowth`, `DefenseGrowth`, `HealthGrowth` | int | 강화 증가량. 기본값과 뽑기 보너스에 더해 전투 수치 산출 |
+| `AttackGrowth`, `DefenseGrowth`, `HealthGrowth` | int | 강화 증가량. [간격 보정](../Client/docs/LOBBY-CARDS.md#뽑기-보너스와-별-등급) 전 뽑기 점수를 저장하고 보정 후 강화량을 더한다 |
 | `Cell` | int | 미배치 -1, 배치 시 0부터 시작하는 행 번호 × 저장된 열 수 + 0부터 시작하는 열 번호 |
 | `RecoveryEndUtc`, `RecoveryMaxHealth` | long, int | 서버 기준 회복 종료 유닉스 초(0이면 대기 없음), 시작 시 최대 체력 |
 | `Skill` | TraitState | 장별 사격 시각, 최근 표적, 연속 공격, 지원과 비축 상태 |
@@ -152,6 +152,7 @@
 | `playerDefense`, `opponentDefense` | 객체 | 양측 방어선의 지형·배치·전투 능력치 사본 |
 | `ScoutAttack`, `GhostAttack`, `GhostSeconds`, `RangedDamagePercent` | int | 방어 규칙 3부터 기록한 봉쇄 공격력, 유령 합류 간격과 원거리 유닛 피해율. 방어선 스냅샷 8부터 카드에 `IsRanged`를 기록한다. |
 | `ScoutHealth`, `ScoutStepFrames`, `hasDefenseResult` | int, int, bool | 정찰병 체력, 이동 틱 간격, 전장 결과 유무 |
+| `Penalty` | BlockadePenalty | 방어 규칙 5부터 저장하는 타격당 피해 증가 주기 `BonusSeconds`와 상한 `MaxBonusDamage` |
 | `CardPivot` | CardPivotRules | 방어 규칙 4부터 기록한 Archer·Wall·Trap별 Effect(유형 번호)와 Percent(효과율) |
 | `playerFieldSummons`, `opponentFieldSummons` | 객체 | 전장별 `entries[]`에 소환 틱 `frame`과 수량 `count`, `pivotFrames[]`에 방어하는 쪽의 피벗 시작·종료 틱 기록 |
 | `playerFieldResult`, `opponentFieldResult` | 객체 | `Spawned`, `Defeated`, `Survivors`와 64비트 `Checksum` |

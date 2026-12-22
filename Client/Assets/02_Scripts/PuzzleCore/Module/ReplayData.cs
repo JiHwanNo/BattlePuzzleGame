@@ -51,6 +51,8 @@ namespace Puzzle.Core
         public int RangedDamagePercent;
         /// <summary>방어 판정 4부터 양쪽 전장에 적용한 역할별 피벗 효과와 백분율이다.</summary>
         public CardPivotRules CardPivot;
+        /// <summary>방어 판정 5부터 저장하는 봉쇄 추가 피해의 주기와 상한이다.</summary>
+        public BlockadePenalty Penalty;
         /// <summary>기록을 구분하는 식별값이다. 저장할 때 한 번 발급하며 구형 기록에는 없다.</summary>
         public string recordId;
         /// <summary>소환·이동·사격 판정에 적용한 방어 규칙 버전이다. 결과를 남기지 않던 구형 기록은 0이다.</summary>

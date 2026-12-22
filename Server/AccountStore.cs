@@ -131,7 +131,7 @@ internal sealed class AccountStore
         {
             board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, board.IdleWaves, board.IdleWaveSeconds,
             board.IdleTime, board.IdleSpawned, board.IdleLastSpawnTime, board.Stage,
-            board.Spawned, board.Escaped, board.StageTime, board.HasWaveProgress, board.LastSpawnTime,
+            board.Spawned, board.Escaped, board.StageTime, board.BlockadeStartSecond, board.HasWaveProgress, board.LastSpawnTime,
             board.HighestClearedStage, board.AwardedGold, board.AwardedPotions, board.Result, board.Seconds, board.Started
         };
         return name switch

@@ -2,7 +2,8 @@
 <!-- 방어 카드의 뽑기·등급·성장 규칙과 종류별 기본 능력치 -->
 <LobbyUnitCatalog>
   <!-- 뽑기에서 공격·방어·체력 보너스가 각각 받을 수 있는 최댓값 -->
-  <Draw maxBonus="10" />
+  <!-- 공격 유닛의 뽑기 공격력은 기본 공격 간격을 기준 간격(틱)으로 나눈 비율만큼 반영한다. -->
+  <Draw maxBonus="10" attackReferenceTicks="60" />
   <!-- 등급 한 단계당 분해로 얻는 모래와 능력치별 강화 상한 -->
   <Growth cardPointPerGrade="1" capPerGrade="3" recoverySeconds="1800" initialPotions="3" clearPotions="1" potionStageInterval="3" />
   <!-- 뽑기 보너스 합계(minBonus 이상)로 정하는 별 등급 -->

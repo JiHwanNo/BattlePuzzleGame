@@ -45,6 +45,7 @@ internal static class CardRegression
         CheckRetry(rules, 4);
         CheckRetry(rules, 5);
         CheckBlockadeContact(rules);
+        CheckAttackBonus(rules);
         foreach (string language in new[] { "ko", "en" })
         {
             // 두 문구에 예전 체력 자리표시자가 남으면 실제 화면에서도 서식 오류가 난다.
@@ -86,7 +87,7 @@ internal static class CardRegression
         Place(board, left, frogFirst ? frog : crab);
         Place(board, left + 1, frogFirst ? crab : frog);
         int ally = frogFirst ? left + 1 : left;
-        BattleSummonField battle = new BattleSummonField(board.CaptureDefense(), new BattleDefenseRules(50, 80, 3, 3, 5, 200, DefenseRegression.TestPivot));
+        BattleSummonField battle = new BattleSummonField(board.CaptureDefense(), new BattleDefenseRules(50, 80, 3, 3, 5, 200, DefenseRegression.TestPivot, rules.Penalty));
         const int second = GameSpec.LogicFramesPerSecond;
         for (int elapsed = 1; elapsed <= 6; elapsed++)
         {
@@ -307,6 +308,36 @@ internal static class CardRegression
         Check(false, "산호게의 동시 공격과 피격 미발생");
     }
 
+    /// <summary><paramref name="rules"/>에서 공격 주기별 보정과 등급·강화·합성 원점 보존, 배틀 배치의 공격력을 확인한다.</summary>
+    private static void CheckAttackBonus(LobbyStageRules rules)
+    {
+        foreach (LobbyUnit unit in LobbyUnit.Catalog)
+        {
+            Board board = new Board(rules, 1, null);
+            int cell = board.Entrance + 6;
+            Place(board, cell, unit.Key);
+            LobbyCard card = board.CardAt(cell);
+            card.Attack = 6;
+            card.Defense = 3;
+            if (unit.AttackIntervalFrames == 0)
+            {
+                Check(card.TotalAttack == unit.BaseAttack + 6, "트랩·방벽 원점 유지 " + unit.Key);
+                continue;
+            }
+            card.AttackGrowth = 1;
+            int expected = (int)Math.Round(6m * unit.AttackIntervalFrames / 60m, MidpointRounding.AwayFromZero);
+            Check(card.AttackBonus == expected && card.TotalAttack == unit.BaseAttack + expected + 1, "공격 보정 " + unit.Key);
+            Check(card.BonusTotal == 9 && card.StarCount == 1 && card.TotalDefense == unit.BaseDefense + 3, "등급·방어 보존 " + unit.Key);
+            Check(board.CaptureDefense().Cards.Single().Attack == card.TotalAttack, "전장 공격력 " + unit.Key);
+            LobbyCard fused = LobbyCard.CreateFusionResult(card, new LobbyCard { UnitKey = unit.Key }, 0);
+            Check(fused.Attack == 6 && fused.AttackGrowth == 1 && fused.TotalAttack == card.TotalAttack, "합성 이중 보정 " + unit.Key);
+        }
+        Check(new LobbyCard { UnitKey = "Prefab/LobbyRoster/ChickEgg", Attack = 6 }.AttackBonus == 4 &&
+            new LobbyCard { UnitKey = "Rabbit", Attack = 6 }.AttackBonus == 6 &&
+            new LobbyCard { UnitKey = "Prefab/LobbyRoster/RhinoMelon", Attack = 6 }.AttackBonus == 12, "공격 보너스 초당 5");
+        Console.WriteLine("공격 보너스 6점 검증 통과 — 병아리 +4, 토끼 +6, 코뿔소 +12, 초당 +5");
+    }
+
     /// <summary><paramref name="rules"/>에서 공격 유닛 <paramref name="unit"/>이 직접 피해와 연출 정보를 함께 남기는지 확인한다.</summary>
     private static void CheckBasicAttack(LobbyStageRules rules, LobbyUnit unit)
     {
@@ -359,7 +390,7 @@ internal static class CardRegression
         changed.Trait = UnitTrait.None;
         Check(defense.IsValid() && !BattleDefenseSnapshot.HasSameContent(defense, blank), "특성 변조 " + unit.Key);
         BattleSummonTimeline timeline = new BattleSummonTimeline();
-        BattleDefenseRules battle = new BattleDefenseRules(50, 80, 3, 3, 5, 200, DefenseRegression.TestPivot);
+        BattleDefenseRules battle = new BattleDefenseRules(50, 80, 3, 3, 5, 200, DefenseRegression.TestPivot, rules.Penalty);
         BattleSummonField live = new BattleSummonField(defense, battle);
         for (ulong frame = 0; frame < GameSpec.BattleFrameCount; frame++)
         {

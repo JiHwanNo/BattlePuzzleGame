@@ -142,12 +142,30 @@ namespace Puzzle.Core
         internal bool IsValid => Archer.IsValid(false) && Wall.IsValid(false) && Trap.IsValid(true);
     }
 
+    /// <summary>로비와 배틀에서 완전 봉쇄가 이어진 동안 타격당 추가할 피해를 계산한다.</summary>
+    [Serializable]
+    public struct BlockadePenalty
+    {
+        public int BonusSeconds;
+        public int MaxBonusDamage;
+
+        internal bool IsValid => BonusSeconds > 0 && MaxBonusDamage > 0;
+
+        /// <summary>배율 적용 후 공격력 <paramref name="attack"/>에서 방어력 <paramref name="defense"/>을 빼고 첫 타격 후
+        /// 경과 초 <paramref name="elapsedSeconds"/>에 따른 피해를 더한다. 구형 기록은 추가 피해가 없다.</summary>
+        internal long Damage(long attack, int defense, int elapsedSeconds)
+        {
+            int bonus = IsValid ? Math.Min(MaxBonusDamage, elapsedSeconds / BonusSeconds) : 0;
+            return Math.Max(1L, attack - defense) + bonus;
+        }
+    }
+
     /// <summary>게임 데이터에서 읽은 정찰병 수치와 방어 판정 코드의 버전이다. 클라이언트와 서버가 같은 데이터에서 같은 값을 쓴다.
     /// 소환 공식·처리 순서·표적 규칙처럼 코드의 판정 방식을 바꾸면 버전을 올려 지난 기록의 판정을 보존한다.</summary>
     internal sealed class BattleDefenseRules
     {
         /// <summary>현재 방어 판정 코드의 버전이다. 기록에 함께 저장한다.</summary>
-        internal const int CurrentVersion = 4;
+        internal const int CurrentVersion = 5;
         /// <summary>신규 소환을 멈추는 첫 논리 틱이다. 종료 5초 전부터는 남은 정찰병만 싸운다.</summary>
         internal const int StopFrame = (GameSpec.BattleDurationSeconds - 5) * GameSpec.LogicFramesPerSecond;
 
@@ -161,12 +179,13 @@ namespace Puzzle.Core
         internal int GhostSeconds { get; }
         internal int RangedDamagePercent { get; }
         internal CardPivotRules CardPivot { get; }
+        internal BlockadePenalty Penalty { get; }
         internal bool UsesBlockade => GhostSeconds > 0;
 
         /// <summary>정찰병 이동·체력·공격력(<paramref name="scoutStepFrames"/>, <paramref name="scoutHealth"/>, <paramref name="scoutAttack"/>), 유령 공격력·주기
-        /// (<paramref name="ghostAttack"/>, <paramref name="ghostSeconds"/>), 원거리 피해율 <paramref name="rangedDamagePercent"/>과 카드 피벗 <paramref name="cardPivot"/>을 고정한다.</summary>
+        /// (<paramref name="ghostAttack"/>, <paramref name="ghostSeconds"/>), 원거리 피해율 <paramref name="rangedDamagePercent"/>, 피벗 <paramref name="cardPivot"/>과 봉쇄 가중 <paramref name="penalty"/>를 고정한다.</summary>
         internal BattleDefenseRules(int scoutStepFrames, int scoutHealth, int scoutAttack, int ghostAttack, int ghostSeconds,
-            int rangedDamagePercent, CardPivotRules cardPivot)
+            int rangedDamagePercent, CardPivotRules cardPivot, BlockadePenalty penalty)
             : this(scoutStepFrames, scoutHealth, scoutAttack, ghostAttack, ghostSeconds, rangedDamagePercent)
         {
             if (!cardPivot.IsValid)
@@ -174,6 +193,7 @@ namespace Puzzle.Core
                 throw new ArgumentException("역할별 카드 피벗 규칙이 올바르지 않습니다.", nameof(cardPivot));
             }
             CardPivot = cardPivot;
+            Penalty = penalty;
         }
 
         /// <summary>정찰병의 이동 틱 <paramref name="scoutStepFrames"/>, 체력 <paramref name="scoutHealth"/>, 공격력 <paramref name="scoutAttack"/>과
@@ -218,12 +238,13 @@ namespace Puzzle.Core
                 return new BattleDefenseRules(record.ScoutStepFrames, record.ScoutHealth, record.ScoutAttack,
                     record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent);
             }
-            if (record.defenseRuleVersion != CurrentVersion)
+            bool legacy = record.defenseRuleVersion == 4;
+            if (!legacy && (record.defenseRuleVersion != CurrentVersion || !record.Penalty.IsValid))
             {
                 throw new ArgumentException("지원하지 않는 방어 판정 버전입니다.", nameof(record));
             }
             return new BattleDefenseRules(record.ScoutStepFrames, record.ScoutHealth, record.ScoutAttack,
-                record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent, record.CardPivot);
+                record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent, record.CardPivot, legacy ? default : record.Penalty);
         }
 
         /// <summary>새 완주 또는 연습 기록 <paramref name="record"/>에 양쪽 전장에 적용한 규칙을 저장한다.</summary>
@@ -232,8 +253,9 @@ namespace Puzzle.Core
             record.defenseRuleVersion = UsesBlockade ? 3 : 2;
             if (CardPivot.IsValid)
             {
-                record.defenseRuleVersion = CurrentVersion;
+                record.defenseRuleVersion = Penalty.IsValid ? CurrentVersion : 4;
             }
+            record.Penalty = Penalty;
             record.CardPivot = CardPivot;
             record.ScoutStepFrames = ScoutStepFrames;
             record.ScoutHealth = ScoutHealth;
@@ -245,6 +267,7 @@ namespace Puzzle.Core
 
         /// <summary><paramref name="record"/>가 현재 판정 버전과 이 규칙의 정찰병 수치로 진행한 경기인지 확인한다.</summary>
         internal bool Matches(ReplayData record) =>
+            Penalty.IsValid && Penalty.BonusSeconds == record.Penalty.BonusSeconds && Penalty.MaxBonusDamage == record.Penalty.MaxBonusDamage &&
             CardPivot.IsValid && CardPivot.Equals(record.CardPivot) &&
             record.defenseRuleVersion == CurrentVersion && record.ScoutStepFrames == ScoutStepFrames && record.ScoutHealth == ScoutHealth &&
             record.ScoutAttack == ScoutAttack && record.GhostAttack == GhostAttack && record.GhostSeconds == GhostSeconds &&
@@ -391,6 +414,7 @@ namespace Puzzle.Core
         private readonly int[] _nextCells;
         private readonly int[] _distances;
         private readonly BattleDefenseRules _rules;
+        private ulong? _firstBlockadeStrike;
         private readonly int[] _health;
         private readonly Contact[] _contacts;
         private readonly List<Ghost> _ghosts = new List<Ghost>();
@@ -521,6 +545,10 @@ namespace Puzzle.Core
         private void BuildRoute()
         {
             DefenseGridPath.FillDistances(Defense.Width, Defense.Exit, _distances, _nextCells, cell => _health[cell] > 0, -1, Defense.ExitColumns);
+            if (_distances[Defense.Entrance] >= 0)
+            {
+                _firstBlockadeStrike = null;
+            }
             for (int cell = 0; cell < _nextCells.Length; cell++)
             {
                 int next = DefenseGridPath.StepTowardExit(Defense.Width, Defense.Exit, _distances, cell);
@@ -550,7 +578,16 @@ namespace Puzzle.Core
             {
                 attack = attack * _rules.RangedDamagePercent / 100;
             }
-            long damage = Math.Max(1L, attack - card.Defense);
+            int elapsed = 0;
+            if (_distances[Defense.Entrance] < 0)
+            {
+                if (!_firstBlockadeStrike.HasValue)
+                {
+                    _firstBlockadeStrike = CurrentFrame;
+                }
+                elapsed = (int)((CurrentFrame - _firstBlockadeStrike.Value) / GameSpec.LogicFramesPerSecond);
+            }
+            long damage = _rules.Penalty.Damage(attack, card.Defense, elapsed);
             damage -= PivotDamage(card, CardPivotEffect.DamageReduction, damage);
             _health[target] = (int)Math.Max(0L, _health[target] - damage);
             _contacts[target] = new Contact { Frame = CurrentFrame, From = from };

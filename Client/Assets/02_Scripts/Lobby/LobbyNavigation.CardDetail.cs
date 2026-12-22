@@ -566,7 +566,11 @@ internal sealed partial class LobbyNavigation
         {
             row.Total.text = total.ToString();
         }
-        row.Breakdown.text = LocalizationManager.Text("detail.breakdown", baseValue, bonus, growth, total) + "\n" +
+        int applied = total - baseValue - growth;
+        string breakdown = stat == LobbyCard.Stat.Attack && bonus != applied
+            ? LocalizationManager.Text("detail.attack_scaled", baseValue, bonus, applied, growth, total)
+            : LocalizationManager.Text("detail.breakdown", baseValue, bonus, growth, total);
+        row.Breakdown.text = breakdown + "\n" +
             LocalizationManager.Text("detail.grade_line", LocalizationManager.Text(_detailCard.Grade), GradeBand(_detailCard), _detailCard.BonusTotal, remaining);
     }
 

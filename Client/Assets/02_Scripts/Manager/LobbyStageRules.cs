@@ -149,6 +149,7 @@ internal sealed class LobbyStageRules
     internal int EnemiesPerCycle { get; }
     /// <summary>길이 막힌 적이 투사체 공격 유닛을 칠 때 공격력에 곱하는 비율(%)이다.</summary>
     internal int RangedDamagePercent { get; }
+    internal BlockadePenalty Penalty { get; }
     /// <summary>근접 유닛을 친 적이 그 유닛의 공격력 중 되돌려 받는 비율(%)이며 0이면 반사 피해가 없다.</summary>
     internal int ReflectPercent { get; }
     /// <summary>등불유령이 막힌 길의 유닛을 칠 때 쓰는 1단계 공격력이다.</summary>
@@ -230,6 +231,11 @@ internal sealed class LobbyStageRules
         EnemiesPerCycle = Number(growth, "enemiesPerCycle", 0, 1000);
         XElement blockade = Single(root, "Blockade");
         RangedDamagePercent = Number(blockade, "rangedDamagePercent", 0, 10000);
+        Penalty = new BlockadePenalty
+        {
+            BonusSeconds = Number(blockade, "bonusSeconds", 1, int.MaxValue),
+            MaxBonusDamage = Number(blockade, "maxBonusDamage", 1, int.MaxValue)
+        };
         ReflectPercent = Number(blockade, "reflectPercent", 0, 10000);
         XElement ghost = Single(root, "Ghost");
         GhostAttack = Number(ghost, "attack", 1, MaxValue);

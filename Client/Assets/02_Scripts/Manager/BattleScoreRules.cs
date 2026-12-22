@@ -69,7 +69,11 @@ internal sealed class BattleScoreRules
         };
         Defense = new BattleDefenseRules(stepFrames, health, Positive(blockade, "scoutAttack"),
             Positive(blockade, "ghostAttack"), Positive(blockade, "ghostSeconds"), Positive(blockade, "rangedDamagePercent"),
-            effects);
+            effects, new BlockadePenalty
+            {
+                BonusSeconds = Positive(blockade, "bonusSeconds"),
+                MaxBonusDamage = Positive(blockade, "maxBonusDamage")
+            });
     }
 
     /// <summary><paramref name="pivot"/>의 <paramref name="role"/> 설정을 읽고 <paramref name="trap"/> 여부와 효과의 호환성을 확인한다.</summary>

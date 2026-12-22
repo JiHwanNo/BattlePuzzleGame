@@ -6,7 +6,8 @@
   <!-- health: 새로 소환한 정찰병의 체력, stepFrames: 한 칸 이동에 걸리는 논리 틱(50틱 = 1초) -->
   <Scout health="40" stepFrames="50" />
   <!-- 봉쇄 시 로비 1단계 기준 공격력과 원거리 피해 배율(%), 등불유령 합류 간격(초) -->
-  <Blockade scoutAttack="3" ghostAttack="3" ghostSeconds="5" rangedDamagePercent="200" />
+  <!-- 완전 봉쇄 후 첫 타격부터 bonusSeconds초마다 방어 계산 후 피해 +1, 최대 maxBonusDamage -->
+  <Blockade scoutAttack="3" ghostAttack="3" ghostSeconds="5" rangedDamagePercent="200" bonusSeconds="5" maxBonusDamage="2" />
   <!-- 역할별 피벗 효과 하나와 효과율(0~100%, 0은 끔). AttackPower는 모든 역할의 직접 공격에 적용 -->
   <!-- Archer·Wall은 AttackSpeed 또는 DamageReduction, Trap은 RechargeSpeed도 선택 가능 -->
   <CardPivot>

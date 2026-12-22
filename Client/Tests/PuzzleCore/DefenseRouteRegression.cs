@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Xml.Linq;
 using Puzzle.Core;
 using Board = LobbyDefenseBoard;
@@ -29,6 +30,8 @@ internal static partial class DefenseRouteRegression
         CheckPaths(rules, battle.Defense);
         CheckDetour(rules);
         CheckBlockade(rules);
+        CheckIsolatedEnemy(rules);
+        CheckPenalty(rules, battle.Defense);
         CheckBattleBlockade(rules, battle.Defense);
         CheckCardPivot(rules, battle.Defense);
         CheckPivotData(rules, XDocument.Load(Path.Combine(dir, "BattleScoreRules.xml")));
@@ -240,9 +243,92 @@ internal static partial class DefenseRouteRegression
         {
             board.Tick();
         }
-        Require(first.StrikeSecond > 0 && blocker.Cell < 0 && board.RouteLength == 17, "봉쇄 공격과 경로 복구");
+        Require(first.StrikeSecond > 0 && blocker.Cell < 0 && board.RouteLength == 17 && board.Save.BlockadeStartSecond == 0,
+            "봉쇄 공격과 경로 복구 후 피해 가중 해제");
         board.Tick();
         Require(first.Cell == gap, "파괴된 방벽 칸으로 이동 재개");
+    }
+
+    /// <summary><paramref name="rules"/>에서 입구의 우회로를 남겨 두고 한 기만 가두면 경고는 뜨고 기본 피해만 적용된다.</summary>
+    private static void CheckIsolatedEnemy(LobbyStageRules rules)
+    {
+        Board board = new Board(rules, 11, null);
+        Place(board, 7, 5, Wall);
+        LobbyCard target = Place(board, 11, 5, Wall);
+        Place(board, 8, 4, Wall);
+        Place(board, 10, 4, Wall);
+        for (int x = 8; x <= 10; x++)
+        {
+            Place(board, x, 6, Wall);
+        }
+        Board.Monster enemy = board.Monsters[0];
+        enemy.Cell = board.Entrance + 7;
+        int gap = board.Entrance + 8 - board.Width;
+        Require(board.Preview(gap, Board.Piece.Wall) >= 0 && board.PreviewCutsRoute, "부분 봉쇄 경고 누락");
+        Place(board, 9, 4, Wall);
+        int initial = target.RemainingHealth;
+        int hits = 0;
+        for (int second = 0; second < 15; second++)
+        {
+            board.Tick();
+            if (enemy.StrikeSecond == board.Seconds)
+            {
+                hits++;
+            }
+        }
+        Require(hits > rules.Penalty.BonusSeconds && board.Save.BlockadeStartSecond == 0 &&
+            target.RemainingHealth == initial - hits, "우회로가 있는 전장에 봉쇄 추가 피해 적용");
+    }
+
+    /// <summary><paramref name="rules"/>의 첫 피격·상한·재접속과 <paramref name="battle"/>의 이전 판정 재생을 검사한다.</summary>
+    private static void CheckPenalty(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        Barrier(board, 10, 0);
+        int wall = board.Entrance + 9;
+        BattleDefenseSnapshot start = board.CaptureDefense();
+        while (board.Save.BlockadeStartSecond == 0 && board.Seconds < 20)
+        {
+            board.Tick();
+        }
+        int first = board.Save.BlockadeStartSecond;
+        Require(first > 0 && first == board.Seconds && board.CardAt(wall).RemainingHealth == 59, "첫 타격까지 가중 유예");
+        JsonSerializerOptions options = new JsonSerializerOptions { IncludeFields = true };
+        Board.Progress copy = JsonSerializer.Deserialize<Board.Progress>(JsonSerializer.Serialize(board.Save, options), options);
+        Require(copy.TryRestoreLayout(rules), "봉쇄 저장본 복원");
+        Board restored = new Board(rules, 11, copy);
+        for (int elapsed = 1; elapsed <= 11; elapsed++)
+        {
+            int before = board.CardAt(wall).RemainingHealth;
+            board.Tick();
+            restored.Tick();
+            int hits = board.Monsters.Count(enemy => enemy.StrikeSecond == board.Seconds && enemy.FacingCell == wall);
+            int damage = 1 + Math.Min(2, elapsed / 5);
+            Require(hits > 0 && before - board.CardAt(wall).RemainingHealth == hits * damage, $"로비 가중 피해 {elapsed}초");
+            Require(restored.Save.BlockadeStartSecond == first && restored.CardAt(wall).RemainingHealth == board.CardAt(wall).RemainingHealth,
+                "재접속으로 봉쇄 가중 피해가 바뀜");
+        }
+        Require(board.TrySalvage(board.CardAt(wall), true) && board.Save.BlockadeStartSecond == 0, "분해로 길을 열어도 봉쇄 가중 유지");
+        ReplayData record = new ReplayData();
+        battle.WriteTo(record);
+        Require(record.defenseRuleVersion == 5 && battle.Matches(record), "봉쇄 규칙 저장");
+        record.Penalty.MaxBonusDamage++;
+        Require(!battle.Matches(record), "봉쇄 상한 변경 허용");
+        record.Penalty.BonusSeconds++;
+        record.Penalty.MaxBonusDamage--;
+        Require(!battle.Matches(record), "봉쇄 주기 변경 허용");
+        record.defenseRuleVersion = 4;
+        BattleDefenseRules old = BattleDefenseRules.ForReplay(record);
+        Require(!old.Penalty.IsValid && old.CardPivot.IsValid, "이전 카드 피벗 규칙 복원");
+        BattleSummonField legacy = new BattleSummonField(start, old);
+        Advance(legacy, 1, 14 * GameSpec.LogicFramesPerSecond);
+        Require(legacy.UnitHealth[wall] == 53, "버전 4의 첫 6회 타격과 유령 합류 피해");
+        while (legacy.DestroyedUnits == 0 && legacy.CurrentFrame + 1 < GameSpec.BattleFrameCount)
+        {
+            legacy.Advance(legacy.CurrentFrame + 1, 0);
+        }
+        Require(legacy.DestroyedUnits == 1, "기존 봉쇄 전장 파괴 실패");
+        Console.WriteLine($"방어 판정 4 기준 10열 방벽 파괴 {legacy.CurrentFrame}틱");
     }
 
     /// <summary><paramref name="rules"/>의 카드로 <paramref name="xml"/>의 유형·수치 교체, 기록 복원과 잘못된 설정 거부를 검증한다.</summary>
@@ -388,7 +474,7 @@ internal static partial class DefenseRouteRegression
         Advance(field, 1, join + 9 * step - 1);
         int before = field.UnitHealth[wall];
         Advance(field, 1, join + 9 * step);
-        Require(field.UnitHealth[wall] == before - 2, "유령과 정찰병의 봉쇄 피해 합산");
+        Require(field.UnitHealth[wall] == before - 4, "첫 타격 5초 후 유령과 정찰병의 가중 피해 합산");
         while (field.DestroyedUnits == 0 && field.CurrentFrame + 1 < GameSpec.BattleFrameCount)
         {
             field.Advance(field.CurrentFrame + 1, 0);

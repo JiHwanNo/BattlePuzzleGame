@@ -13,7 +13,8 @@
   <!-- 단계마다 1단계 값 대비 더하는 체력·공격력 비율(%)과, 반복 구간을 한 바퀴 돌 때마다 단계별로 추가하는 적 수 -->
   <Growth healthPercentPerStage="320" attackPercentPerStage="10" enemiesPerCycle="3" />
   <!-- 길이 막힌 적이 투사체 유닛을 칠 때의 피해 배율(%)과, 근접 유닛이 맞을 때 자기 공격력 중 되돌려 주는 비율(%) -->
-  <Blockade rangedDamagePercent="200" reflectPercent="0" />
+  <!-- 완전 봉쇄 후 첫 타격부터 bonusSeconds초마다 방어 계산 후 피해 +1, 최대 maxBonusDamage -->
+  <Blockade rangedDamagePercent="200" reflectPercent="0" bonusSeconds="5" maxBonusDamage="2" />
   <!-- 등불유령의 1단계 공격력과 입구에 나타나는 간격(초) -->
   <Ghost attack="3" spawnSeconds="5" />
   <!-- 스테이지 적 한 기를 처치할 때 받는 골드, 방치형 보상으로 한 번에 인정하는 최대 시간과 수령 전까지 쌓아 둘 수 있는 웨이브 수 -->

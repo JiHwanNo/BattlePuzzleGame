@@ -62,7 +62,8 @@ internal static class DefenseRegression
         Wall = new CardPivotSetting { Effect = CardPivotEffect.DamageReduction, Percent = 20 },
         Trap = new CardPivotSetting { Effect = CardPivotEffect.RechargeSpeed, Percent = 20 }
     };
-    private static readonly BattleDefenseRules _rules = new BattleDefenseRules(GameSpec.LogicFramesPerSecond, 12, 3, 3, 5, 200, TestPivot);
+    internal static readonly BlockadePenalty TestPenalty = new BlockadePenalty { BonusSeconds = 5, MaxBonusDamage = 2 };
+    private static readonly BattleDefenseRules _rules = new BattleDefenseRules(GameSpec.LogicFramesPerSecond, 12, 3, 3, 5, 200, TestPivot, TestPenalty);
 
     /// <summary>양쪽 전장의 길이 끊긴 경기에서 실시간 결과와 서버의 양쪽 재계산을 대조한다.</summary>
     private static void CheckBlockedMatch()
@@ -346,7 +347,7 @@ internal static class DefenseRegression
         record.ScoutHealth--;
 
         // 게임 데이터의 체력을 바꾸면 같은 입력에서도 전투 결과가 달라져야 한다.
-        BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3, 3, 3, 5, 200, TestPivot);
+        BattleDefenseRules tougher = new BattleDefenseRules(_rules.ScoutStepFrames, _rules.ScoutHealth * 3, 3, 3, 5, 200, TestPivot, TestPenalty);
         record.ScoutHealth = tougher.ScoutHealth;
         if (BattleSimulation.Verify(record, Spec(record), opponent, Spec(opponent), tougher, true, out _, out _) != BattleVerdict.DefenseMismatch)
         {

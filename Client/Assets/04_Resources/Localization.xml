@@ -357,7 +357,7 @@
   <Text key="catalog.not_owned" en="Not owned" ko="미보유" />
   <Text key="inv.no_unplaced" en="No unplaced cards" ko="미배치 카드가 없습니다" />
   <Text key="siege.title" en="Block the path?" ko="통로를 막을까요?" />
-  <Text key="siege.body" en="Placing here blocks the path, so enemies will attack your defenders." ko="이 칸에 놓으면 길이 막혀 적이 방어 유닛을 공격합니다." />
+  <Text key="siege.body" en="Trapped enemies attack. Damage grows over time only if all paths from the entrance are blocked." ko="갇힌 적은 방어 유닛을 공격합니다. 입구에서 출구까지 모든 길이 막혀야 시간이 갈수록 피해가 커집니다." />
   <Text key="inv.cards" en="Cards" ko="카드" />
   <Text key="inv.items" en="Items" ko="아이템" />
   <Text key="inv.sand_balance" en="{0}&#10;{1}" ko="{0}&#10;{1}" />
@@ -441,6 +441,7 @@
   <Text key="combat.attack_desc" en="Every {0:0.#}s, deals {1} damage to the enemy in range closest to the exit" ko="{0:0.#}초마다 범위 안에서 출구에 가까운 적 한 기에 피해 {1}" />
   <Text key="combat.reflect_desc" en="When the path is blocked and enemies attack this unit, deals {0} damage back" ko="길이 막혀 일반 적이 이 유닛을 공격하면 적에게 피해 {0}" />
   <Text key="detail.breakdown" en="Base {0}  +  Draw {1}  +  Upgrade {2}  =  Total {3}" ko="기본 {0}  +  뽑기 {1}  +  강화 {2}  =  합계 {3}" />
+  <Text key="detail.attack_scaled" en="Base {0} + Draw {1} to {2} + Upgrade {3} = {4}" ko="기본 {0} + 뽑기 {1}→{2} + 강화 {3} = 합계 {4}" />
   <Text key="detail.grade_line" en="{0} ({1}) - Draw +{2} - Growth left {3}" ko="{0} ({1}) · 뽑기 +{2} · 남은 성장 {3}" />
   <Text key="lobby.field_failed" en="Could not prepare the lobby field. Please restart the game." ko="로비 전장을 준비하지 못했습니다. 게임을 다시 실행해 주세요." />
   <Text key="lobby.need_lives" en="Life cost {0} - next refill {1:00}:{2:00}" ko="입장 라이프 {0}개 필요 · 다음 충전 {1:00}:{2:00}" />
