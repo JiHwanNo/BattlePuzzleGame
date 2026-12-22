@@ -14,17 +14,26 @@ internal static partial class LobbyBalance
     /// <summary>성공한 시드 수와 실패한 배치별 원인, 첫 성공의 웨이브당 시간 중앙값이다.</summary>
     private sealed record SampleResult(int Cards, int Wins, int Breaches, int Timeouts, string Median);
 
-    /// <summary>기준이 없는 행은 측정만 하고, 기준이 있는 행은 성공 시드 수를 비교한다.</summary>
-    private sealed record TestCase(string Id, Scenario Scenario, int Puzzles, int ExtraGold, int? Expected, string Question);
+    /// <summary>기준이 없는 행은 측정만 하고, 확장 표는 성공 수와 함께 보유 장수와 실패 원인도 비교한다.</summary>
+    private sealed record TestCase(string Id, string RowId, Scenario Scenario, int Puzzles, int ExtraGold, int? Expected, string Question, Counts Counts);
 
-    /// <summary><paramref name="file"/>의 케이스를 모두 검증한 뒤 <paramref name="filter"/>에 맞는 그룹 또는 단일 ID를 측정한다.</summary>
-    internal static void RunCases(string file, string filter)
+    /// <summary><paramref name="path"/>의 표를 검증하고 <paramref name="filter"/>로 선택한다.
+    /// <paramref name="routes"/>는 로비 문서의 필수 배치 기준을 검사한다.</summary>
+    internal static void RunCases(string path, string filter, bool routes)
     {
         LobbyStageRules rules = LoadRules();
-        List<TestCase> cases = ReadCases(file, rules);
+        List<string> sources = [];
+        List<TestCase> cases = ReadSuite(path, rules, sources);
+        if (routes && !CheckRoutes(cases))
+        {
+            Environment.ExitCode = 2;
+            return;
+        }
+        cases = SelectCases(cases, routes ? "route" : filter);
         string[] data = GameDataVersion.Names.Select(name => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name + ".xml"))).ToArray();
         Console.WriteLine("# 로비 밸런스 측정 결과\n");
         Console.WriteLine($"게임 데이터 `{GameDataVersion.Compute(data)}`\n");
+        Console.WriteLine(string.Join("\n", sources) + "\n");
         Console.WriteLine("성공률은 시드 기준이다. 돌파와 시간 초과는 재배치를 포함한 실패 시도 수다. 시간은 성공 시드의 웨이브당 중앙값이다.\n");
         Console.WriteLine("| ID | 확인할 점 | 단계 | 시드 | 퍼즐 | 추가 골드 | 총 골드 | 배치 | 추가 카드 | 보유 | 성공 | 성공률 | 돌파 | 시간 초과 | 초 | 기준 | 차이 |");
         Console.WriteLine("|---|---|---:|---|---:|---:|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|");
@@ -33,10 +42,6 @@ internal static partial class LobbyBalance
         int changes = 0;
         foreach (TestCase item in cases)
         {
-            if (filter != "all" && item.Id != filter && !item.Id.StartsWith(filter + "-", StringComparison.Ordinal))
-            {
-                continue;
-            }
             Scenario s = item.Scenario;
             SampleResult result = Simulate(rules, s);
             total++;
@@ -46,7 +51,9 @@ internal static partial class LobbyBalance
                 compared++;
                 int delta = result.Wins - item.Expected.Value;
                 difference = delta.ToString("+0;-0;0", CultureInfo.InvariantCulture);
-                if (delta != 0)
+                string countChanges = CompareCounts(item.Counts, result);
+                difference += countChanges;
+                if (delta != 0 || countChanges.Length != 0)
                 {
                     changes++;
                 }
@@ -58,23 +65,25 @@ internal static partial class LobbyBalance
                 $"{item.Puzzles} | {item.ExtraGold} | {s.Gold} | {layout} | {deck} | " +
                 $"{result.Cards} | {result.Wins}/{s.Samples} | {rate} | {result.Breaches} | {result.Timeouts} | {result.Median} | {item.Expected} | {difference} |");
         }
-        if (total == 0)
-        {
-            throw new InvalidDataException($"일치하는 케이스가 없습니다. {filter}");
-        }
         Console.WriteLine($"\n실행 {total}건 · 기준 비교 {compared}건 · 차이 {changes}건 · 관찰 {total - compared}건");
         Environment.ExitCode = changes == 0 ? 0 : 2;
     }
 
-    /// <summary><paramref name="file"/>에서 지정된 표만 읽고 <paramref name="rules"/>의 단계별 수입으로 예산을 계산한다.</summary>
-    private static List<TestCase> ReadCases(string file, LobbyStageRules rules)
+    /// <summary><paramref name="lines"/>에서 지정된 표만 읽고 <paramref name="rules"/>의 단계별 수입으로 예산을 계산한다.</summary>
+    private static List<TestCase> ReadCases(string[] lines, LobbyStageRules rules)
     {
-        string[] lines = File.ReadAllLines(file);
         int start = Array.IndexOf(lines, "<!-- balance-cases -->");
         int end = Array.IndexOf(lines, "<!-- /balance-cases -->");
-        if (start < 0 || end < start + 4 || Array.LastIndexOf(lines, lines[start]) != start || Array.LastIndexOf(lines, lines[end]) != end ||
-            lines[start + 1] != "| ID | 단계 | 시드 | 표본 | 퍼즐 | 추가 골드 | 배치 | 추가 카드 | 기준 성공 | 확인할 점 |" ||
-            !Regex.IsMatch(lines[start + 2], @"^\|(\s*:?-{3,}:?\s*\|){10}$"))
+        if (start < 0 || end < start + 4 || Array.LastIndexOf(lines, lines[start]) != start || Array.LastIndexOf(lines, lines[end]) != end)
+        {
+            throw new InvalidDataException("케이스 표의 시작·끝 표시와 데이터 행을 확인하세요.");
+        }
+        const string header = "| ID | 단계 | 시드 | 표본 | 퍼즐 | 추가 골드 | 배치 | 추가 카드 | 기준 성공 | 확인할 점 |";
+        bool extended = lines[start + 1] == header + " 기준 보유 | 기준 돌파 | 기준 시간 초과 |";
+        int columns = extended ? 13 : 10;
+        string[] separators = lines[start + 2].Split('|', StringSplitOptions.TrimEntries);
+        if ((!extended && lines[start + 1] != header) || separators.Length != columns + 2 ||
+            separators[0] != "" || separators[^1] != "" || separators[1..^1].Any(cell => !Regex.IsMatch(cell, "^:?-{3,}:?$")))
         {
             throw new InvalidDataException("케이스 표의 시작·끝 표시와 열 이름을 확인하세요.");
         }
@@ -83,12 +92,18 @@ internal static partial class LobbyBalance
         for (int line = start + 3; line < end; line++)
         {
             string[] fields = lines[line].Trim().Split('|', StringSplitOptions.TrimEntries);
-            if (fields.Length != 12 || fields[0] != "" || fields[11] != "" || fields[10] == "" ||
-                !Regex.IsMatch(fields[1], "^[a-z]+-[a-z0-9]+$") || !ids.Add(fields[1]))
+            if (fields.Length != columns + 2 || fields[0] != "" || fields[^1] != "" || fields[10] == "" ||
+                !Regex.IsMatch(fields[1], "^[a-z]+-[a-z0-9]+$") || fields[1].StartsWith("all-", StringComparison.Ordinal) || !ids.Add(fields[1]))
             {
                 throw new InvalidDataException($"{line + 1}행의 열 개수, ID 중복 및 형식을 확인하세요.");
             }
-            int stage = Number(fields[2], 1, 100, line);
+            string[] stages = fields[2].Split("..");
+            int first = Number(stages[0], 1, 100, line);
+            int last = stages.Length == 2 ? Number(stages[1], first, 100, line) : first;
+            if (stages.Length > 2 || (stages.Length == 2 && (first == last || fields[9] != "-")))
+            {
+                throw new InvalidDataException($"{line + 1}행의 단계 범위는 오름차순이고 기준 성공은 -여야 합니다.");
+            }
             int seed = Number(fields[3], 1, int.MaxValue - 10000, line);
             int samples = Number(fields[4], 1, 10000, line);
             int puzzles = Number(fields[5], 0, 100, line);
@@ -103,18 +118,32 @@ internal static partial class LobbyBalance
                     throw new InvalidDataException($"{line + 1}행에 등록되지 않은 카드가 있습니다. {key}");
                 }
             }
-            int gold = extraGold;
-            for (int previous = 1; previous < stage; previous++)
-            {
-                gold = checked(gold + rules.GetEnemyCount(previous) * rules.KillGold + rules.GetStage(previous).FirstClearGold +
-                    puzzles * SpendingCosts.Current.FirstRoundGold);
-            }
-            if (stage == 1 && (layout != -1 || gold != 0 || puzzles != 0 || deck.Length != 0))
+            Counts counts = extended ? ReadCounts(fields, expected, samples, line) : null;
+            if (first == 1 && (layout != -1 || extraGold != 0 || puzzles != 0 || deck.Length != 0))
             {
                 throw new InvalidDataException($"{line + 1}행의 1단계는 시작 카드 세 장의 고정 배치만 지원합니다.");
             }
-            Scenario scenario = new Scenario(stage, seed, samples, gold, layout, deck);
-            cases.Add(new TestCase(fields[1], scenario, puzzles, extraGold, expected, fields[10]));
+            int gold = extraGold;
+            for (int stage = 1; stage <= last; stage++)
+            {
+                if (stage > 1)
+                {
+                    gold = checked(gold + rules.GetEnemyCount(stage - 1) * rules.KillGold + rules.GetStage(stage - 1).FirstClearGold +
+                        puzzles * SpendingCosts.Current.FirstRoundGold);
+                }
+                if (stage < first)
+                {
+                    continue;
+                }
+                int available = Math.Min(gold / SpendingCosts.Current.CardDrawGold, rules.CardInventoryLimit - LobbyUnit.Starters.Count);
+                if (deck.Length > available)
+                {
+                    throw new InvalidDataException($"{line + 1}행 {stage}단계에서 추가 카드 {deck.Length}장 중 {available}장만 뽑을 수 있습니다.");
+                }
+                string id = first == last ? fields[1] : $"{fields[1]}-s{stage}";
+                Scenario scenario = new Scenario(stage, seed, samples, gold, layout, deck);
+                cases.Add(new TestCase(id, fields[1], scenario, puzzles, extraGold, expected, fields[10], counts));
+            }
         }
         return cases;
     }

@@ -21,7 +21,7 @@
 
 ## 서버 상태와 계정
 
-`GET https://api.example.com/health` 응답 예시다. `dataVersion`은 [네 개 XML](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)의 SHA-256을 소문자 16진수로 표시한다. 퍼즐 규칙과 맵 JSON은 계산에서 제외한다.
+`GET https://api.example.com/health` 응답 예시다. `dataVersion`은 [판정 버전과 네 개 XML](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)의 SHA-256을 소문자 16진수로 표시한다. XML 앞에 `LobbyStageRules/2`와 널 문자를 붙여 반복 단계 보정을 지원하지 않는 앱을 구분한다. 퍼즐 규칙과 맵 JSON은 계산에서 제외한다.
 
 ```json
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}

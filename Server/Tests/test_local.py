@@ -24,9 +24,9 @@ FIRST_GOLD = int(ROUND_REWARD.get("firstGold"))
 RETRY_GOLD = int(ROUND_REWARD.get("retryGold"))
 
 
-def data_version(root=DATA):
-    """서버와 같은 방식으로 게임 데이터 XML의 버전 값을 계산한다."""
-    joined = ""
+def data_version(root=DATA, *, legacy=False):
+    """같은 XML을 쓰는 구 앱과 반복 단계 보정을 해석하는 앱의 지문을 구분한다."""
+    joined = "" if legacy else "LobbyStageRules/2\0"
     for name in ("BattleScoreRules", "LobbyStageRules", "LobbyUnitCatalog", "SpendingCosts"):
         text = (root / f"{name}.xml").read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
         joined += f"{name}\n{text}\0"
@@ -1490,6 +1490,7 @@ class LocalApiTests(unittest.TestCase):
     def test_data_version(self):
         # 서버와 다른 게임 데이터로 보낸 행동은 판정 전에 거절하고 계정을 만들지 않는다.
         self.assertEqual(json.loads(self.request("/health")[2])["dataVersion"], data_version())
+        self.action("open", 412, data=data_version(legacy=True))
         self.action("open", 412, data="0" * 64)
         self.action("open", 412, data=None)
         self.assertEqual(self.get("identity")["revision"], 0)

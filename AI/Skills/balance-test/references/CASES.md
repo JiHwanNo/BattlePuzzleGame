@@ -4,18 +4,20 @@
 
 ## 실행
 
-저장소 루트에서 PowerShell 7과 .NET 10을 사용한다. 기본 명령은 아래 표 전체를 측정한다. 결과는 `build/balance/`에 매번 별도 Markdown으로 남는다.
+저장소 루트에서 PowerShell 7과 .NET 10을 사용한다. 기본 명령은 이 표와 [추가 관찰 표](EXTENDED.md), [범위와 비교 기준](RANGES.md)를 포함해 `references` 폴더 바로 아래의 모든 Markdown 표를 측정한다. 결과는 `build/balance/`에 매번 별도 Markdown으로 남는다.
 
 ```powershell
 ./AI/Skills/balance-test/scripts/Run-Balance.ps1
 ./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Case card
 ./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Case loop-20
+./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Case 'order,limit,repeat-next-s25'
+./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Cases ./AI/Skills/balance-test/references/CASES.md
 ./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Full
 ```
 
 ## 조건표
 
-**표 한 줄이 한 실험**이다. 표 안의 행을 복사해 ID와 실험 조건을 바꾼다. 임시 사본을 쓰려면 `-Cases 경로`를 추가한다. 앞뒤 HTML 주석과 머리글을 유지하고 빈 행은 넣지 않는다.
+표 안의 행을 복사해 ID와 실험 조건을 바꾼다. 임시 사본은 기본 폴더 밖에 두고 `-Cases 파일경로` 또는 `-Cases 폴더경로`로 지정한다. 폴더 안의 ID는 파일 간에도 고유해야 한다. 각 파일에 표를 하나만 두고 앞뒤 HTML 주석과 머리글을 유지한다. 빈 행은 넣지 않는다.
 
 <!-- balance-cases -->
 | ID | 단계 | 시드 | 표본 | 퍼즐 | 추가 골드 | 배치 | 추가 카드 | 기준 성공 | 확인할 점 |
@@ -85,9 +87,9 @@
 
 2026-12-22 작업본의 게임 데이터 `6de9ca927d87`에서 두 번 측정해 성공 수가 일치한 51건을 변경 전후 비교 기준으로 두었다. 기준은 당시 결과이며 권장 난이도는 [밸런스 목표](../../../../Client/docs/BALANCE.md#로비-스테이지)에서 확인한다. 별도 시드 8건은 관찰용으로 둔다.
 
-- ID는 영문 소문자 그룹과 영문 소문자·숫자 이름을 하이픈 하나로 잇는다. `all`은 전체다. 단계는 1~100, 시작 시드는 양수, 표본은 1~10,000이다. 시드 201과 표본 100이면 201~300이다.
+- ID는 영문 소문자 그룹과 영문 소문자·숫자 이름을 하이픈 하나로 잇는다. `all`은 전체 선택용으로 예약한다. 단계는 1~100, 시작 시드는 1~2,147,473,647, 표본은 1~10,000이다. 시드 201과 표본 100이면 201~300이다. [단계 범위](RANGES.md)는 관찰 전용으로 `2..20`처럼 쓴다.
 - 이전 단계를 각각 한 번 성공했다고 가정한다. 이전 단계별 처치·첫 보상에 `퍼즐 × 첫 입장 완주 골드`를 단계마다 더하고 추가 골드를 전체에서 한 번 더한다. 퍼즐 0~100, 추가 골드 0~1,000,000이다. 라이프·자동 방어·재도전 수입·강화·합성은 포함하지 않는다.
-- `draw`는 실제 로비 뽑기를 사용한다. [카드 ID](../../../../Client/Assets/04_Resources/GameData/LobbyUnitCatalog.xml)를 쉼표로 나열하면 시작 세 장을 유지하고 추가 뽑기의 **종류만** 순환 교체한다. 난수와 보너스는 유지한다. 이는 조합을 비교하는 가상 편성이다. 트랩 획득 순서와 적이 밟는 순서는 다를 수 있다.
+- `draw`는 실제 로비 뽑기를 사용한다. [카드 ID](../../../../Client/Assets/04_Resources/GameData/LobbyUnitCatalog.xml)를 쉼표로 나열하면 시작 세 장을 유지하고 추가 뽑기의 **종류만** 순환 교체한다. 난수와 보너스는 유지한다. 추가 뽑기로 수열을 한 번도 완성할 수 없으면 입력 오류다. 마지막 반복은 일부만 뽑을 수 있다. 트랩 획득 순서만 비교할 때는 수량이 같은 [order 실험](RANGES.md)을 사용한다.
 - 1단계는 표의 고정 조건만 지원한다. 이후 1·2·3은 첫 통로가 아래·중앙·위인 배치다. `best`는 순서대로 시도하고 첫 성공에서 멈춘다. [배치 코드](../../../../Client/Tests/PuzzleCore/LobbyBalance.cs)는 유닛을 최대 63장 배치한다. 보유 수와 실제 배치 수를 구별한다.
 - 기준 성공은 성공 **시드 수**다. `-`는 관찰만 한다. 출력의 차이는 측정 성공 수에서 기준을 뺀 값이다. 기준 차이가 나면 시드, 표본, 덱, 비용, XML과 배치 로직을 확인한다. 비교가 끝나기 전 기준을 바꾸지 않는다.
 - 성공률은 시드별 한 번만 세고, 돌파·시간 초과는 모든 실패 시도를 센다. 시간은 성공한 시드의 첫 성공 시점에서 계산한 웨이브당 초의 중앙값이다. 성공이 없으면 `-`다. 실제 첫 시도 성공률과 다르다.

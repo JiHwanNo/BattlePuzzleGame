@@ -32,5 +32,10 @@
     <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="25" healthPercent="123" idleWaves="190" idleReward="all_CardPoint:2" enemies="Soldier Scout Soldier Guard Scout Soldier Guard Soldier Scout Guard Soldier Soldier" />
     <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="25" healthPercent="132" idleWaves="190" idleReward="all_CardPoint:2" enemies="Soldier Soldier Guard Scout Soldier Guard Soldier Scout Guard Soldier Soldier Scout Guard Soldier" />
     <Stage interval="2" waveSize="5" timeLimit="225" firstClearGold="30" healthPercent="137" idleWaves="135" idleReward="all_CardPoint:3" enemies="Soldier Guard Soldier Guard Scout Soldier Guard Soldier Soldier Guard Scout Guard Soldier Guard Guard" />
+    <!-- 해당 반복 단계만 편성의 체력 보정률을 교체하고 적 수 증가분을 포함한 최종 제한 시간(초)을 지정한다. -->
+    <RepeatOverride stage="24" healthPercent="125" timeLimit="362" />
+    <RepeatOverride stage="25" healthPercent="128" timeLimit="392" />
+    <RepeatOverride stage="29" healthPercent="120" timeLimit="437" />
+    <RepeatOverride stage="30" healthPercent="118" timeLimit="486" />
   </Stages>
 </LobbyStageRules>

@@ -26,6 +26,7 @@ internal static partial class DefenseRouteRegression
             throw new InvalidOperationException(error);
         }
         CheckZones(rules, battle.Defense);
+        CheckRepeatOverrides(rules, XElement.Load(Path.Combine(dir, "LobbyStageRules.xml")));
         CheckCustomZones(dir, battle.Defense);
         CheckPaths(rules, battle.Defense);
         CheckDetour(rules);
@@ -79,6 +80,49 @@ internal static partial class DefenseRouteRegression
             {
                 Place(board, x, row, row == shooter ? Rabbit : Wall);
             }
+        }
+    }
+
+    /// <summary><paramref name="root"/>에서 보정만 제거한 규칙과 <paramref name="rules"/>를 대조해 같은 편성의 다른 회차가 유지되는지 검사한다.</summary>
+    private static void CheckRepeatOverrides(LobbyStageRules rules, XElement root)
+    {
+        XElement stages = root.Element("Stages");
+        Dictionary<int, XElement> expected = stages.Elements("RepeatOverride").ToDictionary(row => (int)row.Attribute("stage"));
+        Dictionary<string, int> healthByKind = root.Element("Enemies").Elements("Enemy")
+            .ToDictionary(enemy => (string)enemy.Attribute("kind"), enemy => (int)enemy.Attribute("health"));
+        stages.Elements("RepeatOverride").Remove();
+        Require(LobbyStageRules.TryParse(root.ToString(), out LobbyStageRules original, out string error), error);
+        for (int stage = 1; stage <= 100; stage++)
+        {
+            bool adjusted = expected.TryGetValue(stage, out XElement target);
+            int seconds = adjusted ? (int)target.Attribute("timeLimit") : original.GetTimeLimit(stage);
+            Require(rules.GetTimeLimit(stage) == seconds, $"{stage}단계 제한 시간 오류");
+            Require(rules.GetEnemyCount(stage) == original.GetEnemyCount(stage) &&
+                rules.GetStage(stage).FirstClearGold == original.GetStage(stage).FirstClearGold, $"{stage}단계 편성 또는 보상 변경");
+            foreach (Board.EnemyKind kind in Enum.GetValues(typeof(Board.EnemyKind)))
+            {
+                int health = original.GetHealth(kind, stage);
+                if (adjusted)
+                {
+                    long basic = healthByKind[kind.ToString()];
+                    long grown = basic * (100L + (stage - 1) * rules.HealthPercentPerStage) / 100;
+                    health = (int)Math.Clamp(grown * (int)target.Attribute("healthPercent") / 100, 1, int.MaxValue / 2);
+                }
+                Require(rules.GetHealth(kind, stage) == health, $"{stage}단계 {kind} 체력 보정 오류");
+            }
+        }
+        XElement row = new XElement("RepeatOverride", new XAttribute("stage", original.StageCount + 1),
+            new XAttribute("timeLimit", 300), new XAttribute("healthPercent", 100));
+        stages.Add(row);
+        Require(LobbyStageRules.TryParse(root.ToString(), out _, out error), error);
+        stages.Add(new XElement(row));
+        Require(!LobbyStageRules.TryParse(root.ToString(), out _, out _), "반복 단계 중복 허용");
+        row.Remove();
+        foreach ((string key, int value) in new[] { ("stage", original.StageCount), ("timeLimit", 0), ("healthPercent", 0) })
+        {
+            XElement invalid = new XElement(root);
+            invalid.Element("Stages").Element("RepeatOverride").SetAttributeValue(key, value);
+            Require(!LobbyStageRules.TryParse(invalid.ToString(), out _, out _), $"잘못된 반복 보정 {key} 허용");
         }
     }
 

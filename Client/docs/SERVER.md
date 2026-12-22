@@ -167,7 +167,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 **복귀 보상.** 지급 항목은 [공용 재화 번호](../../Server/PROGRESS.md#공용-보상-번호)와 실제 수량을 담는다. [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 구형 저장의 완주 틱과 서버 기준 비활성 구간을 정산한다. 새 판은 [완주 때 확정한 골드](LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 합산한다. [서버 처리기](../../Server/ProgressActions.cs)가 [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)에서 최고 클리어 단계의 웨이브당 지급량을 읽어 적용하고 이월값과 이력을 저장한다. 클라이언트는 받은 방치형 보상을 `LobbyStageRules.IsValidIdleGrant`로 자기 게임 데이터와 다시 대조한다. 자리를 비운 시간은 재화가 아니라 방치형 웨이브로만 쌓이고, 재화는 `claim` 행동으로 수령할 때 적립해 응답의 `rewards`로 알린다. 쌓인 웨이브 수는 모든 응답의 `idleWaves`로 맞춘다.
 
-**게임 데이터 이중 확인.** 서버와 클라이언트는 같은 [게임 데이터 XML](../Assets/04_Resources/GameData)을 각자 읽는다. 클라이언트는 모든 행동 요청에 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 싣고, 서버는 직전 승인 요청의 재전송 여부를 먼저 검사한다. 재전송이면 기존 영수증을 반환하고, 새 요청이면 버전이 다를 때 HTTP 412로 거절한다. 판정과 보상은 항상 서버 데이터로 계산한다. 거절되거나 받은 보상이 맞지 않으면 클라이언트는 새 `GameData` 팩을 받아 두고 재시작을 안내한다.
+**게임 데이터 이중 확인.** 서버와 클라이언트는 같은 [게임 데이터 XML](../Assets/04_Resources/GameData)을 각자 읽는다. 클라이언트는 모든 행동 요청에 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 싣고, 서버는 직전 승인 요청의 재전송 여부를 먼저 검사한다. 재전송이면 기존 영수증을 반환하고, 새 요청이면 버전이 다를 때 HTTP 412로 거절한다. 판정과 보상은 항상 서버 데이터로 계산한다. 거절되거나 받은 보상이 맞지 않으면 클라이언트는 새 `GameData` 팩을 받아 두고 재시작을 안내한다. 같은 XML을 읽어도 `RepeatOverride`를 지원하지 않는 앱은 판정 버전이 다르므로 앱 업데이트가 필요하다.
 
 ---
 

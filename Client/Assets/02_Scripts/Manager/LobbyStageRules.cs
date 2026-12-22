@@ -140,6 +140,9 @@ internal sealed class LobbyStageRules
     private readonly int[] _attack;
     private readonly Stage[] _stages;
     private readonly int _loopStart;
+    // 실제 단계 번호를 키로 사용해 같은 편성을 쓰는 다른 회차와 보상을 유지한다.
+    private readonly Dictionary<int, (int HealthPercent, int TimeLimit)> _repeatOverrides =
+        new Dictionary<int, (int HealthPercent, int TimeLimit)>();
 
     /// <summary>스테이지가 하나 오를 때마다 적 체력에 더하는 1단계 체력 대비 비율(%)이다.</summary>
     internal int HealthPercentPerStage { get; }
@@ -251,6 +254,15 @@ internal sealed class LobbyStageRules
             throw new FormatException("Stages에 Stage가 하나 이상 있어야 합니다.");
         }
         _loopStart = Number(stages, "loopFrom", 1, _stages.Length) - 1;
+        foreach (XElement row in stages.Elements("RepeatOverride"))
+        {
+            int stage = Number(row, "stage", _stages.Length + 1, int.MaxValue);
+            if (_repeatOverrides.ContainsKey(stage))
+            {
+                throw new FormatException($"RepeatOverride의 stage {stage}가 중복됩니다.");
+            }
+            _repeatOverrides.Add(stage, (Number(row, "healthPercent", 1, 10000), Number(row, "timeLimit", 1, 36000)));
+        }
     }
 
     /// <summary>1부터 세는 <paramref name="stage"/>단계가 따르는 편성을 반환한다.</summary>
@@ -260,16 +272,24 @@ internal sealed class LobbyStageRules
     /// <summary><paramref name="stage"/>단계에 출현하는 전체 적 수를 반환한다.</summary>
     internal int GetEnemyCount(int stage) => Limit(GetStage(stage).Enemies.Count + (long)GetExtraEnemies(stage));
 
-    /// <summary><paramref name="stage"/>단계의 제한 시간(초)이며 추가된 적 수에 비례해 올림으로 늘어난다.</summary>
+    /// <summary><paramref name="stage"/>단계에 지정한 최종 제한 시간(초)을 우선하고 기본값은 적 수에 비례해 올림한다.</summary>
     internal int GetTimeLimit(int stage)
     {
+        if (_repeatOverrides.TryGetValue(stage, out (int HealthPercent, int TimeLimit) adjustment))
+        {
+            return adjustment.TimeLimit;
+        }
         Stage plan = GetStage(stage);
         return Limit(((long)plan.TimeLimit * GetEnemyCount(stage) + plan.Enemies.Count - 1) / plan.Enemies.Count);
     }
 
     /// <summary><paramref name="stage"/>단계에 나오는 <paramref name="kind"/>의 체력을 반환한다.</summary>
-    internal int GetHealth(LobbyDefenseBoard.EnemyKind kind, int stage) =>
-        Grow(_health[(int)kind], HealthPercentPerStage, GetStage(stage).HealthPercent, stage);
+    internal int GetHealth(LobbyDefenseBoard.EnemyKind kind, int stage)
+    {
+        int percent = _repeatOverrides.TryGetValue(stage, out (int HealthPercent, int TimeLimit) adjustment)
+            ? adjustment.HealthPercent : GetStage(stage).HealthPercent;
+        return Grow(_health[(int)kind], HealthPercentPerStage, percent, stage);
+    }
 
     /// <summary><paramref name="stage"/>단계의 <paramref name="kind"/>가 길을 막은 유닛을 칠 때의 공격력을 반환한다.</summary>
     internal int GetAttack(LobbyDefenseBoard.EnemyKind kind, int stage) => Grow(_attack[(int)kind], AttackPercentPerStage, 100, stage);

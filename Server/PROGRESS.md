@@ -58,7 +58,7 @@
 - 서버는 입장·재도전부터 `pause`와 `resume` 사이의 시간을 모두 빼고 90초가 지나야 완주를 승인한다. 정지 시간 차감에는 방치 보상의 8시간 상한을 적용하지 않는다. 새 완주 기록은 [공용 지문](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)이 필수다. 서버와 Unity를 함께 갱신한다. 입력 유무와 관계없이 검증을 통과한 판마다 [완주 골드](../Client/docs/LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 확정해 저장한다. 다음 `lobby` 또는 `open`에서 지급하며 `resume`으로는 지급하지 않는다. [행동 응답](JSON-API.md)의 `pendingPuzzleGold`는 지급 후 0이 되며 지급액은 `puzzleGold`에 담는다.
 - `pause`, `resume`, `heartbeat`로 비활성 구간과 최근 접속을 확인한다. 방치형 보상은 웨이브 단위로 쌓는다. 도전이 끝나면 [자동 방어](../Client/docs/LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 같은 `tick`에서 이어간다. 웨이브를 처치하면 하나씩, 비활성 구간은 최고 클리어 단계를 깬 배치의 웨이브당 평균 시간(`IdleWaveSeconds`)마다 하나씩 `IdleWaves`에 더하고 `idleMaxHours`·`idleMaxWaves`에서 멈춘다. `claim`은 [로비 스테이지 규칙 XML](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml)에서 최고 클리어 단계의 `idleWaves`마다 `idleReward`를 적립하고 남은 웨이브를 이월한다. 받을 것이 없으면 거절한다.
 - 한 단계에 `idleReward="freeGold:10 paidGold:1 freeDia:2 paidDia:1 lives:1 all_CardPoint:3 cardPoint/Rabbit:2"`처럼 여러 재화를 공백으로 연결할 수 있다. 같은 보상과 카드 ID 조합은 한 번만 지정한다. [Credit](Account.cs)은 자연 충전 한도를 넘은 라이프도 지급한다. 각 재화의 실제 증가량만 응답과 이력에 남긴다. 현재 게임 설정은 황금 별의 모래만 지급한다.
-- 모든 행동 요청의 `data`는 클라이언트가 읽은 [게임 데이터 XML](../Client/Assets/04_Resources/GameData)의 버전 값이다. 직전 승인 요청의 동일 재전송에는 버전 검사 전에 영수증을 반환한다. 새 요청의 값이 서버와 다르면 계정을 바꾸지 않고 HTTP 412를 반환한다. 서버 값은 `/health`의 `dataVersion`으로 확인한다.
+- 모든 행동 요청의 `data`는 판정 버전과 클라이언트가 읽은 [게임 데이터 XML](../Client/Assets/04_Resources/GameData)의 버전 값이다. 직전 승인 요청의 동일 재전송에는 버전 검사 전에 영수증을 반환한다. 새 요청의 값이 서버와 다르면 계정을 바꾸지 않고 HTTP 412를 반환한다. 서버 값은 `/health`의 `dataVersion`으로 확인한다.
 
 테스트 계정은 인증이나 기기별 격리가 없다. 로컬 검증은 규칙 재계산과 중복 지급 방지 범위이며, 실제 사용자 인증·공식 매칭·여러 서버의 동시 갱신은 지원하지 않는다.
 

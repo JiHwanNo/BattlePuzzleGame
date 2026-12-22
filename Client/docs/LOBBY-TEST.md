@@ -6,19 +6,19 @@
 
 ## 리뷰 실행
 
-[밸런스 테스트 스킬](../../AI/Skills/balance-test/SKILL.md)의 `-Full` 옵션으로 아래 세 검사와 [카드·트랩·수입별 조건표](../../AI/Skills/balance-test/references/CASES.md)를 함께 실행할 수 있다. 보고서는 `build/balance/`에 저장된다.
+[밸런스 테스트 스킬](../../AI/Skills/balance-test/SKILL.md)의 `-Full` 옵션으로 아래 세 검사와 [기본 조건표](../../AI/Skills/balance-test/references/CASES.md), [추가 관찰](../../AI/Skills/balance-test/references/EXTENDED.md), [단계 범위·실패 원인 비교](../../AI/Skills/balance-test/references/RANGES.md), [실행기 자체 검사](../../AI/Skills/balance-test/scripts/Test-BalanceRunner.ps1)를 함께 실행한다. 보고서는 `build/balance/`에 저장된다.
 
 로비 배치·경로·전투·카드·트랩·적 편성·시간·뽑기 비용·완주 및 스테이지 보상이나 측정 방식이 바뀌면 저장소 루트에서 아래 명령을 실행한다. .NET 10으로 실제 보드와 게임 데이터를 사용하며 계정과 세이브를 건드리지 않는다.
 
 ```powershell
 dotnet run --project Client/Tests/PuzzleCore -c Release
 dotnet run --project Client/Tests/PuzzleCore -c Release -- --balance-review
-dotnet run --project Client/Tests/PuzzleCore -c Release -- --balance-cases Client/docs/LOBBY-TEST.md route
+dotnet run --project Client/Tests/PuzzleCore -c Release -- --balance-routes Client/docs/LOBBY-TEST.md
 ```
 
 1. 첫 명령은 경로 미리보기, 이동, 트랩 충전, 봉쇄 피해와 해제, 저장·재생 등을 검사한다. 실패한 사례와 오류를 기록한다.
 2. 두 번째 명령은 아래 **26행**을 읽어 달라진 행의 기준값과 측정값을 출력한다. 종료 코드 0은 일치, 2는 수치 차이 또는 기준 행 누락이다. 예외나 빌드 실패는 미완료로 구분한다. 같은 이름의 기준 행은 하나만 둔다. 단계별 수치만 보려면 `--balance`를 쓴다.
-3. 세 번째 명령은 [배치별 실험](#배치별-실험) 9건의 조건을 이 문서에서 직접 읽는다. 기준 성공 수가 달라지면 종료 코드 2를 반환한다. 돌파와 시간 초과도 확인한다.
+3. 세 번째 명령은 [배치별 실험](#배치별-실험)에서 5·10·20단계별 세 배치의 필수 ID, 시드 1부터 200개, 추가 수입 없이 실제 뽑기를 쓰는 조건과 성공 수를 검사한다. 기준 누락·조건 변경·성공 수 차이는 종료 코드 2를 반환한다. 형식 오류는 1이다.
 4. 기준표까지 수정한 변경은 이전 표와도 비교한다. 두 비교 명령에서 옵션 바로 뒤에 이전 문서의 파일 경로를 지정한다. 커밋 리뷰에서는 복제본에서 부모의 표를 꺼내 사용한다. 부모에 표가 없으면 최초 측정임을 남긴다.
 5. 성공 수가 같아도 보유 장수·웨이브 시간·파괴 수를 확인한다. 규칙 위반과 의도한 수치 변화를 구분한다. 리뷰 중 기준표는 그대로 두고, 밸런스 조정 작업에서 이유와 영향이 확인된 행만 날짜와 함께 갱신한 뒤 다시 실행한다.
 
@@ -105,7 +105,7 @@ dotnet run --project Client/Tests/PuzzleCore -c Release -- --balance-cases Clien
 
 세 번 중 한 번만 성공해도 통과하는 위 표와 달리, 여기서는 **각 배치를 단독으로** 실행한다. 5단계 2번은 전부 돌파로 실패했고, 20단계 1번은 155회 실패 중 154회가 시간 초과였다. 같은 성공 수 하락이라도 전자는 공격 범위와 통로, 후자는 이동 시간과 제한 시간을 먼저 확인한다.
 
-아래 표를 편집하면 재컴파일 없이 측정 조건을 바꿀 수 있다. `route` 대신 `route-5x2`를 지정하면 한 행만 실행한다. 새 실험은 표 안에 고유 ID로 추가하고 기준 성공을 `-`로 두면 결과만 관찰한다. 퍼즐은 이전 단계당 완주 횟수, 추가 골드는 해당 실험의 추가 예산, 배치는 위 순서의 번호다. `draw`는 실제 뽑기다.
+한 행만 실행하려면 위 세 번째 명령의 `--balance-routes Client/docs/LOBBY-TEST.md`를 `--balance-cases Client/docs/LOBBY-TEST.md route-5x2`로 바꾼다. 필수 행은 유지하고 새 실험은 고유 ID로 추가한다. 기준 성공이 `-`이면 관찰만 한다. 퍼즐은 이전 단계당 완주 횟수, 추가 골드는 해당 실험의 추가 예산, 배치는 위 순서의 번호다. `draw`는 실제 뽑기다.
 
 <!-- balance-cases -->
 | ID | 단계 | 시드 | 표본 | 퍼즐 | 추가 골드 | 배치 | 추가 카드 | 기준 성공 | 확인할 점 |
@@ -121,6 +121,21 @@ dotnet run --project Client/Tests/PuzzleCore -c Release -- --balance-cases Clien
 | route-20x3 | 20 | 1 | 200 | 0 | 0 | 3 | draw | 62 | 20단계 3번 배치만 사용 |
 <!-- /balance-cases -->
 
+## 2026-12-22 후반 난이도 관찰
+
+조정 전 `6de9ca927d87`과 조정 후 `961e7400f778`를 같은 시드 301~500으로 대조했다. 각 단계에서 독립적으로 시작한다. 성공은 최대 세 배치 중 한 번 통과한 시드 수이며, 실패 원인은 방어 보상만 쓴 조건에서 모든 실패 시도를 센 값이다. 각 칸은 조정 전 → 후 순이다.
+
+| 단계 | 방어만 성공 | 퍼즐 병행 성공 | 돌파 | 시간 초과 |
+|---|---:|---:|---:|---:|
+| 24 | 29 → 138 | 40 → 154 | 3 → 0 | 522 → 216 |
+| 25 | 2 → 82 | 6 → 100 | 125 → 57 | 471 → 363 |
+| 29 | 0 → 125 | 0 → 143 | 56 → 11 | 544 → 235 |
+| 30 | 0 → 78 | 0 → 102 | 333 → 86 | 267 → 333 |
+
+`-Case late`로 [시드 301~500의 관찰](../../AI/Skills/balance-test/references/EXTENDED.md)과 [시드 501~600의 회귀 검사](../../AI/Skills/balance-test/references/RANGES.md)를 함께 실행한다. 위 표의 방어·퍼즐 조건은 각각 `late-24p0`·`late-24p1`처럼 단계 뒤에 `p0`·`p1`을 붙인 ID다.
+
+[후반 조정](BALANCE.md#로비-스테이지)으로 30단계의 돌파는 줄었고 시간 초과는 늘었다. 두 실패의 합은 600회에서 419회로 줄었다. 자동 배치는 유닛을 최대 63장 사용하며 강화·합성·맞춤 배치를 반영하지 않는다. 실제 이용자 성공률은 별도 플레이로 확인한다.
+
 ## 리뷰 기록 양식
 
 리뷰 결과에 아래 표를 복사해 변동이 있는 행을 적는다. 일치할 때는 명령과 비교 행 수를 남긴다. 신규 배치는 고정한 조건과 바꾼 한 가지, 재현 가능한 시드·좌표, 관찰할 결과를 함께 추가한다.
@@ -135,5 +150,7 @@ dotnet run --project Client/Tests/PuzzleCore -c Release -- --balance-cases Clien
 |---|---|---|
 | 실행과 단계별 배치 | [진입점](../Tests/PuzzleCore/BoardRegression.cs) · [밸런스 검사](../Tests/PuzzleCore/LobbyBalance.cs) | `Main`, `Run`, `Measure`, `Arrange` |
 | 고정 배치와 트랩 | [경로 검사](../Tests/PuzzleCore/DefenseRouteRegression.cs) · [속성 검사](../Tests/PuzzleCore/TrapRegression.cs) | `CheckStarterTraps`, `CheckElementTactics` |
+| 후반 체력·제한 시간 적용 및 다른 회차 유지, 잘못된 보정 거부 | [단계 검사](../Tests/PuzzleCore/DefenseRouteRegression.cs) · [스테이지 규칙](../Assets/02_Scripts/Manager/LobbyStageRules.cs) | `CheckRepeatOverrides`, `GetHealth`, `GetTimeLimit` |
 | 봉쇄·재배치와 문서 비교 | [리뷰 검사](../Tests/PuzzleCore/LobbyBalanceReview.cs) | `ReviewLayouts`, `MeasureBarrier`, `TryCloseGap` |
 | Markdown 배치별 실험 | [표 읽기](../Tests/PuzzleCore/LobbyBalanceCases.cs) · [전투 측정](../Tests/PuzzleCore/LobbyBalance.cs) | `ReadCases`, `RunCases`, `Simulate` |
+| 조건표 폴더와 복수 선택, 필수 배치와 실패 원인 비교 | [조건표 검증](../Tests/PuzzleCore/LobbyBalanceSuite.cs) | `ReadSuite`, `SelectCases`, `CheckRoutes`, `CompareCounts` |

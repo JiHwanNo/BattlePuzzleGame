@@ -35,7 +35,7 @@
 | [Blender 캐릭터 제작](BLENDER-CHARACTERS.md) | 캐릭터 파일 검사·미리보기와 8방향 동작 제작 계획 | 전장 캐릭터를 제작할 때 |
 | [로비 사양서](LOBBY-DEFENSE.md) | 로비 탭, 전장 배치, 자동 방어·보상·스테이지 진행 | 로비 플레이 설계 시 |
 | [로비 검증 기준](LOBBY-VERIFICATION.md) | 로비 단계별 통과 기준, 첫 전투 검증 시나리오, 남은 결정 | 로비 규칙을 검증할 때 |
-| [로비 테스트 배치와 리뷰 기준](LOBBY-TEST.md) | 고정 배치도, 봉쇄·재배치, 1~20단계 측정표와 [밸런스 테스트 스킬](../../AI/Skills/balance-test/SKILL.md) | 로비 밸런스 변경 전후를 리뷰할 때 |
+| [로비 테스트 배치와 리뷰 기준](LOBBY-TEST.md) | 고정 배치도, 봉쇄·재배치, 1~20단계 기준표, [30단계까지 확장 실험](../../AI/Skills/balance-test/references/EXTENDED.md)과 [밸런스 테스트 스킬](../../AI/Skills/balance-test/SKILL.md) | 로비 밸런스 변경 전후를 리뷰할 때 |
 | [로비 탭 사양서](LOBBY-TABS.md) | 하단 다섯 탭의 역할, 상단 바·[시즌 대전 이력](LOBBY-TABS.md#시즌-대전-이력)·탭 전환·배치 모드 공통 규칙, 소셜·클랜 탭과 옵션 아이콘 | 탭 화면과 탭 사이 흐름 설계 시 |
 | [인게임 사양서](INGAME-BATTLE.md) | 퍼즐 한 판의 진행·득점·승패, 리플레이 상대, 방어선 연동안 | 인게임 배틀 설계 시 |
 | [배틀 리그와 시즌 정산](LEAGUE.md) | [테스트 규칙](LEAGUE.md#로컬-테스트-규칙), [팝업 시안](../../Design/BattleLeague/index.html), 시즌 전환·승급·내역 확인 흐름과 미정 사항 | 리그 설계를 이어갈 때 |
