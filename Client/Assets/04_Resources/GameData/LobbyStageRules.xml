@@ -22,15 +22,15 @@
   <!-- 단계별 편성(간격·제한 시간은 초, healthPercent는 그 단계만의 체력 보정). 마지막 단계 뒤에는 loopFrom번째부터 되풀이 -->
   <!-- idleWaves·idleReward: 이 단계가 최고 클리어 단계일 때 웨이브를 idleWaves개 처치할 때마다 받는 보상(공백으로 재화:수량 나열. freeGold·paidGold·freeDia·paidDia·lives·all_CardPoint·cardPoint/카드ID) -->
   <Stages loopFrom="6">
-    <Stage interval="3" waveSize="3" timeLimit="135" firstClearGold="15" healthPercent="85" idleWaves="720" idleReward="all_CardPoint:1" enemies="Scout Scout Scout Scout Scout" />
-    <Stage interval="3" waveSize="3" timeLimit="135" firstClearGold="15" healthPercent="100" idleWaves="330" idleReward="all_CardPoint:1" enemies="Scout Scout Soldier Scout Scout Soldier" />
-    <Stage interval="3" waveSize="3" timeLimit="200" firstClearGold="15" healthPercent="85" idleWaves="370" idleReward="all_CardPoint:1" enemies="Scout Soldier Scout Soldier Scout Guard Soldier Scout" />
-    <Stage interval="3" waveSize="4" timeLimit="140" firstClearGold="20" healthPercent="95" idleWaves="220" idleReward="all_CardPoint:1" enemies="Scout Scout Soldier Soldier Scout Soldier Scout Guard" />
+    <Stage interval="3" waveSize="3" timeLimit="135" firstClearGold="30" healthPercent="85" idleWaves="720" idleReward="all_CardPoint:1" enemies="Scout Scout Scout Scout Scout" />
+    <Stage interval="3" waveSize="3" timeLimit="135" firstClearGold="20" healthPercent="100" idleWaves="330" idleReward="all_CardPoint:1" enemies="Scout Scout Soldier Scout Scout Soldier" />
+    <Stage interval="3" waveSize="3" timeLimit="200" firstClearGold="20" healthPercent="58" idleWaves="370" idleReward="all_CardPoint:1" enemies="Soldier Scout Soldier Scout Soldier Scout Scout Scout" />
+    <Stage interval="3" waveSize="4" timeLimit="140" firstClearGold="20" healthPercent="65" idleWaves="220" idleReward="all_CardPoint:1" enemies="Guard Scout Soldier Soldier Scout Soldier Scout Scout" />
     <Stage interval="2" waveSize="4" timeLimit="200" firstClearGold="20" healthPercent="105" idleWaves="260" idleReward="all_CardPoint:1" enemies="Soldier Scout Scout Soldier Guard Scout Soldier Scout Soldier Guard" />
-    <Stage interval="3" waveSize="4" timeLimit="210" firstClearGold="20" healthPercent="105" idleWaves="200" idleReward="all_CardPoint:2" enemies="Soldier Soldier Scout Guard Soldier Scout Soldier Guard Scout Soldier" />
-    <Stage interval="3" waveSize="4" timeLimit="210" firstClearGold="25" healthPercent="95" idleWaves="180" idleReward="all_CardPoint:2" enemies="Scout Soldier Soldier Guard Soldier Scout Guard Soldier Scout Soldier Soldier Guard" />
-    <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="25" healthPercent="110" idleWaves="190" idleReward="all_CardPoint:2" enemies="Soldier Scout Soldier Guard Scout Soldier Guard Soldier Scout Guard Soldier Soldier" />
-    <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="25" healthPercent="110" idleWaves="190" idleReward="all_CardPoint:2" enemies="Soldier Soldier Guard Scout Soldier Guard Soldier Scout Guard Soldier Soldier Scout Guard Soldier" />
-    <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="30" healthPercent="125" idleWaves="135" idleReward="all_CardPoint:3" enemies="Soldier Guard Soldier Guard Scout Soldier Guard Soldier Soldier Guard Scout Guard Soldier Guard Guard" />
+    <Stage interval="3" waveSize="4" timeLimit="210" firstClearGold="20" healthPercent="108" idleWaves="200" idleReward="all_CardPoint:2" enemies="Soldier Soldier Scout Guard Soldier Scout Soldier Guard Scout Soldier" />
+    <Stage interval="3" waveSize="4" timeLimit="210" firstClearGold="25" healthPercent="113" idleWaves="180" idleReward="all_CardPoint:2" enemies="Scout Soldier Soldier Guard Soldier Scout Guard Soldier Scout Soldier Soldier Guard" />
+    <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="25" healthPercent="123" idleWaves="190" idleReward="all_CardPoint:2" enemies="Soldier Scout Soldier Guard Scout Soldier Guard Soldier Scout Guard Soldier Soldier" />
+    <Stage interval="2" waveSize="5" timeLimit="205" firstClearGold="25" healthPercent="132" idleWaves="190" idleReward="all_CardPoint:2" enemies="Soldier Soldier Guard Scout Soldier Guard Soldier Scout Guard Soldier Soldier Scout Guard Soldier" />
+    <Stage interval="2" waveSize="5" timeLimit="225" firstClearGold="30" healthPercent="137" idleWaves="135" idleReward="all_CardPoint:3" enemies="Soldier Guard Soldier Guard Scout Soldier Guard Soldier Soldier Guard Scout Guard Soldier Guard Guard" />
   </Stages>
 </LobbyStageRules>

@@ -707,7 +707,7 @@ class LocalApiTests(unittest.TestCase):
         # 첫 웨이브를 끝낸 경우, 마지막 웨이브를 끝낸 경우, 아직 소환이 남은 경우를 비교한다.
         self.action("open")
         path = self.root / "App_Data/progress.json"
-        for spawned, result, waves, gold in ((3, 2, 1, 3), (5, 3, 1, 18), (2, 2, 0, 3)):
+        for spawned, result, waves, gold in ((3, 2, 1, 3), (5, 3, 1, 33), (2, 2, 0, 3)):
             with self.subTest(spawned=spawned):
                 data = self.legacy_account()
                 data["TickAt"] -= 5
@@ -722,6 +722,7 @@ class LocalApiTests(unittest.TestCase):
                 self.action("tick", **request)
                 defense = self.get("progress")["defense"]
                 self.assertEqual((defense["Result"], defense["Spawned"], defense["IdleWaves"]), (result, spawned, waves))
+                self.assertEqual(defense["AwardedGold"], 30 if result == 3 else 0)
                 self.assertEqual(defense["AwardedPotions"], int(result == 3))
                 self.assertEqual(self.get("cards")["inventory"]["Potions"], 3 + int(result == 3))
                 self.assertEqual(self.get("identity")["freeGold"], 123 + gold)
