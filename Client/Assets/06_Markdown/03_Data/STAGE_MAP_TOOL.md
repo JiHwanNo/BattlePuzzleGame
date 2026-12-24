@@ -14,7 +14,7 @@
 - **저장 시 "내용 기준 정규화(trim)"** — 실제 찍은 셀들의 **바운딩 박스로 잘라내고 좌표를 (0,0)부터 재매핑**, `stage_width/height`를 내용 크기로 설정, 박스 내부의 빈 칸은 `Close`로 채운다. → 인게임 `PuzzleBoardView`가 `stage_width×stage_height`를 중앙 정렬하므로 **기획자가 격자 어디에 찍든 인게임 출력은 항상 화면 중앙**에 온다(빈 테두리로 인한 쏠림 방지).
 - **보드 모양**: `PuzzleType.Link`이면 **헥사(Even-Q Flat-Top)**, 그 외는 **사각**. 헥사는 짝수 열을 반 칸 아래로 배치(인게임 `PuzzleBoardView`와 동일 규칙).
 - 기본/최대 신규 맵 크기 **9×9**(유지).
-- **툴 격자 중앙정렬**: `BoardView.GetCellPosition`이 격자를 CellRoot 원점 기준으로 중앙 배치(크기 무관 자동). `CellRoot`는 캔버스 중앙 앵커(0.5,0.5), `anchoredPosition=(0,-160)`.
+- **툴 격자 중앙정렬**: `StageMapBoardView.GetCellPosition`이 격자를 셀 부모(`CellContainer`) 원점 기준으로 중앙 배치하고 `_fitTarget`(`BoardBackground`) 영역에 맞춰 크기를 조절한다. [씬 배선](STAGE_MAP_TOOL_SCENE_SETUP.md#1단계-그리드-뷰-배선)
 
 ---
 
@@ -30,43 +30,20 @@
 | 저장·불러오기 | 저장은 [Resources의 번호별 경로](DATA_STAGE.md#스테이지-저장소-stagestorage)에 쓴다. 같은 키의 다운로드 파일이 있으면 불러올 때 그 파일이 우선한다. |
 | 테스트 플레이 | 검증된 편집 데이터를 메모리로 전달한다. 파일을 저장하지 않아도 게임 씬에서 확인할 수 있다. |
 
-남은 작업은 [스테이지 번호 버튼 연결](STAGE_MAP_TOOL_SCENE_SETUP.md#3단계-저장과-테스트-플레이), 생성 목록과 타일 ID 편집이다.
+버튼 콜백의 인덱스와 규칙 주소는 [컨트롤러 배선](DATA_STAGE.md#스테이지-맵-툴-stagemaptool), 참조는 [인스펙터 패널 배선](STAGE_MAP_TOOL_SCENE_SETUP.md#2단계-인스펙터-패널-배선)에 있다. 남은 작업은 [스테이지 번호 버튼 연결](STAGE_MAP_TOOL_SCENE_SETUP.md#3단계-저장과-테스트-플레이), 생성 목록과 타일 ID 편집이다.
 
-## 코드 리뷰 반영 (2026-06-24, 커밋 전 검수)
+## 알려진 사항
 
-**수정 완료**
-- `StageMapToolState.SetCellType`: 생성기 → 일반/잠금 전환 시 `generator_block_ids`를 `Clear()`. 미처리 시 stale 생성기 ID가 저장 JSON에 남아 인게임에서 일반 셀이 블럭을 생성하는 오동작 발생.
-- `StageMapBoardView.FindCell`: `_stageData`/`cells` null 가드 복원. `Build`에서 가드가 빠져 cells 없는 데이터로 호출 시 NRE(보드 빈 화면) 재노출 위험.
-- `AssetManager.LoadAsset`: location 선검사에서 `typeof(T)` 필터 제거(주소 등록 여부만 검사). 카탈로그 `ResourceType`이 T와 정확히 일치하지 않는(예: Sprite로 임포트된 Texture) 유효 에셋이 누락되던 문제 방지. 프로젝트 전역 동기 로드 경로.
+`StageMapToolState.SetCellType`은 생성기를 일반·잠금으로 바꿀 때 `generator_block_ids`를 비운다. 남기면 일반 셀이 인게임에서 블럭을 생성한다.
 
-**알려진 사항(Phase 3 클린업 후보)**
+**클린업 후보**
 - **헥사 오프셋 중복**: `IsHexLayout()`(PuzzleType==Link 하드코딩) + `BoardView.GetCellPosition` Even-Q 수식이 인게임 `PuzzleBoardView`와 복제됨. 인게임 규칙 변경 시 툴 프리뷰가 조용히 어긋날 수 있음 → 공용화 검토.
-- **`"Block_"+id` 매직 프리픽스**가 `StageMapCellView`/`StageMapToolController`/`PuzzleBlockView` 3곳에 중복 → 공용 상수/헬퍼로 단일화 검토.
-- **`AssetManager.LoadAsset` 더블 location 조회**: 성공 경로에서 선검사 + `LoadAssetAsync` 내부 조회로 2회 해석(경미한 동기 stall). InvalidKeyException try/catch 또는 해석된 `IResourceLocation` 재사용으로 개선 가능.
+- **`"Block_"+id` 매직 프리픽스**가 `StageMapCellView`/`StageMapToolController`/`PuzzleBlockView`/`PuzzleBoardView`에 중복 → 공용 상수/헬퍼로 단일화 검토.
 - **데드코드**: `StageMapToolState.PaintCell` 등 브러시 적용 경로는 편집 모델 전환 잔재(호출처 없음). 정리 시 `Brush` 플러밍과 함께 검토.
-
----
-
-## 구현된 UI 흐름 (기연결)
-
-### 퍼즐 타입 선택
-- 콜백: `OnClickPuzzleType(string val)` — `0`=ThreeMatch, `1`=TapMatch, `2`=Link.
-- 시작 시 `PlayerPrefs`의 마지막 퍼즐 타입을 복원한다. 불러오기는 현재 선택한 타입과 번호를 사용한다.
-- **Link 선택 시 보드가 헥사 배치로 그려진다.**
-
-### 편집 모드 선택
-- 콜백: `OnClickEditMode(string val)` — `0`=셀, `1`=블럭, `2`=타일. (선택한 셀의 편집 패널로 전환)
-
----
 
 ## 격자와 블럭 표시
 
-- 셀 프리팹 `MapCell`: 64×64, 앵커/피벗 좌하단. `Image`(배경) + `Button` + `Label`(TMP, `+` 표시, 44pt Bold) + `Selection`(노랑 반투명 하이라이트, 기본 비활성) + `BlockIcon`(블럭 스프라이트, inset 6px, 비율유지, 기본 비활성).
+- 셀 프리팹 `MapCell`: 64×64, 앵커/피벗 좌하단. `CellImage`(배경 `Image` + `Button` + `UIButton`) + `Label`(TMP, `+` 표시, 44pt Bold) + `SelectionImage`(노랑 반투명 하이라이트, 기본 비활성) + `BlockIcon`(블럭 스프라이트, inset 6px, 비율유지, 기본 비활성). [계층 예시](../00_Guide/PREFAB_STRUCTURE.md#5-예시--mapcell)
 - **블럭 표시**: 셀에 `block_id`가 있으면 ID 텍스트 대신 **블럭 스프라이트**를 띄운다. 로드는 `AssetManager.Instance.LoadAsset<Sprite>("Block_{block_id}")`(Addressable, 동기). 로드 실패 시 ID 텍스트로 폴백. (블럭 ID 형식 `100-N`: 1빨강/2파랑/3노랑/4초록/5보라)
 - 빈 칸 배경 불투명 타일색 + 밝은 `+` 라벨 / 생성 셀은 타입 틴트 + (블럭 있으면) 스프라이트.
 - 셀 색: `Normal`=흰색, `Lock`=파랑, `Generator`=녹색, `Close`(빈칸)=어두운 타일.
-- `BoardView._cellSpacing=6`(타일 간격), `CellRoot/BoardBackground`(어두운 보드 판).
-
-## UI 공통
-- `UIButton`은 클릭 시 짧은 DOTween 스케일 피드백. 콜백은 `_root`/`_callbackName`/`_callbackValue`.
-- `UIButtonGroup`은 버튼 배열 + 공통 normal/selected 스프라이트 관리.

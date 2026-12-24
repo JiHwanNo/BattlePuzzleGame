@@ -10,10 +10,7 @@
 - 런타임 게임 빌드에 포함되지 않는다. `ToolScene`은 `SceneEnum`에 등록하지 않는다.
 - 인게임 보드/뷰와 **로직을 공유하지 않는다**. 편집 전용 경량 그리드 뷰를 별도로 둔다(게임 로직 결합 회피).
 
-### 편집 모델 (선택 + 인스펙터)
-- 맵 미로드 시 **모든 칸이 빈 `+`**(최대 9×9). `+` 클릭 → 셀 생성(`Normal`). 생성된 셀 클릭 → 선택(하이라이트) → **인스펙터로 편집**(블럭/판넬/셀 상태변화/삭제→`+`).
-- 빈 칸은 편집할 때 `+`로 표시한다. 저장할 때는 배치한 셀의 범위로 맵을 자르고 그 안의 빈 칸을 `CellType.Close`로 채운다. 육각 맵의 가로 이동량은 짝수로 맞춰 열의 이웃 관계를 보존한다. [StageMapNormalizer](../../02_Scripts/StageMapTool/Core/StageMapNormalizer.cs)
-- **보드 모양**: `PuzzleType.Link`면 헥사(Even-Q Flat-Top), 그 외 사각. 짝수 열 반 칸 아래(인게임 `PuzzleBoardView` 규칙).
+편집 모델과 확정한 설계 결정(빈 칸 `+`, 저장 시 정규화, 헥사 배치)은 [작업 메모](STAGE_MAP_TOOL.md#편집-모델-선택--인스펙터)에 있다. 육각 맵은 정규화할 때 가로 이동량을 짝수로 맞춰 열의 이웃 관계를 보존한다. [StageMapNormalizer](../../02_Scripts/StageMapTool/Core/StageMapNormalizer.cs)
 
 ---
 
@@ -55,7 +52,7 @@ ToolScene (에디터 전용 씬)
   → 인스펙터 값 변경(state.SetCellType / state.SetBlockId) / 삭제(state.RemoveCell) → boardView.RefreshCell(x,y)
 
 [저장]   저장 버튼
-  → normalizer.TryNormalize(stageData) → normalized (내용 bbox로 trim, 내부 빈칸 Close)
+  → normalizer.TryNormalize(stageData, hexLayout) → normalized (내용 bbox로 trim, 내부 빈칸 Close)
   → validator.Validate(normalized, stageId, ruleBlocks) → result
   → result.IsValid() ? repository.SaveToResources(type, id, normalized) : 오류 표시(콘솔+상태 라벨)
 ```

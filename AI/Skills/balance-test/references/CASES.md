@@ -2,18 +2,7 @@
 
 [스킬 사용법](../SKILL.md) · [현재 수치와 목표](../../../../Client/docs/BALANCE.md) · [고정 좌표와 26행 기준](../../../../Client/docs/LOBBY-TEST.md)
 
-## 실행
-
-저장소 루트에서 PowerShell 7과 .NET 10을 사용한다. 기본 명령은 이 표와 [추가 관찰 표](EXTENDED.md), [범위와 비교 기준](RANGES.md)를 포함해 `references` 폴더 바로 아래의 모든 Markdown 표를 측정한다. 결과는 `build/balance/`에 매번 별도 Markdown으로 남는다.
-
-```powershell
-./AI/Skills/balance-test/scripts/Run-Balance.ps1
-./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Case card
-./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Case loop-20
-./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Case 'order,limit,repeat-next-s25'
-./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Cases ./AI/Skills/balance-test/references/CASES.md
-./AI/Skills/balance-test/scripts/Run-Balance.ps1 -Full
-```
+명령과 옵션은 [스킬 사용법](../SKILL.md#실행할-조건-선택)에 있다. 기본 실행은 이 표와 [추가 관찰 표](EXTENDED.md), [범위와 비교 기준](RANGES.md)를 포함해 `references` 폴더 바로 아래의 모든 Markdown 표를 측정하고 결과를 `build/balance/`에 매번 별도 Markdown으로 남긴다.
 
 ## 조건표
 

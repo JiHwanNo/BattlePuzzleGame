@@ -2,7 +2,7 @@
 
 UI/위젯 프리팹의 **계층·컴포넌트 배치·입력 배선** 표준. [씬·프리팹과 코드의 역할](../../../docs/DEVELOPMENT.md#ui-배치와-연결)을 기준으로 한다.
 
-> 입력 처리(`UIButton`) 상세는 [`UI.md`](../04_UI/UI.md) "UIButton (입력 연결)" 절 참고.
+> 입력 처리(`UIButton`) 상세는 [UIButton (입력 연결)](../../../docs/UI.md#uibutton-입력-연결) 참고.
 
 ---
 

@@ -24,15 +24,8 @@
 
 ## 점검 항목
 
-- Allman 스타일 적용 여부
-- 모든 제어문에 중괄호 사용 여부
-- 공개 타입, 메서드, 매개변수의 한글 XML 주석 여부
-- 코드 주석이 한글인지 여부
-- 비공개 필드 `_camelCase` 여부
-- 공개 API `PascalCase` 여부
-- 사양서의 200줄 이상 분리 및 상위 문서 링크, 그 밖의 Markdown 문서의 200줄 이하 여부
-- struct null 비교 여부
-- Model 레이어 `UnityEngine` 의존 여부
+- [리뷰 체크리스트](../../Client/docs/CONVENTIONS.md)의 코딩 규칙, Model 레이어 제약, struct null 비교
+- [Markdown 문서 관리](../AGENTS.md#markdown-문서-관리)의 줄 수 제한과 상위·하위 문서 링크
 
 ---
 

@@ -9,7 +9,7 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "Client/Assets/02_Scripts"
 DECLARATION = re.compile(
     r"^(?P<indent>[ \t]*)(?:public|private|internal|protected)\s+"
     r"(?:(?:static|virtual|abstract|override|async|sealed|new|extern|partial|unsafe|readonly)\s+)*"
-    r"(?:(?:[\w.<>?,\[\] ]+?|\([\w.<>?,\[\] ]+\))\s+)?(?P<name>\w+)(?:<[\w., <>?\[\]]+>)?\s*\("
+    r"(?:(?:[\w.<>?,\[\]() ]+?|\([\w.<>?,\[\] ]+\))\s+)?(?P<name>(?!(?:static|readonly|new|override|virtual)\b)\w+)(?:<[\w., <>?\[\]]+>)?\s*\("
 )
 
 

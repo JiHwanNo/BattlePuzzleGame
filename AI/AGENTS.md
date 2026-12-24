@@ -30,13 +30,10 @@
 
 ## 코딩 규칙
 
-- [대결 모드](../Client/docs/INGAME-BATTLE.md#퍼즐-조작과-득점)는 3매치·링크·탭 매치 모두 기본 블럭만 허용한다. 공용 규칙, 초기 맵, 생성기, CPU·테스트 상대에 폭탄 등 특수 블럭이나 기믹을 넣지 않는다. 기믹 실험은 대결과 분리한 스테이지 전용 데이터에서 한다.
-
+- [대결 모드](../Client/docs/INGAME-BATTLE.md#퍼즐-조작과-득점)의 공용 규칙, 초기 맵, 생성기, CPU·테스트 상대에는 기본 블럭만 쓴다. 특수 블럭과 기믹은 스테이지 전용 데이터에서만 실험한다.
 - C# 작업 전 [코딩 규칙](../Client/docs/DEVELOPMENT.md#코딩-규칙)을 읽고 전부 적용한다. 새 C#은 UTF-8 BOM, 한글 XML 주석, 명시적 타입, Allman 스타일을 지킨다.
 - [아키텍처](../Client/docs/ARCHITECTURE.md)의 MVC 분리, 데이터 기반 생성, 결정론적 리플레이, 인터페이스 확장을 지킨다.
-- UI 작업 전 [UI 배치와 연결](../Client/docs/DEVELOPMENT.md#ui-배치와-연결)을 확인한다. 고정 화면은 씬에 배치하고 페이지·팝업·반복 요소는 프리팹으로 편집한다. C#은 데이터 연결, 입력, 상태 전환, 동적 배치와 재사용을 맡는다.
-- 모든 UI 버튼은 [공용 UIButton](../Client/Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md#2-입력-배선-uibutton)에 클릭을 한 번만 직렬화한다. 버튼에 직접 `onClick.AddListener`를 쓰지 않는다.
-- 컴포넌트와 참조를 씬·프리팹에 미리 연결한다. 실행 시에만 대상이 정해지는 경우에 한해 `GetComponent` 계열과 `AddComponent`를 사용한다. 동적 배치는 [UILayout](../Client/Assets/02_Scripts/UI/UILayout.cs)의 공용 정적 함수를 먼저 확인한다.
+- UI 작업 전 [UI 배치와 연결](../Client/docs/DEVELOPMENT.md#ui-배치와-연결)을 읽고 전부 적용한다. 화면은 씬·프리팹에서 편집하고 참조를 미리 연결한다. 버튼은 [공용 UIButton](../Client/Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md#2-입력-배선-uibutton)에 클릭을 한 번만 직렬화하고 `onClick.AddListener`를 쓰지 않는다. `GetComponent`·`AddComponent`는 실행 시에만 정해지는 대상에 쓰고 동적 배치는 [UILayout](../Client/Assets/02_Scripts/UI/UILayout.cs)의 공용 함수를 먼저 확인한다.
 - 데이터·Model·정렬·기믹·뷰 액션·최적화·풀·리소스 작업 전 [주의사항](../Client/docs/DEVELOPMENT.md#주의사항-known-pitfalls)의 해당 절을 반드시 확인한다. 에셋은 AssetManager로 로드한다.
 
 ## 문서와 코드 동기화 (매 작업 필수)

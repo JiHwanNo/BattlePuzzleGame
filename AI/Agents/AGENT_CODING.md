@@ -23,13 +23,7 @@
 
 ## 코딩 주의사항
 
-- 사용자 변경사항을 되돌리지 않는다.
-- C# 코드는 Allman 스타일을 따른다.
-- 모든 메서드와 매개변수에 한글 XML 주석을 작성한다.
-- 새 C# 파일은 UTF-8 BOM 형식을 사용한다.
-- Model 레이어에서는 `UnityEngine`, `Debug.Log*`를 사용하지 않는다.
-- Addressables 직접 호출 대신 `AssetManager.cs`를 경유한다.
-- `.meta`, `*Generated.cs`, `Plugins/*.dll`은 요청 없이는 수정하지 않는다.
+- [코딩 규칙](../AGENTS.md#코딩-규칙)과 [변경 범위](../AGENTS.md#변경-범위), [C# 코딩 규칙 원문](../../Client/docs/DEVELOPMENT.md#코딩-규칙)을 따른다.
 - 구현 범위 밖의 기존 위반은 임의 수정하지 않는다.
 
 ---

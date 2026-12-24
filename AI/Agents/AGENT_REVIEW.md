@@ -25,14 +25,8 @@
 
 ## 중점 점검 항목
 
-- `List.Sort()` 사용 시 동일 키 순서 의존 여부
-- Dictionary 순회 순서 의존 여부
-- `UnityEngine.Random`, `System.Random`, `DateTime.Now`, `Time.deltaTime` 사용 여부
-- Model 레이어의 `UnityEngine` 의존 여부
-- 코루틴 중 전달 리스트가 외부에서 변경될 가능성
-- `FetchActions()` 리스트 스왑 패턴 유지 여부
-- `ExecuteBatchMovement`의 Move/Fall 후 CreateAndFall 처리 순서 유지 여부
-- LINQ 제거 또는 최적화 시 의미 변화 여부
+- [리뷰 체크리스트](../../Client/docs/CONVENTIONS.md)의 아키텍처 규칙(Model 제약, 결정론), Known Pitfalls(정렬 안정성, 뷰 액션 순서, LINQ, 컬렉션 재사용, 풀 생명주기), 명백한 버그 패턴
+- 항목별 배경과 사례, 체크리스트에 없는 `FetchActions()` 리스트 스왑 패턴 유지 여부는 [주의사항](../../Client/docs/DEVELOPMENT.md#주의사항-known-pitfalls)에서 확인한다.
 
 ---
 

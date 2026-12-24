@@ -138,6 +138,14 @@ private int _value = Read(1);""".splitlines()
                  "public T Read<T>(int index) => default;"]
         self.assertEqual(list(methods.declarations(lines)), [(2, "Read", "")])
 
+    def test_tuple_return_types(self):
+        lines = ["internal Queue<(int Cell, CombatHit Hit, bool Extra)> TrackHits()",
+                 "private static (EnemyKind First, EnemyKind Boss)[] ReadCrews(XElement pirates)",
+                 "public Sample(int a) : base(a)",
+                 "private (int, int) _pair = Read(1);",
+                 "private readonly (EnemyKind First, EnemyKind Boss)[] _crews;"]
+        self.assertEqual([name for _, name, _ in methods.declarations(lines)], ["TrackHits", "ReadCrews", "Sample"])
+
     def test_filter_and_body(self):
         file = "LobbyNavigation.Inventory.cs"
         result = run_tool("methods.py", file, "--filter", "tag")

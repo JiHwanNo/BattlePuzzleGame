@@ -11,7 +11,6 @@
 - 단독·팀 작업 모두 각 에이전트가 [최상위 게임 사양서](../../Client/docs/SPEC.md)에서 담당 영역과 기능별 상세 사양으로 내려가 관련 절을 직접 읽고 설계·구현·리뷰한다. 사양을 작성하거나 분리할 때는 [저장소의 Markdown 문서 관리 기준](../AGENTS.md#markdown-문서-관리)을 따른다.
 - 간단한 수정은 단독으로 바로 진행한다.
 - 구조 변경, 다중 영역 수정, 위험도가 높은 작업은 분리할 책임과 독립 검증 필요성을 보고 팀 구성을 판단한다.
-- 팀 에이전트 사용 시에도 사용자 변경사항은 되돌리지 않는다.
 - 구현, 리뷰, 컨벤션 수정은 서로 다른 변경사항을 덮어쓰지 않도록 범위를 명확히 나눈다.
 
 ---
@@ -69,23 +68,10 @@
 
 ---
 
-## 에이전트별 필수 확인 문서
-
-| 에이전트 | 필수 문서 |
-|----------|-----------|
-| 아키텍처 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), 대상 영역 문서 |
-| 코딩 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), 대상 영역 문서 |
-| 리뷰 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), [CONVENTIONS.md](../../Client/docs/CONVENTIONS.md), 대상 영역 문서 |
-| 코딩 컨벤션 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), [CONVENTIONS.md](../../Client/docs/CONVENTIONS.md), 대상 영역 문서 |
-| 이미지 프롬프트 에이전트 | [MAP.md](../../Client/docs/MAP.md), [AGENTS.md](../AGENTS.md), [README.md](../../Client/docs/README.md), 필요 시 [UI.md](../../Client/docs/UI.md)/[INGAME.md](../../Client/docs/INGAME.md)/[DATA.md](../../Client/docs/DATA.md) |
-
----
-
 ## 협업 주의사항
 
 - 메인 에이전트는 작업을 나눌 때 각 에이전트의 담당 범위와 먼저 읽을 사양서 경로·절, 관련 심볼, 변경 파일과 검증 범위를 전달한다. 긴 로그나 전체 파일을 복제하지 않는다.
-- 각자 필수 문서의 관련 절을 읽는다. 독립 리뷰에서는 구현자의 결론에 의존하지 않고 변경분과 원문, 테스트를 직접 확인한다.
+- 각자 역할 문서에 적힌 필수 문서의 관련 절을 읽는다. 독립 리뷰에서는 구현자의 결론에 의존하지 않고 변경분과 원문, 테스트를 직접 확인한다.
 - 같은 파일을 여러 에이전트가 수정해야 하면 메인 Codex가 최종 통합한다.
 - 리뷰/컨벤션 에이전트는 기능 변경 없이 최소 수정한다.
-- `.meta`, `*Generated.cs`, `Plugins/*.dll`은 사용자가 명시하지 않으면 수정하지 않는다.
 - 검증 실패 또는 미실행 항목은 최종 보고에 반드시 남긴다.

@@ -1,6 +1,6 @@
 # PuzleBattleGame 스테이지 저장/편집 인프라
 
-모드별 스테이지 JSON의 로드 저장소와 시각 편집 도구 참고. JSON 포맷은 `DATA.md` 참고.
+모드별 스테이지 JSON의 로드 저장소와 시각 편집 도구 참고. JSON 포맷은 [Stage JSON 구조](../../../docs/RULES-AND-STAGES.md#stage-json-구조) 참고.
 
 ---
 
@@ -24,26 +24,14 @@
 
 ## 스테이지 맵 툴 (StageMapTool)
 
-스테이지 JSON을 시각적으로 편집/저장하는 에디터 도구. `ToolScene`(SceneEnum 미등록, 에디터 전용)에서 동작. 소스: `02_Scripts/StageMapTool/`.
-작업 진행 상태·다음 작업 메모는 `STAGE_MAP_TOOL.md` 참고.
+[ToolScene](../../01_Scenes/ToolScene.unity)(`SceneEnum` 미등록, 에디터 전용)에서 스테이지 JSON을 편집·저장한다. 클래스별 책임은 [레이어 구조](STAGE_MAP_TOOL_ARCH.md#2-레이어-구조), 편집 절차는 [작업 메모](STAGE_MAP_TOOL.md)에 있다.
 
-### Core (`StageMapTool/Core/`)
-| 클래스 | 역할 |
-|--------|------|
-| `StageMapToolState` | 현재 편집 상태(퍼즐 타입, `StageId`, `RuleAddress`, `StageData`, `Brush`) 보유. `PaintCell(x,y)`로 선택 셀에 브러시 적용, `GetCell(x,y)` 조회 |
-| `StageMapCellBrush` | 셀에 칠할 값(`cellType`, `blockId`, `panelId`, `generatorBlockIds`). `CopyFrom`으로 값 복사 |
-| `StageMapJsonRepository` | `LoadOrCreate`가 저장 파일을 읽고, 없으면 `CreateEmptyStage`로 빈 9×9 편집 맵을 만든다. `SaveToResources`는 Resources의 모드별 폴더, `SaveToDownloaded`는 다운로드 폴더에 저장한다. 저장 시 셀을 (y, x) 순으로 정렬한다. |
-| `StageMapValidator` | 저장 전 정합성 검증 → `StageMapValidationResult` |
-| `StageMapValidationResult` | `errors`/`warnings` 목록, `IsValid()`(오류 0개) |
-
-### Runtime (`StageMapTool/Runtime/`)
-| 클래스 | 역할 |
-|--------|------|
-| `StageMapToolController` | UI 입력을 상태 모듈에 연결하는 MonoBehaviour. `UIButtonGroup`으로 퍼즐 타입/편집 모드 선택 |
-
+- **저장소**　`StageMapJsonRepository.LoadOrCreate`가 저장 파일을 읽고, 없으면 `CreateEmptyStage`로 빈 9×9 편집 맵을 만든다. `SaveToResources`는 Resources의 모드별 폴더, `SaveToDownloaded`는 다운로드 폴더에 쓴다. 저장 시 셀을 (y, x) 순으로 정렬한다.
+- **편집 상태**　`StageMapToolState`의 `CreateCell`·`SetCellType`·`SetBlockId`·`RemoveCell`로만 셀을 바꾼다. `PaintCell`과 `StageMapCellBrush`는 호출처가 없는 이전 편집 모델의 잔재다.
 - **저장과 테스트**　[씬에 연결된 버튼](STAGE_MAP_TOOL_SCENE_SETUP.md#3단계-저장과-테스트-플레이)에서 `OnClickSave`와 `OnClickTestPlay`가 같은 정규화·검증을 거친다. 파일로 쓰는 쪽은 저장뿐이다.
 - **퍼즐 타입 버튼**: `OnClickPuzzleType(val)` — 인덱스 `0:ThreeMatch, 1:TapMatch, 2:Link`. Rule 주소 `ThreeMatchRule/TapMatchRule/LinkMatchRule`. 맵 데이터가 없으면 `PlayerPrefs`의 마지막 선택값 복원.
 - **편집 모드 버튼**: `OnClickEditMode(val)` — `0:Cell, 1:Block, 2:Tile`. 선택 모드의 하위 패널만 활성화.
+- **셀 상태 버튼**: `OnClickCellType(val)` — `0:Normal, 1:Lock, 2:Generator`.
 
 ### 검증 규칙 (StageMapValidator)
 - `stage_id`가 파일 번호와 일치해야 함, `stage_width/height > 0`.
