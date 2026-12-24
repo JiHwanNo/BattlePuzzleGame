@@ -431,7 +431,9 @@ namespace Puzzle.Core
         private readonly int[] _pivotDamageRemainders;
         private bool _pivotActive;
         private int _pivotTicks;
-        private ulong TrapClock => CurrentFrame * TrapUnitsPerFrame +
+        /// <summary>트랩 발동 시에만 증가한다. 화면은 재충전 표시가 바뀔 때까지 같은 시계를 사용한다.</summary>
+        internal int TrapVersion { get; private set; }
+        internal ulong TrapClock => CurrentFrame * TrapUnitsPerFrame +
             (ulong)(_pivotTicks * _rules.CardPivot.Trap.Rate(CardPivotEffect.RechargeSpeed));
         private readonly CombatHit[] _lastHits;
         private readonly List<int> _trapTargets = new List<int>();
@@ -467,14 +469,22 @@ namespace Puzzle.Core
         internal bool IsTrapReady(int cell) => TrapClock >= _trapReadyUnits[cell];
 
         /// <summary><paramref name="cell"/>의 트랩이 다시 준비되기까지 남은 논리 초를 올림한다.</summary>
-        internal int RechargeSecondsLeft(int cell)
+        internal int RechargeSecondsLeft(int cell) => RechargeSecondsLeft(cell, out _);
+
+        /// <summary><paramref name="cell"/>의 남은 초와 표시가 다음에 바뀌는 트랩 시각 <paramref name="nextChange"/>를 구한다.</summary>
+        internal int RechargeSecondsLeft(int cell, out ulong nextChange)
         {
-            if (IsTrapReady(cell))
+            ulong ready = _trapReadyUnits[cell];
+            ulong now = TrapClock;
+            if (now >= ready)
             {
+                nextChange = ulong.MaxValue;
                 return 0;
             }
             const ulong unitsPerSecond = GameSpec.LogicFramesPerSecond * TrapUnitsPerFrame;
-            return (int)((_trapReadyUnits[cell] - TrapClock + unitsPerSecond - 1) / unitsPerSecond);
+            ulong seconds = (ready - now + unitsPerSecond - 1) / unitsPerSecond;
+            nextChange = ready - (seconds - 1) * unitsPerSecond;
+            return (int)seconds;
         }
 
         /// <summary>지금까지의 소환·처치·생존 수와 진행 검증값이다. 종료 뒤에는 기록에 저장해 서버 재계산과 대조한다.</summary>
@@ -759,6 +769,7 @@ namespace Puzzle.Core
                     ulong reduction = (ulong)TraitRules.Repair(this, next) * GameSpec.LogicFramesPerSecond;
                     ulong duration = Math.Max((ulong)GameSpec.LogicFramesPerSecond, trap.RechargeFrames - reduction);
                     _trapReadyUnits[next] = TrapClock + duration * TrapUnitsPerFrame;
+                    TrapVersion++;
                     index = TriggerTrap(index, trap, frame);
                 }
                 // 트랩 연쇄 처치로 목록의 인덱스가 바뀌어도 원래 밟은 생존자만 밀어낸다.

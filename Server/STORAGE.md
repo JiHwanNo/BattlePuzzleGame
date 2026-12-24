@@ -62,11 +62,11 @@
 | 필드 | 형식 | 용도 |
 |---|---|---|
 | `Uid` | string | 테스트 계정 식별자 |
-| `Revision` | long | 승인한 행동마다 증가하는 변경 번호. 파일 생성 전 응답은 0 |
+| `Revision` | long | 저장을 확정할 때 증가하는 변경 번호. 파일 생성 전 응답은 0이며 [변경 없는 접속 확인](PROGRESS.md#첫-연결과-재시도)에서는 유지 |
 | `Pack` | [CardPack](CardPack.cs) 또는 null | 총 팩 수, 지급 목록, 미공개 후보 `Hidden`, 직전 공개 후보와 선택 위치. `Hidden`은 저장에만 포함하며 결과 확인 후 묶음을 비운다. 재접속과 팩 요청에서 TryRestore가 수량·선택 위치·후보 ID를 검사하며 복원에 실패하면 저장본을 변경하지 않는다. |
 | `LastFirst`, `LastSecond` | int | 팩·회복·성장 요청의 인자를 비교한다. 강화의 모래 보충과 분해·합성의 배치 확인은 별도 `LastOption`(bool)으로 저장한다. 자동 개봉 이력의 `DrawnUnitKeys`에는 해당 요청으로 획득한 카드 ID를 순서대로 남긴다. |
 | `LastRequest`, `LastKind` | string | 가장 최근에 승인한 요청 ID와 행동 이름 |
-| `LastSeen`, `AwaySince`, `TickAt` | long | 마지막 행동, 비활성 시작(0이면 미설정), 방어 진행 시간 검사 기준 |
+| `LastSeen`, `AwaySince`, `TickAt` | long | 마지막 저장 행동, 비활성 시작(0이면 미설정), 방어 진행 시간 검사 기준 |
 | `IdleSince` | long | 첫 클리어 또는 마지막 방치형 수령 승인 시각. 구형 서버 저장은 비활성 시작 또는 마지막 행동 시각에서 이어간다. |
 | `LastDefenseSeconds` | int | 마지막 승인 요청에 포함된 로비 전투 초. 재전송 검사에 사용 |
 | `FullAt` | long | 라이프 완충 시각. 초과분과 합친 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |

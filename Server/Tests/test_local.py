@@ -548,6 +548,29 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.get("progress")["defense"]["Seconds"], 1)
         self.assertEqual([event["kind"] for event in self.get("history")["events"]].count("draw"), 1)
 
+    def test_heartbeat_without_changes(self):
+        self.action("open")
+        action = dict(requestId=uuid.uuid4().hex, revision=1, first=0, second=86)
+        self.action("place", **action)
+        manifest = self.root / "App_Data/progress.json"
+        before = (manifest.stat().st_mtime_ns, manifest.read_bytes())
+        check = dict(requestId=uuid.uuid4().hex, revision=2, allowUnchanged=True)
+        for _ in range(2):
+            receipt = self.action("heartbeat", **check)
+            self.assertEqual(receipt["user"]["revision"], 2)
+            self.assertEqual(receipt["lastRequest"], check["requestId"])
+            self.assertEqual(receipt["rewards"], [])
+            self.assertEqual(receipt["puzzleGold"], 0)
+        self.assertEqual(before, (manifest.stat().st_mtime_ns, manifest.read_bytes()))
+        self.assertEqual(self.action("place", **action)["user"]["revision"], 2)
+        timed = self.action("heartbeat", allowUnchanged=True, defenseSeconds=1)
+        self.assertEqual(timed["user"]["revision"], 3)
+        self.assertEqual(self.get("progress")["defense"]["Seconds"], 1)
+        self.action("heartbeat", 409, **check)
+        self.assertEqual(self.action("heartbeat")["user"]["revision"], 4)
+        self.action("pause")
+        self.action("heartbeat", 422, allowUnchanged=True)
+
     def test_lobby_first_shot_and_cadence(self):
         # 토끼의 기본 공격은 6, 1단계 첫 적의 체력은 11이다. 첫 초에 맞고 두 번째 초에는 이동만 한다.
         board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], HasWaveProgress=True)
@@ -1266,6 +1289,16 @@ class LocalApiTests(unittest.TestCase):
         match = other.match_mode()
         self.assertEqual(match["opponent"]["nickname"], self.player["nickname"])
         self.assertEqual(match["records"], self.get("replays")["records"])
+        downloads = bucket.downloads
+        match = other.match_mode()
+        self.assertEqual(bucket.downloads, downloads)
+        # 같은 키와 크기라도 저장본이 바뀌면 이전 상대를 재사용하지 않는다.
+        bucket.objects[key] = original.replace(b'"DataVersion"', b'"dataVersion"')
+        self.assertNotEqual(bucket.objects[key], original)
+        self.assertEqual(other.match_mode()["opponent"]["nickname"], "CPU")
+        self.assertEqual(bucket.downloads, downloads + 1)
+        bucket.objects[key] = original
+        match = other.match_mode()
         opponent = json.loads(match["records"][0])
         replay = self.duel(other.solo("duel"), opponent)
         lives = other.get("identity")["lives"]
@@ -1432,7 +1465,8 @@ class LocalApiTests(unittest.TestCase):
         closed = user["League"]["Current"]["Id"] - 10
         user["League"]["Current"]["Id"] = closed
         self.write_part("User", user)
-        result = self.action("heartbeat")
+        result = self.action("heartbeat", allowUnchanged=True)
+        self.assertEqual(result["user"]["revision"], same["user"]["revision"] + 1)
         self.assertEqual(result["leagueRules"]["step"], 200)
         self.assertEqual(result["league"]["current"]["points"], 1625)
         previous = result["league"]["history"][0]
@@ -1913,6 +1947,19 @@ class LocalApiTests(unittest.TestCase):
         defense = self.part("Defense")
         defense["Board"]["IdleWaveSeconds"] = seconds
         self.write_part("Defense", defense)
+
+    def test_heartbeat_and_snapshot_idle_clock(self):
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, HighestClearedStage=1, HasWaveProgress=True)
+        opened = self.action("open", legacyBoard=json.dumps(board))
+        self.set_idle_rate(10)
+        self.shift_clock(IdleSince=3600, LastSeen=3600)
+        check = self.action("heartbeat", allowUnchanged=True)
+        self.assertEqual(check["user"]["revision"], opened["user"]["revision"])
+        self.assertGreaterEqual(check["idleWaves"], 360)
+        for query in ("progress", "snapshot?replays=0"):
+            snapshot = self.get(query)
+            self.assertEqual(snapshot["revision"], check["user"]["revision"])
+            self.assertGreaterEqual(snapshot["defense"]["IdleWaves"], check["idleWaves"])
 
     def test_idle_session_and_away_share_one_clock(self):
         """비접속 4시간과 접속 1시간, 재조회와 수령 재전송을 검증한다."""

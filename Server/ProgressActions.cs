@@ -211,7 +211,6 @@ internal sealed class ProgressActions
     /// <summary>승인한 <paramref name="cmd"/>의 재전송 식별자와 시각 <paramref name="now"/>를 <paramref name="account"/>에 기록한다.</summary>
     private static void Confirm(Account account, Command cmd, long now)
     {
-        account.Revision++;
         account.LastRequest = cmd.RequestId;
         account.LastKind = cmd.Kind;
         account.LastDefenseSeconds = cmd.DefenseSeconds;
@@ -219,6 +218,26 @@ internal sealed class ProgressActions
         account.LastSecond = cmd.Second;
         account.LastOption = cmd.Option;
         account.LastSeen = now;
+    }
+
+    /// <summary>저장할 변경이 없는 <paramref name="cmd"/>만 요청 전용 <paramref name="account"/> 사본에
+    /// <paramref name="now"/> 기준 응답을 준비한다. 직전 거래의 지급 내역은 다시 보내지 않는다.</summary>
+    internal static bool TryCheckSession(Account account, Command cmd, long now)
+    {
+        if (!cmd.AllowUnchanged || cmd.Kind != "heartbeat" || cmd.DefenseSeconds != 0 || !CanApply(account, cmd.Kind))
+        {
+            return false;
+        }
+        LobbyDefenseBoard.Progress state = account.Board;
+        if (state.RecoveryVersion < 2 || (account.IdleSince == 0 && state.HighestClearedStage > 0) ||
+            !ReferenceEquals(account.League, BattleLeague.At(account.League, now)))
+        {
+            return false;
+        }
+        account.Rewards = [];
+        account.PuzzleGold = 0;
+        Confirm(account, cmd, now);
+        return true;
     }
 
     /// <summary>서버 <paramref name="account"/>에 <paramref name="cmd"/>를 <paramref name="now"/> 기준으로 적용한다.
@@ -469,6 +488,7 @@ internal sealed class ProgressActions
             }
             account.PaidGold = paidLeft;
         }
+        account.Revision++;
         Confirm(account, cmd, now);
         if (record)
         {

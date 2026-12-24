@@ -1,4 +1,5 @@
 """AWS SDK의 실제 HTTP 요청을 로컬에서 받아 버킷 동작만 모의한다."""
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
 from urllib.parse import parse_qs, urlsplit
@@ -14,6 +15,7 @@ class ReplayBucket:
         self.allow_list = Event()
         self.allow_list.set()
         self.list_count = 0
+        self.downloads = 0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.bucket = self
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
@@ -36,8 +38,10 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, body, status=200):
+    def reply(self, body, status=200, etag=None):
         self.send_response(status)
+        if etag:
+            self.send_header("ETag", etag)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Connection", "close")
         self.end_headers()
@@ -75,6 +79,7 @@ class Handler(BaseHTTPRequestHandler):
                 row = ET.SubElement(page, "Contents")
                 ET.SubElement(row, "Key").text = key
                 ET.SubElement(row, "Size").text = str(len(objects[key]))
+                ET.SubElement(row, "ETag").text = f'"{sha256(objects[key]).hexdigest()}"'
             more = index + 1 < len(keys)
             ET.SubElement(page, "IsTruncated").text = str(more).lower()
             if more:
@@ -83,6 +88,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         key = url.path.removeprefix("/test-replays/")
         if key in objects:
-            self.reply(objects[key])
+            self.server.bucket.downloads += 1
+            body = objects[key]
+            self.reply(body, etag=f'"{sha256(body).hexdigest()}"')
         else:
             self.reply(b"<Error><Code>NoSuchKey</Code></Error>", 404)

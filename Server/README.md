@@ -19,7 +19,7 @@
 | 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
 | 상대 선정·CPU 기록 생성 | [LocalBattleMatches](LocalBattleMatches.cs) | `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent` |
 | S3 최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `ReplayMatch`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
-| 조회·진행·완주 재계산 | [AccountStore](AccountStore.cs) · [ProgressActions](ProgressActions.cs) · [GameRules](GameRules.cs) | `Read`, `Apply`, `Matches`, `Build`, `Verify` |
+| 조회·진행·완주 재계산 | [AccountStore](AccountStore.cs) · [ProgressActions](ProgressActions.cs) · [GameRules](GameRules.cs) | `Read`, `TryCheckSession`, `Apply`, `Matches`, `Build`, `Verify` |
 | 중복 경기와 과거 행동 조회 | [HistoryArchive](HistoryArchive.cs) | `HasBattleAsync`, `IndexRecordsAsync` |
 | 시즌 전환·점수·보상 | [BattleLeague](BattleLeague.cs) · [등급표](Data/league.json) | `At`, `Participate`, `Join`, `FinishTutorial`, `TargetPercent`, `Play`, `Claim`, `LeagueRules` |
 

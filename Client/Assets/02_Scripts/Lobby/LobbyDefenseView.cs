@@ -449,10 +449,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             art.Used = 0;
         }
         float size = rectTransform.rect.width / Columns;
-        int count = _battle == null ? _occupiedCells.Count : Columns * Rows;
-        for (int index = 0; index < count; index++)
+        foreach (int cell in _occupiedCells)
         {
-            int cell = _battle == null ? _occupiedCells[index] : index;
             LobbyUnit unit = _battle == null ? _session.UnitAt(cell) : _battleUnits[cell];
             if (HasUnitArt(unit))
             {

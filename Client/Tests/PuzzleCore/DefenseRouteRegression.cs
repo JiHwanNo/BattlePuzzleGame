@@ -426,16 +426,35 @@ internal static partial class DefenseRouteRegression
         // 피벗 도중 새로 밟은 트랩에 발동 전 가속의 소수부가 더해지면 한 틱 일찍 충전된다.
         trap.SetAttributeValue("percent", 33);
         Require(BattleScoreRules.TryParse(xml.ToString(), out BattleScoreRules fractional, out error), error);
-        field = new BattleSummonField(board.CaptureDefense(), fractional.Defense);
+        int otherFloor = Place(board, 7, 3, Trap).Cell;
+        BattleDefenseSnapshot charging = board.CaptureDefense();
+        charging.Cards.Single(card => card.Cell == otherFloor).RemainingRechargeSeconds = 5;
+        field = new BattleSummonField(charging, fractional.Defense);
+        ulong nextUpdate = 0;
+        int version = field.TrapVersion;
+        int firstTimer = 0;
+        int secondTimer = 0;
+        int updates = 0;
         for (ulong tick = 0; tick <= 376; tick++)
         {
             field.Advance(tick, tick == 0 ? 1 : 0, tick >= 148);
+            if (version != field.TrapVersion || field.TrapClock >= nextUpdate)
+            {
+                version = field.TrapVersion;
+                firstTimer = field.RechargeSecondsLeft(floor, out ulong firstChange);
+                secondTimer = field.RechargeSecondsLeft(otherFloor, out ulong secondChange);
+                nextUpdate = Math.Min(firstChange, secondChange);
+                updates++;
+            }
+            Require(firstTimer == field.RechargeSecondsLeft(floor) && secondTimer == field.RechargeSecondsLeft(otherFloor),
+                "피벗 가속 중 두 트랩의 표시 갱신 시각");
             if (tick >= 375)
             {
                 Require(field.LastHits[floor].Frame == 150 && field.IsTrapReady(floor) == (tick == 376) &&
                     field.RechargeSecondsLeft(floor) == (tick == 375 ? 1 : 0), "트랩 가속 33%의 소수 틱 경계");
             }
         }
+        Require(updates == 13 && nextUpdate == ulong.MaxValue, "두 트랩의 최초 표시 및 충전 중 갱신 합계 13회, 종료 후 검사 중지");
 
         board = new Board(rules, 11, null);
         int turtle = Place(board, 4, 5, "Prefab/LobbyTurtle").Cell;

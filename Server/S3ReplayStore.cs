@@ -5,6 +5,7 @@ using System.Text.Json;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Microsoft.Extensions.Caching.Memory;
 using Puzzle.Core;
 
 namespace PuzzleGame.Server;
@@ -17,6 +18,8 @@ internal sealed class S3ReplayStore : IDisposable
 {
     private const string Prefix = "replays/v1/";
     private const int MaxBytes = 32 * 1024 * 1024;
+    // 서버별로 재검증한 원문만 잠시 보관한다. 키와 프로필을 포함한 추산 크기로 상한을 둔다.
+    private readonly MemoryCache _validated = new MemoryCache(new MemoryCacheOptions { SizeLimit = 8 * 1024 * 1024 });
     private readonly AmazonS3Client? _s3;
     private readonly string? _bucket;
     private readonly GameRules _rules;
@@ -86,7 +89,7 @@ internal sealed class S3ReplayStore : IDisposable
         timeout.CancelAfter(TimeSpan.FromSeconds(7));
         string folder = Prefix + mode + "/";
         string own = folder + FileName(uid);
-        List<string> keys = [];
+        List<S3Object> candidatesByKey = [];
         ListObjectsV2Request request = new ListObjectsV2Request { BucketName = _bucket, Prefix = folder, MaxKeys = 128 };
         lock (_nextPage)
         {
@@ -99,7 +102,7 @@ internal sealed class S3ReplayStore : IDisposable
             {
                 if (item.Size is > 0 and <= MaxBytes && item.Key != own && IsReplayKey(item.Key, folder))
                 {
-                    keys.Add(item.Key);
+                    candidatesByKey.Add(item);
                 }
             }
             request.ContinuationToken = page.NextContinuationToken;
@@ -116,11 +119,12 @@ internal sealed class S3ReplayStore : IDisposable
         ReplayMatch? closest = null;
         int distance = int.MaxValue;
         int candidates = 0;
-        foreach (string key in keys.Shuffle().Take(10))
+        foreach (S3Object item in candidatesByKey.Shuffle().Take(10))
         {
             try
             {
-                ReplayMatch? match = await DownloadAsync(key, mode, timeout.Token);
+                timeout.Token.ThrowIfCancellationRequested();
+                ReplayMatch? match = await DownloadAsync(item, mode, timeout.Token);
                 if (match == null)
                 {
                     continue;
@@ -162,13 +166,19 @@ internal sealed class S3ReplayStore : IDisposable
                 // 한 건의 손상된 JSON은 다른 상대 선택에 영향을 주지 않는다.
             }
         }
+        cancellation.ThrowIfCancellationRequested();
         return closest;
     }
 
-    /// <summary>서버가 고른 <paramref name="key"/>를 <paramref name="cancellation"/> 범위에서 읽어 <paramref name="mode"/>와 입력 재생 결과를 확인한다.</summary>
-    private async Task<ReplayMatch?> DownloadAsync(string key, PuzzleType mode, CancellationToken cancellation)
+    /// <summary>목록의 <paramref name="item"/>과 같은 버전만 재사용하고 나머지는 <paramref name="cancellation"/> 범위에서
+    /// <paramref name="mode"/>와 입력 재생 결과를 검증한다.</summary>
+    private async Task<ReplayMatch?> DownloadAsync(S3Object item, PuzzleType mode, CancellationToken cancellation)
     {
-        using GetObjectResponse response = await _s3!.GetObjectAsync(_bucket, key, cancellation);
+        if (!string.IsNullOrEmpty(item.ETag) && _validated.TryGetValue((item.Key, item.ETag), out ReplayMatch? cached))
+        {
+            return cached;
+        }
+        using GetObjectResponse response = await _s3!.GetObjectAsync(_bucket, item.Key, cancellation);
         if (response.ContentLength is <= 0 or > MaxBytes)
         {
             return null;
@@ -191,9 +201,25 @@ internal sealed class S3ReplayStore : IDisposable
         {
             return null;
         }
-        return new ReplayMatch(valid[0], value.Nickname, value.LeagueRank, true, value.LeaguePoints);
+        ReplayMatch match = new ReplayMatch(valid[0], value.Nickname, value.LeagueRank, true, value.LeaguePoints);
+        // 목록 조회와 다운로드 사이에 교체된 원문은 이전 버전으로 보관하지 않는다.
+        if (!string.IsNullOrEmpty(response.ETag) && item.ETag == response.ETag)
+        {
+            long bytes = 512L + 2L * (match.Record.Length + item.Key.Length + item.ETag.Length +
+                value.Nickname.Length + (value.LeagueRank == null ? 0 : value.LeagueRank.Length));
+            _validated.Set((item.Key, item.ETag), match, new MemoryCacheEntryOptions
+            {
+                Size = bytes,
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2)
+            });
+        }
+        return match;
     }
 
     /// <summary>서버 종료 시 SDK 연결을 반환한다.</summary>
-    public void Dispose() => _s3?.Dispose();
+    public void Dispose()
+    {
+        _validated.Dispose();
+        _s3?.Dispose();
+    }
 }

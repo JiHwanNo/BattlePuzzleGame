@@ -18,6 +18,7 @@ internal sealed class Command
     public required long Revision { get; init; }
     public string? Data { get; init; }
     public int DefenseSeconds { get; init; }
+    public bool AllowUnchanged { get; init; }
     public int First { get; init; }
     public int Second { get; init; }
     public bool Option { get; init; }

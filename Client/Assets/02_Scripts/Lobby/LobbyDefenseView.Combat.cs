@@ -31,6 +31,8 @@ internal sealed partial class LobbyDefenseView
     private readonly List<int> _battleTraps = new List<int>();
     private int[] _recharge;
     private int _destroyedUnits;
+    private int _trapVersion;
+    private ulong _nextRecharge;
     private ulong _nextIdle = ulong.MaxValue;
     private float BattleTime => (float)_battle.CurrentFrame / GameSpec.LogicFramesPerSecond;
     internal RectTransform Effects => _effects;
@@ -57,19 +59,59 @@ internal sealed partial class LobbyDefenseView
         BindFieldArt();
         _battleUnits = new LobbyUnit[Rows * Columns];
         _recharge = new int[_battleUnits.Length];
+        _battleTraps.Clear();
+        _destroyedUnits = field.DestroyedUnits;
+        _nextIdle = ulong.MaxValue;
         foreach (BattleDefenseSnapshot.PlacedCard card in field.Defense.Cards)
         {
+            if (card.RechargeSeconds == 0 && field.UnitHealth[card.Cell] == 0)
+            {
+                continue;
+            }
             LobbyUnit.TryGetById(card.UnitKey, out _battleUnits[card.Cell]);
             if (card.RechargeSeconds > 0)
             {
                 _battleTraps.Add(card.Cell);
-                _recharge[card.Cell] = field.RechargeSecondsLeft(card.Cell);
             }
         }
+        CollectBattleCells();
+        RefreshTrapTimers();
         // 첫 화면 크기가 정해지기 전에 카드와 지면을 놓을 격자 좌표부터 준비한다.
         SetBoardFrame(MapSize, Vector2.zero);
         RefreshGround();
         RefreshUnitIcons();
+    }
+
+    /// <summary>배치 연결과 파괴 직후에만 표시할 칸을 모아 기존 칸 번호 순서를 유지한다.</summary>
+    private void CollectBattleCells()
+    {
+        _occupiedCells.Clear();
+        for (int cell = 0; cell < _battleUnits.Length; cell++)
+        {
+            if (_battleUnits[cell] != null)
+            {
+                _occupiedCells.Add(cell);
+            }
+        }
+    }
+
+    /// <summary>트랩 발동이나 남은 초 변경 후 피벗 가속을 포함한 다음 표시 시각을 예약한다.</summary>
+    private bool RefreshTrapTimers()
+    {
+        _trapVersion = _battle.TrapVersion;
+        _nextRecharge = ulong.MaxValue;
+        bool changed = false;
+        foreach (int cell in _battleTraps)
+        {
+            int remaining = _battle.RechargeSecondsLeft(cell, out ulong next);
+            _nextRecharge = System.Math.Min(_nextRecharge, next);
+            if (remaining != _recharge[cell])
+            {
+                _recharge[cell] = remaining;
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /// <summary>배틀 영역 <paramref name="size"/>에서 상대 퍼즐 높이 <paramref name="header"/>를 제외한 공간에 전장을 맞춘다.</summary>
@@ -95,15 +137,11 @@ internal sealed partial class LobbyDefenseView
                     _battleUnits[card.Cell] = null;
                 }
             }
+            CollectBattleCells();
         }
-        foreach (int cell in _battleTraps)
+        if (_trapVersion != _battle.TrapVersion || _battle.TrapClock >= _nextRecharge)
         {
-            int remaining = _battle.RechargeSecondsLeft(cell);
-            if (remaining != _recharge[cell])
-            {
-                _recharge[cell] = remaining;
-                changed = true;
-            }
+            changed |= RefreshTrapTimers();
         }
         if (changed)
         {
@@ -288,7 +326,7 @@ internal sealed partial class LobbyDefenseView
             }
         }
         _shotCount = 0;
-        for (int cell = 0; cell < Columns * Rows; cell++)
+        foreach (int cell in _occupiedCells)
         {
             LobbyCard card = _session.CardAt(cell);
             if (card == null || card.Unit.Role != LobbyDefenseBoard.Piece.Archer)
@@ -506,10 +544,8 @@ internal sealed partial class LobbyDefenseView
         int seals = 0;
         int timers = 0;
         Vector2 tile = Vector2.one * CellWidth;
-        int count = _battle == null ? _occupiedCells.Count : Columns * Rows;
-        for (int index = 0; index < count; index++)
+        foreach (int cell in _occupiedCells)
         {
-            int cell = _battle == null ? _occupiedCells[index] : index;
             if (_battle != null && _battleUnits[cell] == null)
             {
                 continue;

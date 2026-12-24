@@ -655,6 +655,10 @@ internal static class DefenseRegression
         BattleSummonField field = new BattleSummonField(defense, _rules);
         const int ticks = GameSpec.LogicFramesPerSecond;
         int triggered = -1;
+        ulong next = ulong.MaxValue;
+        int version = field.TrapVersion;
+        int shown = 0;
+        int updates = 0;
         for (int tick = 0; tick < 20 * ticks; tick++)
         {
             field.Advance((ulong)tick, tick == 0 ? 1 : 0);
@@ -663,12 +667,18 @@ internal static class DefenseRegression
                 triggered = tick;
             }
             int expected = triggered < 0 ? 0 : Math.Max(0, trap.RechargeSeconds - (tick - triggered) / ticks);
-            if (field.RechargeSecondsLeft(trap.Cell) != expected || field.IsTrapReady(trap.Cell) != (expected == 0))
+            if (version != field.TrapVersion || field.TrapClock >= next)
+            {
+                version = field.TrapVersion;
+                shown = field.RechargeSecondsLeft(trap.Cell, out next);
+                updates++;
+            }
+            if (shown != expected || field.RechargeSecondsLeft(trap.Cell) != expected || field.IsTrapReady(trap.Cell) != (expected == 0))
             {
                 throw new InvalidOperationException($"트랩 재충전 표시 불일치 {tick}틱");
             }
         }
-        if (triggered < 0 || !field.IsTrapReady(trap.Cell))
+        if (triggered < 0 || !field.IsTrapReady(trap.Cell) || updates != trap.RechargeSeconds + 1)
         {
             throw new InvalidOperationException("검증용 트랩이 발동과 재충전을 마치지 못함");
         }

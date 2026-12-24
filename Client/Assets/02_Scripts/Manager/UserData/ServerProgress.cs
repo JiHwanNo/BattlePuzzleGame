@@ -25,6 +25,7 @@ internal static class ServerProgress
         public long legacyFullAt;
         public string[] legacyRecords;
         public int defenseSeconds;
+        public bool allowUnchanged;
     }
 
     // 응답 필드는 JsonUtility가 채운다.
@@ -231,6 +232,7 @@ internal static class ServerProgress
             defenseSeconds = Board == null ? 0 : Board.Seconds - _confirmedSeconds,
             first = first, second = second, option = option, replay = replay, opponent = opponent, offerId = offerId
         };
+        _pending.allowUnchanged = kind == "heartbeat" && _pending.defenseSeconds == 0;
         if (kind == "open" && _version == 0)
         {
             _pending.legacyBoard = PlayerPrefs.GetString("Lobby.Defense.Cards.v1", "");
@@ -307,7 +309,8 @@ internal static class ServerProgress
     private static void ApplyReceipt(Command sent, Receipt result)
     {
         if (result == null || result.lastRequest != sent.requestId || !UserProfile.IsValid(result.user) ||
-            result.user.uid != sent.uid || result.user.revision != sent.revision + 1)
+            result.user.uid != sent.uid || (result.user.revision != sent.revision + 1 &&
+            !(sent.allowUnchanged && result.user.revision == sent.revision)))
         {
             Failed = true;
             return;

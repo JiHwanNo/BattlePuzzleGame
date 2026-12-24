@@ -216,7 +216,7 @@ internal sealed class AccountStore
         }
         object defense = new
         {
-            board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, IdleWaves = _actions.IdleBalance(account, account.LastSeen).Waves, board.IdleWaveSeconds,
+            board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, IdleWaves = _actions.IdleBalance(account, now).Waves, board.IdleWaveSeconds,
             board.IdleTime, board.IdleSpawned, board.IdleLastSpawnTime, board.Stage,
             board.Spawned, board.Escaped, board.StageTime, board.BlockadeStartSecond, board.HasWaveProgress, board.LastSpawnTime,
             board.HighestClearedStage, board.AwardedGold, board.AwardedPotions, board.Result, board.Seconds, board.Started
@@ -291,6 +291,10 @@ internal sealed class AccountStore
                 !account.Board.TryRestoreLayout(_rules.Stages))
             {
                 return Results.UnprocessableEntity();
+            }
+            if (!files.IsLegacy && ProgressActions.TryCheckSession(account, cmd, now))
+            {
+                return Receipt(account, profile, now);
             }
             ReplayMatch? selected = null;
             bool guided = account.League?.Current.Placing == true || account.League?.InTutorial == true;
