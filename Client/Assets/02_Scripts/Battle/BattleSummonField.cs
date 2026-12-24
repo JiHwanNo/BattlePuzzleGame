@@ -165,7 +165,7 @@ namespace Puzzle.Core
     internal sealed class BattleDefenseRules
     {
         /// <summary>현재 방어 판정 코드의 버전이다. 기록에 함께 저장한다.</summary>
-        internal const int CurrentVersion = 5;
+        internal const int CurrentVersion = 6;
         /// <summary>신규 소환을 멈추는 첫 논리 틱이다. 종료 5초 전부터는 남은 정찰병만 싸운다.</summary>
         internal const int StopFrame = (GameSpec.BattleDurationSeconds - 5) * GameSpec.LogicFramesPerSecond;
 
@@ -239,7 +239,7 @@ namespace Puzzle.Core
                     record.GhostAttack, record.GhostSeconds, record.RangedDamagePercent);
             }
             bool legacy = record.defenseRuleVersion == 4;
-            if (!legacy && (record.defenseRuleVersion != CurrentVersion || !record.Penalty.IsValid))
+            if (!legacy && ((record.defenseRuleVersion != 5 && record.defenseRuleVersion != CurrentVersion) || !record.Penalty.IsValid))
             {
                 throw new ArgumentException("지원하지 않는 방어 판정 버전입니다.", nameof(record));
             }
@@ -435,9 +435,13 @@ namespace Puzzle.Core
             (ulong)(_pivotTicks * _rules.CardPivot.Trap.Rate(CardPivotEffect.RechargeSpeed));
         private readonly CombatHit[] _lastHits;
         private readonly List<int> _trapTargets = new List<int>();
-        private readonly List<CombatHit>[] _extraHits;
-        /// <summary>해당 <paramref name="cell"/>의 마지막 발동에서 첫 적 외에 맞은 적만 연출에 전달한다.</summary>
-        internal IReadOnlyList<CombatHit> ExtraHits(int cell) => _extraHits[cell];
+        private Queue<(int Cell, CombatHit Hit, bool Extra)> _pendingHits;
+        /// <summary>화면을 연결한 전장만 다음 화면 갱신까지 모든 피격을 판정 순서로 보관한다.</summary>
+        internal Queue<(int Cell, CombatHit Hit, bool Extra)> TrackHits()
+        {
+            _pendingHits = new Queue<(int Cell, CombatHit Hit, bool Extra)>();
+            return _pendingHits;
+        }
         private ulong _processedFrameCount;
         private ulong _checksum = ChecksumSeed;
         internal BattleDefenseSnapshot Defense { get; }
@@ -509,7 +513,6 @@ namespace Puzzle.Core
             _skills = new TraitState[_nextCells.Length];
             _trapReadyUnits = new ulong[_nextCells.Length];
             _lastHits = new CombatHit[_nextCells.Length];
-            _extraHits = new List<CombatHit>[_nextCells.Length];
             foreach (BattleDefenseSnapshot.PlacedCard card in defense.Cards)
             {
                 bool ranged = defense.Version >= 8 && card.IsRanged;
@@ -929,7 +932,11 @@ namespace Puzzle.Core
             {
                 target.NextStepFrame += _stepFrames;
             }
-            target.SlowSteps = Math.Max(target.SlowSteps, steps);
+            if (target.SlowSteps < steps)
+            {
+                target.SlowSteps = steps;
+                CombatVersion++;
+            }
         }
 
         /// <summary><paramref name="cell"/>에 둘 이상 인접한 정찰병을 함께 둔화한다.</summary>
@@ -1002,20 +1009,12 @@ namespace Puzzle.Core
             int health = monster.Health - TrapRules.Damage(direct, CurrentFrame < monster.WetUntil);
             bool defeated = health <= 0;
             CombatHit hit = new CombatHit(CurrentFrame, monster, health, card.RechargeFrames > 0);
-            if (extra)
+            if (_pendingHits != null)
             {
-                if (_extraHits[card.Cell] == null)
-                {
-                    _extraHits[card.Cell] = new List<CombatHit>();
-                }
-                _extraHits[card.Cell].Add(hit);
+                _pendingHits.Enqueue((card.Cell, hit, extra));
             }
-            else
+            if (!extra)
             {
-                if (_extraHits[card.Cell] != null)
-                {
-                    _extraHits[card.Cell].Clear();
-                }
                 _lastHits[card.Cell] = hit;
             }
             CombatVersion++;

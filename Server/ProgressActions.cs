@@ -14,14 +14,53 @@ internal sealed class ProgressActions
         _rules = rules;
     }
 
-    /// <summary>쌓인 웨이브로 받을 수 있는 방치형 보상을 <paramref name="board"/>에서 꺼내 서버 시각 <paramref name="now"/>에 <paramref name="account"/>에 적립하고 실제 적립한 재화 목록을 반환한다.</summary>
-    private static Grant[] ClaimIdle(Account account, LobbyDefenseBoard board, long now)
+    /// <summary>서버의 마지막 수령 기준부터 <paramref name="now"/>까지 접속과 비접속을 구분 없이 한 번만 센다.
+    /// <paramref name="account"/>에 이미 남은 웨이브와 1회 미만의 초를 더하되 조회로 기준을 옮기지 않는다.</summary>
+    internal (int Waves, int Remainder) IdleBalance(Account account, long now)
     {
-        // 지급량은 최고 클리어 단계의 게임 데이터에서 읽는다.
-        IReadOnlyList<LobbyStageRules.IdleReward> table = board.IdleRewards;
-        long payouts = board.TakeIdlePayouts();
+        LobbyDefenseBoard.Progress state = account.Board;
+        long elapsed = account.IdleSince > 0 ? Math.Clamp(now - account.IdleSince, 0, _rules.Stages.IdleMaxSeconds) : 0;
+        int rate = state.IdleWaveSeconds > 0 ? state.IdleWaveSeconds : _rules.Stages.GetWaveSeconds(Math.Max(1, state.HighestClearedStage));
+        ReturnReward result = new ReturnReward(elapsed, state.HighestClearedStage, state.IdleRemainder, 0,
+            Math.Min(rate, ReturnReward.IdleSecondsPerUnit));
+        return ((int)Math.Min(_rules.Stages.IdleMaxWaves, state.IdleWaves + result.IdleUnits), result.IdleRemainder);
+    }
+
+    /// <summary>팝업 조회 시 <paramref name="account"/>의 재화 사본에만 수령을 적용해 한도까지 반영한 값을 돌려준다.</summary>
+    internal Grant[] PreviewIdle(Account account)
+    {
+        LobbyDefenseBoard.Progress state = account.Board;
+        Account preview = new Account
+        {
+            Uid = account.Uid, FullAt = account.FullAt, ExtraLives = account.ExtraLives,
+            FreeDia = account.FreeDia, PaidDia = account.PaidDia, PaidGold = account.PaidGold,
+            IdleSince = account.IdleSince,
+            Board = new LobbyDefenseBoard.Progress
+            {
+                Gold = state.Gold, AllCardPoint = state.AllCardPoint, HighestClearedStage = state.HighestClearedStage,
+                IdleWaveSeconds = state.IdleWaveSeconds, IdleWaves = state.IdleWaves, IdleRemainder = state.IdleRemainder
+            }
+        };
+        foreach (LobbyDefenseBoard.CardPointBalance point in state.CardPoints)
+        {
+            preview.Board.CardPoints.Add(new LobbyDefenseBoard.CardPointBalance { UnitKey = point.UnitKey, Amount = point.Amount });
+        }
+        return ClaimIdle(preview, account.LastSeen);
+    }
+
+    /// <summary><paramref name="account"/>가 <paramref name="now"/>에 실제로 받을 수 있는 보상만 적립하고 나머지를 다음 수령까지 보존한다.</summary>
+    private Grant[] ClaimIdle(Account account, long now)
+    {
+        LobbyDefenseBoard.Progress state = account.Board;
+        LobbyStageRules.Stage stage = _rules.Stages.GetStage(Math.Max(1, state.HighestClearedStage));
+        (int waves, int remainder) = IdleBalance(account, now);
+        long payouts = waves / stage.IdleWaves;
+        if (payouts == 0)
+        {
+            return [];
+        }
         List<Grant> granted = new List<Grant>();
-        foreach (LobbyStageRules.IdleReward item in table)
+        foreach (LobbyStageRules.IdleReward item in stage.IdleRewards)
         {
             int count = account.Credit(item.Currency.ToAssetType(), payouts * item.Amount, now, item.UnitKey);
             if (count > 0)
@@ -29,27 +68,26 @@ internal sealed class ProgressActions
                 granted.Add(new Grant(item.Currency, count, item.UnitKey));
             }
         }
+        if (granted.Count > 0)
+        {
+            state.IdleWaves = waves % stage.IdleWaves;
+            state.IdleRemainder = remainder;
+            account.IdleSince = now;
+        }
         return granted.ToArray();
     }
 
-    /// <summary>서버 시각 <paramref name="now"/>까지 비활성 초를 한 번만 <paramref name="board"/>의 방치형 웨이브로 쌓고 <paramref name="includePuzzle"/>이면 <paramref name="account"/>의 완주 보상도 함께 갱신한다.</summary>
-    private void Settle(Account account, LobbyDefenseBoard board, long now, bool includePuzzle = true)
+    /// <summary>복귀한 <paramref name="account"/>의 전투 시각을 <paramref name="now"/>로 맞추고
+    /// <paramref name="includePuzzle"/>이면 누적 완주 골드만 별도로 정산한다.</summary>
+    private static void Settle(Account account, long now, bool includePuzzle = true)
     {
-        long since = account.AwaySince > 0 ? account.AwaySince : account.LastSeen;
-        long elapsed = Math.Clamp(now - since, 0, _rules.Stages.IdleMaxSeconds);
         LobbyDefenseBoard.Progress state = account.Board;
-        // 자리를 비운 동안에는 지금 배치가 웨이브 하나를 잡는 시간마다 한 웨이브씩 쌓고, 보상은 유저가 수령할 때 준다.
-        ReturnReward result = new ReturnReward(elapsed, state.HighestClearedStage, state.IdleRemainder,
-            includePuzzle ? state.PendingPuzzleFrames : 0, Math.Min(board.IdleWaveSeconds, ReturnReward.IdleSecondsPerUnit));
-        board.AddIdleWaves(result.IdleUnits);
-        state.IdleRemainder = result.IdleRemainder;
         if (includePuzzle)
         {
-            // 구형 저장의 미정산 틱만 기존 비율로 환산한다. 새 완주 보상은 이미 골드로 확정했다.
-            long gold = result.PuzzleGold + account.PendingPuzzleGold;
+            long gold = state.PendingPuzzleFrames / ReturnReward.PuzzleFramesPerGold + account.PendingPuzzleGold;
             account.PuzzleGold = account.Credit(RewardType.FreeGold.ToAssetType(), gold, now);
             account.PendingPuzzleGold = 0;
-            state.PendingPuzzleFrames = result.PendingPuzzleFrames;
+            state.PendingPuzzleFrames %= ReturnReward.PuzzleFramesPerGold;
         }
         account.AwaySince = 0;
         account.TickAt = now;
@@ -63,12 +101,10 @@ internal sealed class ProgressActions
         {
             using JsonDocument boardJson = JsonDocument.Parse(command.LegacyBoard);
             legacy = boardJson.RootElement.Deserialize<LobbyDefenseBoard.Progress>(GameRules.Fields);
-            if (legacy != null && boardJson.RootElement.TryGetProperty("IdleGoldRemainder", out JsonElement remainder))
-            {
-                legacy.IdleRemainder = remainder.GetInt32();
-            }
             if (legacy != null)
             {
+                // 기기 시계와 기기에서 쌓은 웨이브는 서버의 수령 근거로 사용하지 않는다.
+                legacy.IdleWaves = legacy.IdleRemainder = legacy.IdleWaveSeconds = 0;
                 legacy.RecoveryVersion = 0;
                 legacy.Potions = 0;
                 legacy.AwardedPotions = 0;
@@ -98,21 +134,12 @@ internal sealed class ProgressActions
         {
             throw new InvalidDataException("이전 대전 기록 오류");
         }
-        long lastSeen = now;
-        if (legacy != null && legacy.HasAwayBaseline && !string.IsNullOrEmpty(command.LegacyClock))
-        {
-            using JsonDocument clock = JsonDocument.Parse(command.LegacyClock);
-            long since = clock.RootElement.GetProperty("SinceUtc").GetInt64();
-            long total = clock.RootElement.GetProperty("TotalSeconds").GetInt64();
-            long pending = Math.Clamp(total - legacy.AccountedAwaySeconds, 0, _rules.Stages.IdleMaxSeconds);
-            lastSeen -= pending + (since > 0 ? Math.Clamp(now - since, 0, _rules.Stages.IdleMaxSeconds) : 0);
-        }
         return new Account
         {
             Uid = profile.Uid, Board = board.Save, FreeDia = profile.FreeDia, PaidDia = profile.PaidDia,
             PaidGold = profile.PaidGold, Motion = command.Option, Records = records,
             FullAt = Math.Clamp(command.LegacyFullAt, 0, now + PlayerLives.Capacity * PlayerLives.RechargeSeconds),
-            LastSeen = lastSeen, TickAt = now
+            LastSeen = now, TickAt = now
         };
     }
 
@@ -187,6 +214,7 @@ internal sealed class ProgressActions
         account.Revision++;
         account.LastRequest = cmd.RequestId;
         account.LastKind = cmd.Kind;
+        account.LastDefenseSeconds = cmd.DefenseSeconds;
         account.LastFirst = cmd.First;
         account.LastSecond = cmd.Second;
         account.LastOption = cmd.Option;
@@ -201,6 +229,57 @@ internal sealed class ProgressActions
         {
             return false;
         }
+        LobbyDefenseBoard.Progress state = account.Board;
+        if (state.RecoveryVersion < 2)
+        {
+            if (!state.TryRestoreLayout(_rules.Stages))
+            {
+                return false;
+            }
+            state.MigrateRecovery(now);
+        }
+        if (account.IdleSince == 0 && state.HighestClearedStage > 0)
+        {
+            // 이전 서버 저장본은 마지막 정산 이후의 비활성 구간부터 한 번만 이관한다.
+            long baseline = account.AwaySince > 0 ? account.AwaySince : account.LastSeen;
+            account.IdleSince = baseline > 0 ? Math.Min(now, baseline) : now;
+        }
+        int oldGold = state.Gold;
+        bool defenseChanged = false;
+        LobbyDefenseBoard? advanced = null;
+        if (cmd.DefenseSeconds != 0)
+        {
+            if (cmd.DefenseSeconds is < 1 or > 60 || account.InRound || account.CanRetry || account.AwaySince != 0 ||
+                cmd.Kind is "open" or "resume" || !state.Started || account.TickAt + cmd.DefenseSeconds > now + 1)
+            {
+                return false;
+            }
+            if (!state.MatchesLayout(_rules.Stages) && !state.TryRestoreLayout(_rules.Stages))
+            {
+                return false;
+            }
+            // 요청에 담긴 초만큼 기존 배치로 먼저 판정한다. 이후 행동이 거부되면 이 사본도 버린다.
+            advanced = new LobbyDefenseBoard(_rules.Stages, account.Seed, state);
+            int oldWave = advanced.Wave;
+            LobbyDefenseBoard.StageResult oldResult = state.Result;
+            account.TickAt = Math.Max(account.TickAt, now - 60) + cmd.DefenseSeconds;
+            for (int i = 0; i < cmd.DefenseSeconds; i++)
+            {
+                int completed = advanced.CompletedWaves;
+                bool firstStage = state.HighestClearedStage == 0;
+                advanced.Tick();
+                if (firstStage && advanced.CompletedWaves > completed)
+                {
+                    advanced.AddIdleWaves(1);
+                }
+                if (firstStage && state.HighestClearedStage > 0)
+                {
+                    // 서버가 승인한 묶음 중 첫 클리어 뒤의 초도 시간 보상에 포함한다.
+                    account.IdleSince = now - (cmd.DefenseSeconds - i - 1);
+                }
+            }
+            defenseChanged = state.Gold != oldGold || state.Result != oldResult || advanced.Wave != oldWave || advanced.CompletedWaves > 0;
+        }
         bool participating = account.League?.Current.Joined == true;
         account.League = BattleLeague.At(account.League, now);
         // 경기 중 heartbeat가 먼저 분기를 바꿔도 입장 때 확정한 집계 자격은 유지한다.
@@ -211,22 +290,18 @@ internal sealed class ProgressActions
         }
         account.Rewards = [];
         account.PuzzleGold = 0;
-        if (cmd.Kind == "heartbeat")
+        if (cmd.Kind is "heartbeat" or "idle")
         {
-            Confirm(account, cmd, now);
-            return true;
+            return RecordAction(account, cmd, now, oldGold, defenseChanged);
         }
-        LobbyDefenseBoard.Progress state = account.Board;
         if (cmd.Kind == "shop")
         {
-            int balance = state.Gold;
-            return Purchase(account, cmd, now) && RecordAction(account, cmd, now, balance, true);
+            return Purchase(account, cmd, now) && RecordAction(account, cmd, now, oldGold, true);
         }
         // 팩은 잔액과 수집 목록만 바꾼다. 한 장을 열 때마다 방어선과 이동 거리표를 재구성하지 않는다.
         if (CardPack.IsCommand(cmd.Kind))
         {
-            int balance = state.Gold;
-            return CardPack.Apply(account, cmd, _rules.Stages.CardInventoryLimit) && RecordAction(account, cmd, now, balance, true);
+            return CardPack.Apply(account, cmd, _rules.Stages.CardInventoryLimit) && RecordAction(account, cmd, now, oldGold, true);
         }
         // 기기 이관을 거치지 않는 기존 계정도 클라이언트와 같은 좌표로 복원한 뒤 전장을 만든다.
         if ((cmd.Kind == "open" || cmd.Kind == "lobby" || !state.MatchesLayout(_rules.Stages)) &&
@@ -234,13 +309,10 @@ internal sealed class ProgressActions
         {
             return false;
         }
-        LobbyDefenseBoard board = new LobbyDefenseBoard(_rules.Stages, account.Seed, state);
-        int oldGold = state.Gold;
+        LobbyDefenseBoard board = advanced ?? new LobbyDefenseBoard(_rules.Stages, account.Seed, state);
+        bool wasStarted = board.Started;
         string? unit = (uint)cmd.First < state.Cards.Count && cmd.Kind is "upgrade" or "place" or "recall" or "heal" or "salvage"
             ? state.Cards[cmd.First].UnitKey : null;
-        int oldStage = state.Stage;
-        int oldWave = board.Wave;
-        LobbyDefenseBoard.StageResult oldResult = state.Result;
         string? id = null;
         int? score = null;
         int? opponentScore = null;
@@ -249,7 +321,6 @@ internal sealed class ProgressActions
         {
             case "open":
             case "lobby":
-                board.FinishRecovery(now);
                 if (cmd.Kind == "open")
                 {
                     account.Records = _rules.CompatibleRecords(account.Records);
@@ -265,8 +336,9 @@ internal sealed class ProgressActions
                 account.Ranked = false;
                 account.Change = null;
                 account.RoundRule = null;
+                account.TutorialRound = false;
                 account.RoundPausedSeconds = 0;
-                Settle(account, board, now);
+                Settle(account, now);
                 break;
             case "leagueJoin":
                 account.League = account.League.Participate(account);
@@ -278,7 +350,7 @@ internal sealed class ProgressActions
                 }
                 break;
             case "claim":
-                account.Rewards = ClaimIdle(account, board, now);
+                account.Rewards = ClaimIdle(account, now);
                 if (account.Rewards.Length == 0)
                 {
                     return false;
@@ -292,7 +364,7 @@ internal sealed class ProgressActions
                         // 방치형 보상 상한과 무관하게 실제로 정지한 구간 전체를 경기 시간에서 뺀다.
                         account.RoundPausedSeconds += Math.Max(0, now - Math.Max(account.AwaySince, account.RoundStart));
                     }
-                    Settle(account, board, now, includePuzzle: false);
+                    Settle(account, now, includePuzzle: false);
                 }
                 break;
             case "pause":
@@ -312,6 +384,7 @@ internal sealed class ProgressActions
                         account.League = account.League.Participate(account);
                     }
                     account.RoundRule = null;
+                    account.TutorialRound = account.League.InTutorial;
                     int cost = SpendingCosts.Current.PuzzleEntryLives;
                     if (!account.TrySpendLives(cost, now))
                     {
@@ -350,7 +423,7 @@ internal sealed class ProgressActions
                 // 새 입장은 규칙이 비어 있고 재도전은 직전 완주에서 검증한 퍼즐 규칙을 유지한다.
                 bool retry = account.RoundRule != null;
                 (id, score, opponentScore, outcome) = _rules.Verify(account, board, cmd.Replay);
-                if (!retry && account.League.InTutorial && !opponentScore.HasValue)
+                if (!retry && account.TutorialRound && !opponentScore.HasValue)
                 {
                     account.League = account.League.FinishTutorial(score.Value);
                 }
@@ -374,12 +447,11 @@ internal sealed class ProgressActions
                 }
                 break;
         }
-        if (cmd.Kind is "tick" or "recall")
+        if (!wasStarted && board.Started)
         {
-            state.ConfirmRecovery(now);
+            account.TickAt = now;
         }
-        bool changed = state.Gold != oldGold || state.Stage != oldStage || state.Result != oldResult || board.Wave != oldWave;
-        return RecordAction(account, cmd, now, oldGold, changed || cmd.Kind != "tick", unit, id, score, opponentScore);
+        return RecordAction(account, cmd, now, oldGold, true, unit, id, score, opponentScore);
     }
 
     /// <summary>행동 전 골드로 유료 잔액을 정산하고 진행 번호와 이력을 함께 확정한다.</summary>
@@ -421,17 +493,6 @@ internal sealed class ProgressActions
         LobbyCard? first = (uint)cmd.First < cards.Count ? cards[cmd.First] : null;
         switch (cmd.Kind)
         {
-            case "tick":
-                if (!board.Started || cmd.First < 1 || cmd.First > 60 || account.TickAt + cmd.First > now + 1)
-                {
-                    return false;
-                }
-                account.TickAt = Math.Max(account.TickAt, now - 60) + cmd.First;
-                for (int i = 0; i < cmd.First; i++)
-                {
-                    board.Tick();
-                }
-                return true;
             case "draw":
                 account.Seed = Random.Shared.Next();
                 int reservedCards = account.Pack == null ? 0 : account.Pack.Total - account.Pack.Won.Count;
@@ -445,10 +506,10 @@ internal sealed class ProgressActions
                 return first != null && Enum.IsDefined((LobbyCard.Stat)cmd.Second) &&
                     board.TryUpgrade(first, (LobbyCard.Stat)cmd.Second, cmd.Option);
             case "heal":
-                return first != null && board.TryHeal(first, now, cmd.Second);
+                return first != null && board.TryHeal(first, cmd.Second);
             case "place":
                 return first != null && (uint)cmd.Second < board.Width * board.Height &&
-                    board.PlaceCard(cmd.Second, first, now);
+                    board.PlaceCard(cmd.Second, first);
             case "move":
                 return (uint)cmd.First < board.Width * board.Height &&
                     (uint)cmd.Second < board.Width * board.Height && board.MoveUnit(cmd.First, cmd.Second);

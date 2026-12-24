@@ -151,7 +151,7 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 - 기존 피버와 피벗은 별도의 상태로 동작한다. 콤보 증가는 유저 조작 성공 기준이며 피벗 자체의 추가 점수 배율은 없다. 피벗의 추가 파괴는 기존 블럭 점수 규칙으로 점수를 얻는다.
 - `Battle/Pivot/PivotMode`와 `PivotSettings`는 Unity 및 `Puzzle.Core`를 참조하지 않는 순수 C# 모듈이다. 0.01점 단위 정수 게이지와 초당 50 논리 틱으로 동작하며 소수점은 표시할 때만 사용한다.
 - `ObjectiveManager.TotalDestroyedBlocks`는 모드에 관계없이 실제 파괴 수를 기록한다. 일반 매칭과 피벗의 추가 파괴가 모두 포함되며, 단순 이동·생성·셔플은 포함하지 않는다.
-- 연결 계층 `BattlePivotSession`은 대전 보드 초기화 직후 생성하고, 보드의 `FixedUpdate()` 직후 `AdvanceAfterBoardTick()`을 한 번 호출한다. 누적 파괴 수와 유저 매칭 성공 횟수의 증가분을 전달하며 액션 큐는 소비하지 않는다. 초기 연쇄 중에는 누적 파괴 수 기준만 갱신해 첫 조작에 충전량이 넘어가지 않는다. 세 보드에 별도 효과의 매칭 대상 확장 함수를 구독한다.
+- 연결 계층 `BattlePivotSession`은 대전 보드 초기화 직후 생성하고, 보드의 `FixedUpdate()` 직후 `AdvanceAfterBoardTick()`을 한 번 호출한다. 누적 파괴 수와 유저 매칭 성공 횟수의 증가분을 전달하며 액션 큐는 소비하지 않는다. 초기 연쇄 중에는 누적 파괴 수 기준만 갱신해 첫 조작에 충전량이 넘어가지 않는다. 세 보드에 별도 효과의 매칭 대상 확장 함수를 구독한다. `FieldActive`는 종료 정리 전에 해당 틱의 전장 적용 여부를 보관한다. `BattleSummonFieldView`는 `TrackHits`로 등록한 큐에서 화면 갱신 사이의 주 공격과 추가 명중을 순서대로 꺼낸다.
 - `GameMode.Battle`에서만 충전/발동하며 스테이지에서는 세션을 만들거나 피벗 설정을 검증하지 않는다. 플레이어와 상대 리플레이는 세션을 따로 보유한다. 게임 또는 재생 종료 시 `Stop()`으로 게이지와 활성 상태를 정리한다.
 
 | 설정 | 현재 Rule JSON 값 | 의미 |

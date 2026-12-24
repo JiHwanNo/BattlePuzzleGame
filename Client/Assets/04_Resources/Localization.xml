@@ -119,10 +119,8 @@
   <Text key="heal.unavailable" en="No potions of this size." ko="이 회복약이 없어요." />
   <Text key="heal.surplus" en="{0} HP above max is lost." ko="최대 체력을 넘는 {0}은 적용되지 않아요." />
   <Text key="heal.changes" en="{0} -> {1}" ko="{0} → {1}" />
-  <Text key="heal.timer" en="Full health in  {0}" ko="자연 회복까지  {0}" />
-  <Text key="heal.empty" en="No potions - Full health in  {0}" ko="회복약 없음 · 자연 회복까지  {0}" />
   <Text key="heal.down" en="Down" ko="전투 불능" />
-  <Text key="heal.recovering" en="Healing" ko="회복 중" />
+  <Text key="heal.recovering" en="Injured" ko="부상" />
   <Text key="tag.injured" en="Injured" ko="치료필요" />
   <Text key="stat.health" en="Health" ko="체력" />
   <Text key="tag.unplaced" en="Unplaced" ko="미배치" />
@@ -205,9 +203,10 @@
   <Text key="nav.options" en="Options" ko="옵션" />
   <Text key="idle.badge_ready" en="Claim x{0}" ko="수령 {0}회" />
   <Text key="idle.badge_progress" en="{0}/{1}" ko="{0}/{1}" />
-  <Text key="idle.none" en="Clear more waves to earn a reward." ko="웨이브를 더 처치하면 보상이 쌓입니다." />
+  <Text key="idle.checking" en="Checking rewards..." ko="보상 확인 중…" />
+  <Text key="idle.none" en="No rewards available yet." ko="지금 받을 수 있는 보상이 없습니다." />
   <Text key="idle.progress" en="Waves {0} - Next reward {1}/{2}" ko="웨이브 {0}회 · 다음 보상 {1}/{2}" />
-  <Text key="idle.rate" en="Stage {0} - 1 wave per {1}s away, up to {2}h" ko="방치 시 {0}단계 기준 {1}초마다 1회 · 최대 {2}시간" />
+  <Text key="idle.rate" en="Stage {0} - 1 wave per {1}s, up to {2}h" ko="{0}단계 기준 {1}초마다 1회 · 최대 {2}시간" />
   <Text key="idle.claim" en="Claim" ko="수령" />
   <Text key="idle.close" en="Close" ko="닫기" />
   <Text key="lobby.reward_idle" en="Idle rewards" ko="방치형 보상" />
@@ -528,7 +527,7 @@
   <Text key="defense.hint_route_len" en="Placing here makes the route {0} cells" ko="선택한 칸으로 배치하면 경로 {0}칸" />
   <Text key="ready.title_stage" en="Stage ready" ko="스테이지 준비" />
   <Text key="growth.sending" en="Saving..." ko="저장 중" />
-  <Text key="match.retrying" en="Retrying..." ko="재연결 중…" />
+  <Text key="match.retrying" en="Tap to retry" ko="눌러서 재시도" />
   <Text key="match.prepare" en="Getting ready..." ko="플레이 준비 중…" />
   <Text key="match.title" en="Battle matchmaking" ko="배틀 매칭" />
   <Text key="match.searching" en="Searching" ko="탐색 중" />

@@ -82,6 +82,14 @@ internal sealed partial class LobbyNavigation
     private void RefreshBottomBar()
     {
         bool placing = _field.IsPlacing && _current == MainPage && _target == MainPage;
+        if (placing)
+        {
+            JoinPending = false;
+        }
+        if (_placementBar.gameObject.activeSelf != placing)
+        {
+            RefreshIdleReward();
+        }
         _tabInput.gameObject.SetActive(!placing);
         _placementBar.gameObject.SetActive(placing);
         ShowSiegeConfirmation(placing && _field.AwaitingSiegeConfirmation);
@@ -190,7 +198,7 @@ internal sealed partial class LobbyNavigation
                 slot.Bind(_field, card);
                 slot.TraitInfo.gameObject.SetActive(card.Unit.Trait != Puzzle.Core.UnitTrait.None);
             }
-            slot.Inspect.interactable = card.RecoveryLeft(ServerProgress.Now) == 0;
+            slot.Inspect.interactable = !card.NeedsTreatment;
             slot.Border.enabled = card == _highlightedCard;
             if (slot.Border.enabled)
             {
@@ -616,7 +624,7 @@ internal sealed partial class LobbyNavigation
             tags.Add(LocalizationManager.Text(card.Unit.DistanceTag).Replace(" ", string.Empty));
         }
         tags.Add(LocalizationManager.Text(card.Grade).Replace(" ", string.Empty));
-        if (card.RecoveryLeft(ServerProgress.Now) > 0)
+        if (card.NeedsTreatment)
         {
             tags.Add(LocalizationManager.Text("tag.injured"));
         }

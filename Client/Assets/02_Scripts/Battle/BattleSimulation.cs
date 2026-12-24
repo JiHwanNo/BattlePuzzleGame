@@ -111,8 +111,8 @@ namespace Puzzle.Core
             // 두 보드가 같은 틱을 마친 뒤에 전장을 진행해야 양쪽 소환 시점이 입력 순서와 무관하게 고정된다.
             if (PlayerField != null && advancePlayerBoard)
             {
-                bool playerPivot = _playerPivot != null && _playerPivot.Mode.IsActive;
-                bool opponentPivot = _opponent.Pivot != null && _opponent.Pivot.Mode.IsActive;
+                bool playerPivot = _playerPivot != null && _playerPivot.FieldActive;
+                bool opponentPivot = _opponent.Pivot != null && _opponent.Pivot.FieldActive;
                 PlayerField.Advance(frame, _opponentAttack.Take(frame, playerPivot), playerPivot);
                 OpponentField.Advance(frame, _playerAttack.Take(frame, opponentPivot), opponentPivot);
             }
@@ -180,8 +180,8 @@ namespace Puzzle.Core
                         opponentRunner.Advance();
                         if (expectsFields)
                         {
-                            opponentAttack.Take(frame, playerRunner.Pivot != null && playerRunner.Pivot.Mode.IsActive);
-                            playerAttack.Take(frame, opponentRunner.Pivot != null && opponentRunner.Pivot.Mode.IsActive);
+                            opponentAttack.Take(frame, playerRunner.Pivot != null && playerRunner.Pivot.FieldActive);
+                            playerAttack.Take(frame, opponentRunner.Pivot != null && opponentRunner.Pivot.FieldActive);
                         }
                         opponentRunner.Board.SwapActions(ref discarded);
                     }

@@ -66,7 +66,14 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private Sprite _allCardPointSprite;
     [SerializeField] private UIResourceAmount _rewardPrefab;
     private readonly List<UIResourceAmount> _returnItems = new List<UIResourceAmount>();
-    private double _hideReturnRewardAt;
+    private Coroutine _lifeTimerRoutine;
+    private int _healthVersion = -1;
+    private int _healthRoster = -1;
+    private bool _dataChanged;
+    private bool _availabilityChanged;
+    internal bool JoinPending { get; set; }
+    internal bool CanOpenMatch => _current == _target && !_field.IsPlacing && !_idlePopup.activeSelf &&
+        !_detailPanel.activeSelf && (_current == MainPage || (_current == 3 && _leaguePage.AtHome));
     private readonly Queue<ServerProgress.Grant> _rewardMessages = new Queue<ServerProgress.Grant>();
     [SerializeField] private TMP_Text _gemAmount;
     [SerializeField] private TMP_Text _profileName;
@@ -96,6 +103,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     internal void Bind(LobbyDefenseView field, Action join)
     {
         _leaguePage.Join = join;
+        _leaguePage.CancelJoin = () => JoinPending = false;
         _leaguePage.Close = () => Select(MainPage);
         _field = field;
         _motion = ServerProgress.Motion;
@@ -113,14 +121,17 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         RefreshProfile(_user == null ? null : _user.Profile);
         UpdateMotionIndicator();
         ShowSelectedTab(MainPage);
-        RefreshResources();
         RefreshCardAvailability();
         LayoutResourceBar();
         field.ReturnRewardsReceived += ShowReturnReward;
         field.PlacementChanged += RefreshBottomBar;
+        field.CombatChanged += MarkLobbyChanged;
+        ServerProgress.Approved += MarkLobbyChanged;
+        ServerProgress.AvailabilityChanged += MarkAvailabilityChanged;
         field.ShowReturnRewards();
         RefreshBottomBar();
         gameObject.SetActive(true);
+        RefreshLobbyData();
         if (ServerProgress.Pack != null)
         {
             DrawCard();
@@ -258,6 +269,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             Destroy(_allCardPointSprite);
         }
+        ServerProgress.Approved -= MarkLobbyChanged;
+        ServerProgress.AvailabilityChanged -= MarkAvailabilityChanged;
         if (_user != null)
         {
             _user.ProfileChanged -= RefreshProfile;
@@ -266,6 +279,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _field.ReturnRewardsReceived -= ShowReturnReward;
             _field.PlacementChanged -= RefreshBottomBar;
+            _field.CombatChanged -= MarkLobbyChanged;
         }
     }
 
@@ -304,8 +318,15 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             BindResource(_returnItems[i], grant.currency.ToAssetType(), grant.unitKey);
             _returnItems[i].SetReward(grant.amount);
         }
-        _hideReturnRewardAt = Time.unscaledTimeAsDouble + (_rewardMessages.Count == 0 ? 8d : 4d);
         _returnReward.gameObject.SetActive(true);
+        StartCoroutine(WaitForRewardPage(_rewardMessages.Count == 0 ? 8f : 4f));
+    }
+
+    /// <summary>알림이 떠 있는 <paramref name="seconds"/>초 뒤 다음 보상 묶음을 표시한다.</summary>
+    private System.Collections.IEnumerator WaitForRewardPage(float seconds)
+    {
+        yield return new WaitForSecondsRealtime(seconds);
+        ShowRewardPage();
     }
 
     /// <summary>원본 <paramref name="atlas"/>의 네 번째 열에서 파란 별과 금빛 왕관 별을 한 번씩 만든다.</summary>
@@ -396,7 +417,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>로컬 보상·소비와 서버 기준 라이프 회복을 상단 바에 반영한다.</summary>
     private void RefreshResources()
     {
-        UpdateRecovery();
+        RefreshPotions();
         int sand = _field.Board.Save.AllCardPoint;
         if (_shownSand != sand)
         {
@@ -410,13 +431,18 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             _barGold = gold;
             _goldAmount.text = gold.ToString("N0", CultureInfo.InvariantCulture);
         }
+    }
 
-        double now = Time.unscaledTimeAsDouble;
-        if (_returnReward.gameObject.activeSelf && now >= _hideReturnRewardAt)
+    /// <summary>충전 중인 동안에만 초 단위로 남은 시간을 갱신한다.</summary>
+    private System.Collections.IEnumerator CountLives()
+    {
+        WaitForSecondsRealtime second = new WaitForSecondsRealtime(1f);
+        while (_barSecondsToNextLife > 0)
         {
-            ShowRewardPage();
+            yield return second;
+            RefreshLives();
         }
-        RefreshLives();
+        _lifeTimerRoutine = null;
     }
 
     /// <summary>라이프 잔량과 충전 배지를 각각 갱신한다. 자연 충전 한도 이상이면 배지를 숨긴다.</summary>
@@ -450,8 +476,91 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary>입력 처리 후 서버 요청에 맞춰 카드 거래 가능 여부를 갱신한다.</summary>
-    private void LateUpdate() => RefreshCardAvailability();
+    /// <summary>한 프레임에 겹친 서버 승인과 전투 변경을 한 번에 반영한다.</summary>
+    private void MarkLobbyChanged() => _dataChanged = true;
+
+    /// <summary>통신·씬 전환에 의한 조작 상태 변경을 예약한다.</summary>
+    private void MarkAvailabilityChanged() => _availabilityChanged = true;
+
+    /// <summary>입력과 응답이 끝난 뒤에만 변경된 화면을 갱신한다.</summary>
+    private void LateUpdate()
+    {
+        bool availability = _availabilityChanged;
+        _availabilityChanged = false;
+        if (_dataChanged)
+        {
+            _dataChanged = false;
+            RefreshLobbyData();
+            RefreshCardAvailability();
+        }
+        else if (availability)
+        {
+            RefreshCardAvailability();
+            RefreshIdleReward();
+            _shop.RefreshState();
+            if (_detailCard != null)
+            {
+                _usePotion.interactable = CanTreat();
+            }
+        }
+    }
+
+    /// <summary>서버 승인이나 로비 전투 결과에 따라 잔액·카드·수령 상태를 반영한다.</summary>
+    private void RefreshLobbyData()
+    {
+        if (_savingGrowth)
+        {
+            CompleteGrowth();
+            if (_savingGrowth)
+            {
+                return;
+            }
+        }
+        _field.ShowReturnRewards();
+        RefreshResources();
+        RefreshLives();
+        if (_barSecondsToNextLife > 0 && _lifeTimerRoutine == null && isActiveAndEnabled)
+        {
+            _lifeTimerRoutine = StartCoroutine(CountLives());
+        }
+        LobbyDefenseBoard board = _field.Board;
+        if (_healthVersion != board.HealthVersion || _healthRoster != board.RosterVersion)
+        {
+            _healthVersion = board.HealthVersion;
+            _healthRoster = board.RosterVersion;
+            RefreshCardHealth();
+        }
+        if (_detailCard != null)
+        {
+            _usePotion.interactable = CanTreat();
+        }
+        if (_packView != null)
+        {
+            _packView.RefreshStock();
+        }
+        _shop.RefreshState();
+        RefreshIdleReward();
+        if (_current != _target)
+        {
+            return;
+        }
+        if (_current == 1 && !_detailPanel.activeSelf && _shownRosterVersion != board.RosterVersion &&
+            (_packView == null || !_packView.gameObject.activeSelf))
+        {
+            if (_growthMode == GrowthMode.None)
+            {
+                RefreshCatalog(_current);
+            }
+            else
+            {
+                RefreshSelection();
+            }
+        }
+        if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete && _fusionGold != board.Gold)
+        {
+            RefreshFusionPreview();
+        }
+    }
 
     /// <summary>서버 응답 대기 중에는 재화를 쓰거나 배치를 바꾸는 확정만 막고 취소와 탐색은 유지한다.</summary>
     private void RefreshCardAvailability()
@@ -470,7 +579,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _placementHint.text = _field.GetPlacementHint();
         }
-        // 매초 전투 저장을 시작하거나 마칠 때는 미리보기를 다시 만들지 않는다.
         if (_growthOverlay.gameObject.activeSelf && !_growthComplete)
         {
             _growthConfirm.interactable = ready && _growthAllowed;
@@ -594,6 +702,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary><paramref name="index"/>를 마지막 요청으로 기억하고 선택 표시를 갱신한다.</summary>
     private void Select(int index)
     {
+        JoinPending = false;
         _wantsLeague = index == 3;
         if (_wantsLeague && !_leaguePage.ArtReady)
         {
@@ -643,6 +752,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void Begin()
     {
         _target = _requested;
+        RefreshIdleReward();
         RefreshBottomBar();
         _elapsed = 0f;
         _shield.SetActive(true);
@@ -689,31 +799,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             _placementGlow.canvasRenderer.SetAlpha(brightness);
         }
         LayoutResourceBar();
-        if (_savingGrowth)
-        {
-            CompleteGrowth();
-            return;
-        }
-        RefreshResources();
-        RefreshIdleReward();
         if (_current == _target)
         {
-            if (_current < MainPage && !_detailPanel.activeSelf && _shownRosterVersion != _field.Board.RosterVersion &&
-                (_packView == null || !_packView.gameObject.activeSelf))
-            {
-                if (_growthMode == GrowthMode.None)
-                {
-                    RefreshCatalog(_current);
-                }
-                else
-                {
-                    RefreshSelection();
-                }
-            }
-            if (_fusionOverlay.gameObject.activeSelf && !_fusionComplete && _fusionGold != _field.Board.Gold)
-            {
-                RefreshFusionPreview();
-            }
             if (_detailPanel.activeSelf)
             {
                 UpdateCardDetail();
@@ -739,6 +826,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _field.ShowField(_current == MainPage || _current == 3);
         _shield.SetActive(_current != MainPage);
         RefreshBottomBar();
+        MarkLobbyChanged();
         if (_requested != _current)
         {
             Begin();

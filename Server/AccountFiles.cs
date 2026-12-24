@@ -13,7 +13,7 @@ internal sealed class AccountFiles
     /// <summary>각 영역의 확정본과 재전송 응답에 필요한 공통 정보만 마지막에 교체한다.</summary>
     private sealed record Manifest(int Format, string Uid, long Revision, string LastRequest, string LastKind,
         int LastFirst, int LastSecond, bool LastOption, long LastSeen, long TickAt, Grant[] Rewards, int PuzzleGold,
-        Guid HistoryId, int HistoryPages, Part User, Part Inventory, Part Defense, Part Recent);
+        Guid HistoryId, int HistoryPages, Part User, Part Inventory, Part Defense, Part Recent, long IdleSince = 0, int LastDefenseSeconds = 0);
 
     private readonly string _path;
     private readonly Dictionary<LobbyCard, Guid> _ids = new Dictionary<LobbyCard, Guid>();
@@ -119,7 +119,7 @@ internal sealed class AccountFiles
             Uid = saved.Uid, Board = defense?.Board ?? new LobbyDefenseBoard.Progress(),
             Revision = saved.Revision, LastRequest = saved.LastRequest, LastKind = saved.LastKind,
             LastFirst = saved.LastFirst, LastSecond = saved.LastSecond, LastOption = saved.LastOption,
-            LastSeen = saved.LastSeen,
+            LastSeen = saved.LastSeen, IdleSince = saved.IdleSince, LastDefenseSeconds = saved.LastDefenseSeconds,
             TickAt = saved.TickAt, Rewards = saved.Rewards, PuzzleGold = saved.PuzzleGold,
             HistoryId = saved.HistoryId, HistoryPages = saved.HistoryPages
         };
@@ -168,6 +168,7 @@ internal sealed class AccountFiles
         Part user = _saved != null && current == _user ? _saved.User :
             await StageAsync("user", _saved?.User, current);
         _user = current;
+        bool migratedHealth = _inventory != null && _inventory.RecoveryVersion != account.Board.RecoveryVersion;
         Part inventory;
         if (_saved != null && _inventory!.Matches(account, _ids))
         {
@@ -178,8 +179,8 @@ internal sealed class AccountFiles
             _inventory = InventoryData.Capture(account, _ids);
             inventory = await StageAsync("inventory", _saved?.Inventory, _inventory);
         }
-        // 접속 확인과 팩 요청은 전장 판정을 거치지 않아 기존 전장 파일을 그대로 참조한다.
-        Part defense = _saved != null && (account.LastKind == "heartbeat" || CardPack.IsCommand(account.LastKind))
+        // 함께 처리한 전투가 없는 접속 확인과 팩 요청만 기존 전장 파일을 재사용한다.
+        Part defense = _saved != null && !migratedHealth && account.LastDefenseSeconds == 0 && (account.LastKind == "heartbeat" || CardPack.IsCommand(account.LastKind))
             ? _saved.Defense
             : await StageAsync("defense", _saved?.Defense, DefenseData.Capture(account.Board, _ids), DefenseData.Fields);
         // 이력은 뒤에 추가하거나 묶음으로 옮기기만 한다.
@@ -188,7 +189,7 @@ internal sealed class AccountFiles
         Manifest next = new Manifest(1, account.Uid, account.Revision, account.LastRequest, account.LastKind,
             account.LastFirst, account.LastSecond, account.LastOption, account.LastSeen, account.TickAt,
             account.Rewards, account.PuzzleGold,
-            account.HistoryId, account.HistoryPages, user, inventory, defense, recent);
+            account.HistoryId, account.HistoryPages, user, inventory, defense, recent, account.IdleSince, account.LastDefenseSeconds);
         if (IsLegacy)
         {
             await File.WriteAllBytesAsync(_path + ".next", JsonSerializer.SerializeToUtf8Bytes(next, GameRules.Fields));

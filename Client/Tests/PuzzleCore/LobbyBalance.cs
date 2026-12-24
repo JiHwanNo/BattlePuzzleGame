@@ -88,6 +88,8 @@ internal static partial class LobbyBalance
                         {
                             throw new InvalidDataException(card.UnitKey);
                         }
+                        // 종류를 교체한 실험 카드도 실제 신규 뽑기처럼 해당 종류의 최대 체력으로 시작한다.
+                        card.Recover();
                     }
                     drawn++;
                 }

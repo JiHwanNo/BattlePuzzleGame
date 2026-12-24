@@ -21,7 +21,8 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
     private readonly List<BattleRaiderView> _raiders = new List<BattleRaiderView>();
     private readonly Stack<BattleRaiderView> _spareRaiders = new Stack<BattleRaiderView>();
     private readonly List<RaiderImpact> _pendingImpacts = new List<RaiderImpact>();
-    private ulong[] _shownHitTicks;
+    private Queue<(int Cell, BattleSummonField.CombatHit Hit, bool Extra)> _pendingHits;
+    private BattleDefenseSnapshot.PlacedCard[] _cardsByCell;
     private readonly Stack<BattleHitGraphic> _spareHits = new Stack<BattleHitGraphic>();
     private readonly List<BattleHitGraphic> _visibleHits = new List<BattleHitGraphic>();
     private int _lastCount = -1;
@@ -49,7 +50,12 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         _label.fontSharedMaterial = template.fontSharedMaterial;
         int cellCount = field.Defense.Width * field.Defense.Height;
         _displayedPerCell = new int[cellCount];
-        _shownHitTicks = new ulong[cellCount];
+        _pendingHits = field.TrackHits();
+        _cardsByCell = new BattleDefenseSnapshot.PlacedCard[cellCount];
+        foreach (BattleDefenseSnapshot.PlacedCard card in field.Defense.Cards)
+        {
+            _cardsByCell[card.Cell] = card;
+        }
         FitField();
         Refresh();
     }
@@ -92,25 +98,12 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
         if (combatChanged)
         {
             _lastCombatVersion = _field.CombatVersion;
-            foreach (BattleDefenseSnapshot.PlacedCard card in _field.Defense.Cards)
+            int previous = -1;
+            while (_pendingHits.Count > 0)
             {
-                BattleSummonField.CombatHit hit = _field.LastHits[card.Cell];
-                if (!hit.HasHit || _shownHitTicks[card.Cell] == hit.Frame + 1)
-                {
-                    continue;
-                }
-                _shownHitTicks[card.Cell] = hit.Frame + 1;
-                RegisterRaiderHit(card, hit, now);
-                IReadOnlyList<BattleSummonField.CombatHit> extra = _field.ExtraHits(card.Cell);
-                if (extra != null)
-                {
-                    int previous = hit.TargetCell;
-                    foreach (BattleSummonField.CombatHit other in extra)
-                    {
-                        RegisterRaiderHit(card, other, now, previous);
-                        previous = other.TargetCell;
-                    }
-                }
+                (int cell, BattleSummonField.CombatHit hit, bool extra) = _pendingHits.Dequeue();
+                RegisterRaiderHit(_cardsByCell[cell], hit, now, extra ? previous : -1);
+                previous = hit.TargetCell;
             }
         }
         AnimateRaiders(now);

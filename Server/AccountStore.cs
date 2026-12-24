@@ -23,7 +23,7 @@ internal sealed class AccountStore
     private readonly string _path;
     private readonly HistoryArchive _history;
     private readonly ILogger<AccountStore> _log;
-    private AccountFiles? _lastTick;
+    private AccountFiles? _lastDefense;
 
     /// <summary><paramref name="environment"/>의 저장 경로에 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기,
     /// <paramref name="rules"/> 게임 규칙, <paramref name="log"/>와 <paramref name="replays"/> 저장소를 연결한다.</summary>
@@ -57,7 +57,7 @@ internal sealed class AccountStore
             {
                 return Results.StatusCode(503);
             }
-            AccountFiles? files = command == null ? null : TakeTickState(command);
+            AccountFiles? files = command == null ? null : TakeDefenseState(command);
             if (files == null)
             {
                 files = new AccountFiles(_path);
@@ -133,6 +133,11 @@ internal sealed class AccountStore
         {
             practice = _rules.Matches.Draw(_replays.Enabled ? [] : account.Records, out cpu);
         }
+        int? points = league?.Current.Placed == true ? league.Current.Points : null;
+        if (preview && cpu && points.HasValue)
+        {
+            practice = _rules.Matches.ForLeague(practice, league!);
+        }
         ReplayMatch? match = null;
         if (_replays.Enabled && account.HasCompletedBattle)
         {
@@ -140,7 +145,7 @@ internal sealed class AccountStore
             _gate.Release();
             try
             {
-                match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation, target);
+                match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation, target, points);
             }
             finally
             {
@@ -211,7 +216,7 @@ internal sealed class AccountStore
         }
         object defense = new
         {
-            board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, board.IdleWaves, board.IdleWaveSeconds,
+            board.Version, board.BoardWidth, board.BoardHeight, board.Sprouts, board.Monsters, IdleWaves = _actions.IdleBalance(account, account.LastSeen).Waves, board.IdleWaveSeconds,
             board.IdleTime, board.IdleSpawned, board.IdleLastSpawnTime, board.Stage,
             board.Spawned, board.Escaped, board.StageTime, board.BlockadeStartSecond, board.HasWaveProgress, board.LastSpawnTime,
             board.HighestClearedStage, board.AwardedGold, board.AwardedPotions, board.Result, board.Seconds, board.Started
@@ -226,12 +231,12 @@ internal sealed class AccountStore
     }
 
     /// <summary>쓰기 잠금 안에서 <paramref name="command"/>가 연속 전투 요청이면 직전에 저장한 계정을 한 번만 넘긴다.</summary>
-    private AccountFiles? TakeTickState(Command command)
+    private AccountFiles? TakeDefenseState(Command command)
     {
         // 다음 판정 중 거부되거나 저장에 실패해도 변경된 사본을 다시 쓰지 않는다.
-        AccountFiles? saved = _lastTick;
-        _lastTick = null;
-        if (saved?.State == null || command.Kind != "tick" || saved.State.Revision != command.Revision ||
+        AccountFiles? saved = _lastDefense;
+        _lastDefense = null;
+        if (saved?.State == null || command.DefenseSeconds <= 0 || saved.State.Revision != command.Revision ||
             saved.State.Uid != command.Uid || !saved.Unchanged())
         {
             return null;
@@ -254,9 +259,9 @@ internal sealed class AccountStore
         if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
         {
             bool growth = cmd.Kind is "upgrade" or "salvage" or "fuse";
-            bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind is "heal" or "leagueClaim" or "shop" || growth) &&
+            bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind is "heal" or "leagueClaim" or "shop" or "place" or "move" or "recall" || growth) &&
                 (account.LastFirst != cmd.First || account.LastSecond != cmd.Second);
-            if (differentSelection || ((growth || cmd.Kind == "shop") && account.LastOption != cmd.Option))
+            if (account.LastDefenseSeconds != cmd.DefenseSeconds || differentSelection || ((growth || cmd.Kind == "shop") && account.LastOption != cmd.Option))
             {
                 return Results.Conflict();
             }
@@ -333,8 +338,7 @@ internal sealed class AccountStore
         }
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         await _history.ArchiveAsync(account);
-        bool tutorialRound = account.League is { TutorialScores: not null, Current.Joined: false };
-        if (cmd.Kind == "finish" && _replays.Enabled && !tutorialRound)
+        if (cmd.Kind == "finish" && _replays.Enabled && !account.TutorialRound)
         {
             await _replays.UploadAsync(account, profile, now);
         }
@@ -346,10 +350,10 @@ internal sealed class AccountStore
             _offer = null;
             _offeredTutorial = PuzzleType.None;
         }
-        if (cmd.Kind == "tick")
+        if (cmd.DefenseSeconds > 0)
         {
             files.RememberFiles();
-            _lastTick = files;
+            _lastDefense = files;
         }
         return Receipt(account, profile, now);
     }
@@ -367,7 +371,7 @@ internal sealed class AccountStore
         account.LastKind is "open" or "lobby" or "enter" or "finish" or "resume" or "leagueJoin" or "leagueClaim" or "heartbeat";
 
     /// <summary>처리한 <paramref name="account"/>의 거래와 <paramref name="profile"/> 기본 정보를 <paramref name="now"/> 시각에 동기화한다.</summary>
-    private static IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
+    private IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
     {
         user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
         leagueEndsAtUtc = account.League?.Current.EndUtc ?? 0,
@@ -390,6 +394,7 @@ internal sealed class AccountStore
         } : null,
         pack = account.LastKind is "open" or "lobby" or "packBuy" or "packPick" or "packSkip"
             ? account.Pack?.PublicState() : null,
-        account.LastRequest, allCardPoint = account.Board.AllCardPoint, idleWaves = account.Board.IdleWaves
+        account.LastRequest, account.IdleSince, allCardPoint = account.Board.AllCardPoint, idleWaves = _actions.IdleBalance(account, account.LastSeen).Waves,
+        idlePreview = account.LastKind == "idle" ? _actions.PreviewIdle(account) : null
     });
 }

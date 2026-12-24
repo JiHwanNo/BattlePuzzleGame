@@ -50,8 +50,10 @@ public class Main : MonoBehaviour
     private bool _unfocused;
     private bool _quitting;
     private bool IsBackground => _paused || _unfocused || _quitting;
-    internal bool IsAppInactive => IsBackground || _checkingAccount || _resumeCheck ||
-        ServerProgress.Busy || ServerProgress.Failed || (InPlayScene && !HasVerifiedAccount);
+    internal bool IsAppInactive => IsSimulationPaused || ServerProgress.Busy;
+    /// <summary>접속 확인 중에도 경기 시계와 입력은 유지한다. 다른 요청과 화면 전환은 기존처럼 직렬화한다.</summary>
+    internal bool IsSimulationPaused => IsBackground || _checkingAccount || _resumeCheck ||
+        (ServerProgress.Busy && !ServerProgress.CheckingSession) || ServerProgress.Failed || (InPlayScene && !HasVerifiedAccount);
     private static bool HasVerifiedAccount => UserDataManager.Instance != null && UserDataManager.Instance.Identity.IsVerified;
 
     /// <summary>
@@ -387,6 +389,7 @@ public class Main : MonoBehaviour
         yield return SceneManager.UnloadSceneAsync(loadingName);
         _curScene = next;
         _isMovingScene = false;
+        ServerProgress.NotifyAvailability();
     }
 
     /// <summary><paramref name="lobby"/> 진입 확인이 실패하면 <paramref name="status"/>에 재시도를 표시한다.</summary>
@@ -494,6 +497,7 @@ public class Main : MonoBehaviour
             yield return ReloadLobby();
         }
         _checkingAccount = false;
+        ServerProgress.NotifyAvailability();
     }
 
     /// <summary>계정 확인 실패가 게임 데이터 불일치 때문인지에 따라 재시도 화면의 안내 문구를 고른다.</summary>
@@ -693,7 +697,7 @@ public class Main : MonoBehaviour
         while (canDownload && !assets.HasPack(language.FontPack))
         {
             bool installed = false;
-            yield return ContentPackDownloader.Install(baseUrl, language.FontPack, true, onProgress, success => installed = success);
+            yield return ContentPackDownloader.Install(baseUrl, language.FontPack, true, onProgress, success => installed = success, forceDownload: true);
             if (installed)
             {
                 // 방금 설치한 팩의 카탈로그를 읽어 폰트 주소를 찾을 수 있게 한다.

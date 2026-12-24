@@ -22,7 +22,7 @@ public class PopupReady : PopupHandler
     private Vector2 _previewSize;
     private int _selectedMode;
     private bool _spinning;
-    private long _lastSecond = -1;
+    private Coroutine _charging;
 
     /// <summary>첫 프레임 전에 결과를 정하고 라이프 상태를 표시합니다.</summary>
     private void Awake()
@@ -33,24 +33,37 @@ public class PopupReady : PopupHandler
         LagoonUI.Backplate(_platePrefab, _reel.rectTransform, "ReelPlate", new Color32(41, 159, 170, 255), new Vector2(12f, 55f));
         LagoonUI.Backplate(_platePrefab, _lifeText.rectTransform, "LifePlate", new Color32(180, 246, 229, 255), Vector2.zero);
         _selectedMode = UnityEngine.Random.Range(0, RulePaths.Length);
-        RefreshLives(ServerProgress.Now);
     }
 
-    /// <summary>팝업이 열린 동안 초 단위로 다음 회복 시각과 버튼 상태를 갱신합니다.</summary>
-    private void Update()
+    /// <summary>열린 팝업만 계정의 라이프 변경을 구독한다.</summary>
+    private void OnEnable()
     {
-        long now = ServerProgress.Now;
-        if (now != _lastSecond)
+        ServerProgress.Approved += RefreshLives;
+        RefreshLives();
+    }
+
+    /// <summary>닫힌 팝업의 예약과 구독을 해제한다.</summary>
+    private void OnDisable()
+    {
+        ServerProgress.Approved -= RefreshLives;
+        if (_charging != null)
         {
-            RefreshLives(now);
+            StopCoroutine(_charging);
+            _charging = null;
         }
     }
 
-    /// <summary>라이프 잔량과 다음 한 개가 충전될 때까지의 시간을 표시합니다.</summary>
-    /// <param name="now">현재 UTC 초입니다.</param>
-    private void RefreshLives(long now)
+    /// <summary>실제 충전 중에만 다음 표시를 예약한다.</summary>
+    private System.Collections.IEnumerator NextSecond()
     {
-        _lastSecond = now;
+        yield return new WaitForSecondsRealtime(1f);
+        _charging = null;
+        RefreshLives();
+    }
+
+    /// <summary>라이프와 다음 충전까지 남은 시간을 표시한다.</summary>
+    private void RefreshLives()
+    {
         int lives = PlayerLives.GetRemaining(out int seconds);
         SpendingCosts costs = SpendingCosts.Current;
         if (costs == null)
@@ -62,6 +75,10 @@ public class PopupReady : PopupHandler
         _lifeText.text = LocalizationManager.Text("ready.lives", lives, PlayerLives.Capacity, costs.PuzzleEntryLives);
         if (seconds > 0)
         {
+            if (_charging == null)
+            {
+                _charging = StartCoroutine(NextSecond());
+            }
             _lifeText.text += "     " + LocalizationManager.Text("ready.next_life", seconds / 60, seconds % 60);
         }
         _startButton.interactable = !_spinning && lives >= costs.PuzzleEntryLives;
@@ -146,7 +163,7 @@ public class PopupReady : PopupHandler
         _reel.uvRect = new Rect(0f, 0f, 1f, 1f);
         _statusText.text = message;
         _closeButton.interactable = true;
-        RefreshLives(ServerProgress.Now);
+        RefreshLives();
     }
 
     /// <summary>추첨 전에는 라이프를 소모하지 않고 팝업을 닫습니다.</summary>

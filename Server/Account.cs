@@ -17,11 +17,11 @@ internal sealed class Command
     public required string RequestId { get; init; }
     public required long Revision { get; init; }
     public string? Data { get; init; }
+    public int DefenseSeconds { get; init; }
     public int First { get; init; }
     public int Second { get; init; }
     public bool Option { get; init; }
     public string? Replay { get; init; }
-    public string? LegacyClock { get; init; }
     public string? LegacyBoard { get; init; }
     public long LegacyFullAt { get; init; }
     public string[]? LegacyRecords { get; init; }
@@ -120,6 +120,10 @@ internal sealed class Account
     public long LastSeen { get; set; }
     public long AwaySince { get; set; }
     public long TickAt { get; set; }
+    public int LastDefenseSeconds { get; set; }
+    // 첫 클리어 또는 마지막 수령 시각이다. 조회와 접속 갱신은 이 값을 바꾸지 않는다.
+    public long IdleSince { get; set; }
+    public bool TutorialRound { get; set; }
     public long FullAt { get; set; }
     public int ExtraLives { get; set; }
     public bool Motion { get; set; } = true;

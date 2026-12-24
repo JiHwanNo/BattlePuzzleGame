@@ -25,6 +25,9 @@ namespace Battle.Pivot
         /// <summary> 이 보드만의 독립적인 피벗 상태입니다. </summary>
         public PivotMode Mode { get; }
 
+        /// <summary>종료 정리와 별개로 이번 틱의 양쪽 전장 판정에 사용할 피벗 상태다.</summary>
+        internal bool FieldActive { get; private set; }
+
         /// <summary> 보드와 게임 모드에 맞춰 피벗 세션을 만듭니다. </summary>
         /// <param name="board">초기화가 완료된 관찰 대상 보드</param>
         /// <param name="gameMode">피벗 허용 여부를 결정할 게임 모드</param>
@@ -77,16 +80,16 @@ namespace Battle.Pivot
             int playerMatches = _board.Objective.TotalPlayerMatches;
             int matchesThisTick = playerMatches - _lastPlayerMatches;
             _lastPlayerMatches = playerMatches;
-            if (_board.State == BoardState.Finish)
-            {
-                Dispose();
-                return;
-            }
             if (_useLegacyDestructionCombos)
             {
                 matchesThisTick = destroyedThisTick > 0 ? 1 : 0;
             }
             Mode.AdvanceTick(destroyedThisTick, matchesThisTick);
+            FieldActive = Mode.IsActive;
+            if (_board.State == BoardState.Finish)
+            {
+                Dispose();
+            }
         }
 
         /// <summary> 종료 또는 재초기화 시 효과 구독과 피벗 상태를 정리합니다. </summary>

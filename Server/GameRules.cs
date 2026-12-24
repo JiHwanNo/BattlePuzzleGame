@@ -160,8 +160,7 @@ internal sealed class GameRules
     {
         ReplayData record = Parse(json);
         ReplayData? opponent = account.Opponent == null ? null : Parse(account.Opponent);
-        bool tutorial = account.League is { TutorialScores: not null, Current.Joined: false } &&
-            (account.League.InTutorial || account.RoundRule != null);
+        bool tutorial = account.TutorialRound;
         if (tutorial && (opponent != null || BattleDefenseSnapshot.IsPresent(record.playerDefense) ||
             BattleDefenseSnapshot.IsPresent(record.opponentDefense) ||
             (account.RoundRule == null && record.RecordedPuzzleType != account.League!.TutorialMode)))

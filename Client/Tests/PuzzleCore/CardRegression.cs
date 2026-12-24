@@ -31,6 +31,10 @@ internal static class CardRegression
         CheckHaste(rules, true);
         CheckHaste(rules, false);
         CheckRecovery(rules);
+        long midnight = 15 * 3600;
+        Check(SpendingCosts.NextShopReset(midnight - 1) == midnight &&
+            SpendingCosts.NextShopReset(midnight) == midnight + 86400 &&
+            SpendingCosts.ShopDay(midnight) == SpendingCosts.ShopDay(midnight - 1) + 1, "한국 자정 상점 갱신 예약");
         string prices = File.ReadAllText(Path.Combine(dir, "SpendingCosts.xml"));
         Check(SpendingCosts.TryParse(prices, out SpendingCosts costs, out error), error);
         System.Xml.Linq.XDocument table = System.Xml.Linq.XDocument.Parse(prices);
@@ -146,41 +150,41 @@ internal static class CardRegression
         {
             wall.Tick();
         }
-        wall.Save.ConfirmRecovery(100);
-        Check(broken.Cell < 0 && broken.RemainingHealth == 0 && broken.RecoveryLeft(100) == 1800, "봉쇄 파괴 후 회복");
-        Check(!wall.PlaceCard(wall.Entrance + 4, broken, 101), "파괴 직후 재배치 금지");
+        Check(broken.Cell < 0 && broken.RemainingHealth == 0 && broken.NeedsTreatment && wall.HealthVersion > 0, "봉쇄 파괴와 체력 변경");
+        Check(!wall.PlaceCard(wall.Entrance + 4, broken), "파괴 직후 재배치 금지");
         Board board = new Board(rules, 1, null);
         LobbyCard rabbit = board.Save.Cards.Single(card => card.UnitKey == "Rabbit");
         int cell = board.Entrance + 5;
         Check(board.PlaceCard(cell, rabbit), "최초 배치");
         board.Save.Result = Board.StageResult.Breached;
+        board.Save.Escaped = 1;
+        board.Save.Monsters.Clear();
         rabbit.RemainingHealth = 1;
-        Check(board.TryRecall(rabbit) && rabbit.RecoveryEndUtc == -1, "회수 승인 대기");
-        board.Save.ConfirmRecovery(100);
-        Check(rabbit.HealthAt(100) == 1 && !board.PlaceCard(cell, rabbit, 101), "부상 재배치 차단");
-        int half = rabbit.HealthAt(1000);
-        int beforeGrowth = rabbit.TotalHealth;
-        long end = rabbit.RecoveryEndUtc;
-        Check(half > 1 && half < rabbit.TotalHealth, "부분 회복");
-        rabbit.HealthGrowth++;
-        rabbit.RemainingHealth++;
-        Check(rabbit.HealthAt(1000) == half + 1 && rabbit.TotalHealth == beforeGrowth + 1 && rabbit.RecoveryEndUtc == end, "회복 중 강화");
+        Check(board.TryRecall(rabbit) && rabbit.RecoveryEndUtc == 0 && rabbit.RemainingHealth == 1, "회수한 부상 보존");
+        Check(board.Save.TryRestoreLayout(rules) && !board.PlaceCard(cell, rabbit), "저장 복원 후 부상 재배치 차단");
         int stock = board.Save.Potions;
-        Check(board.TryHeal(rabbit, 1000, 10) && rabbit.HealthAt(1000) == Math.Min(half + 11, rabbit.TotalHealth) &&
-            board.Save.Potions == stock - 1, "10 회복약의 실제 회복량과 차감");
-        if (rabbit.HealthAt(1000) < rabbit.TotalHealth)
+        Check(board.TryHeal(rabbit, 10) && rabbit.RemainingHealth == 11 && board.Save.Potions == stock - 1, "회복약 한 개 차감");
+        if (rabbit.NeedsTreatment)
         {
-            Check(rabbit.RecoveryEndUtc < end && !board.PlaceCard(cell, rabbit, 1000), "남은 부상에 맞춘 대기 시간");
+            Check(!board.PlaceCard(cell, rabbit), "부분 치료 후 배치 거부");
             board.Save.Potions30 = 1;
-            Check(board.TryHeal(rabbit, 1000, 30) && board.Save.Potions30 == 0, "30 회복약 사용");
+            Check(board.TryHeal(rabbit, 30) && board.Save.Potions30 == 0, "30 회복약 사용");
         }
-        Check(!board.TryHeal(rabbit, 1000, 10) && board.Save.Potions == stock - 1, "완치 후 재사용 차단");
+        Check(!board.TryHeal(rabbit, 10) && board.Save.Potions == stock - 1, "완치 후 재사용 차단");
         Check(LobbyUnit.Growth.ClearPotionPower(1) == 10 && LobbyUnit.Growth.ClearPotionPower(4) == 30 &&
             LobbyUnit.Growth.ClearPotionPower(7) == 50 && LobbyUnit.Growth.ClearPotionPower(10) == 100, "최초 클리어 회복약 종류");
         rabbit.RemainingHealth = 0;
-        rabbit.BeginRecovery(2000);
-        Check(rabbit.RecoveryLeft(2000) == 1800 && rabbit.HealthAt(3799) < rabbit.TotalHealth, "전투 불능");
-        Check(board.TryHeal(rabbit, 3800) && board.Save.Potions == stock - 1 && board.PlaceCard(cell, rabbit, 3800), "자연 회복");
+        board.Save.Potions = 0;
+        Check(!board.TryHeal(rabbit, 10) && !board.PlaceCard(cell, rabbit), "회복약 없이 부상과 배치 제한 유지");
+        rabbit.RecoveryMaxHealth = rabbit.TotalHealth;
+        rabbit.RecoveryEndUtc = 1900;
+        board.Save.RecoveryVersion = 1;
+        board.Save.MigrateRecovery(1000);
+        int partial = rabbit.TotalHealth / 2;
+        board.Save.MigrateRecovery(100000);
+        Check(rabbit.RemainingHealth == partial && rabbit.RecoveryEndUtc == 0 && rabbit.NeedsTreatment, "구형 회복 이관은 한 번만 적용");
+        board.Save.Potions100 = 1;
+        Check(board.TryHeal(rabbit, 100) && board.PlaceCard(cell, rabbit), "인벤토리 치료 후 재배치");
         Board first = new Board(rules, 1, null);
         foreach (LobbyCard card in first.Cards)
         {
@@ -211,6 +215,7 @@ internal static class CardRegression
     private static void CheckIdleCombat(Board board, LobbyStageRules rules)
     {
         int waves = board.IdleWaves;
+        int completed = board.CompletedWaves;
         int stageTime = board.Save.StageTime;
         int potions = board.Save.Potions;
         int gold = board.Gold;
@@ -220,19 +225,19 @@ internal static class CardRegression
         Board.Progress progress = JsonSerializer.Deserialize<Board.Progress>(saved, options);
         Check(progress.TryRestoreLayout(rules), "반복 전투 저장본 거부");
         Board restored = new Board(rules, 1, progress);
-        for (int tick = 0; tick < 300 && board.IdleWaves < waves + 4; tick++)
+        for (int tick = 0; tick < 300 && board.CompletedWaves < completed + 4; tick++)
         {
             board.Tick();
             restored.Tick();
         }
-        Check(board.IdleWaves == waves + 4 && board.Gold > gold, "도전 없이 반복 처치와 적립");
+        Check(board.CompletedWaves == completed + 4 && board.IdleWaves == waves && board.Gold > gold, "반복 처치 골드와 서버 방치 보상 분리");
         Check(board.Cleared && board.Stage == 1 && board.Save.StageTime == stageTime &&
             board.Save.Potions == potions, "정비 중 도전 결과 변경 또는 최초 보상 중복");
         Check(JsonSerializer.Serialize(board.Save, options) == JsonSerializer.Serialize(restored.Save, options),
             "반복 전투 복원 후 결과 불일치");
         board.Tick();
         Check(board.StartNextAttempt() && board.Stage == 2 && board.Save.IdleTime == 0 &&
-            board.Monsters.Count == 1 && board.Save.Spawned == 1 && board.IdleWaves == waves + 4, "도전 전환 시 적이나 보상 중복");
+            board.Monsters.Count == 1 && board.Save.Spawned == 1 && board.IdleWaves == waves, "도전 전환 시 적이나 보상 중복");
         Board failed = new Board(rules, 1, null);
         Place(failed, failed.Entrance + 3 * failed.Width + 5, "Prefab/LobbyTurtle");
         for (int second = 0; second < 75; second++)
@@ -371,6 +376,7 @@ internal static class CardRegression
     {
         LobbyCard card = new LobbyCard { UnitKey = key };
         Check(card.ResolveUnit(), key);
+        card.Recover();
         board.Save.Cards.Add(card);
         Check(board.PlaceCard(cell, card), key);
     }

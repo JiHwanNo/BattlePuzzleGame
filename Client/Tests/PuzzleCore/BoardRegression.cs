@@ -548,6 +548,8 @@ internal static class BoardRegression
         spec.rule.timeLimit = 60;
         spec.UseLegacyFinalTickScoring = legacy;
         board.Initialize(spec);
+        using BattlePivotSession pivot = new BattlePivotSession(board, mode, new PivotSettings { Capacity = 1 });
+        pivot.Mode.AdvanceTick(10);
         int ticks = mode == GameMode.Stage ? 60 * GameSpec.LogicFramesPerSecond : GameSpec.BattleFrameCount;
         for (int i = 1; i < ticks; i++)
         {
@@ -570,6 +572,11 @@ internal static class BoardRegression
         }
         board.InputEnd();
         board.FixedUpdate();
+        pivot.AdvanceAfterBoardTick();
+        if (pivot.FieldActive != (mode == GameMode.Battle) || !pivot.Mode.IsStopped)
+        {
+            throw new InvalidOperationException("마지막 틱의 피벗 판정과 세션 종료 순서 오류");
+        }
         int expected = type == PuzzleType.Link ? 30 : 60;
         if (legacy && type != PuzzleType.TapMatch)
         {

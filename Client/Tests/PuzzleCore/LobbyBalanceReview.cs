@@ -76,6 +76,7 @@ internal static partial class DefenseRouteRegression
                 for (int i = 0; i < spares.Length; i++)
                 {
                     spares[i] = new LobbyCard { UnitKey = Wall };
+                    spares[i].Recover();
                     board.Save.Cards.Add(spares[i]);
                 }
                 int initialGold = board.Gold;

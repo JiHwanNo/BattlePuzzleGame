@@ -10,7 +10,7 @@ using Puzzle.Core;
 namespace PuzzleGame.Server;
 
 /// <summary>서버가 선택한 한 건의 원문과 매칭 화면에 공개할 프로필이다.</summary>
-internal sealed record ReplayMatch(string Record, string Nickname, string? LeagueRank, bool Ranked);
+internal sealed record ReplayMatch(string Record, string Nickname, string? LeagueRank, bool Ranked, int? LeaguePoints = null);
 
 /// <summary>같은 버킷의 계정별·퍼즐별 최신 완주본을 교환한다. AWS 인증과 객체 선택은 서버에서만 수행한다.</summary>
 internal sealed class S3ReplayStore : IDisposable
@@ -24,7 +24,7 @@ internal sealed class S3ReplayStore : IDisposable
     internal bool Enabled => _s3 != null;
 
     /// <summary>게임 판정에 사용한 데이터 버전과 표시용 프로필을 검증된 기록과 함께 저장한다.</summary>
-    private sealed record StoredReplay(string DataVersion, string Nickname, string? LeagueRank, JsonElement Replay);
+    private sealed record StoredReplay(string DataVersion, string Nickname, string? LeagueRank, JsonElement Replay, int? LeaguePoints = null);
 
     /// <summary>서버 <paramref name="configuration"/>에서 버킷과 리전을 읽고 <paramref name="rules"/>로 기록 호환성을 확인한다.</summary>
     public S3ReplayStore(IConfiguration configuration, GameRules rules)
@@ -54,7 +54,8 @@ internal sealed class S3ReplayStore : IDisposable
         string record = account.Records[0];
         PuzzleType mode = GameRules.Parse(record).RecordedPuzzleType;
         using JsonDocument document = JsonDocument.Parse(record);
-        StoredReplay value = new StoredReplay(_rules.DataVersion, profile.Nickname, account.Rank(profile, now), document.RootElement);
+        StoredReplay value = new StoredReplay(_rules.DataVersion, profile.Nickname, account.Rank(profile, now), document.RootElement,
+            account.League?.Current.Placed == true ? account.League.Current.Points : null);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(value);
         if (bytes.Length > MaxBytes)
         {
@@ -78,8 +79,8 @@ internal sealed class S3ReplayStore : IDisposable
     }
 
     /// <summary><paramref name="mode"/>의 목록을 모드별로 이어 읽고 <paramref name="uid"/> 본인을 제외하고 섞은 뒤
-    /// 배치전은 <paramref name="target"/>에 가장 가까운 상대를 호환 후보 최대 다섯 명에서 찾는다.</summary>
-    internal async Task<ReplayMatch?> DrawAsync(string uid, PuzzleType mode, CancellationToken cancellation, int? target)
+    /// 최대 다섯 후보에서 배치전은 예상 점수 <paramref name="target"/>, 공식전은 리그 점수 <paramref name="points"/>에 맞춘다.</summary>
+    internal async Task<ReplayMatch?> DrawAsync(string uid, PuzzleType mode, CancellationToken cancellation, int? target, int? points)
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromSeconds(7));
@@ -124,11 +125,19 @@ internal sealed class S3ReplayStore : IDisposable
                 {
                     continue;
                 }
-                if (!target.HasValue)
+                if (!target.HasValue && !points.HasValue)
                 {
                     return match;
                 }
-                int gap = Math.Abs(GameRules.Parse(match.Record).finalScore - target.Value);
+                int gap = int.MaxValue;
+                if (target.HasValue)
+                {
+                    gap = Math.Abs(GameRules.Parse(match.Record).finalScore - target.Value);
+                }
+                else if (match.LeaguePoints is >= 0 && points.HasValue)
+                {
+                    gap = Math.Abs(match.LeaguePoints.Value - points.Value);
+                }
                 if (closest == null || gap < distance)
                 {
                     distance = gap;
@@ -138,6 +147,11 @@ internal sealed class S3ReplayStore : IDisposable
                 {
                     break;
                 }
+            }
+            catch (OperationCanceledException) when (closest != null && timeout.IsCancellationRequested && !cancellation.IsCancellationRequested)
+            {
+                // 내부 탐색 시간만 끝났으면 검증을 마친 후보를 사용한다. 호출자의 취소는 그대로 전파한다.
+                break;
             }
             catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound && error.ErrorCode == "NoSuchKey")
             {
@@ -177,7 +191,7 @@ internal sealed class S3ReplayStore : IDisposable
         {
             return null;
         }
-        return new ReplayMatch(valid[0], value.Nickname, value.LeagueRank, true);
+        return new ReplayMatch(valid[0], value.Nickname, value.LeagueRank, true, value.LeaguePoints);
     }
 
     /// <summary>서버 종료 시 SDK 연결을 반환한다.</summary>

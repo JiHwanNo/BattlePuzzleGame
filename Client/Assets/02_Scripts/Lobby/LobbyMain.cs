@@ -12,6 +12,7 @@ public class LobbyMain : MonoBehaviour
     private bool _ready;
     private PopupBattle.MatchResponse _match;
     private bool _matchFailed;
+    private bool _fetchingMatch;
     /// <summary>로비 조작 화면 또는 시작 오류 안내가 표시될 준비를 마쳤는지 반환한다.</summary>
     internal bool CanDismissLoadingScreen { get; private set; }
 
@@ -44,7 +45,7 @@ public class LobbyMain : MonoBehaviour
         Vector2 lobbyPosition = _statusText.rectTransform.anchoredPosition;
         _statusText.rectTransform.anchoredPosition = Vector2.zero;
         yield return Main.Instance.EnsureLobbyData(_statusText);
-        StartCoroutine(PrepareMatches());
+        StartCoroutine(PrepareMatchOnce());
         if (!Main.Instance.IsMovingScene)
         {
             yield return Main.Instance.EnsureLobbyArt(_statusText);
@@ -86,55 +87,48 @@ public class LobbyMain : MonoBehaviour
         }
     }
 
-    /// <summary>로비 수명 동안 현재 계정의 검증된 상대 한 건을 메모리에 저장한다. 팝업 표시 중에는 교체하지 않는다.</summary>
-    private System.Collections.IEnumerator PrepareMatches()
+    /// <summary>로비 진입과 캐시가 없는 참여 요청에서만 다음 한 판을 준비한다. 실패한 조회는 다음 참여로 재시도한다.</summary>
+    private System.Collections.IEnumerator PrepareMatchOnce()
     {
-        WaitForSecondsRealtime check = new WaitForSecondsRealtime(.5f);
-        int retry = 2;
-        while (true)
+        _fetchingMatch = true;
+        _matchFailed = false;
+        _match = null;
+        ShowMatchState();
+        UserProfile profile = UserDataManager.Instance.Profile;
+        AssetManager.PreloadBatch rules = new AssetManager.PreloadBatch();
+        rules.Add<TextAsset>("ThreeMatchRule", "LinkMatchRule", "TapMatchRule", "Stage");
+        PopupBattle.MatchResponse response = null;
+        yield return NetworkManager.Instance.Get<PopupBattle.MatchResponse>("user/replays?match=1&preview=1",
+            data => response = data, error => response = null, destroyCancellationToken);
+        if (rules.keepWaiting)
         {
-            UserProfile profile = UserDataManager.Instance.Profile;
-            // 씬 전환은 팝업부터 닫는다. 이때 다음 제안을 요청하면 입장할 제안이 무효가 된다.
-            if ((_ready && Main.Instance.IsMovingScene) || profile == null || ServerProgress.Failed || Main.Instance.IsAppInactive ||
-                _match?.IsReady == true || DomainManager.Instance.IsOpen(nameof(PopupBattle)))
+            yield return rules;
+        }
+        if (!rules.Failed && response?.league?.current != null && !string.IsNullOrEmpty(response.offerId) &&
+            profile != null && PrepareMatch(response))
+        {
+            response.Uid = profile.Uid;
+            response.records = null;
+            if (response.CanStartPresentation)
             {
-                yield return check;
-                continue;
-            }
-            _match = null;
-            ShowMatchState();
-            // 서버 조회와 동시에 규칙을 읽어 첫 매칭에서도 동기 로드가 발생하지 않게 한다.
-            AssetManager.PreloadBatch rules = new AssetManager.PreloadBatch();
-            rules.Add<TextAsset>("ThreeMatchRule", "LinkMatchRule", "TapMatchRule", "Stage");
-            PopupBattle.MatchResponse response = null;
-            yield return NetworkManager.Instance.Get<PopupBattle.MatchResponse>("user/replays?match=1&preview=1",
-                data => response = data, error => response = null, destroyCancellationToken);
-            if (rules.keepWaiting)
-            {
-                yield return rules;
-            }
-            if (!rules.Failed && response?.league?.current != null && !string.IsNullOrEmpty(response.offerId) &&
-                PrepareMatch(response))
-            {
-                response.Uid = profile.Uid;
-                response.records = null;
-                if (response.IsReady)
-                {
-                    _match = response;
-                }
-            }
-            _matchFailed = _match == null;
-            ShowMatchState();
-            if (_matchFailed)
-            {
-                yield return new WaitForSecondsRealtime(retry);
-                retry = Mathf.Min(30, retry * 2);
-            }
-            else
-            {
-                retry = 2;
+                _match = response;
             }
         }
+        _matchFailed = _match == null;
+        _fetchingMatch = false;
+        ShowMatchState();
+        if (_navigation.JoinPending && !_matchFailed)
+        {
+            while (ServerProgress.Busy && !ServerProgress.Failed)
+            {
+                yield return null;
+            }
+            if (_navigation.JoinPending && _match.CanStartPresentation && !Main.Instance.IsAppInactive)
+            {
+                OnClickPlay();
+            }
+        }
+        _navigation.JoinPending = false;
     }
 
     /// <summary>서버의 <paramref name="response"/>에서 개인 기록 측정은 규칙만, 대전은 상대 리플레이까지 준비한다.</summary>
@@ -165,16 +159,25 @@ public class LobbyMain : MonoBehaviour
         {
             return;
         }
-        _navigation.SetMatchReady(_match != null);
+        _navigation.SetMatchReady(!_fetchingMatch);
         _controls.Title.text = LocalizationManager.Text(_match != null ? "lobby.join" :
             _matchFailed ? "match.retrying" : "match.prepare");
+    }
+
+    /// <summary>상대 조회 도중 앱이 비활성화되면 복귀 후 늦은 응답으로 입장하지 않는다.</summary>
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused && _ready)
+        {
+            _navigation.JoinPending = false;
+        }
     }
 
     /// <summary>입장 비용을 확인하고 대전 준비 팝업을 한 번만 연다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OnClickPlay()
     {
-        if (!_ready || Main.Instance == null || Main.Instance.IsMovingScene || Main.Instance.IsAppInactive)
+        if (!_ready || !_navigation.CanOpenMatch || Main.Instance == null || Main.Instance.IsMovingScene || Main.Instance.IsAppInactive)
         {
             return;
         }
@@ -184,16 +187,24 @@ public class LobbyMain : MonoBehaviour
             _statusText.text = LocalizationManager.Text("lobby.need_lives", entryLives, seconds / 60, seconds % 60);
             return;
         }
-        if (_match?.IsReady != true || ServerProgress.Failed)
+        if (ServerProgress.Failed || DomainManager.Instance.IsOpen(nameof(PopupBattle)))
         {
+            return;
+        }
+        if (_match?.CanStartPresentation != true)
+        {
+            _navigation.JoinPending = true;
+            if (!_fetchingMatch)
+            {
+                StartCoroutine(PrepareMatchOnce());
+            }
             return;
         }
         PopupBattle.MatchResponse prepared = _match;
         DomainManager.Instance.OpenPopup(nameof(PopupBattle), popup =>
         {
             popup.GetComponent<PopupBattle>().Match = prepared;
-            _match = null;
-            ShowMatchState();
+            // 취소 시에는 같은 제안을 재사용하고 입장 성공 후 로비가 다시 열릴 때 교체한다.
         }, singleInstance: true);
     }
 

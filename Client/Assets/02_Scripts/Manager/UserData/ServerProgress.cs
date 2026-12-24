@@ -24,7 +24,7 @@ internal static class ServerProgress
         public string legacyBoard;
         public long legacyFullAt;
         public string[] legacyRecords;
-        public string legacyClock;
+        public int defenseSeconds;
     }
 
     // 응답 필드는 JsonUtility가 채운다.
@@ -54,7 +54,9 @@ internal static class ServerProgress
         public int potions100;
         public HealingState healed;
         public long actionUtc;
+        public long idleSince;
         public int idleWaves;
+        public Grant[] idlePreview;
         public int pendingPuzzleGold;
         public bool supportsSnapshot;
         public int shopDay;
@@ -69,8 +71,6 @@ internal static class ServerProgress
     private sealed class HealingState
     {
         public int remainingHealth;
-        public long recoveryEndUtc;
-        public int recoveryMaxHealth;
     }
 
     /// <summary>서버가 확정한 획득 목록과 마지막 직접 선택에서 공개된 다섯 장이다.</summary>
@@ -108,11 +108,24 @@ internal static class ServerProgress
 
 #pragma warning restore CS0649
 
+    internal static event Action Approved;
+    internal static event Action AvailabilityChanged;
+    internal static long IdleSince { get; private set; }
+
+    /// <summary>요청 및 씬 전환 경계에서 로비 조작 가능 여부를 다시 확인하도록 알린다.</summary>
+    internal static void NotifyAvailability() => AvailabilityChanged?.Invoke();
+
     private static Command _pending;
     private static bool _paused;
     private static bool _pauseRequested;
     private static bool _supportsSnapshot;
     private static long _version;
+    private static int _confirmedSeconds;
+    internal static Grant[] IdlePreview { get; private set; }
+    internal static int IdleClaims { get; private set; }
+    /// <summary>서버가 한 요청에서 재현할 수 있는 남은 전투 시간이다.</summary>
+    internal static int RemainingDefenseSeconds => 60 - (Board.Seconds - _confirmedSeconds);
+    internal static bool CheckingSession => Busy && _pending?.kind == "heartbeat";
     private static string _uid;
     private static double _receivedAt;
     private static long _serverUtc;
@@ -122,6 +135,7 @@ internal static class ServerProgress
     internal static bool Motion { get; private set; }
     private static int _shopDay;
     private static int _shopMask;
+    internal static long ShopResetUtc => SpendingCosts.NextShopReset(Now);
     internal static int ShopMask => SpendingCosts.ShopDay(Now) == _shopDay ? _shopMask : 0;
     internal static int ShopReceipts { get; private set; }
     internal static bool SupportsPacks { get; private set; }
@@ -161,6 +175,9 @@ internal static class ServerProgress
         _uid = null;
         _version = 0;
         _supportsSnapshot = false;
+        _confirmedSeconds = IdleClaims = 0;
+        IdleSince = 0;
+        IdlePreview = null;
         _shopDay = _shopMask = ShopReceipts = 0;
         SupportsPacks = false;
         Pack = null;
@@ -204,15 +221,19 @@ internal static class ServerProgress
         {
             throw new InvalidOperationException("이전 진행 요청이 아직 완료되지 않았습니다.");
         }
+        if (kind == "idle")
+        {
+            IdlePreview = null;
+        }
         _pending = new Command
         {
             uid = _uid, revision = _version, requestId = Guid.NewGuid().ToString("N"), kind = kind,
+            defenseSeconds = Board == null ? 0 : Board.Seconds - _confirmedSeconds,
             first = first, second = second, option = option, replay = replay, opponent = opponent, offerId = offerId
         };
         if (kind == "open" && _version == 0)
         {
             _pending.legacyBoard = PlayerPrefs.GetString("Lobby.Defense.Cards.v1", "");
-            _pending.legacyClock = PlayerPrefs.GetString("Lobby.AwayClock.v1", "");
             long.TryParse(PlayerPrefs.GetString("StageLives.FullAtUtc", ""), out _pending.legacyFullAt);
             if (!ReplayStorage.TryReadLegacy(out _pending.legacyRecords))
             {
@@ -229,6 +250,7 @@ internal static class ServerProgress
     private static void Dispatch()
     {
         Busy = true;
+        NotifyAvailability();
         Command sent = _pending;
         // 다시 보낼 때도 지금 읽은 게임 데이터 버전을 실어 서버가 자기 데이터와 대조하게 한다.
         sent.data = GameDataManager.Instance.DataVersion;
@@ -267,6 +289,23 @@ internal static class ServerProgress
             return;
         }
         Busy = false;
+        try
+        {
+            ApplyReceipt(sent, result);
+            if (!Failed)
+            {
+                Approved?.Invoke();
+            }
+        }
+        finally
+        {
+            NotifyAvailability();
+        }
+    }
+
+    /// <summary>승인된 <paramref name="sent"/>의 <paramref name="result"/>를 화면 알림 전에 모두 반영한다.</summary>
+    private static void ApplyReceipt(Command sent, Receipt result)
+    {
         if (result == null || result.lastRequest != sent.requestId || !UserProfile.IsValid(result.user) ||
             result.user.uid != sent.uid || result.user.revision != sent.revision + 1)
         {
@@ -275,6 +314,16 @@ internal static class ServerProgress
         }
         _pending = null;
         _version = result.user.revision;
+        _confirmedSeconds += sent.defenseSeconds;
+        if (sent.kind == "claim")
+        {
+            IdleClaims++;
+        }
+        IdleSince = result.idleSince;
+        if (sent.kind is "idle" or "claim")
+        {
+            IdlePreview = result.idlePreview;
+        }
         _supportsSnapshot = result.supportsSnapshot;
         _serverUtc = result.user.serverUtc;
         if (result.leagueRules != null && result.leagueRules.tiers != null && result.leagueRules.tiers.Length > 0)
@@ -357,10 +406,6 @@ internal static class ServerProgress
             Board.Potions30 = result.potions30;
             Board.Potions50 = result.potions50;
             Board.Potions100 = result.potions100;
-            if (sent.kind == "tick" || sent.kind == "recall")
-            {
-                Board.ConfirmRecovery(result.actionUtc);
-            }
             if (sent.kind == "heal")
             {
                 HealingState state = result.healed;
@@ -369,7 +414,7 @@ internal static class ServerProgress
                     Failed = NeedsReload = true;
                     return;
                 }
-                LobbyDefenseView.ConfirmHealing(sent.first, state.remainingHealth, state.recoveryEndUtc, state.recoveryMaxHealth);
+                LobbyDefenseView.ConfirmHealing(sent.first, state.remainingHealth);
             }
             Board.IdleWaves = result.idleWaves;
         }
@@ -501,6 +546,8 @@ internal static class ServerProgress
         Board.Potions50 = snapshot.inventory.Potions50;
         Board.Potions100 = snapshot.inventory.Potions100;
         Board.RecoveryVersion = snapshot.inventory.RecoveryVersion;
+        _confirmedSeconds = Board.Seconds;
+        IdlePreview = null;
         Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
         Motion = snapshot.motion;
         LobbyDefenseView.ResetSession();

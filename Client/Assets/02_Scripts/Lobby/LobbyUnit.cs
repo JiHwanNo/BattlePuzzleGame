@@ -436,57 +436,23 @@ internal sealed class LobbyCard
     public int Cell = -1;
     public int RemainingHealth;
     public long RecoveryEndUtc;
-    // 회복 도중 최대 체력을 강화해도 이미 회복한 양과 남은 시간은 그대로 유지한다.
+    // 구형 저장본을 처음 읽을 때만 이전 회복 종료 시각과 최대 체력을 사용한다.
     public int RecoveryMaxHealth;
+    internal bool NeedsTreatment => Unit.Role != LobbyDefenseBoard.Piece.Trap && RemainingHealth < TotalHealth;
 
-    /// <summary>회수·파괴 당시 부족한 체력의 비율만큼 회복 시간을 올림한다.</summary>
-    private int RecoveryDuration()
+    /// <summary>기존 자동 회복에서 <paramref name="now"/>까지 얻은 체력만 한 번 이관한다.</summary>
+    internal void MigrateRecovery(long now)
     {
-        int maximum = RecoveryMaxHealth > 0 ? RecoveryMaxHealth : TotalHealth;
-        long missing = Math.Clamp(TotalHealth - RemainingHealth, 0, maximum);
-        return (int)((missing * LobbyUnit.Growth.RecoverySeconds + maximum - 1) / maximum);
-    }
-
-    /// <summary>미배치 카드의 남은 치료 시간을 서버 시각 <paramref name="now"/>로 구한다. -1은 서버 확인 대기 상태다.</summary>
-    internal int RecoveryLeft(long now)
-    {
-        if (Cell >= 0 || RecoveryEndUtc == 0 || Unit.Role == LobbyDefenseBoard.Piece.Trap)
+        if (Cell < 0 && RecoveryEndUtc > 0 && NeedsTreatment)
         {
-            return 0;
+            int maximum = RecoveryMaxHealth > 0 ? RecoveryMaxHealth : TotalHealth;
+            int seconds = LobbyUnit.Growth.RecoverySeconds;
+            long left = Math.Clamp(RecoveryEndUtc - now, 0L, seconds);
+            int missing = (int)((left * maximum + seconds - 1) / seconds);
+            RemainingHealth = Math.Max(RemainingHealth, TotalHealth - missing);
         }
-        int duration = RecoveryDuration();
-        return RecoveryEndUtc < 0 ? duration : (int)Math.Clamp(RecoveryEndUtc - now, 0L, duration);
-    }
-
-    /// <summary>서버 시각 <paramref name="now"/>에서의 체력이다. 원본 체력은 치료 시작 시점 기준으로 보존한다.</summary>
-    internal int HealthAt(long now)
-    {
-        if (Cell >= 0)
-        {
-            return RemainingHealth;
-        }
-        int left = RecoveryLeft(now);
-        if (left == 0)
-        {
-            return TotalHealth;
-        }
-        int maximum = RecoveryMaxHealth > 0 ? RecoveryMaxHealth : TotalHealth;
-        int seconds = LobbyUnit.Growth.RecoverySeconds;
-        int missing = (int)(((long)left * maximum + seconds - 1) / seconds);
-        return Math.Max(RemainingHealth, TotalHealth - missing);
-    }
-
-    /// <summary>서버가 확정한 <paramref name="now"/>부터 부족한 체력만큼 회복한다. 0이면 요청 확인을 기다린다.</summary>
-    internal void BeginRecovery(long now)
-    {
-        RemainingHealth = Math.Clamp(RemainingHealth, 0, TotalHealth);
-        if (Unit.Role == LobbyDefenseBoard.Piece.Trap || RemainingHealth == TotalHealth)
-        {
-            Recover();
-            return;
-        }
-        RecoveryMaxHealth = TotalHealth;
-        RecoveryEndUtc = now > 0 ? now + RecoveryDuration() : -1;
+        RecoveryEndUtc = 0;
+        RecoveryMaxHealth = 0;
     }
 
     /// <summary>완전 회복하고 진행 중인 회복 시간을 지운다.</summary>

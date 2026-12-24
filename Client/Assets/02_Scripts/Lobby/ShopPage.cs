@@ -55,6 +55,8 @@ internal sealed class ShopPage : MonoBehaviour
     [SerializeField] private Button _close;
     private Action _draw;
     private int _mask = -1;
+    private long _resetUtc;
+    private Coroutine _resetTimer;
     private int _selected = -1;
     private int _pending = -1;
     private long _shownBalance = -1;
@@ -122,6 +124,7 @@ internal sealed class ShopPage : MonoBehaviour
         }
         SwitchTab(0);
         RefreshDaily();
+        ScheduleReset();
     }
 
     /// <summary>상품 <paramref name="item"/>의 기본 이름 또는 묶음 이름을 표시한다.</summary>
@@ -302,6 +305,11 @@ internal sealed class ShopPage : MonoBehaviour
     /// <summary>서버 응답을 기다리는 동안에는 확정 버튼으로 중복 구매할 수 없다.</summary>
     private void Submit()
     {
+        if (_resetUtc > 0 && ServerProgress.Now >= _resetUtc)
+        {
+            RefreshState();
+            return;
+        }
         RefreshBalance();
         if (!ServerProgress.CanAct || _mask != ServerProgress.ShopMask ||
             (!_claimRequested && (!_buy.gameObject.activeSelf || !_buy.interactable)))
@@ -316,9 +324,47 @@ internal sealed class ShopPage : MonoBehaviour
         ServerProgress.Send("shop", _selected, SpendingCosts.ShopDay(ServerProgress.Now));
     }
 
-    /// <summary>서버의 수령 기록과 영업일 변경을 반영한다.</summary>
-    private void Update()
+    /// <summary>상점을 열 때 놓친 영업일과 잔액을 확인한다.</summary>
+    private void OnEnable()
     {
+        if (_draw != null)
+        {
+            RefreshState();
+        }
+    }
+
+    /// <summary>서버 시각으로 다음 한국 자정을 한 번 예약한다.</summary>
+    private void ScheduleReset()
+    {
+        long reset = ServerProgress.ShopResetUtc;
+        if (!isActiveAndEnabled || (_resetTimer != null && _resetUtc == reset))
+        {
+            return;
+        }
+        if (_resetTimer != null)
+        {
+            StopCoroutine(_resetTimer);
+        }
+        _resetUtc = reset;
+        _resetTimer = StartCoroutine(WaitForReset());
+    }
+
+    /// <summary>자정에 열려 있던 이전 상품의 확인창을 닫고 당일 구매 가능 여부를 반영한다.</summary>
+    private System.Collections.IEnumerator WaitForReset()
+    {
+        yield return new WaitForSecondsRealtime(Math.Max(1L, _resetUtc - ServerProgress.Now));
+        _resetTimer = null;
+        RefreshState();
+    }
+
+    /// <summary>구매·잔액 변경·복귀와 영업일 경계에만 저장된 상품 상태를 대조한다.</summary>
+    internal void RefreshState()
+    {
+        if (isActiveAndEnabled && _resetUtc != 0 && ServerProgress.Now >= _resetUtc && _pending < 0)
+        {
+            Close();
+        }
+        ScheduleReset();
         if (_mask != ServerProgress.ShopMask)
         {
             RefreshDaily();
@@ -351,5 +397,13 @@ internal sealed class ShopPage : MonoBehaviour
     }
 
     /// <summary>상점에서 나갈 때 미확정 구매 창을 닫는다.</summary>
-    private void OnDisable() => Close();
+    private void OnDisable()
+    {
+        if (_resetTimer != null)
+        {
+            StopCoroutine(_resetTimer);
+            _resetTimer = null;
+        }
+        Close();
+    }
 }

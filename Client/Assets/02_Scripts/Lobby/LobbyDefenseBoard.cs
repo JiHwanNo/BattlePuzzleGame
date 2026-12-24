@@ -124,15 +124,16 @@ internal sealed class LobbyDefenseBoard : ITraitField
             return after - before;
         }
 
-        /// <summary>회수 또는 파괴된 카드의 대기 시간을 서버의 행동 승인 시각 <paramref name="now"/>에 맞춘다.</summary>
-        internal void ConfirmRecovery(long now)
+        /// <summary>서버가 구형 저장의 회복을 <paramref name="now"/>에 마감한다. 이후 체력은 시간에 따라 변하지 않는다.</summary>
+        internal void MigrateRecovery(long now)
         {
-            foreach (LobbyCard card in Cards)
+            if (RecoveryVersion == 1)
             {
-                if (card.RecoveryEndUtc == -1)
+                foreach (LobbyCard card in Cards)
                 {
-                    card.BeginRecovery(now);
+                    card.MigrateRecovery(now);
                 }
+                RecoveryVersion = 2;
             }
         }
 #if PUZZLE_SERVER
@@ -166,7 +167,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public bool HasAwayBaseline;
         public long AccountedAwaySeconds;
         public int IdleRemainder;
-        /// <summary>처치했지만 아직 보상으로 수령하지 않은 방치형 웨이브 수다.</summary>
+        /// <summary>서버는 수령 후 이월분을 저장하고 클라이언트는 서버가 계산한 전체 미수령분을 표시한다.</summary>
         public int IdleWaves;
         /// <summary>최고 클리어 단계를 마지막으로 클리어할 때 이 배치가 웨이브 하나에 쓴 평균 초다. 0이면 기록이 없다.</summary>
         public int IdleWaveSeconds;
@@ -241,7 +242,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 CardPoints = new List<CardPointBalance>();
             }
             if (AllCardPoint < 0 || Potions < 0 || Potions30 < 0 || Potions50 < 0 || Potions100 < 0 ||
-                RecoveryVersion < 0 || RecoveryVersion > 1)
+                RecoveryVersion < 0 || RecoveryVersion > 2)
             {
                 return false;
             }
@@ -278,11 +279,14 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 if (card.Cell >= 0 && (card.Cell % savedWidth < rules.SpawnColumns || card.Cell % savedWidth >= exitStart))
                 {
                     card.Cell = -1;
-                    card.Recover();
+                    if (RecoveryVersion < 2)
+                    {
+                        card.Recover();
+                    }
                     card.ReadyAt = 0;
                 }
                 // 이전 미배치 카드는 체력 0으로도 저장됐다. 기존 유저에게 부상이나 추가 소모를 부과하지 않는다.
-                if (card.Cell < 0 && (RecoveryVersion == 0 || card.RecoveryEndUtc == 0))
+                if (card.Cell < 0 && (RecoveryVersion == 0 || (RecoveryVersion == 1 && card.RecoveryEndUtc == 0)))
                 {
                     card.Recover();
                 }
@@ -329,7 +333,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 if (cell >= blocked.Length)
                 {
                     card.Cell = -1;
-                    card.Recover();
+                    if (RecoveryVersion < 2)
+                    {
+                        card.Recover();
+                    }
                     card.ReadyAt = 0;
                     continue;
                 }
@@ -410,7 +417,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 {
                     return false;
                 }
-                if (card.RecoveryEndUtc < 0 || (card.RecoveryEndUtc > 0 &&
+                if ((RecoveryVersion == 2 && (card.RemainingHealth < 0 || card.RecoveryEndUtc != 0)) ||
+                    card.RecoveryEndUtc < 0 || (card.RecoveryEndUtc > 0 &&
                     (card.Cell >= 0 || card.Unit.Role == Piece.Trap || card.RemainingHealth < 0)))
                 {
                     return false;
@@ -444,9 +452,14 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 }
                 if (monster.Reinforcement)
                 {
-                    if (monster.Kind != EnemyKind.Scout || ++reinforcements > 2)
+                    if (monster.Kind != EnemyKind.Scout || ++reinforcements > 2 || (uint)monster.ReinforcementNumber > 1)
                     {
                         return false;
+                    }
+                    // 이전 저장의 번호 없는 증원 두 마리는 소환 순서로 구별한다.
+                    if (reinforcements == 2)
+                    {
+                        monster.ReinforcementNumber = 1;
                     }
                     continue;
                 }
@@ -552,6 +565,9 @@ internal sealed class LobbyDefenseBoard : ITraitField
         // 재접속 후에도 일회성 기술과 해적왕의 무보상 증원 여부를 보존한다.
         public bool UsedSkill;
         public bool Reinforcement;
+        // 같은 초에 소환된 해적왕의 두 증원은 서로 다른 표적으로 저장한다.
+        public int ReinforcementNumber;
+        internal int TargetId => Reinforcement ? -1 - ReinforcementNumber : SpawnSecond + 1;
         public bool Shielded;
         [NonSerialized] public int SkillSecond = -1;
         public int PreviousCell;
@@ -590,26 +606,14 @@ internal sealed class LobbyDefenseBoard : ITraitField
     public int Seconds => Save.Seconds;
     internal int RosterVersion { get; private set; }
 
-    /// <summary>서버가 치료를 확정하거나 자동 회복이 끝나면 카드 목록을 새로 연결한다.</summary>
-    internal void NotifyHealthChanged() => RosterVersion++;
+    internal int HealthVersion { get; private set; }
+    internal int DeployedVersion { get; private set; }
 
-    /// <summary>서버 시각 <paramref name="now"/>까지 회복이 끝난 장이 있으면 필터와 배치 후보를 다시 계산한다.</summary>
-    internal bool FinishRecovery(long now)
+    /// <summary>치료가 확정된 카드의 체력과 재배치 가능 여부를 갱신한다.</summary>
+    internal void NotifyHealthChanged()
     {
-        bool changed = false;
-        foreach (LobbyCard card in Save.Cards)
-        {
-            if (card.RecoveryEndUtc > 0 && card.RecoveryLeft(now) == 0)
-            {
-                card.Recover();
-                changed = true;
-            }
-        }
-        if (changed)
-        {
-            NotifyHealthChanged();
-        }
-        return changed;
+        HealthVersion++;
+        RosterVersion++;
     }
 
     /// <summary>서버에서 이번 요청으로 지급한 카드만 목록에 추가하고 로비 표시를 갱신한다.</summary>
@@ -668,7 +672,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             {
                 HasWaveProgress = true, Version = 3, BoardWidth = Width, BoardHeight = Height,
                 SpawnColumns = SpawnColumnCount, ExitColumns = ExitColumnCount,
-                RecoveryVersion = 1, Potions = LobbyUnit.Growth.InitialPotions
+                RecoveryVersion = 2, Potions = LobbyUnit.Growth.InitialPotions
             };
             foreach (LobbyUnit starter in LobbyUnit.Starters)
             {
@@ -1232,12 +1236,10 @@ internal sealed class LobbyDefenseBoard : ITraitField
         return length;
     }
 
-    /// <summary>승인 시각 <paramref name="now"/>의 <paramref name="card"/>에 <paramref name="power"/>만큼 회복약을 적용한다.
-    /// 구버전 요청은 미배치 카드의 기본 물약으로 처리하며 자연 회복이 먼저 끝나면 차감하지 않는다.</summary>
-    internal bool TryHeal(LobbyCard card, long now, int power = 0)
+    /// <summary>부상 카드 <paramref name="card"/>에 회복약 <paramref name="power"/> 한 개를 적용한다. 0은 구형 미배치 요청이다.</summary>
+    internal bool TryHeal(LobbyCard card, int power)
     {
-        if (card == null || !Save.Cards.Contains(card) || now <= 0 || card.Unit.Role == Piece.Trap ||
-            (card.Cell >= 0 && power == 0) || (card.Cell < 0 && card.RecoveryEndUtc <= 0))
+        if (card == null || !Save.Cards.Contains(card) || !card.NeedsTreatment || (card.Cell >= 0 && power == 0))
         {
             return false;
         }
@@ -1249,35 +1251,19 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return false;
         }
-        int current = card.HealthAt(now);
-        if (current >= card.TotalHealth)
+        if (Save.ChangePotions(power, -1) != -1)
         {
-            if (card.Cell >= 0)
-            {
-                return false;
-            }
-            card.Recover();
+            return false;
         }
-        else
-        {
-            if (Save.ChangePotions(power, -1) != -1)
-            {
-                return false;
-            }
-            card.RemainingHealth = current + Math.Min(power, card.TotalHealth - current);
-            if (card.Cell < 0)
-            {
-                card.BeginRecovery(now);
-            }
-        }
-        RosterVersion++;
+        card.RemainingHealth += Math.Min(power, card.TotalHealth - card.RemainingHealth);
+        NotifyHealthChanged();
         return true;
     }
 
-    /// <summary>시각 <paramref name="now"/>에 회복된 미배치 <paramref name="card"/>를 <paramref name="cell"/>에 놓고 첫 전투를 시작한다.</summary>
-    internal bool PlaceCard(int cell, LobbyCard card, long now = 0)
+    /// <summary>완치된 미배치 <paramref name="card"/>를 <paramref name="cell"/>에 놓고 첫 전투를 시작한다.</summary>
+    internal bool PlaceCard(int cell, LobbyCard card)
     {
-        if (card == null || card.Cell >= 0 || !Save.Cards.Contains(card) || card.RecoveryLeft(now) > 0 || Preview(cell, card.Unit.Role) == InvalidPlacement)
+        if (card == null || card.Cell >= 0 || !Save.Cards.Contains(card) || card.NeedsTreatment || Preview(cell, card.Unit.Role) == InvalidPlacement)
         {
             return false;
         }
@@ -1308,7 +1294,6 @@ internal sealed class LobbyDefenseBoard : ITraitField
         _lineup[cell] = null;
         _contacts[cell] = default;
         card.Cell = -1;
-        card.BeginRecovery(0);
         RosterVersion++;
         RebuildRoute();
         return true;
@@ -1496,7 +1481,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         bool cleared = waveSent && _regularCount == 0;
         if (cleared)
         {
-            AddIdleWaves(1);
+            CompletedWaves++;
         }
         if ((cleared && Save.IdleSpawned >= count) || Save.IdleTime >= _rules.GetTimeLimit(IdleStage))
         {
@@ -1586,20 +1571,28 @@ internal sealed class LobbyDefenseBoard : ITraitField
     }
 
     /// <summary><paramref name="cell"/>에 일반 적이 둘 이상 인접했을 때만 모두 둔화한다.</summary>
-    private void Chill(int cell)
+    internal void Chill(int cell)
     {
         Monster first = null;
+        bool activated = false;
         foreach (Monster target in Save.Monsters)
         {
-            if (!target.Ghost && TraitRules.Adjacent(Width, cell, target.Cell))
+            if (target.Ghost || !TraitRules.Adjacent(Width, cell, target.Cell))
             {
-                if (first != null)
-                {
-                    Slow(first);
-                    Slow(target);
-                }
-                first = target;
+                continue;
             }
+            if (first == null)
+            {
+                first = target;
+                continue;
+            }
+            // 두 번째 적을 찾은 순간부터 각 적에게 한 번만 적용해 잠수병 면역을 보존한다.
+            if (!activated)
+            {
+                Slow(first);
+                activated = true;
+            }
+            Slow(target);
         }
     }
 
@@ -1610,7 +1603,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         // 마지막 초에 중간 웨이브를 막아도 처치분은 적립하고 다음 웨이브 소환만 생략한다.
         if (waveCleared)
         {
-            AddIdleWaves(1);
+            CompletedWaves++;
         }
         if (waveCleared && Save.Spawned >= EnemyCount)
         {
@@ -1628,31 +1621,22 @@ internal sealed class LobbyDefenseBoard : ITraitField
 
     /// <summary>방치형 보상의 지급 기준이 되는 단계다. 첫 클리어 전에는 1단계 기준으로 쌓는다.</summary>
     public int IdleStage => Math.Max(1, Save.HighestClearedStage);
-    /// <summary>처치했지만 아직 수령하지 않은 방치형 웨이브 수다.</summary>
+    /// <summary>서버가 확인한 미수령 방치형 웨이브 수다.</summary>
     public int IdleWaves => Save.IdleWaves;
+    /// <summary>이 보드에서 전멸시킨 웨이브 수다. 첫 클리어 전의 적립은 서버만 확정한다.</summary>
+    internal int CompletedWaves { get; private set; }
     /// <summary>방치형 보상 한 번에 필요한 웨이브 수다.</summary>
     public int IdleWavesPerPayout => _rules.GetStage(IdleStage).IdleWaves;
     /// <summary>지금 수령할 수 있는 방치형 보상 횟수다.</summary>
     public int IdlePayouts => Save.IdleWaves / IdleWavesPerPayout;
-    /// <summary>자리를 비운 동안 웨이브 하나로 인정하는 초다. 최고 단계를 클리어한 기록이 없으면 그 단계의 기준 시간을 쓴다.</summary>
+    /// <summary>접속 여부와 관계없이 웨이브 하나로 인정하는 초다. 최고 단계를 클리어한 기록이 없으면 그 단계의 기준 시간을 쓴다.</summary>
     public int IdleWaveSeconds => Save.IdleWaveSeconds > 0 ? Save.IdleWaveSeconds : _rules.GetWaveSeconds(IdleStage);
-    /// <summary>자리를 비운 한 번에 방치형 보상으로 인정하는 최대 시간이다.</summary>
+    /// <summary>한 번 수령할 때 방치형 보상으로 인정하는 최대 시간이다.</summary>
     public int IdleMaxHours => _rules.IdleMaxSeconds / 3600;
-    /// <summary>방치형 보상 한 번에 받는 재화 목록이다.</summary>
-    internal IReadOnlyList<LobbyStageRules.IdleReward> IdleRewards => _rules.GetStage(IdleStage).IdleRewards;
-
     /// <summary>처치한 웨이브 <paramref name="waves"/>개를 방치형 보상에 쌓고 보관 상한에서 멈춘다.</summary>
     internal void AddIdleWaves(long waves)
     {
         Save.IdleWaves = (int)Math.Min(_rules.IdleMaxWaves, Save.IdleWaves + Math.Max(0, waves));
-    }
-
-    /// <summary>수령할 수 있는 방치형 보상 횟수만큼 쌓인 웨이브를 쓰고 그 횟수를 반환한다. 재화 적립은 호출자가 한다.</summary>
-    internal int TakeIdlePayouts()
-    {
-        int payouts = IdlePayouts;
-        Save.IdleWaves -= payouts * IdleWavesPerPayout;
-        return payouts;
     }
 
     /// <summary><paramref name="cell"/>의 우회로를 우선하며 고립된 적은 출구 방향의 방벽으로 접근한다.</summary>
@@ -1721,7 +1705,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 {
                     Kind = EnemyKind.Scout, Cell = cell, PreviousCell = cell, FacingCell = cell + 1,
                     Health = health, MaxHealth = health, SpawnSecond = Seconds, AwaitingSpawnAttack = true,
-                    Reinforcement = true
+                    Reinforcement = true, ReinforcementNumber = i
                 });
                 _regularCount++;
             }
@@ -1845,7 +1829,15 @@ internal sealed class LobbyDefenseBoard : ITraitField
                     elapsed = Save.StageTime - Save.BlockadeStartSecond;
                 }
                 long damage = _rules.Penalty.Damage(impact, blocker.TotalDefense, elapsed);
-                blocker.RemainingHealth = (int)Math.Max(0L, blocker.RemainingHealth - damage);
+                if (damage > 0)
+                {
+                    if (!blocker.NeedsTreatment)
+                    {
+                        RosterVersion++;
+                    }
+                    blocker.RemainingHealth = (int)Math.Max(0L, blocker.RemainingHealth - damage);
+                    HealthVersion++;
+                }
                 if (piece == Piece.Wall)
                 {
                     RecordContact(next, monster, false, defending: true);
@@ -1857,7 +1849,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 if (blocker.RemainingHealth <= 0)
                 {
                     blocker.Cell = -1;
-                    blocker.BeginRecovery(0);
+                    DeployedVersion++;
                     _lineup[next] = null;
                     RosterVersion++;
                     RebuildRoute();
@@ -1952,7 +1944,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             TraitRules.Miss(trait, ref attacker.Skill);
             return;
         }
-        TraitShot shot = TraitRules.Hit(trait, ref attacker.Skill, unit, target.SpawnSecond + 1, target.Cell,
+        TraitShot shot = TraitRules.Hit(trait, ref attacker.Skill, unit, target.TargetId, target.Cell,
             ref target.Marks, Save.Sprouts, (long)CombatTime * GameSpec.LogicFramesPerSecond,
             attacker.Unit.AttackIntervalFrames, attacker.TotalAttack);
         if (trait == UnitTrait.Frost)

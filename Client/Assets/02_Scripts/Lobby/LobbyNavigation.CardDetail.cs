@@ -63,7 +63,6 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _healChanges;
     [SerializeField] private Button _cancelTreatment;
     [SerializeField] private Button _usePotion;
-    private long _lastRecoverySecond = -1;
     private int _expandedStat = -1;
     private float _nextPreviewAttack;
     private LobbyCard _detailCard;
@@ -127,58 +126,37 @@ internal sealed partial class LobbyNavigation
         return changed;
     }
 
-    /// <summary>서버 잔액 및 초 단위 체력을 갱신하고 치료한 카드의 목록과 배치 후보를 동기화한다.</summary>
-    private void UpdateRecovery()
+    /// <summary>피격·회수·치료 직후 보이는 카드와 치료 팝업에 변경을 반영한다.</summary>
+    private void RefreshCardHealth()
     {
-        long now = ServerProgress.Now;
-        bool treating = _treatment.activeSelf;
-        bool changed = (treating || _itemsPanel.activeInHierarchy) && RefreshPotions();
-        if (treating)
-        {
-            _usePotion.interactable = CanTreat(now);
-        }
         if (_detailCard != null)
         {
-            changed |= _targetHealth != (float)_detailCard.HealthAt(now) / _detailCard.TotalHealth;
-        }
-        if (_lastRecoverySecond == now && !changed)
-        {
-            return;
-        }
-        _lastRecoverySecond = now;
-        if (_field.Board.FinishRecovery(now) && _field.IsPlacing)
-        {
-            RefreshPlacementCards();
-        }
-        if (_detailCard != null)
-        {
-            if (changed || _recoveryTime.gameObject.activeSelf)
+            if (_detailCard.Cell != _detailCell)
             {
+                BindDetailState();
+            }
+            else
+            {
+                if (_attackPreview.gameObject.activeSelf && (_targetHealth < 1f) != _detailCard.NeedsTreatment)
+                {
+                    BindDetailTags(_detailCard);
+                }
                 RefreshHealthDetail();
             }
         }
-        else if (_current == 1 && _growthMode == GrowthMode.None)
+        if (_current == 1 && !_itemsPanel.activeSelf)
         {
-            if (!_itemsPanel.activeSelf)
+            foreach (InventoryCardView slot in _ownedSlots)
             {
-                RefreshVisibleStatus(_ownedSlots, now);
+                if (slot.gameObject.activeInHierarchy && slot.Card != null)
+                {
+                    slot.RefreshStatus();
+                }
             }
         }
         if (_field.IsPlacing)
         {
-            RefreshVisibleStatus(_placementSlots, now);
-        }
-    }
-
-    /// <summary>화면에 남은 <paramref name="slots"/>의 상태 문구를 서버 시각 <paramref name="now"/>로 갱신한다.</summary>
-    private static void RefreshVisibleStatus(List<InventoryCardView> slots, long now)
-    {
-        foreach (InventoryCardView slot in slots)
-        {
-            if (slot.gameObject.activeInHierarchy && slot.Card != null)
-            {
-                slot.RefreshStatus(now);
-            }
+            RefreshPlacementCards();
         }
     }
 
@@ -189,18 +167,14 @@ internal sealed partial class LobbyNavigation
         fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ratio), 1f);
     }
 
-    /// <summary>시각 <paramref name="now"/>에 선택한 종류를 사용할 수 있는 부상 카드인지 확인한다.</summary>
-    private bool CanTreat(long now) =>
-        ServerProgress.CanAct && _detailCard.Unit.Role != LobbyDefenseBoard.Piece.Trap &&
-        (_detailCard.Cell >= 0 || _detailCard.RecoveryEndUtc > now) && _detailCard.HealthAt(now) < _detailCard.TotalHealth &&
+    /// <summary>선택한 회복약의 잔량과 카드의 현재 부상을 확인한다.</summary>
+    private bool CanTreat() => ServerProgress.CanAct && _detailCard.NeedsTreatment &&
         _field.Board.Save.PotionCount(PotionPowers[_selectedPotion]) > 0;
 
-    /// <summary>현재 체력과 대기 시간을 표시하고 치료 팝업에는 실제 회복량과 소모 후 잔액을 함께 표시한다.</summary>
+    /// <summary>체력과 선택한 회복약의 실제 회복량 및 사용 후 잔량을 표시한다.</summary>
     private void RefreshHealthDetail()
     {
-        long now = ServerProgress.Now;
-        int left = _detailCard.RecoveryLeft(now);
-        int hp = _detailCard.HealthAt(now);
+        int hp = _detailCard.RemainingHealth;
         int maximum = _detailCard.TotalHealth;
         bool healing = hp < maximum && _detailCard.Unit.Role != LobbyDefenseBoard.Piece.Trap;
         float ratio = (float)hp / maximum;
@@ -214,23 +188,11 @@ internal sealed partial class LobbyNavigation
             _healStartedAt = Time.unscaledTimeAsDouble;
             DisplayHealth(_healthFill, _startHealth);
         }
-        if (_recoveryTime.gameObject.activeSelf != (left > 0))
-        {
-            LayoutDetailStats();
-            if (_attackPreview.gameObject.activeSelf)
-            {
-                BindDetailTags(_detailCard);
-            }
-            _recoveryTime.gameObject.SetActive(left > 0);
-        }
-        _usePotion.interactable = CanTreat(now);
+        _recoveryTime.gameObject.SetActive(false);
+        _usePotion.interactable = CanTreat();
         if (_detailCard.Cell < 0)
         {
             _detailStatus.text = LocalizationManager.Text(healing ? "heal.recovering" : "tag.unplaced");
-        }
-        if (left > 0)
-        {
-            _recoveryTime.text = LocalizationManager.Text("heal.timer", $"{left / 60:00}:{left % 60:00}");
         }
         if (_treatment.activeSelf)
         {
@@ -342,7 +304,7 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ConfirmTreatment()
     {
-        if (!_treatment.activeSelf || _detailCard == null || !CanTreat(ServerProgress.Now))
+        if (!_treatment.activeSelf || _detailCard == null || !CanTreat())
         {
             return;
         }
@@ -611,6 +573,7 @@ internal sealed partial class LobbyNavigation
         inventory.interactable = false;
         inventory.blocksRaycasts = false;
         _detailPanel.SetActive(true);
+        RefreshIdleReward();
         SetAttackPreviewVisible(false);
         _expandedStat = -1;
         LayoutStatRows();
@@ -629,10 +592,6 @@ internal sealed partial class LobbyNavigation
     private void UpdateCardDetail()
     {
         AnimateHealth(Time.unscaledTimeAsDouble);
-        if (_detailCard.Cell != _detailCell)
-        {
-            BindDetailState();
-        }
         if (_attackPreview.gameObject.activeSelf && !_detailClosing && Time.unscaledTime >= _nextPreviewAttack)
         {
             PlayPreviewAttack();
@@ -704,11 +663,11 @@ internal sealed partial class LobbyNavigation
         RefreshHealthDetail();
     }
 
-    /// <summary>자연 회복 중일 때만 하단에 남은 시간 한 줄을 비워 둔다.</summary>
+    /// <summary>회복 시간 표시를 제외한 상세 능력치 영역을 맞춘다.</summary>
     private void LayoutDetailStats()
     {
         Vector2 min = _detailStats.anchorMin;
-        float bottom = _detailCard.RecoveryLeft(ServerProgress.Now) > 0 ? .194f : .148f;
+        float bottom = .148f;
         _detailStats.anchorMin = new Vector2(min.x, bottom);
     }
 
@@ -731,6 +690,7 @@ internal sealed partial class LobbyNavigation
         _treatment.SetActive(false);
         _detailPanel.SetActive(false);
         _detailCard = null;
+        MarkLobbyChanged();
         _inspectedSlot.Visibility.alpha = 1f;
         CanvasGroup inventory = _pages[1];
         inventory.interactable = true;

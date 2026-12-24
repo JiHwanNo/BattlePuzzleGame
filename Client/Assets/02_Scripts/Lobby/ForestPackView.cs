@@ -131,7 +131,12 @@ internal sealed partial class ForestPackView : MonoBehaviour
             Content.anchoredPosition = safe.center - Root.rect.size * .5f;
             Content.localScale = Vector3.one * Mathf.Min(safe.width / 800f, safe.height / 1422f);
         }
-        if (Shop.activeSelf && (_gold != _field.Board.Gold || _freeSlots != _field.Board.FreeCardSlots))
+    }
+
+    /// <summary>전투 보상 또는 서버 거래로 변한 골드와 수집 여유만 동기화한다.</summary>
+    internal void RefreshStock()
+    {
+        if (isActiveAndEnabled && Shop.activeSelf && (_gold != _field.Board.Gold || _freeSlots != _field.Board.FreeCardSlots))
         {
             RefreshShop();
         }

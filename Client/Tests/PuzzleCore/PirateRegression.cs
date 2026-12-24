@@ -95,6 +95,8 @@ internal static partial class DefenseRouteRegression
         Require(state.TryRestoreLayout(rules), $"{kind} 진행 복원");
         if (kind == Kind.King)
         {
+            Require(state.Monsters.Where(enemy => enemy.Reinforcement).Select(enemy => enemy.TargetId).Distinct().Count() == 2,
+                "같은 초에 소환한 두 증원의 표적 번호가 같음");
             Board.Progress invalid = JsonSerializer.Deserialize<Board.Progress>(JsonSerializer.Serialize(state, json), json);
             invalid.Spawned--;
             Require(!invalid.TryRestoreLayout(rules), "해적왕 소환 전의 증원 복원");

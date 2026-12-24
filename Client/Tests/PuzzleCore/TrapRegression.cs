@@ -84,6 +84,7 @@ internal static partial class DefenseRouteRegression
                 foreach ((string key, int cell) in new[] { (Rabbit, 88), ("TrapWater", variant == 1 ? 156 : 155), ("TrapFire", variant == 1 ? 155 : 156) })
                 {
                     LobbyCard card = new LobbyCard { UnitKey = key, Attack = 5, Defense = 5, Health = 5 };
+                    card.Recover();
                     board.Save.Cards.Add(card);
                     Require(board.PlaceCard(cell, card), $"추가 배치 {key}");
                 }
@@ -174,9 +175,10 @@ internal static partial class DefenseRouteRegression
                     enemies[2].Cell == trap.Cell + 3 && enemies[2].Health == enemies[2].MaxHealth, "진흙 인접 범위와 이동 정지");
             }
             BattleSummonField field = new BattleSummonField(snapshot, battle);
+            System.Collections.Generic.Queue<(int Cell, BattleSummonField.CombatHit Hit, bool Extra)> hits = field.TrackHits();
             Advance(field, 4, 9 * battle.ScoutStepFrames);
             int damage = lightning ? 14 : 6;
-            Require(field.ExtraHits(trap.Cell).Count == (lightning ? 2 : 3), "추가 피격 연출 대상 수");
+            Require(hits.Count(entry => entry.Cell == trap.Cell && entry.Extra) == (lightning ? 2 : 3), "추가 피격 연출 대상 수");
             for (int index = 0; index < 4; index++)
             {
                 int expected = battle.ScoutHealth - (lightning && index == 3 ? 0 : damage);

@@ -73,16 +73,16 @@ internal sealed class InventoryCardView : MonoBehaviour
         Grade.color = owned.HasGoldStars ? new Color32(255, 226, 91, 255) : new Color32(253, 255, 240, 255);
         BindGradeStars(Stars, owned);
         _shownState = null;
-        RefreshStatus(ServerProgress.Now);
+        RefreshStatus();
     }
 
-    /// <summary>서버 시각 <paramref name="now"/> 기준으로 배치·회복 상태가 바뀔 때만 문구를 갱신한다.</summary>
-    internal void RefreshStatus(long now)
+    /// <summary>배치·부상 상태가 바뀔 때만 문구를 갱신한다.</summary>
+    internal void RefreshStatus()
     {
         string state = Card.Cell < 0 ? "tag.unplaced" : "inv.placed";
-        if (Card.RecoveryLeft(now) > 0)
+        if (Card.NeedsTreatment)
         {
-            state = Card.HealthAt(now) == 0 ? "heal.down" : "heal.recovering";
+            state = Card.RemainingHealth == 0 ? "heal.down" : "heal.recovering";
         }
         if (_shownState != state)
         {

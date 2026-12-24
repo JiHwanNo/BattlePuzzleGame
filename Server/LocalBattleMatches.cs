@@ -44,9 +44,23 @@ internal sealed class LocalBattleMatches
         int percent = league.TargetPercent(baseline, GameRules.Parse(_practice[PuzzleType.TapMatch]).finalScore);
         int expected = (int)((long)baseline.finalScore * percent / 100);
         target = expected;
-        ReplayData[] candidates = _placement[baseline.RecordedPuzzleType].Value;
+        return ClosestPractice(baseline.RecordedPuzzleType, expected);
+    }
+
+    /// <summary><paramref name="mode"/>에서 <paramref name="expected"/>와 가장 가까운 연습 기록을 고른다.</summary>
+    private string ClosestPractice(PuzzleType mode, int expected)
+    {
+        ReplayData[] candidates = _placement[mode].Value;
         ReplayData closest = candidates.MinBy(record => Math.Abs(record.finalScore - expected))!;
         return JsonSerializer.Serialize(closest, GameRules.Fields);
+    }
+
+    /// <summary>다른 계정의 기록이 없으면 <paramref name="league"/>의 등급에 맞는 <paramref name="practice"/> 모드 CPU를 선택한다.</summary>
+    internal string ForLeague(string practice, BattleLeague league)
+    {
+        ReplayData baseline = GameRules.Parse(practice);
+        int percent = Math.Clamp(75 + 5 * league.Rules.Level(league.Current.Points), 50, 150);
+        return ClosestPractice(baseline.RecordedPuzzleType, (int)((long)baseline.finalScore * percent / 100));
     }
 
     /// <summary>추첨한 모드의 개인 <paramref name="records"/>를 우선 사용하고 없으면 <paramref name="practice"/>를 표시한다.</summary>

@@ -38,8 +38,8 @@ internal static class ContentPackDownloader
     }
 
     /// <summary><paramref name="baseUrl"/>에서 <paramref name="pack"/>의 최신 팩을 받아 설치하고 <paramref name="onProgress"/>에 ZIP 수신 비율을, <paramref name="completed"/>에 결과를 전달한다.
-    /// <paramref name="applyNow"/>가 false이면 대기 폴더에만 두어 다음 시작 때 교체한다.</summary>
-    internal static IEnumerator Install(string baseUrl, string pack, bool applyNow, Action<float> onProgress, Action<bool> completed)
+    /// <paramref name="applyNow"/>가 false이면 다음 시작 때 교체한다. <paramref name="forceDownload"/>는 검증 실패한 기존 팩을 건너뛴다.</summary>
+    internal static IEnumerator Install(string baseUrl, string pack, bool applyNow, Action<float> onProgress, Action<bool> completed, bool forceDownload = false)
     {
         string platform = Platform;
         bool installed = false;
@@ -49,7 +49,7 @@ internal static class ContentPackDownloader
             Manifest manifest = null;
             yield return ReadManifest(remote + "build.json", platform, pack, result => manifest = result);
             string target = Path.Combine(Application.persistentDataPath, "ContentPacks", platform, pack);
-            if (manifest != null && IsComplete(target) && ReadHash(target) == manifest.catalogHash)
+            if (!forceDownload && manifest != null && IsComplete(target) && ReadHash(target) == manifest.catalogHash)
             {
                 installed = true;
             }

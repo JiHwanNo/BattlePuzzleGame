@@ -26,6 +26,9 @@ internal sealed class SpendingCosts
     /// <summary>한국 시각 자정을 경계로 <paramref name="utc"/>의 상점 영업일을 계산한다.</summary>
     internal static int ShopDay(long utc) => (int)((utc + 9 * 3600) / 86400);
 
+    /// <summary>서버 시각 <paramref name="utc"/> 다음 한국 자정에 해당하는 UTC 초를 구한다.</summary>
+    internal static long NextShopReset(long utc) => (ShopDay(utc) + 1L) * 86400 - 9 * 3600;
+
     /// <summary>화면과 서버에서 같은 가격과 지급 수량을 쓰는 고정 상품 한 종류다.</summary>
     internal sealed class ShopOffer
     {

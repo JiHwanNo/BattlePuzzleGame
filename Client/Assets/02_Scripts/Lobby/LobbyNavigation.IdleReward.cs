@@ -15,39 +15,56 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private Button _idleClaim;
     private readonly List<UIResourceAmount> _idleItems = new List<UIResourceAmount>();
     private bool _idleClaiming;
+    private bool _requestPreview;
+    private int _claimNumber;
+    private ServerProgress.Grant[] _shownPreview;
     private int _shownIdleWaves = -1;
     private int _shownIdleStage;
     private int _shownIdleSeconds;
     private string _shownIdleLanguage;
 
-    /// <summary>쌓인 웨이브가 생기면 메인 화면에 아이콘을 띄우고, 열린 팝업의 보상·진행 문구와 수령 가능 여부를 맞춘다.</summary>
+    /// <summary>첫 웨이브 적립 또는 첫 클리어 후 아이콘을 표시하고 서버 조회 결과로 팝업과 수령 버튼을 갱신한다.</summary>
     private void RefreshIdleReward()
     {
         LobbyDefenseBoard board = _field.Board;
-        if (_idleClaiming && !ServerProgress.Busy)
+        if (_idleClaiming && !ServerProgress.Busy && !ServerProgress.Failed)
         {
-            // 서버가 적립을 확정하면 받은 재화를 상단 알림으로 보여 주고 팝업을 닫는다.
             _idleClaiming = false;
-            _field.ShowReturnRewards();
-            CloseIdleReward();
+            if (_claimNumber != ServerProgress.IdleClaims)
+            {
+                _field.ShowReturnRewards();
+                CloseIdleReward();
+            }
         }
-        bool visible = board.IdleWaves > 0 && !_field.IsPlacing && _current == MainPage && _current == _target && !_detailPanel.activeSelf;
+        bool visible = (board.IdleWaves > 0 || ServerProgress.IdleSince > 0) && !_field.IsPlacing &&
+            _current == MainPage && _current == _target && !_detailPanel.activeSelf;
         if (visible != _idleButton.gameObject.activeSelf)
         {
             _idleButton.gameObject.SetActive(visible);
         }
         bool open = _idlePopup.activeSelf;
+        if (open && !_idleClaiming && !_requestPreview && _shownPreview != null && _shownIdleWaves >= 0 &&
+            (_shownIdleStage != board.IdleStage || _shownIdleWaves / board.IdleWavesPerPayout != board.IdlePayouts))
+        {
+            _requestPreview = true;
+        }
+        if (open && _requestPreview && ServerProgress.CanAct)
+        {
+            _requestPreview = false;
+            ServerProgress.Send("idle");
+        }
+        ServerProgress.Grant[] preview = _requestPreview ? null : ServerProgress.IdlePreview;
         if (open)
         {
-            // 통신 대기만 끝난 경우에는 문구를 다시 만들지 않고 수령 버튼만 복구한다.
-            _idleClaim.interactable = board.IdlePayouts > 0 && !_idleClaiming && ServerProgress.CanAct;
+            _idleClaim.interactable = preview != null && preview.Length > 0 && !_idleClaiming && ServerProgress.CanAct;
         }
         string language = LocalizationManager.Instance == null ? null : LocalizationManager.Instance.DisplayCode;
-        if (_shownIdleWaves == board.IdleWaves && _shownIdleStage == board.IdleStage &&
+        if (_shownPreview == preview && _shownIdleWaves == board.IdleWaves && _shownIdleStage == board.IdleStage &&
             _shownIdleSeconds == board.IdleWaveSeconds && _shownIdleLanguage == language)
         {
             return;
         }
+        _shownPreview = preview;
         _shownIdleWaves = board.IdleWaves;
         _shownIdleStage = board.IdleStage;
         _shownIdleSeconds = board.IdleWaveSeconds;
@@ -58,16 +75,14 @@ internal sealed partial class LobbyNavigation
         {
             return;
         }
-        int payouts = board.IdlePayouts;
-        IReadOnlyList<LobbyStageRules.IdleReward> table = board.IdleRewards;
-        int count = payouts > 0 ? table.Count : 0;
-        _idleRewardText.text = count == 0 ? LocalizationManager.Text("idle.none") : string.Empty;
+        int count = preview == null ? 0 : preview.Length;
+        _idleRewardText.text = count == 0 ? LocalizationManager.Text(preview == null ? "idle.checking" : "idle.none") : string.Empty;
         ArrangeRewards(_idleItems, _idleRewardText.rectTransform, count, 3);
         for (int index = 0; index < count; index++)
         {
-            LobbyStageRules.IdleReward item = table[index];
-            BindResource(_idleItems[index], item.Currency.ToAssetType(), item.UnitKey);
-            _idleItems[index].SetReward((long)item.Amount * payouts);
+            ServerProgress.Grant item = preview[index];
+            BindResource(_idleItems[index], item.currency.ToAssetType(), item.unitKey);
+            _idleItems[index].SetReward(item.amount);
         }
         _idleFeedbackText.text = LocalizationManager.Text("idle.progress", board.IdleWaves, board.IdleWaves % board.IdleWavesPerPayout, board.IdleWavesPerPayout) +
             "\n" + LocalizationManager.Text("idle.rate", board.IdleStage, board.IdleWaveSeconds, board.IdleMaxHours);
@@ -104,8 +119,10 @@ internal sealed partial class LobbyNavigation
     public void OpenIdleReward()
     {
         _resourceTip.Hide();
+        JoinPending = false;
         _idlePopup.transform.SetAsLastSibling();
         _idlePopup.SetActive(true);
+        _requestPreview = true;
         _shownIdleWaves = -1;
         RefreshIdleReward();
     }
@@ -115,6 +132,7 @@ internal sealed partial class LobbyNavigation
     public void CloseIdleReward()
     {
         _resourceTip.HideWithin(_idlePopup.transform);
+        _requestPreview = false;
         _idlePopup.SetActive(false);
     }
 
@@ -122,8 +140,9 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void ClaimIdleReward()
     {
-        if (_field.ClaimIdleReward())
+        if (!_requestPreview && !_idleClaiming && _field.ClaimIdleReward())
         {
+            _claimNumber = ServerProgress.IdleClaims;
             _idleClaiming = true;
             _idleClaim.interactable = false;
         }

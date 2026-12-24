@@ -36,7 +36,7 @@
 
 [HistoryArchive.ArchiveAsync](HistoryArchive.cs)는 기존 단일 파일을 포함해 변경 승인 시 256건 단위로 오래된 이력을 먼저 쓴다. `progress.json.next`를 `progress.json`으로 교체해야 새 묶음이 확정된다. 저장 도중 중단되면 이전 진행 파일이 가리키지 않는 묶음은 무시한다. **백업·복원할 때는 서버를 멈추고 App_Data 전체를 함께 옮긴다.** 분리한 이력을 모르는 구형 서버로 이 파일을 다시 저장하지 않는다.
 
-연속된 로비 `tick` 요청은 [AccountStore.TakeTickState](AccountStore.cs)에서 직전 저장에 성공한 계정을 한 번만 재사용한다. UID·변경 번호·모든 확정 파일의 크기·수정 시각이 맞아야 하며, 다른 행동이나 판정 거부·저장 실패가 끼면 다음 요청은 파일을 다시 읽는다. 조회는 저장된 파일을 읽고 승인된 전투 진행은 매번 저장한다.
+로비 전투 시간이 포함된 연속 요청은 [AccountStore.TakeDefenseState](AccountStore.cs)에서 직전 저장에 성공한 계정을 한 번만 재사용한다. UID·변경 번호·모든 확정 파일의 크기·수정 시각이 맞아야 하며, 다른 행동이나 판정 거부·저장 실패가 끼면 다음 요청은 파일을 다시 읽는다. 조회는 저장된 파일을 읽고 승인된 전투 진행은 매번 저장한다.
 
 ## 초기 계정과 현재 잔액
 
@@ -57,7 +57,7 @@
 
 `League.TutorialScores`는 탭 매치·3매치·링크 순서로 누적한 첫 완주 퍼즐 점수다. `Current`의 `Joined`는 해당 분기 참여 여부, `PlacementGames`와 `PlacementBalance`는 완료 횟수와 승수에서 패수를 뺀 값이다. `TutorialScore`는 구형 단독 탭 매치 점수다. 다섯 번째 배치전 종료 시 `Initial`과 `Peak`를 확정하고 이후 공식전만 `Games`에 저장한다.
 
-[Account](Account.cs)의 공용 모델을 아래처럼 나눠 보관한다. `progress.json`에는 형식 번호 `Format=1`, `User`·`Inventory`·`Defense`·`Recent` 참조와 UID, 변경 번호, 최근 요청 정보, `LastSeen`·`TickAt`, 직전 보상과 이력 묶음 번호가 들어간다. `Pack`·`Seed`는 인벤토리, 그 외 설정과 대전 정보는 유저 영역에 둔다. 시각은 Unix UTC 초이며 기간과 논리 틱은 별도로 표시한다.
+[Account](Account.cs)의 공용 모델을 아래처럼 나눠 보관한다. `progress.json`에는 형식 번호 `Format=1`, `User`·`Inventory`·`Defense`·`Recent` 참조와 UID, 변경 번호, 최근 요청 정보, `LastSeen`·`TickAt`·`IdleSince`·`LastDefenseSeconds`, 직전 보상과 이력 묶음 번호가 들어간다. `Pack`·`Seed`는 인벤토리, 그 외 설정과 대전 정보는 유저 영역에 둔다. 시각은 Unix UTC 초이며 기간과 논리 틱은 별도로 표시한다.
 
 | 필드 | 형식 | 용도 |
 |---|---|---|
@@ -67,6 +67,8 @@
 | `LastFirst`, `LastSecond` | int | 팩·회복·성장 요청의 인자를 비교한다. 강화의 모래 보충과 분해·합성의 배치 확인은 별도 `LastOption`(bool)으로 저장한다. 자동 개봉 이력의 `DrawnUnitKeys`에는 해당 요청으로 획득한 카드 ID를 순서대로 남긴다. |
 | `LastRequest`, `LastKind` | string | 가장 최근에 승인한 요청 ID와 행동 이름 |
 | `LastSeen`, `AwaySince`, `TickAt` | long | 마지막 행동, 비활성 시작(0이면 미설정), 방어 진행 시간 검사 기준 |
+| `IdleSince` | long | 첫 클리어 또는 마지막 방치형 수령 승인 시각. 구형 서버 저장은 비활성 시작 또는 마지막 행동 시각에서 이어간다. |
+| `LastDefenseSeconds` | int | 마지막 승인 요청에 포함된 로비 전투 초. 재전송 검사에 사용 |
 | `FullAt` | long | 라이프 완충 시각. 초과분과 합친 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |
 | `ExtraLives` | int | 자연 충전 한도를 넘긴 라이프 보상 수량. 누락된 이전 저장본은 0으로 읽는다. |
 | `Motion` | bool | 로비 탭 효과 사용 여부 |
@@ -77,6 +79,7 @@
 | `HasCompletedBattle` | bool | 서버 완주 또는 호환 기록 이관 시 유지. 기존 계정은 `open`에서 최근 이력과 [보관 이력](HistoryArchive.cs)으로도 복원 |
 | `InRound`, `CanRetry` | bool | 경기 진행 여부, 직전 완주 후 무료 재도전 가능 여부 |
 | `Opponent` | string? | 입장 때 선택한 다른 계정·개인·연습 상대의 리플레이 원문. 단독 경기는 null. 재도전까지 유지 |
+| `TutorialRound` | bool | 입장 때 확정한 튜토리얼 여부. 재도전까지 유지 |
 | `RoundStart` | long | 입장 또는 재도전 승인 시각 |
 | `RoundPausedSeconds` | long | 경기 중 복귀할 때마다 합산한 정지 시간. 다음 입장·재도전·로비 복귀 때 초기화 |
 | `RoundRule` | string? | 완주 시 확정한 규칙 주소. 같은 상대와 재도전할 때 유지 |
@@ -102,14 +105,14 @@
 | `Monsters` | List&lt;Monster&gt; | 현재 적과 유령의 상태 |
 | `HasAwayBaseline`, `AccountedAwaySeconds` | bool, long | 기존 기기의 비활성 집계 기준과 이미 반영한 초 |
 | `IdleTime`, `IdleSpawned`, `IdleLastSpawnTime` | int | 도전 종료 뒤 자동 방어의 경과 초·누적 소환 수·최근 소환 초. 남은 적은 `Monsters`에 저장하고 새 도전이나 반복 시작 시 초기화 |
-| `IdleRemainder`, `IdleWaves`, `IdleWaveSeconds` | int | 이월 초, 미수령 웨이브 수, 최고 단계의 웨이브당 평균 초 |
+| `IdleRemainder`, `IdleWaves`, `IdleWaveSeconds` | int | 이월 초, 첫 클리어까지의 전멸 또는 수령 후 남은 웨이브 수, 최고 단계의 웨이브당 평균 초 |
 | `PendingPuzzleFrames` | long | 구형 저장의 미정산 완주 틱. [ReturnReward](../Client/Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 300틱당 1골드로 계산 |
 
 ### 카드와 성장 재료
 
 인벤토리의 `Cards[]`는 한 장마다 고유한 `Id`(Guid), 종류와 보너스·강화량을 저장한다. 전장의 `States[]`는 같은 `Id`와 아래 표의 `Cell`부터 나오는 항목을 저장한다. 상태를 생략한 장은 미배치·완전 회복으로 복원한다. [LobbyCard](../Client/Assets/02_Scripts/Lobby/LobbyUnit.cs)와 공개 API는 기존대로 합친 정보를 쓰며 카드 행동은 해당 변경 번호의 배열 인덱스를 사용한다.
 
-인벤토리의 `AllCardPoint`는 공용 황금 별의 모래다. `Potions`·`Potions30`·`Potions50`·`Potions100`은 +10·+30·+50·+100 회복약 개수, `RecoveryVersion`은 최초 지급 이관 여부다(1이면 완료). 모두 int다.
+인벤토리의 `AllCardPoint`는 공용 황금 별의 모래다. `Potions`·`Potions30`·`Potions50`·`Potions100`은 +10·+30·+50·+100 회복약 개수, `RecoveryVersion`은 0이 최초 지급 전, 1이 자동 회복, 2가 회복약 전용이다. 모두 int다.
 
 | 필드 | 형식 | 용도 |
 |---|---|---|
@@ -117,7 +120,7 @@
 | `Attack`, `Defense`, `Health` | int | 뽑기 보너스. 이 세 값으로 별을 산출 |
 | `AttackGrowth`, `DefenseGrowth`, `HealthGrowth` | int | 강화 증가량. [간격 보정](../Client/docs/LOBBY-CARDS.md#뽑기-보너스와-별-등급) 전 뽑기 점수를 저장하고 보정 후 강화량을 더한다 |
 | `Cell` | int | 미배치 -1, 배치 시 0부터 시작하는 행 번호 × 저장된 열 수 + 0부터 시작하는 열 번호 |
-| `RecoveryEndUtc`, `RecoveryMaxHealth` | long, int | 서버 기준 회복 종료 유닉스 초(0이면 대기 없음), 시작 시 최대 체력 |
+| `RecoveryEndUtc`, `RecoveryMaxHealth` | long, int | 구형 자동 회복의 종료 시각과 기준 최대 체력. 버전 2 전환 후에는 모두 0이며 부상은 `RemainingHealth`로 보존한다. |
 | `Skill` | TraitState | 장별 사격 시각, 최근 표적, 연속 공격, 지원과 비축 상태 |
 | `RemainingHealth`, `ReadyAt` | int | 남은 체력, 트랩을 다시 쓸 수 있는 방어 누적 초 |
 

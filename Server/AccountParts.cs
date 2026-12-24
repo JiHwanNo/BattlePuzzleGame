@@ -10,14 +10,14 @@ internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia
     long AwaySince, string[] Records, bool HasCompletedBattle, bool InRound, bool CanRetry, string? Opponent,
     string? RoundRule, long RoundStart, long RoundPausedSeconds, int ExtraLives = 0,
     BattleLeague? League = null, bool Ranked = false, LeagueChange? Change = null, int PendingPuzzleGold = 0,
-    int ShopDay = 0, int ShopMask = 0)
+    int ShopDay = 0, int ShopMask = 0, bool TutorialRound = false)
 {
     /// <summary>현재 <paramref name="account"/>의 유저 정보를 추린다.</summary>
     internal static UserData Capture(Account account) => new UserData(account.Board.Gold, account.PaidGold,
         account.FreeDia, account.PaidDia, account.FullAt, account.Motion, account.AwaySince, account.Records,
         account.HasCompletedBattle, account.InRound, account.CanRetry, account.Opponent, account.RoundRule,
         account.RoundStart, account.RoundPausedSeconds, account.ExtraLives, account.League, account.Ranked, account.Change,
-        account.PendingPuzzleGold, account.ShopDay, account.ShopMask);
+        account.PendingPuzzleGold, account.ShopDay, account.ShopMask, account.TutorialRound);
 
     /// <summary>읽은 값을 <paramref name="account"/>의 공용 판정 모델에 연결한다.</summary>
     internal void Restore(Account account)
@@ -36,6 +36,7 @@ internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia
         account.ExtraLives = ExtraLives;
         account.League = League;
         account.Ranked = Ranked;
+        account.TutorialRound = TutorialRound || (League?.InTutorial == true && Opponent == null && (InRound || CanRetry));
         account.Change = Change;
         if (PendingPuzzleGold < 0)
         {
@@ -113,7 +114,7 @@ internal sealed record InventoryData(OwnedCard[] Cards, MaterialBalance[] CardPo
     {
         Progress board = account.Board;
         // 팩 내부 후보가 바뀔 수 있는 행동에서는 파일 내용까지 비교한다.
-        if ((Pack != null && account.LastKind != "tick") || Pack != account.Pack || Seed != account.Seed ||
+        if ((Pack != null && account.LastKind != "heartbeat") || Pack != account.Pack || Seed != account.Seed ||
             Cards.Length != board.Cards.Count || CardPoints.Length != board.CardPoints.Count ||
             AllCardPoint != board.AllCardPoint || Potions != board.Potions || Potions30 != board.Potions30 ||
             Potions50 != board.Potions50 || Potions100 != board.Potions100 || RecoveryVersion != board.RecoveryVersion)

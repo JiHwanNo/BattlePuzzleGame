@@ -20,9 +20,27 @@ public sealed class PopupBattle : PopupHandler
         [NonSerialized] internal ReplayData Replay;
         [NonSerialized] internal GameSpec Battle;
 
+        /// <summary>팝업과 튜토리얼 소개 연출까지 5초의 여유를 더 두고 캐시를 선택한다.</summary>
+        internal bool CanStartPresentation => IsReady && expiresUtc > ServerProgress.Now + 35;
+
         /// <summary>입장 준비 시간까지 유효한 현재 계정의 로비 기록만 사용한다.</summary>
-        internal bool IsReady => Battle != null && Uid == UserDataManager.Instance.Profile?.Uid &&
-            expiresUtc > ServerProgress.Now + 30;
+        internal bool IsReady
+        {
+            get
+            {
+                LeagueData.Season current = ServerProgress.League?.current;
+                if (Battle == null || Uid != UserDataManager.Instance.Profile?.Uid || current == null ||
+                    expiresUtc <= ServerProgress.Now + 30 || league?.current == null)
+                {
+                    return false;
+                }
+                // 분기 전환 직후에는 새 제안이 기존 로비 상태보다 먼저 도착할 수 있다.
+                return league.current.id > current.id || (league.current.id == current.id &&
+                    league.current.points == current.points && league.current.placementGames == current.placementGames &&
+                    league.current.games == current.games && league.tutorialGames == ServerProgress.League.tutorialGames);
+            }
+        }
+
         public OpponentProfile opponent = null;
     }
 

@@ -477,7 +477,7 @@ public class PuzzleGameController : MonoBehaviour
             return;
         }
 
-        bool inactive = Main.Instance != null && Main.Instance.IsAppInactive;
+        bool inactive = Main.Instance != null && Main.Instance.IsSimulationPaused;
         if (_board.State != BoardState.Finish)
         {
             // 첫 조작 프레임의 짧은 탭도 감지하도록 입력 허용 전부터 버튼 변화를 읽는다.
@@ -577,7 +577,7 @@ public class PuzzleGameController : MonoBehaviour
     /// </summary>
     private void FixedUpdate()
     {
-        if (!_isInitialized || _board == null || _simulation == null || _pause.IsOpen || (Main.Instance != null && Main.Instance.IsAppInactive))
+        if (!_isInitialized || _board == null || _simulation == null || _pause.IsOpen || (Main.Instance != null && Main.Instance.IsSimulationPaused))
         {
             return;
         }

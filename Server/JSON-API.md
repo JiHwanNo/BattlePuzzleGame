@@ -21,7 +21,7 @@
 
 ## 서버 상태와 계정
 
-`GET https://api.example.com/health` 응답 예시다. `dataVersion`은 [판정 버전과 네 개 XML](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)의 SHA-256을 소문자 16진수로 표시한다. XML 앞에 `LobbyStageRules/2`와 널 문자를 붙여 반복 단계 보정을 지원하지 않는 앱을 구분한다. 퍼즐 규칙과 맵 JSON은 계산에서 제외한다.
+`GET https://api.example.com/health` 응답 예시다. `dataVersion`은 [판정 버전과 네 개 XML](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)의 SHA-256을 소문자 16진수로 표시한다. XML 앞에 `LobbyStageRules/4`와 널 문자를 붙여 회복약 전용 치료 이전의 앱을 구분한다. 퍼즐 규칙과 맵 JSON은 계산에서 제외한다.
 
 ```json
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
@@ -58,7 +58,8 @@
 | `first`, `second`, `option` | 정수, 정수, 불리언 | 행동별 인자. 생략하면 0, 0, false |
 | `offerId` | 문자열 또는 null | 로비에서 미리 받은 제안 번호. 대전은 같은 응답의 상대 입력 해시도 함께 전송 |
 | `opponent`, `replay` | 문자열 또는 null | 입장 시 상대 입력 해시, 완주 시 내 기록을 JSON으로 직렬화한 문자열 |
-| `legacyBoard`, `legacyClock`, `legacyFullAt`, `legacyRecords` | 문자열, 문자열, 정수, 문자열 배열 | 계정 생성 시에만 사용하는 기기 이관 자료. 보드·비활성 시계·라이프 완충 시각·이전 기록. 버전이 없는 자료에는 현재 한도를 적용한다. 버전 2·3 자료는 [기존 배치 기준](PROGRESS.md#첫-연결과-재시도)까지 보존하며 초과 시 422로 거부 |
+| `defenseSeconds` | 정수 | 미승인 로비 전투 시간(기본 0, 최대 60초). 서버가 기존 배치로 먼저 검증한다. 재전송 시 경과 초 또는 배치·이동·회수 대상이 다르면 409로 거절한다. |
+| `legacyBoard`, `legacyFullAt`, `legacyRecords` | 문자열, 정수, 문자열 배열 | 계정 생성 시에만 사용하는 기기 이관 자료. 보드·라이프 완충 시각·이전 기록. 기기 시각과 방치형 이월값·평균 시간은 무시한다. 버전이 없는 자료에는 현재 한도를 적용한다. 버전 2·3 자료는 [기존 배치 기준](PROGRESS.md#첫-연결과-재시도)까지 보존하며 초과 시 422로 거부 |
 
 [행동 처리기](ProgressActions.cs)가 해석하는 값은 다음과 같다. 카드 인덱스는 마지막으로 동기화한 `inventory.Cards`의 0부터 시작하는 위치다.
 
@@ -70,16 +71,16 @@
 | `packPick` | `first`는 0~4 중 한 자리, `second`는 선택 전 획득 수 |
 | `packSkip`, `packDone` | `first`는 0, `second`는 현재 획득 수. 5·10팩의 남은 수량 자동 개봉 또는 전체 지급 후 결과 확인 |
 | `draw`, `fuse` | 한 장 뽑기, 두 장 합성. 뽑기는 이미 결제하고 받지 않은 장수까지 합산해 한도 초과 시 422로 거부한다. 합성은 `first`, `second`가 재료 카드 인덱스. 배치된 재료가 있으면 전투 중에도 경고를 확인한 `option=true`가 필요하다. |
-| `heal` | `first`로 부상 카드, `second`로 10·30·50·100을 지정한다. 0은 이전 미배치 +10 요청이다. [치료 조건](../Client/docs/LOBBY-DEFENSE.md#카드-체력과-치료)을 확인하고 `potions`·`potions30`·`potions50`·`potions100`과 `healed`로 잔액과 체력·기한을 동기화한다. 요청 ID를 다른 인수에 재사용하면 409다. |
+| `heal` | `first`로 부상 카드, `second`로 10·30·50·100을 지정한다. 0은 이전 미배치 +10 요청이다. [치료 조건](../Client/docs/LOBBY-DEFENSE.md#카드-체력과-치료)을 확인하고 `potions`·`potions30`·`potions50`·`potions100`과 `healed`로 잔액과 체력을 동기화한다. 요청 ID를 다른 인수에 재사용하면 409다. |
 | `salvage`, `recall` | `first` 카드 분해 또는 회수. 배치 카드 분해는 경고 확인 후 `option=true`로 요청한다. |
 | `upgrade` | `first` 카드, `second`는 공격 0·방어 1·체력 2, `option`은 공용 모래 보충 허용 |
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
-| `tick`, `next`, `motion` | `first`초 진행(1~60), 다음 도전 시작, `option`으로 탭 효과 설정 |
+| `next`, `motion` | 다음 도전 시작, `option`으로 탭 효과 설정 |
 | `enter`, `retry` | `enter`는 라이프 차감과 상대 지정. `opponent`가 비면 단독 경기. `retry`는 직전 상대 유지 |
 | `leagueJoin` | [참여하기](PROGRESS.md#시즌-성적과-보상)를 별도 요청하는 구형 경로다. 로비 선조회는 `enter`에서 함께 처리한다. 신규 계정은 튜토리얼을 이어가고 완료 후 다음 요청에서 자동으로 가입한다. 이 요청으로 라이프를 차감하지 않는다. |
 | `leagueClaim` | `first`에 마감된 시즌 ID를 지정한다. [수령 조건](PROGRESS.md#시즌-성적과-보상)을 확인한 뒤 잔액과 수령 상태를 함께 갱신한다. |
 | `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
-| `pause`, `resume`, `heartbeat`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 수령 |
+| `pause`, `resume`, `heartbeat`, `idle`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 조회, 수령 |
 
 팩 지원 서버는 `supportsPacks`를 반환한다. `open`, `lobby`, 구매·선택·자동 개봉 응답의 `pack`은 진행 중인 묶음의 수량 `Total`, 지급 목록 `Won`, 직전 수동 선택의 후보 `Revealed`와 위치 `Choice`를 담는다. 자동 선택은 빈 후보와 -1을 반환한다. 동일한 팩 요청을 재전송할 때 `first` 또는 `second`를 바꾸면 409를 반환한다.
 
@@ -97,7 +98,7 @@
 }
 ```
 
-`seed`는 로비 뽑기·합성용이다. `pendingPuzzleGold`는 행동 처리 후 보유 한도 안에서 지급할 수 있는 미정산 완주 골드의 합계다. `puzzleGold`는 이번에 지급한 완주 골드다. 첫 입장과 무료 재도전의 완주 금액은 각각 서버 게임 데이터로 정한다. `rewards`는 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 경기별 점수는 이력에서 확인한다.
+`seed`는 로비 뽑기·합성용이다. `pendingPuzzleGold`는 행동 처리 후 보유 한도 안에서 지급할 수 있는 미정산 완주 골드의 합계다. `puzzleGold`는 이번에 지급한 완주 골드다. 첫 입장과 무료 재도전의 완주 금액은 각각 서버 게임 데이터로 정한다. `idleWaves`는 승인 시각 기준 미수령 웨이브 수다. `idleSince`는 서버가 저장한 첫 클리어 또는 마지막 수령 시각(UTC 초, 기준이 없으면 0)이다. `idlePreview`는 `idle` 요청에만 제공하는 예상 보상 배열이다. `rewards`는 실제 지급한 방치형 보상 배열이며 카드별 지급 한 건은 `{"currency":7,"amount":2,"unitKey":"Rabbit"}` 형태다. [보상 번호표](PROGRESS.md#공용-보상-번호)를 따른다. 경기별 점수는 이력에서 확인한다.
 
 | 리그 응답 필드 | 포함 조건과 용도 |
 |---|---|
@@ -123,7 +124,7 @@
       "AttackGrowth":0,"DefenseGrowth":0,"HealthGrowth":0,
       "Cell":86,"RemainingHealth":17,"ReadyAt":0
     }],
-    "CardPoints":[],"AllCardPoint":0,"Potions":3,"Potions30":0,"Potions50":0,"Potions100":0,"RecoveryVersion":1
+    "CardPoints":[],"AllCardPoint":0,"Potions":3,"Potions30":0,"Potions50":0,"Potions100":0,"RecoveryVersion":2
   }
 }
 ```

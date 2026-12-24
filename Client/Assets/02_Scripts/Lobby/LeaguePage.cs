@@ -190,6 +190,8 @@ internal sealed class LeaguePage : MonoBehaviour
 
     internal bool MatchReady { private get; set; }
     internal Action Join { private get; set; }
+    internal Action CancelJoin { private get; set; }
+    internal bool AtHome => _page == Page.Home;
     internal Action Close { private get; set; }
 
     /// <summary>다시 열면 현재 시즌을 표시하고 고정 문구의 언어를 갱신한다.</summary>
@@ -331,6 +333,10 @@ internal sealed class LeaguePage : MonoBehaviour
     /// <summary>선택한 <paramref name="page"/>와 시안의 배경을 연결한다.</summary>
     private void Open(Page page)
     {
+        if (page != Page.Home)
+        {
+            CancelJoin?.Invoke();
+        }
         _page = page;
         for (int i = 0; i < _panels.Length; i++)
         {

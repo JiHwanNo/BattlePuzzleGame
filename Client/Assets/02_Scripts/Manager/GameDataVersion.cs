@@ -9,8 +9,8 @@ internal static class GameDataVersion
     internal static readonly string[] Names = { "BattleScoreRules", "LobbyStageRules", "LobbyUnitCatalog", "SpendingCosts" };
 
     /// <summary><see cref="Names"/> 순서의 XML <paramref name="texts"/>와 판정 버전으로 데이터 지문을 만든다.
-    /// 같은 XML을 내려받아도 RepeatOverride를 모르는 구버전과 구분한다.</summary>
-    internal static string Compute(string[] texts) => Compute(Names, texts, "LobbyStageRules/2\0");
+    /// 회복약 전용 치료와 경과 시간 일괄 검증을 쓰는 버전을 구분한다.</summary>
+    internal static string Compute(string[] texts) => Compute(Names, texts, "LobbyStageRules/4\0");
 
     /// <summary>대전 <paramref name="rule"/>과 맵 <paramref name="stage"/>의 JSON 원문을 사용해 공용 지문을 만든다.</summary>
     internal static string BattleFingerprint(string rule, string stage) =>

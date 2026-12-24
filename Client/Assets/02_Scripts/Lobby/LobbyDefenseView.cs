@@ -59,6 +59,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private LobbyCard _selectedCard;
     internal LobbyCard SelectedCard => _selectedCard;
     internal event System.Action PlacementChanged;
+    internal event System.Action CombatChanged;
     internal event System.Action<ServerProgress.Grant[]> ReturnRewardsReceived;
     [SerializeField] private RectTransform _actorsRoot;
     private int _selected = -1;
@@ -203,14 +204,11 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         _session.ReceivePackCards(cards, first);
     }
 
-    /// <summary>서버가 확정한 <paramref name="index"/>번째 카드의 <paramref name="health"/> 체력과
-    /// 자연 회복 종료 시각 <paramref name="end"/> 및 기준 체력 <paramref name="maximum"/>을 적용한다.</summary>
-    internal static void ConfirmHealing(int index, int health, long end, int maximum)
+    /// <summary>서버가 승인한 <paramref name="index"/>번째 카드의 <paramref name="health"/> 체력을 반영한다.</summary>
+    internal static void ConfirmHealing(int index, int health)
     {
         LobbyCard card = _session.Save.Cards[index];
         card.RemainingHealth = health;
-        card.RecoveryEndUtc = end;
-        card.RecoveryMaxHealth = maximum;
         _session.NotifyHealthChanged();
     }
 
@@ -281,15 +279,13 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         return true;
     }
 
-    /// <summary>쌓인 웨이브로 받을 수 있는 방치형 보상을 수령해 서버에 알린다. 받을 것이 없거나 서버 요청 중이면 false를 반환한다.</summary>
+    /// <summary>서버에 방치형 보상 수령을 요청한다. 받을 것이 없거나 서버 요청 중이면 false를 반환한다.</summary>
     internal bool ClaimIdleReward()
     {
-        if (!ServerProgress.CanAct || _session.IdlePayouts == 0)
+        if (!ServerProgress.CanAct || ServerProgress.IdlePreview == null || ServerProgress.IdlePreview.Length == 0)
         {
             return false;
         }
-        // 재화는 서버가 적립해 응답으로 알려 주고, 여기서는 쌓인 웨이브만 같은 규칙으로 줄인다.
-        _session.TakeIdlePayouts();
         ServerProgress.Send("claim");
         return true;
     }
@@ -743,7 +739,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     /// <summary>인벤토리에서 선택한 <paramref name="card"/>를 메인 전장의 배치 후보로 지정한다.</summary>
     internal void SelectCard(LobbyCard card)
     {
-        if (card != null && (card.Cell >= 0 || card.RecoveryLeft(ServerProgress.Now) > 0))
+        if (card != null && (card.Cell >= 0 || card.NeedsTreatment))
         {
             return;
         }
@@ -765,18 +761,17 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     private void Update()
     {
         FitTab();
-        if (Main.Instance != null && Main.Instance.IsAppInactive)
+        if (Main.Instance != null && Main.Instance.IsSimulationPaused)
         {
             return;
         }
-        ShowReturnRewards();
         _controls.RefreshLeagueTime();
-        if (!_session.Started || !ServerProgress.CanAct)
+        if (!_session.Started || (!ServerProgress.CanAct && !ServerProgress.CheckingSession))
         {
             return;
         }
         _elapsed += Time.deltaTime;
-        if (_elapsed < 1f)
+        if (_elapsed < 1f || ServerProgress.CheckingSession)
         {
             if (_stageHeader.gameObject.activeSelf)
             {
@@ -784,14 +779,28 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             }
             return;
         }
-        int seconds = 0;
-        while (_elapsed >= 1f && seconds < 60)
+        // 계정 확인을 기다린 시간도 이월하되, 응답으로 예측 잔액이 덮이지 않도록 승인 뒤 진행한다.
+        int remaining = ServerProgress.RemainingDefenseSeconds;
+        bool finished = _session.Finished;
+        int roster = _session.RosterVersion;
+        int deployed = _session.DeployedVersion;
+        int health = _session.HealthVersion;
+        int gold = _session.Gold;
+        while (_elapsed >= 1f && remaining > 0)
         {
             _elapsed -= 1f;
             _session.Tick();
-            seconds++;
+            remaining--;
         }
-        ServerProgress.Send("tick", seconds);
+        if (_session.Gold != gold || _session.HealthVersion != health || _session.RosterVersion != roster || finished != _session.Finished)
+        {
+            CombatChanged?.Invoke();
+        }
+        // 평소에는 다음 행동이나 접속 확인에 경과 초를 함께 보낸다. 도전 종료와 카드 파괴는 즉시 확정한다.
+        if (remaining == 0 || finished != _session.Finished || deployed != _session.DeployedVersion)
+        {
+            ServerProgress.Send("heartbeat");
+        }
         if (_stageHeader.gameObject.activeSelf)
         {
             Refresh();
@@ -943,7 +952,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             return;
         }
         int source = _moving >= 0 ? _moving : _session.Save.Cards.IndexOf(_selectedCard);
-        bool placed = _moving >= 0 ? _session.MoveUnit(_moving, cell) : _session.PlaceCard(cell, _selectedCard, ServerProgress.Now);
+        bool placed = _moving >= 0 ? _session.MoveUnit(_moving, cell) : _session.PlaceCard(cell, _selectedCard);
         if (placed)
         {
             ServerProgress.Send(_moving >= 0 ? "move" : "place", source, cell);

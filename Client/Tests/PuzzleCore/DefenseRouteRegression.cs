@@ -36,6 +36,7 @@ internal static partial class DefenseRouteRegression
         CheckPenalty(rules, battle.Defense);
         CheckBattleBlockade(rules, battle.Defense);
         CheckCardPivot(rules, battle.Defense);
+        CheckCombatEdges(rules, battle.Defense);
         CheckPivotData(rules, XDocument.Load(Path.Combine(dir, "BattleScoreRules.xml")));
         CheckBattleBreakthrough(rules, battle.Defense);
         CheckBattleGhosts(rules, battle.Defense);
@@ -64,6 +65,7 @@ internal static partial class DefenseRouteRegression
     private static LobbyCard Place(Board board, int x, int y, string key, int health = 0)
     {
         LobbyCard card = new LobbyCard { UnitKey = key, Health = health };
+        card.Recover();
         board.Save.Cards.Add(card);
         int cell = (y - 1) * board.Width + x - 1;
         int preview = board.PreviewCard(cell, card, out _);
@@ -180,8 +182,9 @@ internal static partial class DefenseRouteRegression
         }
         LobbyCard old = Place(board, 17, 2, Wall, 4);
         old.Cell++;
+        old.RemainingHealth = 1;
         board.Monsters[0].Cell = board.Width - 1;
-        Require(board.Save.TryRestoreLayout(rules) && old.Cell == -1 && old.Health == 4 &&
+        Require(board.Save.TryRestoreLayout(rules) && old.Cell == -1 && old.Health == 4 && old.RemainingHealth == 1 &&
             board.Monsters[0].Cell == board.Width - 4, "기존 도착 구역의 카드 회수와 적 위치 복원");
         BattleDefenseSnapshot legacy = board.CaptureDefense();
         legacy.Version = 5;
@@ -356,7 +359,10 @@ internal static partial class DefenseRouteRegression
         Require(board.TrySalvage(board.CardAt(wall), true) && board.Save.BlockadeStartSecond == 0, "분해로 길을 열어도 봉쇄 가중 유지");
         ReplayData record = new ReplayData();
         battle.WriteTo(record);
-        Require(record.defenseRuleVersion == 5 && battle.Matches(record), "봉쇄 규칙 저장");
+        Require(record.defenseRuleVersion == 6 && battle.Matches(record), "봉쇄 규칙 저장");
+        record.defenseRuleVersion = 5;
+        Require(!battle.Matches(record) && BattleDefenseRules.ForReplay(record).Penalty.IsValid, "버전 5는 기존 전장 재생만 허용");
+        record.defenseRuleVersion = 6;
         record.Penalty.MaxBonusDamage++;
         Require(!battle.Matches(record), "봉쇄 상한 변경 허용");
         record.Penalty.BonusSeconds++;
@@ -499,6 +505,44 @@ internal static partial class DefenseRouteRegression
         }
         Require(field.UnitHealth[wall] == board.CardAt(wall).RemainingHealth - 4, "근접 유닛의 최소 피해 5회 중 1회 방어");
         Console.WriteLine("카드 피벗 20% 검증 통과 — 사격 60→50틱, 재충전 6→5초, 봉쇄 피해 5→4");
+    }
+
+    /// <summary>실제 <paramref name="rules"/>와 <paramref name="battle"/>에서 감속·동시 피격·마지막 사격을 확인한다.</summary>
+    private static void CheckCombatEdges(LobbyStageRules rules, BattleDefenseRules battle)
+    {
+        Board board = new Board(rules, 11, null);
+        int walrus = Place(board, 4, 5, "Prefab/LobbyRoster/WalrusIce").Cell;
+        BattleSummonField field = new BattleSummonField(board.CaptureDefense(), battle);
+        Advance(field, 2, 148);
+        int version = field.CombatVersion;
+        field.Advance(149, 0);
+        Require(field.Monsters[0].SlowSteps == 2 && field.CombatVersion > version, "사격 없이 둔화한 적의 표시 갱신");
+        board.Save.Monsters.Clear();
+        Board.Monster diver = new Board.Monster { Kind = Board.EnemyKind.Diver, Cell = walrus + 1, Health = 50 };
+        board.Save.Monsters.Add(new Board.Monster { Cell = walrus - 1, Health = 50 });
+        board.Save.Monsters.Add(diver);
+        board.Save.Monsters.Add(new Board.Monster { Cell = walrus + board.Width, Health = 50 });
+        board.Chill(walrus);
+        Require(diver.UsedSkill && diver.SlowSteps == 0, "세 적 중 두 번째 잠수병의 첫 감속 면역");
+        board.Chill(walrus);
+        Require(diver.SlowSteps == 2, "두 번째 냉기에는 면역이 없어야 함");
+
+        board = new Board(rules, 11, null);
+        Place(board, 4, 5, "Prefab/LobbyRoster/SnailBerry");
+        field = new BattleSummonField(board.CaptureDefense(), battle);
+        Queue<(int Cell, BattleSummonField.CombatHit Hit, bool Extra)> hits = field.TrackHits();
+        Advance(field, 2, 200);
+        Require(hits.Where(entry => entry.Hit.Frame == 150).Select(entry => entry.Hit.Target.Id).Distinct().Count() == 2,
+            "같은 틱에 점액으로 맞은 두 적의 연출 보존");
+
+        board = new Board(rules, 11, null);
+        int fox = Place(board, 5, 5, "Prefab/LobbyRoster/FoxSpark").Cell;
+        field = new BattleSummonField(board.CaptureDefense(), battle);
+        for (ulong frame = 0; frame < GameSpec.BattleFrameCount; frame++)
+        {
+            field.Advance(frame, frame == 4249 ? 1 : 0, frame >= 4200);
+        }
+        Require(field.LastHits[fox].Frame == 4499 && field.Monsters.Count == 0, "마지막 피벗 가속으로 정찰병 처치");
     }
 
     /// <summary><paramref name="rules"/>의 10열을 막고 <paramref name="battle"/>에서 정찰병과 유령의 합류, 파괴와 재생을 검증한다.</summary>
