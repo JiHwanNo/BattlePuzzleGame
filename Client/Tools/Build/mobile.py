@@ -1,6 +1,7 @@
 """모바일 C# 컴파일 검사, 앱 빌드 또는 Addressables 그룹 단독 빌드를 실행한다."""
 
 import argparse
+from contextlib import contextmanager
 import getpass
 import hashlib
 import json
@@ -260,13 +261,27 @@ def report_compile_errors(log):
                 print(match[0].rstrip(":"), file=sys.stderr)
 
 
+@contextmanager
+def build_directory():
+    """Windows의 긴 패키지 캐시 경로까지 정리하고 Unity에는 일반 경로를 전달한다."""
+    root = Path(tempfile.gettempdir()).resolve()
+    parent = str(root)
+    if os.name == "nt" and not parent.startswith("\\\\?\\"):
+        if parent.startswith("\\\\"):
+            parent = "\\\\?\\UNC\\" + parent[2:]
+        else:
+            parent = "\\\\?\\" + parent
+    with tempfile.TemporaryDirectory(prefix="puzzle-mobile-", dir=parent) as folder:
+        yield root / Path(folder).name
+
+
 def build(args, output):
     unity = find_editor(args.platform, args.compile_only or bool(args.pack))
     store = usb_keystore() if args.usb_sign else None
     if store and not sys.stdin.isatty():
         raise ValueError("USB 서명은 비밀번호를 입력할 수 있는 터미널에서 실행하세요.")
-    with tempfile.TemporaryDirectory(prefix="puzzle-mobile-") as folder:
-        project = Path(folder) / "Project"
+    with build_directory() as folder:
+        project = folder / "Project"
         snapshot(project, args.env)
         android = args.platform == "Android"
         if args.compile_only:
@@ -275,11 +290,11 @@ def build(args, output):
         else:
             if args.pack:
                 method = "MobileBuild.Pack"
-                target = Path(folder) / "ContentPacks" / args.pack
+                target = folder / "ContentPacks" / args.pack
                 target.mkdir(parents=True)
             else:
                 method = "MobileBuild.Run"
-                target = Path(folder) / (f"{PRODUCT}.apk" if android else "Xcode")
+                target = folder / (f"{PRODUCT}.apk" if android else "Xcode")
             fingerprint = source_hash(project)
             print(f"Unity 입력 SHA-256  {fingerprint}", flush=True)
         log = output / "unity.log"

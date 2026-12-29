@@ -85,7 +85,7 @@ python3 -B Tools/Build/mobile.py iOS --pack GameData
 
 | 단계 | 구현 | 검증 내용 |
 |---|---|---|
-| 입력 준비 | [mobile.py](../Tools/Build/mobile.py)의 `snapshot`, `build` | Git 관리 파일과 무시되지 않은 신규 파일을 현재 작업 트리에서 읽어 임시 프로젝트를 만든다. CI에서는 체크아웃한 버전을 사용한다. |
+| 입력 준비 | [mobile.py](../Tools/Build/mobile.py)의 `build_directory`, `snapshot`, `build` | Git 관리 파일과 무시되지 않은 신규 파일을 현재 작업 트리에서 읽어 임시 프로젝트를 만든다. CI에서는 체크아웃한 버전을 사용한다. Windows에서는 종료 시 긴 경로의 패키지 캐시까지 정리한다. |
 | C# 컴파일 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `ValidateTarget`, `Compile` | Unity 버전과 플랫폼을 확인하고 `PlayerBuildInterface.CompilePlayerScripts`로 게임 어셈블리 생성을 확인한다. [실행 도구](../Tools/Build/mobile.py)의 `report_compile_errors`가 실패 시 C# 오류 위치와 번호를 표시한다. |
 | 앱 빌드 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `Run`, `GetScenes`, `ConfigurePlayer`, `BuildContent` | 임시 프로젝트의 `Assets/Editor`에서 실행한다. [활성 씬](../ProjectSettings/EditorBuildSettings.asset)의 시작 순서와 필수 씬 5개를 검사하고 Addressables와 플레이어 빌드 실패를 전파한다. |
 | 그룹 단독 빌드 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `Pack`, `PrepareSettings`, `VerifyPack` · [mobile.py](../Tools/Build/mobile.py)의 `archive_pack` | 생성한 카탈로그를 다시 열고 그룹의 주소와 팩 내부 번들 경로를 검사해 ZIP으로 묶는다. |

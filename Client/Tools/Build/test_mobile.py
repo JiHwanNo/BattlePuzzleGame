@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr
 import io
+import os
 from pathlib import Path
 import plistlib
 import subprocess
@@ -19,6 +20,17 @@ class MobileTests(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
+
+    def test_build_directory_removes_long_package_paths(self):
+        with mobile.build_directory() as folder:
+            self.assertFalse(str(folder).startswith("\\\\?\\"))
+            path = folder / "Project/Library/PackageCache"
+            if os.name == "nt":
+                path = Path("\\\\?\\" + str(path).replace("\\\\", "UNC\\", 1))
+            package = path / ("p" * 120) / ("s" * 120)
+            package.mkdir(parents=True)
+            (package / "CodeGen.asmdef.meta").touch()
+        self.assertFalse(folder.exists())
 
     def test_usb_sign_only_for_android_app(self):
         self.assertEqual(mobile.parse_args(["Android", "--usb-sign", "release"]).usb_sign, "release")
