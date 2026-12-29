@@ -1,9 +1,14 @@
 """AWS SDK의 실제 HTTP 요청을 로컬에서 받아 버킷 동작만 모의한다."""
-from hashlib import sha256
+from hashlib import md5
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree as ET
+
+
+def object_etag(body):
+    """SDK가 단일 파트 다운로드에 대해 검사하는 본문 MD5를 목록과 응답에 동일하게 사용한다."""
+    return f'"{md5(body, usedforsecurity=False).hexdigest()}"'
 
 
 class ReplayBucket:
@@ -82,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
                 row = ET.SubElement(page, "Contents")
                 ET.SubElement(row, "Key").text = key
                 ET.SubElement(row, "Size").text = str(len(objects[key]))
-                ET.SubElement(row, "ETag").text = f'"{sha256(objects[key]).hexdigest()}"'
+                ET.SubElement(row, "ETag").text = object_etag(objects[key])
             more = index + 1 < len(keys)
             ET.SubElement(page, "IsTruncated").text = str(more).lower()
             if more:
@@ -93,6 +98,6 @@ class Handler(BaseHTTPRequestHandler):
         if key in objects:
             self.server.bucket.downloads += 1
             body = objects[key]
-            self.reply(body, etag=f'"{sha256(body).hexdigest()}"')
+            self.reply(body, etag=object_etag(body))
         else:
             self.reply(b"<Error><Code>NoSuchKey</Code></Error>", 404)
