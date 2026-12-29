@@ -7,7 +7,7 @@
 | 디자인 | [배틀 리그 화면](Design/BattleLeague/README.md) · [퍼즐 연출 비교](Design/BattleEffects/README.md) |
 | [AI](AI/README.md) | AI 작업 규칙, 역할별 문서, 프로젝트 스킬과 문서 검사 도구 |
 
-Unity 플레이 전에 [서버 상태를 확인](Server/README.md#플레이-테스트)한다. 꺼져 있으면 저장소 루트에서 `dotnet run --project Server`를 실행하고, Unity Hub에서 `Client` 폴더를 연다.
+Unity 플레이 전에 [서버 상태를 확인](Server/README.md#플레이-테스트)한다. 꺼져 있으면 저장소 루트에서 `dotnet run --project Server`를 실행하고, Unity Hub에서 `Client` 폴더를 연다. 서버는 시작할 때 [키 USB가 있으면 S3, 없으면 로컬](Server/README.md#s3-리플레이)로 리플레이 모드를 정한다.
 
 ## 문서 읽는 순서
 

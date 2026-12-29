@@ -30,6 +30,12 @@ Unity ── HTTPS / JSON ──▶ API 도메인
 | Supabase | 서버가 PostgreSQL에 계정별 진행도와 거래를 저장한다. IPv4 환경에서는 [공유 연결 풀의 세션 모드](https://supabase.com/docs/guides/database/connecting-to-postgres)를 우선 검토한다. |
 | S3 | 서버가 검증한 리플레이 원본을 비공개 버킷에 저장한다. 클라이언트는 게임 서버를 통해 자신의 경기와 허용된 상대 기록을 조회한다. |
 
+### ECS에서 리플레이 읽기와 쓰기
+
+1. 운영용 비공개 버킷을 개발 버킷과 분리한다. [리플레이 정책](README.md#s3-리플레이)의 두 버킷 ARN을 운영용으로 바꿔 게임 서버의 [태스크 IAM 역할](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html)에 연결한다. `ecs-tasks.amazonaws.com`을 신뢰하도록 하고 태스크 정의의 `taskRoleArn`에 역할을 지정한다. 이미지 다운로드와 로그 전송용 `executionRoleArn`은 별도로 둔다.
+2. EC2의 host 네트워크에서 ECS 에이전트의 `ECS_ENABLE_TASK_IAM_ROLE_NETWORK_HOST=true`를 확인한다. 컨테이너에 `ReplayS3__Bucket`과 `ReplayS3__Region=ap-northeast-2`를 설정한다. 로컬 실행 프로필·USB 설정·고정 키는 배포하지 않는다. [S3ReplayStore](S3ReplayStore.cs)는 AWS SDK가 받은 태스크의 임시 자격 증명을 사용한다.
+3. 배포 후 두 테스트 계정으로 [경기 완료와 매칭](JSON-API.md#리플레이와-이력)을 확인한다. 한 계정이 완주하면 서버가 검증한 최신 기록을 업로드한다. 다른 계정으로 매칭할 때 서버가 목록을 조회하고 호환 기록을 내려받아 게임에 전달하는지 확인한다. [현재 저장 구조](STORAGE.md#리플레이)는 계정·모드별 최신 한 건을 유지한다.
+
 ## 월 운영비
 
 2026년 12월 16일 확인한 서울 리전 온디맨드 단가, 월 730시간, 환율 1달러당 1,400원을 가정한다. 무료 크레딧과 약정 할인은 적용하지 않았다. 원화는 항목별 반올림 전 금액을 합산해 계산했다.

@@ -6,7 +6,7 @@
 
 [로컬 HTTP 규격](JSON-API.md) · [진행·보상·중복 요청](PROGRESS.md) · [저장 필드](STORAGE.md)
 
-신규 계정은 [세 모드 튜토리얼과 배치전](../Client/docs/LEAGUE.md#튜토리얼과-배치전)을 진행한다. 정규 리그에서 기본 실행은 개인 기록, [S3 실행](#s3-리플레이)은 다른 계정의 최신 기록과 겨룬다. 호환 상대가 없는 모드는 CPU를 쓴다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 경기별 다시 보기는 미구현이다.
+신규 계정은 [세 모드 튜토리얼과 배치전](../Client/docs/LEAGUE.md#튜토리얼과-배치전)을 진행한다. 정규 리그에서 로컬 모드는 개인 기록, [S3 모드](#s3-리플레이)는 다른 계정의 최신 기록과 겨룬다. 호환 상대가 없는 모드는 CPU를 쓴다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 경기별 다시 보기는 미구현이다.
 
 [서울 리전 ECS·EC2](DEPLOYMENT.md)와 [Supabase](STORAGE.md#서비스-데이터베이스)는 후속 작업이다.
 
@@ -18,16 +18,27 @@
 | 잔액·등급·팩 상태 | [Account](Account.cs) · [CardPack](CardPack.cs) | `Credit`, `Rank`, `CardPack`, `TryRestore` |
 | 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
 | 상대 선정·CPU 기록 생성 | [LocalBattleMatches](LocalBattleMatches.cs) | `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent` |
-| S3 최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `ReplayMatch`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
+| S3 인증·최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `FindUsbCredentials`, `ReadCredentials`, `ReplayMatch`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
 | 조회·진행·완주 재계산 | [AccountStore](AccountStore.cs) · [ProgressActions](ProgressActions.cs) · [GameRules](GameRules.cs) | `Read`, `TryCheckSession`, `Apply`, `Matches`, `Build`, `Verify` |
 | 중복 경기와 과거 행동 조회 | [HistoryArchive](HistoryArchive.cs) | `HasBattleAsync`, `IndexRecordsAsync` |
 | 시즌 전환·점수·보상 | [BattleLeague](BattleLeague.cs) · [등급표](Data/league.json) | `At`, `Participate`, `Join`, `FinishTutorial`, `TargetPercent`, `Play`, `Claim`, `LeagueRules` |
 
 ## S3 리플레이
 
-1. 서버 실행 계정에 AWS SDK가 읽을 수 있는 자격 증명을 설정한다. 기본 프로필 외에는 PowerShell에서 `$env:AWS_PROFILE = '프로필명'`을 지정한다. 서버 역할에는 아래 권한만 부여한다. 키를 프로젝트나 Unity에 넣지 않는다.
-2. 루트에서 `dotnet run --project Server --launch-profile S3`로 실행한다. [실행 설정](Properties/launchSettings.json)은 `neverland-s3`와 서울 리전을 쓴다. 배포 시 환경변수 `ReplayS3__Bucket`, `ReplayS3__Region`으로 지정한다. 버킷 설정이 없으면 로컬 매칭을 사용한다.
+1. Windows 이동식 디스크 루트의 `BattlePuzzleGame_Key\AWS\credentials`를 사용한다. 확장자 없는 이 파일의 `[default]` 아래에 IAM CSV의 두 값을 각각 넣는다. 임시 키는 `aws_session_token`도 추가한다. 키 파일은 평문이므로 암호화한 USB에 보관하고 원본 CSV와 함께 프로젝트·Unity·Git에 넣지 않는다.
+2. 루트에서 `dotnet run --project Server`를 실행하고 시작 로그의 `리플레이 모드`를 확인한다. [기본 Auto 설정](Properties/launchSettings.json)은 드라이브 문자와 무관하게 위 AWS 폴더가 있으면 서울 리전 `neverland-s3`를, 없으면 로컬 매칭을 사용한다. 폴더가 여러 개이거나 키 파일 또는 필수 값이 없으면 시작을 중단한다. 모드는 시작할 때 정하며 키는 메모리에 남는다. USB를 연결하거나 분리한 뒤 모드를 바꾸려면 재시작한다.
 3. 첫 배치전 완주 후 S3 콘솔에서 해당 모드의 `replays/v1/{모드}/`를 확인한다. 별도 서버 루트에 서로 다른 `Data/player.json` UID와 독립된 `App_Data`를 사용하면 두 계정으로 시험할 수 있다. 계정당 쓰기 서버는 한 개만 둔다.
+
+```ini
+[default]
+aws_access_key_id =
+aws_secret_access_key =
+```
+
+- `--launch-profile Local`은 USB가 연결돼도 로컬로 실행한다. `--launch-profile S3`는 USB가 없으면 시작을 중단한다. 이동식으로 인식되지 않는 디스크는 명령 끝에 `-- --ReplayS3:CredentialsFile=E:\BattlePuzzleGame_Key\AWS\credentials`를 붙여 파일을 직접 지정할 수 있다.
+- [AWS 배포](DEPLOYMENT.md)에서는 게시된 서버를 실행하고 `ReplayS3__Bucket`, `ReplayS3__Region`을 설정한다. `ReplayS3__UsbMode`와 `ReplayS3__CredentialsFile`을 생략하면 AWS SDK가 서버 역할 등으로 인증한다. 개발 PC에서 이 경로를 시험할 때는 `--no-launch-profile`을 쓴다. 버킷이 없으면 로컬로 실행한다.
+
+서버에 필요한 권한은 다음과 같다.
 
 ```json
 {

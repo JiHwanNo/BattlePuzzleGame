@@ -1219,13 +1219,42 @@ class LocalApiTests(unittest.TestCase):
         self.assertTrue(self.action("leagueJoin")["league"]["current"]["joined"])
         self.assertEqual(len(new["history"]), 1)
 
+    def test_s3_invalid_credentials_file(self):
+        """지정 파일이 없거나 불완전하면 환경 변수의 다른 키로 실행하지 않는다."""
+        from replay_bucket import ReplayBucket
+        self.stop_server()
+        bucket = ReplayBucket()
+        self.addCleanup(bucket.close)
+        path = self.root / "credentials"
+        config = self.root / "config"
+        config.write_text("[default]\naws_access_key_id = other\naws_secret_access_key = other\n", encoding="utf-8")
+        env = dict(os.environ, **bucket.environment)
+        env["AWS_CONFIG_FILE"] = str(config)
+        env["ReplayS3__CredentialsFile"] = str(path)
+        for content, expected in (
+            (None, b"CredentialsFile"),
+            ("[default]\naws_secret_access_key = test-private-value\n", b"aws_access_key_id"),
+            ("[default]\ntest-private-value\n", b"[default]"),
+        ):
+            if content:
+                path.write_text(content, encoding="utf-8")
+            result = subprocess.run(["dotnet", str(DLL), "--LocalPort", str(self.port)],
+                                    cwd=self.root, env=env, capture_output=True, timeout=15)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(expected, result.stderr)
+            self.assertNotIn(b"test-private-value", result.stdout + result.stderr)
+
     def test_s3_match(self):
         """두 계정이 한 버킷의 최신 기록을 교환하고 상대가 갱신해도 기존 원문으로 정산한다."""
         from replay_bucket import ReplayBucket
         bucket = ReplayBucket()
         self.addCleanup(bucket.close)
         self.stop_server()
-        self.replay_environment = bucket.environment
+        credentials = self.root / "credentials"
+        credentials.write_text("[default]\naws_access_key_id = file-test\naws_secret_access_key = file-secret\n",
+                               encoding="utf-8")
+        self.replay_environment = dict(bucket.environment, ReplayS3__CredentialsFile=str(credentials),
+                                       ReplayS3__UsbMode="Required")
         self.start_server()
         self.action("open")
         core = SERVER.parent / "Client/Tests/PuzzleCore"
@@ -1245,6 +1274,7 @@ class LocalApiTests(unittest.TestCase):
         self.action("lobby")
         self.assertEqual(self.match_mode()["opponent"]["nickname"], "CPU")
         self.assertEqual(len(bucket.objects), 1)
+        self.assertTrue(bucket.used_file_key)
         key = next(iter(bucket.objects))
         self.assertTrue(key.startswith("replays/v1/TapMatch/"))
         original = bucket.objects[key]

@@ -16,6 +16,9 @@ internal static class Program
         builder.Services.AddSingleton<AccountStore>();
 
         WebApplication app = builder.Build();
+        // 외부 키 설정 오류는 첫 계정 요청이 오기 전에 알린다.
+        S3ReplayStore replays = app.Services.GetRequiredService<S3ReplayStore>();
+        app.Logger.LogInformation("리플레이 모드 {Mode}", replays.Enabled ? "S3" : "Local");
         app.MapGet("/health", Health);
         foreach (string name in new[] { "identity", "cards", "progress", "replays", "snapshot" })
         {

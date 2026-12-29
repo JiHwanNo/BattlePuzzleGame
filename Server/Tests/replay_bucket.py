@@ -10,6 +10,7 @@ class ReplayBucket:
     def __init__(self):
         self.objects = {}
         self.puts = 0
+        self.used_file_key = False
         self.deny = False
         self.list_started = Event()
         self.allow_list = Event()
@@ -22,6 +23,7 @@ class ReplayBucket:
         self.thread.start()
         self.environment = dict(
             ReplayS3__Bucket="test-replays", ReplayS3__Region="ap-northeast-2",
+            ReplayS3__CredentialsFile="", ReplayS3__UsbMode="",
             AWS_ENDPOINT_URL_S3=f"http://127.0.0.1:{self.server.server_port}",
             AWS_ACCESS_KEY_ID="local-test", AWS_SECRET_ACCESS_KEY="local-test",
             AWS_EC2_METADATA_DISABLED="true")
@@ -58,6 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.denied():
             return
         key = urlsplit(self.path).path.removeprefix("/test-replays/")
+        self.server.bucket.used_file_key = "Credential=file-test/" in self.headers["Authorization"]
         self.server.bucket.objects[key] = body
         self.server.bucket.puts += 1
         self.reply(b"")

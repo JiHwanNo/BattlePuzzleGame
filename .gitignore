@@ -6,6 +6,16 @@ Thumbs.db
 __pycache__/
 *.pyc
 
+# 외부 키 폴더와 AWS IAM 내보내기, App Store Connect 개인 키
+BattlePuzzleGame_Key/
+credentials
+*_accessKeys*.csv
+*.p8
+*.keystore
+*.jks
+*.p12
+*.pfx
+
 # S3에 올릴 콘텐츠 팩 빌드 결과
 /cdn/
 

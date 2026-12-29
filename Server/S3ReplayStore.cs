@@ -3,9 +3,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Amazon;
+using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration.Ini;
 using Puzzle.Core;
 
 namespace PuzzleGame.Server;
@@ -29,7 +31,7 @@ internal sealed class S3ReplayStore : IDisposable
     /// <summary>게임 판정에 사용한 데이터 버전과 표시용 프로필을 검증된 기록과 함께 저장한다.</summary>
     private sealed record StoredReplay(string DataVersion, string Nickname, string? LeagueRank, JsonElement Replay, int? LeaguePoints = null);
 
-    /// <summary>서버 <paramref name="configuration"/>에서 버킷과 리전을 읽고 <paramref name="rules"/>로 기록 호환성을 확인한다.</summary>
+    /// <summary>서버 <paramref name="configuration"/>에서 버킷과 리전, 키 파일 경로를 읽고 <paramref name="rules"/>로 기록 호환성을 확인한다.</summary>
     public S3ReplayStore(IConfiguration configuration, GameRules rules)
     {
         _rules = rules;
@@ -38,6 +40,20 @@ internal sealed class S3ReplayStore : IDisposable
         {
             return;
         }
+        string? path = configuration["ReplayS3:CredentialsFile"];
+        string? usbMode = configuration["ReplayS3:UsbMode"];
+        if (string.IsNullOrWhiteSpace(path) && !string.IsNullOrWhiteSpace(usbMode))
+        {
+            path = FindUsbCredentials();
+            if (path == null)
+            {
+                if (usbMode == "Optional")
+                {
+                    return;
+                }
+                throw new FileNotFoundException(@"S3 키 USB를 연결하세요. BattlePuzzleGame_Key\AWS\credentials");
+            }
+        }
         string region = configuration["ReplayS3:Region"] ?? "ap-northeast-2";
         AmazonS3Config config = new AmazonS3Config
         {
@@ -45,7 +61,64 @@ internal sealed class S3ReplayStore : IDisposable
             MaxErrorRetry = 1,
             ForcePathStyle = true
         };
-        _s3 = new AmazonS3Client(config);
+        _s3 = string.IsNullOrWhiteSpace(path)
+            ? new AmazonS3Client(config)
+            : new AmazonS3Client(ReadCredentials(path), config);
+    }
+
+    /// <summary>드라이브 문자와 무관하게 준비된 이동식 디스크에서 프로젝트의 AWS 폴더를 하나만 선택한다.</summary>
+    private static string? FindUsbCredentials()
+    {
+        string? path = null;
+        foreach (DriveInfo drive in DriveInfo.GetDrives())
+        {
+            if (drive.DriveType != DriveType.Removable || !drive.IsReady)
+            {
+                continue;
+            }
+            string folder = Path.Combine(drive.Name, "BattlePuzzleGame_Key", "AWS");
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+            if (path != null)
+            {
+                throw new InvalidOperationException("S3 키 USB가 여러 개입니다. 하나만 연결하거나 ReplayS3:CredentialsFile을 지정하세요.");
+            }
+            path = Path.Combine(folder, "credentials");
+        }
+        return path;
+    }
+
+    /// <summary>지정한 <paramref name="path"/>의 기본 프로필에서 키 쌍과 선택적 세션 토큰만 읽는다.</summary>
+    private static AWSCredentials ReadCredentials(string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException($"S3 키 파일을 찾을 수 없습니다. ReplayS3:CredentialsFile = {path}");
+        }
+        // AWS 프로필 탐색은 PC의 config와 값을 합칠 수 있어 지정 파일만 파싱한다.
+        using FileStream file = File.OpenRead(path);
+        IDictionary<string, string?> keys;
+        try
+        {
+            keys = IniStreamConfigurationProvider.Read(file);
+        }
+        catch (FormatException)
+        {
+            // 파서 예외에는 오류가 난 원문이 포함될 수 있다.
+            throw new InvalidDataException("S3 키 파일의 [default]와 key = value 형식을 확인하세요.");
+        }
+        if (!keys.TryGetValue("default:aws_access_key_id", out string? accessKey) || string.IsNullOrWhiteSpace(accessKey) ||
+            !keys.TryGetValue("default:aws_secret_access_key", out string? secretKey) || string.IsNullOrWhiteSpace(secretKey))
+        {
+            throw new InvalidDataException("S3 키 파일의 [default] 아래에 aws_access_key_id와 aws_secret_access_key를 입력하세요.");
+        }
+        if (keys.TryGetValue("default:aws_session_token", out string? token) && !string.IsNullOrWhiteSpace(token))
+        {
+            return new SessionAWSCredentials(accessKey, secretKey, token);
+        }
+        return new BasicAWSCredentials(accessKey, secretKey);
     }
 
     /// <summary>계정 <paramref name="uid"/>를 경로 구분자가 없는 고정 길이 파일명으로 변환한다.</summary>
