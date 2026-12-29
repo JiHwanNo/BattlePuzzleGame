@@ -14,7 +14,7 @@
 | 서버 계정 확인과 진행 조건 | 로컬 연동 구현 | [계정 확인](GAME-FLOW.md#서버-계정-확인) 실패 시 전환과 완주 처리를 멈춘다. [ServerProgress](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs)가 진행도를 복원하고 [서버](../../Server/AccountParts.cs)는 변경 영역과 이력을 저장한다. [진행 변경이 없는 접속 확인](../../Server/ProgressActions.cs)은 저장과 변경 번호 증가를 생략한다. |
 | 실행 환경과 로비 진입 준비 | 부분 구현 | 플랫폼·버전·빌드 종류와 환경별 서버·CDN 주소를 읽는다. 주소·일정의 원격 수신과 운영 제한은 미연동이다. [환경 설정](MOBILE-BUILD.md) |
 | 서비스 서버 배포 | 설계 | 현재 단일 계정·루프백·파일 저장이다. [ECS 배포](../../Server/DEPLOYMENT.md)와 부하 시험은 미실시다. |
-| 모바일 CI/CD | 구현 | [CI](../../.github/workflows/mobile-ci.yml)는 Android·iOS 컴파일을 검사한다. 수동 [CD](../../.github/workflows/mobile.yml)는 APK 또는 Xcode 프로젝트·미서명 앱을 보관한다. |
+| 모바일 CI/CD | 구현 | [CI](../../.github/workflows/mobile-ci.yml)는 Android·iOS 컴파일을 검사한다. 수동 [CD](../../.github/workflows/mobile.yml)는 APK 또는 Xcode 프로젝트·미서명 앱을 보관한다. Windows 로컬 APK는 [USB 키스토어 서명](MOBILE-BUILD.md#android-usb-서명)을 선택할 수 있다. |
 | 독립 콘텐츠 팩 | 구현 | [그룹별 빌드](MOBILE-BUILD.md#독립-콘텐츠-팩)를 지원한다. CDN 환경은 GameData·언어 폰트를 자동 설치하고 카탈로그에서 거부된 필수 폰트 팩을 다시 받는다. `dev`는 설치 팩을 읽지 않는다. 기타 그룹 자동 설치와 서비스 배포는 후속이다. |
 
 ## 로비

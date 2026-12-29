@@ -20,6 +20,44 @@ class MobileTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
 
+    def test_usb_sign_only_for_android_app(self):
+        self.assertEqual(mobile.parse_args(["Android", "--usb-sign", "release"]).usb_sign, "release")
+        for options in (["iOS"], ["Android", "--compile-only"], ["Android", "--pack", "GameData"]):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                mobile.parse_args([*options, "--usb-sign", "release"])
+
+    def test_usb_store_must_be_unique(self):
+        folder = self.root / "BattlePuzzleGame_Key/Android"
+        folder.mkdir(parents=True)
+        (folder / "unrelated.p8").touch()
+        with self.assertRaises(ValueError):
+            mobile.select_keystore([self.root])
+        store = folder / "release.keystore"
+        store.touch()
+        self.assertEqual(mobile.select_keystore([self.root]), store)
+        (folder / "another.JKS").touch()
+        with self.assertRaises(ValueError):
+            mobile.select_keystore([self.root])
+
+    def test_usb_sign_requires_successful_verification(self):
+        android = self.root / "Data/PlaybackEngines/AndroidPlayer"
+        for name in ("OpenJDK/bin/java.exe", "SDK/build-tools/36.0.0/lib/apksigner.jar"):
+            tool = android / name
+            tool.parent.mkdir(parents=True)
+            tool.touch()
+        apk = self.root / "test.apk"
+        apk.write_bytes(b"original")
+        apk.with_suffix(".signed.apk").write_bytes(b"unverified")
+        with patch.object(mobile.getpass, "getpass", side_effect=["test-password", ""]), \
+                patch.object(subprocess, "run", side_effect=[None, subprocess.CalledProcessError(1, "verify")]) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                mobile.sign_apk(apk, self.root / "Unity.exe", self.root / "test.jks", "release")
+        self.assertEqual(apk.read_bytes(), b"original")
+        sign, verify = run.call_args_list
+        self.assertNotIn("test-password", str(sign.args))
+        self.assertEqual(sign.kwargs["input"], b"test-password\ntest-password\n")
+        self.assertIn("verify", verify.args[0])
+
     def test_arguments(self):
         for value in ("0", "-3", "2100000001", "1.5"):
             with self.subTest(number=value), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

@@ -1,6 +1,7 @@
 """모바일 C# 컴파일 검사, 앱 빌드 또는 Addressables 그룹 단독 빌드를 실행한다."""
 
 import argparse
+import getpass
 import hashlib
 import json
 import os
@@ -38,11 +39,14 @@ def editor_version():
 def find_editor(platform, skip_native):
     version = editor_version()
     hub = Path("/Applications/Unity/Hub/Editor") / version
-    editor = Path(os.environ.get("UNITY_EDITOR", hub / "Unity.app/Contents/MacOS/Unity"))
+    default = hub / "Unity.app/Contents/MacOS/Unity"
+    if sys.platform == "win32":
+        default = Path(os.environ["ProgramFiles"]) / "Unity/Hub/Editor" / version / "Editor/Unity.exe"
+    editor = Path(os.environ.get("UNITY_EDITOR", default))
     if not editor.is_file():
         raise FileNotFoundError(f"Unity {version} 실행 파일이 없습니다. {editor}")
     contents = editor.resolve().parents[1]
-    roots = [contents.parent.parent, contents]
+    roots = [contents.parent.parent, contents, editor.parent / "Data"]
     if not any((root / "PlaybackEngines" / MODULES[platform]).is_dir() for root in roots):
         raise FileNotFoundError(f"Unity {version}에 {platform} Build Support가 필요합니다.")
     if platform == "iOS" and not skip_native:
@@ -90,7 +94,7 @@ def snapshot(project, environment):
         if source.is_symlink() or not source.is_file():
             continue
         if source.name.startswith(".") or source.suffix.lower() in {
-            ".jks", ".keystore", ".pem", ".cer", ".p12", ".p8", ".key", ".mobileprovision"
+            ".jks", ".keystore", ".pem", ".cer", ".p12", ".pfx", ".p8", ".key", ".mobileprovision"
         }:
             continue
         dest = project / name
@@ -137,6 +141,49 @@ def verify_apk(apk):
                         if path.startswith("assets/aa/")})
         if archive.testzip() is not None:
             raise ValueError("APK 무결성 검사에 실패했습니다.")
+
+
+def usb_keystore():
+    """Windows 이동식 디스크의 프로젝트 전용 폴더에서 키스토어 하나를 찾는다."""
+    if sys.platform != "win32":
+        raise ValueError("USB 서명은 Windows에서 지원합니다.")
+    import ctypes
+    roots = (Path(f"{letter}:/") for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+             if ctypes.windll.kernel32.GetDriveTypeW(f"{letter}:\\") == 2)
+    return select_keystore(roots)
+
+
+def select_keystore(roots):
+    stores = []
+    for root in roots:
+        folder = root / "BattlePuzzleGame_Key/Android"
+        if folder.is_dir():
+            stores.extend(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in {".jks", ".keystore"})
+    if len(stores) != 1:
+        raise ValueError("USB의 BattlePuzzleGame_Key/Android 폴더에 .keystore 또는 .jks 파일이 하나 필요합니다.")
+    return stores[0]
+
+
+def sign_apk(apk, unity, store, alias):
+    """Unity 종료 후 Android SDK에만 표준 입력으로 비밀번호를 전달하고 최종 서명을 검증한다."""
+    android = unity.parent / "Data/PlaybackEngines/AndroidPlayer"
+    java = android / "OpenJDK/bin/java.exe"
+    jars = list((android / "SDK/build-tools").glob("*/lib/apksigner.jar"))
+    if not java.is_file() or not jars:
+        raise FileNotFoundError("Unity Android Build Support의 OpenJDK와 SDK Build Tools가 필요합니다.")
+    jar = max(jars, key=lambda p: tuple(map(int, re.findall(r"\d+", p.parents[1].name))))
+    tool = [str(java), "-Dfile.encoding=UTF-8", "-jar", str(jar)]
+    password = getpass.getpass("키스토어 비밀번호: ")
+    if not password:
+        raise ValueError("키스토어 비밀번호가 비어 있습니다.")
+    key_password = getpass.getpass("키 비밀번호 (같으면 Enter): ") or password
+    signed = apk.with_suffix(".signed.apk")
+    subprocess.run([*tool, "sign", "--ks", str(store), "--ks-key-alias", alias,
+                    "--ks-pass", "stdin", "--key-pass", "stdin", "--v4-signing-enabled", "false",
+                    "--in", str(apk), "--out", str(signed)],
+                   input=f"{password}\n{key_password}\n".encode("utf-8"), check=True)
+    subprocess.run([*tool, "verify", "--verbose", str(signed)], check=True)
+    signed.replace(apk)
 
 
 def build_ios(export, output, args):
@@ -215,6 +262,9 @@ def report_compile_errors(log):
 
 def build(args, output):
     unity = find_editor(args.platform, args.compile_only or bool(args.pack))
+    store = usb_keystore() if args.usb_sign else None
+    if store and not sys.stdin.isatty():
+        raise ValueError("USB 서명은 비밀번호를 입력할 수 있는 터미널에서 실행하세요.")
     with tempfile.TemporaryDirectory(prefix="puzzle-mobile-") as folder:
         project = Path(folder) / "Project"
         snapshot(project, args.env)
@@ -258,6 +308,9 @@ def build(args, output):
             metadata["pack"] = args.pack
             metadata["catalogHash"] = archive_pack(target, output, args)
         elif android:
+            if store:
+                sign_apk(target, unity, store, args.usb_sign)
+            metadata["signing"] = "usb" if store else "debug"
             verify_apk(target)
             shutil.move(target, output / target.name)
         else:
@@ -271,12 +324,15 @@ def parse_args(argv):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compile-only", action="store_true", help="에디터와 플레이어 C# 컴파일만 확인")
     mode.add_argument("--pack", help="앱 없이 빌드할 Addressables 그룹 이름")
+    mode.add_argument("--usb-sign", metavar="ALIAS", help="Windows USB 키스토어에서 지정한 별칭으로 Android APK 서명")
     parser.add_argument("--env", choices=BUILD_ENVIRONMENTS, default="dev",
                         help="앱이 접속할 서비스 환경. dev는 CDN 없이 팩을 앱에 넣고, dev_cdn은 dev 주소로 CDN에서 팩을 받는다")
     parser.add_argument("--number", type=int, default=1, help="두 플랫폼의 정수 빌드 번호")
     parser.add_argument("--app-id", default="com.puzlebattle.game")
     parser.add_argument("--output", type=Path, help="새로 만들 결과 폴더")
     args = parser.parse_args(argv)
+    if args.usb_sign is not None and (args.platform != "Android" or not args.usb_sign.strip()):
+        parser.error("--usb-sign은 Android APK 빌드에만 사용하며 키 별칭이 필요합니다.")
     if args.pack is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", args.pack):
         parser.error("팩 이름에는 영문자, 숫자, 밑줄, 하이픈만 사용할 수 있습니다.")
     if not 1 <= args.number <= 2100000000:

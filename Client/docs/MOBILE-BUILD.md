@@ -22,13 +22,22 @@ python3 -B Tools/Build/mobile.py iOS
 
 | 대상 | 결과 | 사용 범위 |
 |---|---|---|
-| Android | `PuzleBattleGame.apk` | ARM64 기기에 설치하는 테스트용 APK. Unity 기본 디버그 서명을 사용한다. |
+| Android | `PuzleBattleGame.apk` | ARM64 기기에 설치하는 테스트용 APK. 기본은 디버그 서명이고 Windows에서 [USB 키스토어 서명](#android-usb-서명)을 선택할 수 있다. |
 | iOS | `PuzleBattleGame-Xcode.zip` | 압축을 풀고 `Unity-iPhone.xcodeproj`에서 팀과 서명을 설정해 기기용 앱을 만들 수 있다. |
 | iOS | `PuzleBattleGame-unsigned.zip` | Xcode가 실제 기기용 Release로 컴파일한 미서명 앱이다. iPhone에 바로 설치하거나 시뮬레이터에서 실행할 수 없다. |
 
-현재 전달 범위는 빌드 파일까지다. 스토어 서명, IPA 내보내기와 스토어 업로드는 포함하지 않는다.
+현재 전달 범위는 빌드 파일까지다. AAB 생성, iOS 배포 서명, IPA 내보내기와 스토어 업로드는 포함하지 않는다. [App Store Connect API](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/)의 `.p8` 키는 USB의 `D:\BattlePuzzleGame_Key\AppStoreConnect\`에 보관한다. 게임 서버와 Unity 빌드는 이 폴더를 읽지 않는다.
 
 각 결과 폴더의 `build.json`에 플랫폼, 접속 환경, 앱 식별자, 빌드 번호, Unity 버전과 `sourceSha256`을 기록한다. 두 플랫폼의 해시가 같으면 임포트 전 임시 프로젝트의 파일 경로와 내용이 같다. 플랫폼별 빌드 옵션이나 설치된 SDK는 해시에 포함하지 않는다.
+
+Android 빌드 프로필은 전역 씬 목록을 사용한다. [Unity IAP](../Packages/manifest.json)의 [Android 스토어](../Assets/Resources/BillingMode.json)는 Google Play로 지정했다. 실제 결제 처리는 이번 설정에 포함되지 않는다.
+
+## Android USB 서명
+
+1. USB 루트의 `BattlePuzzleGame_Key\Android` 폴더에 키스토어를 둔다. 업데이트에는 같은 키를 계속 사용한다. 키스토어의 암호화된 백업과 비밀번호를 따로 보관한다.
+2. [공유 플레이어 설정](../ProjectSettings/ProjectSettings.asset)은 디버그 서명을 기본으로 한다. 에디터에서 직접 서명할 때는 **Edit → Project Settings → Player → Android → Publishing Settings**에서 **Custom Keystore**를 켜고 [Keystore Manager](https://docs.unity3d.com/6000.3/Documentation/Manual/android-keystore-manager.html)에서 기존 파일과 별칭을 선택한 뒤 비밀번호를 입력한다. PC별 경로와 서명 설정은 커밋에서 제외한다.
+3. Windows 터미널에서 빌드할 때는 `Client` 폴더에서 `py -3 -B Tools/Build/mobile.py Android --usb-sign battlepuzzle`을 실행한다. 실제 별칭을 사용한다. 이동식 디스크의 위 폴더에서 `.keystore` 또는 `.jks`를 하나만 찾는다. Unity Hub 기본 설치 경로 또는 `UNITY_EDITOR`에 지정한 에디터의 Android Build Support와 SDK·NDK·OpenJDK를 사용한다.
+4. 임시 프로젝트의 APK 빌드가 끝나면 터미널에서 키스토어와 키 비밀번호를 입력한다. 두 값이 같으면 두 번째 입력에서 Enter를 누른다. `apksigner`가 표준 입력으로만 비밀번호를 받아 APK를 다시 서명하고 검증한다. 실패 시 APK를 배포 폴더로 복사하지 않는다. `build.json`의 `signing`은 `usb` 또는 `debug`다. 옵션 없는 명령줄 빌드와 CI는 USB를 읽지 않는다.
 
 ## Mac 준비
 
@@ -81,6 +90,6 @@ python3 -B Tools/Build/mobile.py iOS --pack GameData
 | 앱 빌드 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `Run`, `GetScenes`, `ConfigurePlayer`, `BuildContent` | 임시 프로젝트의 `Assets/Editor`에서 실행한다. [활성 씬](../ProjectSettings/EditorBuildSettings.asset)의 시작 순서와 필수 씬 5개를 검사하고 Addressables와 플레이어 빌드 실패를 전파한다. |
 | 그룹 단독 빌드 | [MobileBuild.cs](../Tools/Build/MobileBuild.cs)의 `Pack`, `PrepareSettings`, `VerifyPack` · [mobile.py](../Tools/Build/mobile.py)의 `archive_pack` | 생성한 카탈로그를 다시 열고 그룹의 주소와 팩 내부 번들 경로를 검사해 ZIP으로 묶는다. |
 | 설치된 팩 조회 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs)의 `LoadInstalledPacks`, `OpenPackCatalog`, `CountValidPackBundles`, `LoadFromCatalog` | 팩별 설치 경로를 연결해 번들 위치와 크기를 검사하고 씬을 이동해도 카탈로그를 유지한다. |
-| 산출물 | [mobile.py](../Tools/Build/mobile.py)의 `verify_apk`, `build_ios`, `verify_content` | APK 무결성·ARM64 라이브러리, Xcode 빌드 결과·앱 정보·실행 파일을 확인한다. 양쪽 모두 같은 aa 폴더에 설정·카탈로그·해시·로컬 번들이 있고 비어 있지 않아야 한다. |
+| 산출물 | [mobile.py](../Tools/Build/mobile.py)의 `usb_keystore`, `select_keystore`, `sign_apk`, `verify_apk`, `build_ios`, `verify_content` | 선택한 USB 서명과 APK 무결성·ARM64 라이브러리, Xcode 빌드 결과·앱 정보·실행 파일을 확인한다. 양쪽 모두 같은 aa 폴더에 설정·카탈로그·해시·로컬 번들이 있고 비어 있지 않아야 한다. |
 
 실패하면 출력 폴더의 `unity.log`와 iOS의 `xcode.log`에서 해당 단계의 오류를 확인한다. [도구 테스트](../Tools/Build/test_mobile.py)는 `python3 -B -m unittest discover -s Tools/Build -v`로 별도 실행할 수 있다.
