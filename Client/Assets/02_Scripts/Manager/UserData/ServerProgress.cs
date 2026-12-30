@@ -129,12 +129,34 @@ internal static class ServerProgress
     /// <summary>서버가 한 요청에서 재현할 수 있는 남은 전투 시간이다.</summary>
     internal static int RemainingDefenseSeconds => 60 - (Board.Seconds - _confirmedSeconds);
     internal static bool SavingDefense => Busy && _pending?.kind == "heartbeat";
+    private static IdentityLayer _identity;
     private static string _uid;
     private static double _receivedAt;
     private static long _serverUtc;
     private static readonly List<Grant> _awards = new List<Grant>();
     private static int _verifiedAwards;
     internal static LobbyDefenseBoard.Progress Board { get; private set; }
+    internal static LobbyDefenseBoard Defense { get; private set; }
+
+    /// <summary>서버가 확정한 카드와 진행도를 <paramref name="rules"/>에 맞춰 한 세션에서 한 번만 복원한다.</summary>
+    internal static bool TryOpenDefense(LobbyStageRules rules)
+    {
+        if (Defense != null)
+        {
+            return true;
+        }
+        if (Board == null || !Board.TryRestoreLayout(rules))
+        {
+            return false;
+        }
+        Defense = new LobbyDefenseBoard(rules, Seed, Board);
+        return true;
+    }
+
+    /// <summary>현재 계정의 라이프와 다음 회복까지 남은 <paramref name="secondsToNext"/>를 반환한다.</summary>
+    internal static int RemainingLives(out int secondsToNext) =>
+        PlayerLives.Remaining(FullAt, Now, ExtraLives, out secondsToNext);
+
     internal static bool Motion { get; private set; }
     private static int _shopDay;
     private static int _shopMask;
@@ -177,6 +199,7 @@ internal static class ServerProgress
         _retrySession = false;
         _pending = null;
         _uid = null;
+        _identity = null;
         _version = 0;
         _supportsSnapshot = false;
         _confirmedSeconds = IdleClaims = 0;
@@ -198,7 +221,7 @@ internal static class ServerProgress
         IsRetry = false;
         RoundGold = PendingPuzzleGold = 0;
         _awards.Clear();
-        LobbyDefenseView.ResetSession();
+        Defense = null;
     }
 
     /// <summary>정기 조회는 진행 요청 슬롯을 사용하지 않아 조작과 씬 이동을 기다리게 하지 않는다.</summary>
@@ -431,7 +454,12 @@ internal static class ServerProgress
                 }
                 if (sent.kind != "packBuy")
                 {
-                    LobbyDefenseView.ReceivePackCards(pack.Won, sent.second);
+                    if (Defense == null)
+                    {
+                        Failed = NeedsReload = true;
+                        return;
+                    }
+                    Defense.ReceivePackCards(pack.Won, sent.second);
                 }
                 Pack = pack;
                 break;
@@ -460,12 +488,13 @@ internal static class ServerProgress
             if (sent.kind == "heal")
             {
                 HealingState state = result.healed;
-                if (state == null || (uint)sent.first >= Board.Cards.Count)
+                if (state == null || Defense == null || (uint)sent.first >= Board.Cards.Count)
                 {
                     Failed = NeedsReload = true;
                     return;
                 }
-                LobbyDefenseView.ConfirmHealing(sent.first, state.remainingHealth);
+                Defense.Save.Cards[sent.first].RemainingHealth = state.remainingHealth;
+                Defense.NotifyHealthChanged();
             }
             Board.IdleWaves = result.idleWaves;
         }
@@ -497,7 +526,7 @@ internal static class ServerProgress
             case "finish": RoundActive = false; CanRetry = true; break;
             case "lobby": RoundActive = CanRetry = false; break;
         }
-        UserDataManager.Instance.Identity.SetData(result.user);
+        _identity.SetData(result.user);
         VerifyAwards();
         if (_pauseRequested && !Failed)
         {
@@ -505,18 +534,19 @@ internal static class ServerProgress
         }
     }
 
-    /// <summary>처음 접속하거나 <paramref name="lobby"/>로 돌아올 때 같은 시점의 카드와 진행도, 기록을 받는다.</summary>
-    internal static IEnumerator Connect(bool lobby)
+    /// <summary><paramref name="identity"/>로 접속하거나 <paramref name="lobby"/>로 돌아올 때 카드와 진행도를 받는다.</summary>
+    internal static IEnumerator Connect(IdentityLayer identity, bool lobby)
     {
-        UserProfile user = UserDataManager.Instance.Profile;
+        UserProfile user = identity.Profile;
         Failed = DataMismatch = false;
         if (_uid == null)
         {
+            _identity = identity;
             _uid = user.Uid;
             _version = user.Revision;
             Send("open");
         }
-        else if (_uid != user.Uid || (_pending == null && user.Revision != _version))
+        else if (_identity != identity || _uid != user.Uid || (_pending == null && user.Revision != _version))
         {
             if (Board == null)
             {
@@ -608,9 +638,9 @@ internal static class ServerProgress
         Board.RecoveryVersion = snapshot.inventory.RecoveryVersion;
         _confirmedSeconds = Board.Seconds;
         IdlePreview = null;
-        Board.Gold = (int)UserDataManager.Instance.Profile.TotalGold;
+        Board.Gold = (int)_identity.Profile.TotalGold;
         Motion = snapshot.motion;
-        LobbyDefenseView.ResetSession();
+        Defense = null;
         VerifyAwards();
     }
 
@@ -618,7 +648,7 @@ internal static class ServerProgress
     /// 카드별 포인트는 <paramref name="unitKey"/>에 해당하는 카드 종류의 수량만 반환한다.</summary>
     internal static int GetBalance(AssetType asset, string unitKey = null)
     {
-        UserProfile user = UserDataManager.Instance.Profile;
+        UserProfile user = _identity.Profile;
         switch (asset)
         {
             case AssetType.FreeGold: return user.FreeGold;

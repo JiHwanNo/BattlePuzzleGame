@@ -818,7 +818,7 @@ public class PuzzleBoardView : MonoBehaviour
         cellObj.name = $"Cell_{gridPos.X}_{gridPos.Y}";
 
         PuzzleCellView cellView = cellObj.GetComponent<PuzzleCellView>();
-        cellView.Initialize(cellData, gridPos, this);
+        cellView.Initialize(cellData, this);
         _cellViews[gridPos] = cellView;
     }
 
@@ -1656,16 +1656,6 @@ public class PuzzleBoardView : MonoBehaviour
                 view.transform.localScale = Vector3.one;
                 PoolManager.Instance.Release(view.gameObject);
             }
-        }
-    }
-
-    /// <summary> 사용자 입력이 허용된 보드에만 좌표를 전달합니다. </summary>
-    /// <param name="pos">입력한 셀 좌표</param>
-    public void OnBlockInput(GridPos pos)
-    {
-        if (InputEnabled && _board != null)
-        {
-            _board.Input(pos);
         }
     }
 

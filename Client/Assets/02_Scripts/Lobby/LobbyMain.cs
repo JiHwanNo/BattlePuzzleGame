@@ -1,16 +1,61 @@
-﻿using Puzzle.Core;
+﻿using System;
+using Puzzle.Core;
 using TMPro;
 using UnityEngine;
 
 /// <summary>로비의 리플레이 상대 대전 진입을 담당한다.</summary>
 public class LobbyMain : MonoBehaviour
 {
+    /// <summary>상대가 남긴 퍼즐별 최신 기록과 공개 프로필이다.</summary>
+    [Serializable]
+    private sealed class MatchResponse
+    {
+        public string[] records = null;
+        public string offerId = null;
+        public long expiresUtc = 0;
+        public LeagueData league = null;
+        [NonSerialized] internal string Uid;
+        [NonSerialized] internal ReplayData Replay;
+        [NonSerialized] internal GameSpec Battle;
+
+        /// <summary>팝업과 튜토리얼 소개 연출까지 5초의 여유를 더 두고 캐시를 선택한다.</summary>
+        internal bool CanStartPresentation => IsReady && expiresUtc > ServerProgress.Now + 35;
+
+        /// <summary>입장 준비 시간까지 유효한 현재 계정의 로비 기록만 사용한다.</summary>
+        internal bool IsReady
+        {
+            get
+            {
+                LeagueData.Season current = ServerProgress.League?.current;
+                if (Battle == null || Uid != UserDataManager.Instance.Profile?.Uid || current == null ||
+                    expiresUtc <= ServerProgress.Now + 30 || league?.current == null)
+                {
+                    return false;
+                }
+                // 분기 전환 직후에는 새 제안이 기존 로비 상태보다 먼저 도착할 수 있다.
+                return league.current.id > current.id || (league.current.id == current.id &&
+                    league.current.points == current.points && league.current.placementGames == current.placementGames &&
+                    league.current.games == current.games && league.tutorialGames == ServerProgress.League.tutorialGames);
+            }
+        }
+
+        public OpponentProfile opponent = null;
+    }
+
+    /// <summary>상대 프로필 창에 표시할 서버 정보다.</summary>
+    [Serializable]
+    private sealed class OpponentProfile
+    {
+        public string nickname = null;
+        public string leagueRank = null;
+    }
+
     [SerializeField] private TMP_Text _statusText;
     [SerializeField] private LobbyMainControls _controls;
     [SerializeField] private LobbyNavigation _navigation;
     [SerializeField] private LobbyDefenseView _field;
     private bool _ready;
-    private PopupBattle.MatchResponse _match;
+    private MatchResponse _match;
     private bool _matchFailed;
     private bool _fetchingMatch;
     /// <summary>로비 조작 화면 또는 시작 오류 안내가 표시될 준비를 마쳤는지 반환한다.</summary>
@@ -96,8 +141,8 @@ public class LobbyMain : MonoBehaviour
         UserProfile profile = UserDataManager.Instance.Profile;
         AssetManager.PreloadBatch rules = new AssetManager.PreloadBatch();
         rules.Add<TextAsset>("ThreeMatchRule", "LinkMatchRule", "TapMatchRule", "Stage");
-        PopupBattle.MatchResponse response = null;
-        yield return NetworkManager.Instance.Get<PopupBattle.MatchResponse>("user/replays?match=1&preview=1",
+        MatchResponse response = null;
+        yield return NetworkManager.Instance.Get<MatchResponse>("user/replays?match=1&preview=1",
             data => response = data, error => response = null, destroyCancellationToken);
         if (rules.keepWaiting)
         {
@@ -131,7 +176,7 @@ public class LobbyMain : MonoBehaviour
     }
 
     /// <summary>서버의 <paramref name="response"/>에서 개인 기록 측정은 규칙만, 대전은 상대 리플레이까지 준비한다.</summary>
-    private static bool PrepareMatch(PopupBattle.MatchResponse response)
+    private static bool PrepareMatch(MatchResponse response)
     {
         if (!response.league.InTutorial)
         {
@@ -207,7 +252,7 @@ public class LobbyMain : MonoBehaviour
             return;
         }
         int entryLives = SpendingCosts.Current.EntryLives(ServerProgress.League?.InTutorial == true);
-        if (PlayerLives.GetRemaining(out int seconds) < entryLives)
+        if (ServerProgress.RemainingLives(out int seconds) < entryLives)
         {
             _statusText.text = LocalizationManager.Text("lobby.need_lives", entryLives, seconds / 60, seconds % 60);
             return;
@@ -225,12 +270,44 @@ public class LobbyMain : MonoBehaviour
             }
             return;
         }
-        PopupBattle.MatchResponse prepared = _match;
-        DomainManager.Instance.OpenPopup(nameof(PopupBattle), popup =>
+        MatchResponse prepared = _match;
+        UserProfile me = UserDataManager.Instance.Profile;
+        // 취소 시 같은 제안을 재사용하되, 늦게 열린 팝업이 새 계정의 경기로 이어지지 않게 한다.
+        DomainManager.Instance.OpenPopup(nameof(PopupBattle), popup => PresentMatch(popup, prepared, me), singleInstance: true);
+    }
+
+    /// <summary><paramref name="popup"/>에 <paramref name="me"/>와 <paramref name="offer"/>의 표시 정보와 입장 요청을 연결한다.</summary>
+    private static void PresentMatch(PopupBase popup, MatchResponse offer, UserProfile me)
+    {
+        bool fallback = string.IsNullOrWhiteSpace(offer.opponent?.nickname);
+        string nickname = fallback ? me.Nickname : offer.opponent.nickname;
+        string rank = fallback ? me.LeagueRank : offer.opponent.leagueRank;
+        popup.GetComponent<PopupBattle>().Present(me, nickname, rank, offer.league, offer.Battle.rule.puzzleType,
+            () => !ServerProgress.Failed && offer.IsReady, () => EnterBattle(offer, nickname, rank));
+    }
+
+    /// <summary>입장 직전에 <paramref name="offer"/>와 내 방어선을 다시 확인한다. 실패 시 안내 문구 키를 반환한다.
+    /// 대전에서는 팝업에 표시한 상대 <paramref name="nickname"/>과 <paramref name="rank"/>를 보관한다.</summary>
+    private static string EnterBattle(MatchResponse offer, string nickname, string rank)
+    {
+        if (ServerProgress.Failed || !offer.IsReady)
         {
-            popup.GetComponent<PopupBattle>().Match = prepared;
-            // 취소 시에는 같은 제안을 재사용하고 입장 성공 후 로비가 다시 열릴 때 교체한다.
-        }, singleInstance: true);
+            return "match.failed";
+        }
+        bool tutorial = offer.league.InTutorial;
+        if (!tutorial && !TryAttachPlayerDefense(offer.Battle))
+        {
+            return "common.prepare_failed";
+        }
+        StageInjection stage = StageInjection.Instance;
+        stage.SetPreparedBattle(offer.Replay, offer.Battle, tutorial ? null : nickname,
+            tutorial ? null : LeagueData.LocalRank(rank), offer.offerId);
+        if (!stage.TryRequestEntry())
+        {
+            return "ready.need_lives";
+        }
+        Main.Instance.MoveScene(SceneEnum.LobbyScene, SceneEnum.GameScene);
+        return null;
     }
 
     /// <summary><paramref name="records"/>에서 최신 호환 <paramref name="opponent"/>와 대전 <paramref name="battle"/>을 찾는다.
@@ -273,7 +350,7 @@ public class LobbyMain : MonoBehaviour
     /// <summary>팝업 표시 중 바뀐 배치와 카드 체력까지 반영해 입장 직전의 방어선을 <paramref name="battle"/>에 저장한다.</summary>
     internal static bool TryAttachPlayerDefense(GameSpec battle)
     {
-        BattleDefenseSnapshot playerDefense = LobbyDefenseView.CaptureBattleDefense();
+        BattleDefenseSnapshot playerDefense = ServerProgress.Defense?.CaptureDefense();
         if (playerDefense == null || !playerDefense.IsValid())
         {
             Debug.LogError("[LobbyMain] 현재 방어선 배치를 준비하지 못했습니다.");

@@ -64,7 +64,7 @@ public class PopupReady : PopupHandler
     /// <summary>라이프와 다음 충전까지 남은 시간을 표시한다.</summary>
     private void RefreshLives()
     {
-        int lives = PlayerLives.GetRemaining(out int seconds);
+        int lives = ServerProgress.RemainingLives(out int seconds);
         SpendingCosts costs = SpendingCosts.Current;
         if (costs == null)
         {

@@ -448,7 +448,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>라이프 잔량과 충전 배지를 각각 갱신한다. 자연 충전 한도 이상이면 배지를 숨긴다.</summary>
     private void RefreshLives()
     {
-        int lives = PlayerLives.GetRemaining(out int seconds);
+        int lives = ServerProgress.RemainingLives(out int seconds);
         if (lives != _barLives)
         {
             _barLives = lives;

@@ -56,7 +56,7 @@ public class UserDataManager : MonoBehaviour
         yield return VerifyIdentity();
         if (Identity.IsVerified)
         {
-            yield return ServerProgress.Connect(lobby);
+            yield return ServerProgress.Connect(Identity, lobby);
         }
     }
 

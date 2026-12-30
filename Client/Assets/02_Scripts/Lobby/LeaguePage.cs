@@ -77,19 +77,19 @@ internal sealed class LeagueBadge
     internal static string Season(int id) => Text("league.season", id % 10);
 }
 
+/// <summary>프리팹의 고정 문구와 언어 키를 연결한다.</summary>
+[Serializable]
+internal sealed class LocalizedCaption
+{
+    public TMP_Text Label;
+    public string Key;
+}
+
 /// <summary>배틀 리그의 현재 성적, 등급별 보상과 과거 시즌 정산을 표시한다.</summary>
 internal sealed class LeaguePage : MonoBehaviour
 {
     /// <summary>프리팹 패널 순서와 대응하는 리그 화면이다.</summary>
     private enum Page { Home, Standings, Rewards, History, Final, Claim, Placement }
-
-    /// <summary>프리팹의 고정 문구와 언어 키를 연결한다.</summary>
-    [Serializable]
-    internal sealed class Caption
-    {
-        public TMP_Text Label;
-        public string Key;
-    }
 
     /// <summary>등급별 보상표의 한 줄과 현재 등급 강조다.</summary>
     [Serializable]
@@ -166,7 +166,7 @@ internal sealed class LeaguePage : MonoBehaviour
     [SerializeField] private TMP_Text _toRank;
     [SerializeField] private RectTransform[] _heroes;
     [SerializeField] private GameObject[] _panels;
-    [SerializeField] private Caption[] _labels;
+    [SerializeField] private LocalizedCaption[] _labels;
 
     private UILayout.Viewport _viewport;
     private LeagueData _shown;
@@ -197,7 +197,7 @@ internal sealed class LeaguePage : MonoBehaviour
     /// <summary>다시 열면 현재 시즌을 표시하고 고정 문구의 언어를 갱신한다.</summary>
     private void OnEnable()
     {
-        foreach (Caption caption in _labels)
+        foreach (LocalizedCaption caption in _labels)
         {
             caption.Label.text = Text(caption.Key);
         }
@@ -460,7 +460,7 @@ internal sealed class LeaguePage : MonoBehaviour
     private void RefreshEntry(LeagueData.Season season, LeagueData.Rules rules)
     {
         int cost = SpendingCosts.Current.EntryLives(_shown.InTutorial);
-        _hasLives = PlayerLives.GetRemaining(out int seconds) >= cost;
+        _hasLives = ServerProgress.RemainingLives(out int seconds) >= cost;
         if (!_hasLives)
         {
             _guide.text = Text("lobby.need_lives", cost, seconds / 60, seconds % 60);

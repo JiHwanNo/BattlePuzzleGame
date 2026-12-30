@@ -103,6 +103,24 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary> 점수 텍스트 갱신 빈도 제어용 (이전 표시된 점수 값) </summary>
     private int _lastDisplayedScore = -1;
 
+    /// <summary>씬 소유 팝업에는 사용자 요청을 처리할 동작만 연결한다. 조작 허용 시점은 경기 준비와 분리한다.</summary>
+    private void Awake()
+    {
+        _pause.Initialize(TryPause, ResumePlay, () => boardView.RefreshSkins(), OnClickLobby);
+        _battleResult.Initialize(HandleResultRetry, OnClickLobby);
+    }
+
+    /// <summary>결과창이 표시한 <paramref name="nextTutorial"/>에 맞춰 다음 연습 또는 같은 상대와의 재도전을 시작한다.</summary>
+    private void HandleResultRetry(bool nextTutorial)
+    {
+        if (nextTutorial)
+        {
+            ReturnToLobby(true);
+            return;
+        }
+        OnClickRetry();
+    }
+
     /// <summary>게임 진입 시 스테이지를 준비하고 새 시드로 플레이어 보드를 초기화한다.</summary>
     private IEnumerator Start()
     {
@@ -373,7 +391,8 @@ public class PuzzleGameController : MonoBehaviour
             if (_board.State == BoardState.Waiting && !boardView.IsAnimating && !IsPointerHeld() &&
                 (Main.Instance == null || !Main.Instance.IsAppInactive))
             {
-                _pause.Bind(this, StageInjection.Instance.GetGameSpec(), _playerField == null ? null : _scoutSurvivorPenalty, paid);
+                _pause.Bind(StageInjection.Instance.GetGameSpec(), boardView.Shape == BoardShape.Hexagon,
+                    _playerField == null ? null : _scoutSurvivorPenalty, paid);
                 boardView.InputEnabled = true;
                 yield break;
             }
@@ -381,9 +400,9 @@ public class PuzzleGameController : MonoBehaviour
     }
 
     /// <summary>진행 중인 조작 경로를 유지한 채 새 보드 입력을 차단한다.</summary>
-    internal bool TryPause()
+    private bool TryPause()
     {
-        if (!_isInitialized || _board.State == BoardState.Finish || Main.Instance.IsMovingScene)
+        if (!_isInitialized || !boardView.InputEnabled || _board.State == BoardState.Finish || Main.Instance.IsMovingScene)
         {
             return false;
         }
@@ -393,7 +412,7 @@ public class PuzzleGameController : MonoBehaviour
     }
 
     /// <summary>정지 중 실제로 손을 뗀 경우에만 다음 논리 틱에 해제를 전달한다. 계속 누른 손은 이전 경로를 이어 간다.</summary>
-    internal void ResumePlay()
+    private void ResumePlay()
     {
         if (_releasedWhilePaused || HasReleasedPointer())
         {
@@ -603,7 +622,7 @@ public class PuzzleGameController : MonoBehaviour
                 return;
             }
             _resultText.gameObject.SetActive(false);
-            _battleResult.ShowTutorial(this, StageInjection.Instance.GetGameSpec().rule.puzzleType, score);
+            _battleResult.ShowTutorial(StageInjection.Instance.GetGameSpec().rule.puzzleType, score);
             SetBoardsPaused(true);
             return;
         }
@@ -632,7 +651,8 @@ public class PuzzleGameController : MonoBehaviour
 
         // 저장 확인 중에는 두 보드의 남은 연출을 계속 보여 준다.
         _resultText.gameObject.SetActive(false);
-        _battleResult.Show(this, _opponent.RecordedPuzzleType, mine, theirs, hasDefense ? _scoutSurvivorPenalty : -1);
+        _battleResult.BindProfiles(UserDataManager.Instance.Profile, StageInjection.Instance.OpponentName, StageInjection.Instance.OpponentRank);
+        _battleResult.Show(_opponent.RecordedPuzzleType, mine, theirs, hasDefense ? _scoutSurvivorPenalty : -1);
         boardView.InputEnabled = false;
         boardView.FreezePresentation();
         boardView.Jelly.PauseSound(true);
@@ -792,21 +812,6 @@ public class PuzzleGameController : MonoBehaviour
     }
 
     /// <summary>
-    /// 충돌한 콜라이더로부터 그리드 좌표를 가져옵니다.
-    /// </summary>
-    /// <param name="col">충돌한 콜라이더</param>
-    /// <returns>블럭 뷰가 가진 그리드 좌표 혹은 null</returns>
-    private GridPos? GetGridPosFromCollider(PuzzleBlockCollider col)
-    {
-        PuzzleBlockView view = col.BlockView;
-        if (view != null && view.isActiveAndEnabled && view.BoardView == boardView && boardView != null && boardView.InputEnabled)
-        {
-            return view.GridPos;
-        }
-        return null;
-    }
-
-    /// <summary>
     /// 현재 화면 클릭 또는 터치가 유지되고 있는지 확인합니다.
     /// </summary>
     private bool IsPointerHeld()
@@ -861,16 +866,13 @@ public class PuzzleGameController : MonoBehaviour
         }
 
         // 한 렌더 프레임 안에서 눌렀다 떼더라도 눌린 장치의 좌표를 해제보다 먼저 보낸다.
-        if (!boardView.IsAnimating)
+        if (_activePress.device is Touchscreen screen)
         {
-            if (_activePress.device is Touchscreen screen)
-            {
-                SelectBlock(screen.primaryTouch.position.ReadValue());
-            }
-            else if (_activePress.device is Mouse activeMouse)
-            {
-                SelectBlock(activeMouse.position.ReadValue());
-            }
+            SelectBlock(screen.primaryTouch.position.ReadValue());
+        }
+        else if (_activePress.device is Mouse activeMouse)
+        {
+            SelectBlock(activeMouse.position.ReadValue());
         }
         if (!_activePress.isPressed)
         {
@@ -892,6 +894,10 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary>화면 좌표 <paramref name="screenPosition"/> 아래에서 새로 진입한 내 블럭만 선택한다.</summary>
     private void SelectBlock(Vector2 screenPosition)
     {
+        if (!boardView.InputEnabled || boardView.IsAnimating)
+        {
+            return;
+        }
         if (_mainCamera == null)
         {
             _mainCamera = Camera.main;
@@ -909,13 +915,15 @@ public class PuzzleGameController : MonoBehaviour
             {
                 continue;
             }
-            GridPos? pos = GetGridPosFromCollider(blockCollider);
-            if (pos.HasValue && pos.Value != _lastHoveredPos)
+            PuzzleBlockView view = blockCollider.BlockView;
+            if (view == null || !view.isActiveAndEnabled || view.BoardView != boardView || view.GridPos == _lastHoveredPos)
             {
-                _lastHoveredPos = pos.Value;
-                blockCollider.OnClickBlock();
-                break;
+                continue;
             }
+            _lastHoveredPos = view.GridPos;
+            _board.Input(view.GridPos);
+            view.PlayClickAnimation();
+            break;
         }
     }
 

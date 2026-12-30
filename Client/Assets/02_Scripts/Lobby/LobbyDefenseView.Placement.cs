@@ -32,7 +32,7 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
     private float FitScale => Mathf.Min(_viewport.rect.width / MapSize.x, _viewport.rect.height / MapSize.y);
     // 로비는 전장의 세로 전체를 맞추고 폭이 모자라면 좌우로 탐색한다. 배치할 때는 눌러야 할 칸을 키운다.
     private float EntryScale => _placing
-        ? Mathf.Min(_viewport.rect.height / _session.VisibleRows, _viewport.rect.width / 6f) / CellWidth
+        ? Mathf.Min(_viewport.rect.height / Board.VisibleRows, _viewport.rect.width / 6f) / CellWidth
         : _viewport.rect.height / ((Rows + Headroom + Footroom) * CellWidth);
 
     /// <summary>가운데를 비운 9분할 테두리가 창 안의 칸을 가리지 않도록 바깥 5단위에 맞춘다.</summary>
@@ -69,7 +69,7 @@ internal sealed partial class LobbyDefenseView : IPointerUpHandler, IBeginDragHa
             {
                 _placementCamera.Zoom = 1f;
                 // 로비에서 살펴보던 열을 유지하고 중앙 행을 기준으로 온전한 칸을 보여 준다.
-                float offset = (Rows - _session.VisibleRows) % 2 * .5f * CellWidth;
+                float offset = (Rows - Board.VisibleRows) % 2 * .5f * CellWidth;
                 _placementCamera.Focus = new Vector2(_focus.x, offset);
             }
             SetCamera(_placementCamera.Overview ? FitScale : EntryScale * _placementCamera.Zoom, _placementCamera.Focus);

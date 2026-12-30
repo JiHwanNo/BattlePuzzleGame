@@ -53,7 +53,7 @@ public class StageInjection
     internal bool TryRequestEntry()
     {
         SpendingCosts costs = SpendingCosts.Current;
-        if (_gameSpec == null || costs == null || PlayerLives.GetRemaining(out _) < costs.EntryLives(IsTutorial))
+        if (_gameSpec == null || costs == null || ServerProgress.RemainingLives(out _) < costs.EntryLives(IsTutorial))
         {
             return false;
         }
@@ -75,7 +75,7 @@ public class StageInjection
             return true;
         }
         int cost = SpendingCosts.Current.EntryLives(IsTutorial);
-        if (PlayerLives.GetRemaining(out _) < cost)
+        if (ServerProgress.RemainingLives(out _) < cost)
         {
             return false;
         }

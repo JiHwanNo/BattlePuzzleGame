@@ -163,11 +163,11 @@ internal sealed partial class LobbyDefenseView
     {
         if (_battle == null)
         {
-            LobbyDefenseBoard.UnitContact contact = _session.ContactAt(cell);
+            LobbyDefenseBoard.UnitContact contact = Board.ContactAt(cell);
             return new AttackPose
             {
                 Aim = new Vector2(contact.ColumnDelta, -contact.RowDelta),
-                Age = contact.Second > 0 && contact.Second == _session.Seconds ? _elapsed : 1f,
+                Age = contact.Second > 0 && contact.Second == Board.Seconds ? _elapsed : 1f,
                 Id = contact.Second,
                 Defending = contact.Defending,
                 FinishingBlow = contact.FinishingBlow
@@ -306,14 +306,14 @@ internal sealed partial class LobbyDefenseView
         {
             actor.Seen = false;
         }
-        foreach (LobbyDefenseBoard.Monster monster in _session.Monsters)
+        foreach (LobbyDefenseBoard.Monster monster in Board.Monsters)
         {
             if (!monster.Ghost)
             {
                 BindRaider(monster, size);
             }
         }
-        foreach (LobbyDefenseBoard.Monster defeated in _session.Defeated)
+        foreach (LobbyDefenseBoard.Monster defeated in Board.Defeated)
         {
             BindRaider(defeated, size);
         }
@@ -328,13 +328,13 @@ internal sealed partial class LobbyDefenseView
         _shotCount = 0;
         foreach (int cell in _occupiedCells)
         {
-            LobbyCard card = _session.CardAt(cell);
+            LobbyCard card = Board.CardAt(cell);
             if (card == null || card.Unit.Role != LobbyDefenseBoard.Piece.Archer)
             {
                 continue;
             }
-            LobbyDefenseBoard.UnitContact hit = _session.ContactAt(card.Cell);
-            if (hit.Target == null || hit.Second != _session.Seconds)
+            LobbyDefenseBoard.UnitContact hit = Board.ContactAt(card.Cell);
+            if (hit.Target == null || hit.Second != Board.Seconds)
             {
                 continue;
             }
@@ -440,10 +440,10 @@ internal sealed partial class LobbyDefenseView
     private void AnimateTraps(int used)
     {
         float time = _elapsed - 0.3f;
-        int count = time >= 0f && time < BattleHitGraphic.TrapDuration ? _session.TrapHits.Count : 0;
+        int count = time >= 0f && time < BattleHitGraphic.TrapDuration ? Board.TrapHits.Count : 0;
         for (int i = 0; i < count; i++)
         {
-            (TrapEffect effect, int from, int to) = _session.TrapHits[i];
+            (TrapEffect effect, int from, int to) = Board.TrapHits[i];
             BattleHitGraphic flash = TakeFlash(used++);
             flash.ShowTrap(effect, CellPosition(from), CellPosition(to), time);
         }
@@ -464,14 +464,14 @@ internal sealed partial class LobbyDefenseView
         {
             return;
         }
-        bool hit = monster.HitSecond > 0 && monster.HitSecond == _session.Seconds;
+        bool hit = monster.HitSecond > 0 && monster.HitSecond == Board.Seconds;
         float impact = Mathf.InverseLerp(ImpactTime, ImpactEnd, _elapsed);
         float recoil = hit ? Mathf.Sin(impact * Mathf.PI) : 0f;
         float fade = dead ? 1f - impact : 1f;
         float walk = _elapsed < 0.85f && monster.Cell != monster.PreviousCell ? Mathf.Sin(_elapsed / 0.85f * 4f * Mathf.PI) : 0f;
-        float strike = monster.StrikeSecond == _session.Seconds ? Mathf.Sin(Mathf.Clamp01(_elapsed / 0.45f) * Mathf.PI) : 0f;
-        actor.SetStatus(monster.SlowSteps > 0, monster.WetUntil > _session.Seconds);
-        bool special = monster.SkillSecond == _session.Seconds && _elapsed < .42f;
+        float strike = monster.StrikeSecond == Board.Seconds ? Mathf.Sin(Mathf.Clamp01(_elapsed / 0.45f) * Mathf.PI) : 0f;
+        actor.SetStatus(monster.SlowSteps > 0, monster.WetUntil > Board.Seconds);
+        bool special = monster.SkillSecond == Board.Seconds && _elapsed < .42f;
         actor.Move(RaiderPosition(monster), walk, recoil, fade, strike, special);
         int health = hit && _elapsed < ImpactTime ? monster.HealthBeforeHit : monster.Health;
         actor.SetHealth(health, monster.MaxHealth, !_placing);
@@ -555,17 +555,17 @@ internal sealed partial class LobbyDefenseView
             {
                 GroundImage(_soil, soil++, _groundPrefab, center, tile).sprite = _skin.Ground;
             }
-            LobbyDefenseBoard.Piece role = _battle == null ? _session.PieceAt(cell) : _battleUnits[cell].Role;
+            LobbyDefenseBoard.Piece role = _battle == null ? Board.PieceAt(cell) : _battleUnits[cell].Role;
             if (role == LobbyDefenseBoard.Piece.Trap)
             {
                 Image seal = GroundImage(_seals, seals++, _sealPrefab, center, tile);
-                bool ready = _battle == null ? _session.IsCharged(cell) : _recharge[cell] == 0;
-                LobbyUnit unit = _battle == null ? _session.UnitAt(cell) : _battleUnits[cell];
+                bool ready = _battle == null ? Board.IsCharged(cell) : _recharge[cell] == 0;
+                LobbyUnit unit = _battle == null ? Board.UnitAt(cell) : _battleUnits[cell];
                 Color tint = TrapTint(unit.Effect);
                 seal.color = ready ? tint : tint * new Color32(150, 136, 172, 142);
                 if (!ready || unit.Effect != TrapEffect.Stun)
                 {
-                    int seconds = _battle == null ? _session.CardAt(cell).ReadyAt - _session.Seconds : _recharge[cell];
+                    int seconds = _battle == null ? Board.CardAt(cell).ReadyAt - Board.Seconds : _recharge[cell];
                     ShowRecharge(timers++, center, seconds, unit.Effect);
                 }
             }
@@ -621,10 +621,10 @@ internal sealed partial class LobbyDefenseView
     {
         Rect board = rectTransform.rect;
         float cellWidth = board.width / Columns;
-        float edge = board.xMin + cellWidth * _session.SpawnColumnCount;
+        float edge = board.xMin + cellWidth * Board.SpawnColumnCount;
         DrawRect(mesh, Rect.MinMaxRect(board.xMin, board.yMin, edge, board.yMax), new Color32(40, 146, 109, 95));
         DrawRect(mesh, Rect.MinMaxRect(edge - cellWidth * 0.045f, board.yMin, edge, board.yMax), DeepTeal);
-        float goal = board.xMax - cellWidth * _session.ExitColumnCount;
+        float goal = board.xMax - cellWidth * Board.ExitColumnCount;
         Color32 purple = new Color32(112, 65, 163, 255);
         DrawRect(mesh, Rect.MinMaxRect(goal, board.yMin, board.xMax, board.yMax), new Color32(171, 108, 222, 120));
         DrawRect(mesh, Rect.MinMaxRect(goal, board.yMin, goal + cellWidth * 0.045f, board.yMax), purple);
@@ -633,19 +633,19 @@ internal sealed partial class LobbyDefenseView
         for (int row = 0; row < Rows; row++)
         {
             int first = row * Columns;
-            int last = first + _session.SpawnColumnCount - 1;
+            int last = first + Board.SpawnColumnCount - 1;
             if (showRange)
             {
                 for (int cell = first; cell <= last; cell++)
                 {
-                    if (_session.InArea(area, _selected, cell))
+                    if (Board.InArea(area, _selected, cell))
                     {
                         Tile(mesh, cell, 0.065f, new Color32(255, 220, 85, 205));
                     }
                 }
             }
             GroundDisc(mesh, last, 0.13f, 0.11f, DeepTeal, white, 3);
-            GroundDisc(mesh, first + Columns - _session.ExitColumnCount, 0.13f, 0.11f, purple, white, 3);
+            GroundDisc(mesh, first + Columns - Board.ExitColumnCount, 0.13f, 0.11f, purple, white, 3);
         }
     }
 

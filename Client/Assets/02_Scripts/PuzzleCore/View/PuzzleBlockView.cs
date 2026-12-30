@@ -207,7 +207,7 @@ public class PuzzleBlockView : MonoBehaviour
     }
 
     /// <summary>선택한 블럭을 잠깐 확대한다.</summary>
-    private void PlayClickAnimation()
+    internal void PlayClickAnimation()
     {
         transform.DOScale(1.1f, 0.038f).SetId(_boardView).SetLoops(2, LoopType.Yoyo);
     }
@@ -259,25 +259,4 @@ public class PuzzleBlockView : MonoBehaviour
     /// </summary>
     /// <returns>연결된 블럭 모델 데이터</returns>
     public Block GetBlockData() => _blockData;
-
-    /// <summary>
-    /// 보드 뷰(Raycast) 등에 의해 이 블럭이 클릭되었다고 판정되었을 때 호출됩니다.
-    /// </summary>
-    public void OnClicked()
-    {
-        // 연출 중이면 입력 무시
-        if (_boardView == null || !_boardView.InputEnabled || _boardView.IsAnimating)
-        {
-            return;
-        }
-
-        // 로직 전달은 즉시 수행
-        if (_boardView != null)
-        {
-            _boardView.OnBlockInput(_gridPos);
-        }
-
-        // 클릭 애니메이션 재생 (비동기)
-        PlayClickAnimation();
-    }
 }

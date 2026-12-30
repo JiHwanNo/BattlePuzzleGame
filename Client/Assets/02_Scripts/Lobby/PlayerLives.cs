@@ -19,10 +19,4 @@ internal static class PlayerLives
         secondsToNext = debt == 0 ? 0 : (int)((debt - 1) % RechargeSeconds) + 1;
         return Capacity - (int)((debt + RechargeSeconds - 1) / RechargeSeconds);
     }
-
-#if !PUZZLE_SERVER
-    /// <summary>기기 시계를 쓰지 않고 서버 동기화 기준으로 <paramref name="secondsToNext"/>와 잔량을 표시한다.</summary>
-    internal static int GetRemaining(out int secondsToNext) =>
-        Remaining(ServerProgress.FullAt, ServerProgress.Now, ServerProgress.ExtraLives, out secondsToNext);
-#endif
 }

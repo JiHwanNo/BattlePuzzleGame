@@ -45,7 +45,7 @@
 - Model의 모든 시간 의존 로직(타이머, 콤보 유지, 피버 지속)은 **논리 프레임 기반**이어야 한다. 실시간(`Time.deltaTime`) 사용 금지.
 
 ### 입력 게이팅
-- `PuzzleGameController.Update()`는 `boardView.IsAnimating` 동안 누르고 있는 포인터의 블럭 감지를 건너뛴다. 포인터를 떼면 연출 중에도 `InputEnd()`를 전달하고 마지막 좌표를 비운다.
+- `PuzzleGameController`가 `SelectBlock`과 `EndPointer`에서 모델에 좌표와 입력 종료를 전달한다. 콜라이더는 연결된 뷰만 알려 준다. `boardView.IsAnimating` 동안 누르고 있는 포인터의 블럭 감지를 건너뛴다. 포인터를 떼면 연출 중에도 `InputEnd()`를 전달하고 마지막 좌표를 비운다.
 
 ### 보드 상태머신
 

@@ -69,7 +69,10 @@ internal sealed class PopupPause : MonoBehaviour
     private readonly List<Topic> _pages = new List<Topic>();
     private int _pageIndex;
     private int _penalty;
-    private PuzzleGameController _game;
+    private Func<bool> _tryPause;
+    private Action _resumePlay;
+    private Func<bool> _refreshSkins;
+    private Action _leaveGame;
     private UILayout.Viewport _layout;
     private bool _triggerOnRight;
     private int _resumeFrame = -1;
@@ -78,15 +81,24 @@ internal sealed class PopupPause : MonoBehaviour
     internal bool IsOpen => _overlay.activeSelf;
     internal bool BlocksInput => IsOpen || _resumeFrame == Time.frameCount;
 
-    /// <summary><paramref name="game"/>에 연결하고 <paramref name="spec"/>의 규칙과 방어선 감점 <paramref name="penalty"/>에 맞춰 안내를 준비한다.
-    /// <paramref name="paid"/>는 이번 판에 입장 라이프를 사용했는지를 나타낸다.</summary>
-    internal void Bind(PuzzleGameController game, GameSpec spec, int? penalty, bool paid)
+    /// <summary>씬 생성 시 정지 요청 <paramref name="tryPause"/>, 재개 <paramref name="resumePlay"/>,
+    /// 스킨 반영 <paramref name="refreshSkins"/>과 나가기 <paramref name="leaveGame"/>를 한 번 연결한다.</summary>
+    internal void Initialize(Func<bool> tryPause, Action resumePlay, Func<bool> refreshSkins, Action leaveGame)
     {
-        _game = game;
+        _tryPause = tryPause;
+        _resumePlay = resumePlay;
+        _refreshSkins = refreshSkins;
+        _leaveGame = leaveGame;
+    }
+
+    /// <summary>첫 입력 직전에 <paramref name="spec"/>과 육각형 여부 <paramref name="hex"/>로 안내를 준비한다.
+    /// 방어선 감점 <paramref name="penalty"/>와 라이프 사용 여부 <paramref name="paid"/>를 반영한다.</summary>
+    internal void Bind(GameSpec spec, bool hex, int? penalty, bool paid)
+    {
         _title.text = LocalizationManager.Text("pause.title");
         _styleLabel.text = LocalizationManager.Text("skin.title");
         _styleBack.text = LocalizationManager.Text("pause.back");
-        _picker.SetShape(game.boardView.Shape == BoardShape.Hexagon);
+        _picker.SetShape(hex);
         _leave.text = _accept.text = LocalizationManager.Text("pause.leave");
         _resume.text = LocalizationManager.Text("pause.resume");
         _question.text = LocalizationManager.Text("pause.question");
@@ -189,7 +201,7 @@ internal sealed class PopupPause : MonoBehaviour
             _warning.text = _leaveWarning;
             if (!Main.Instance.IsMovingScene)
             {
-                _game.OnClickLobby();
+                _leaveGame();
             }
         }
     }
@@ -197,7 +209,7 @@ internal sealed class PopupPause : MonoBehaviour
     /// <summary>화면 크기와 안전 여백이 달라진 경우에만 위치와 배율을 반영한다.</summary>
     private void RefreshLayout()
     {
-        if (_game == null || !UILayout.TryUpdate(ref _layout, ((RectTransform)transform).rect.size))
+        if ((!_trigger.gameObject.activeSelf && !IsOpen) || !UILayout.TryUpdate(ref _layout, ((RectTransform)transform).rect.size))
         {
             return;
         }
@@ -220,7 +232,7 @@ internal sealed class PopupPause : MonoBehaviour
     [Preserve]
     public void OpenPause()
     {
-        if (IsOpen || !_game.TryPause())
+        if (!_trigger.gameObject.activeInHierarchy || IsOpen || !_tryPause())
         {
             return;
         }
@@ -282,7 +294,7 @@ internal sealed class PopupPause : MonoBehaviour
         {
             return;
         }
-        if (_game.boardView.RefreshSkins())
+        if (_refreshSkins())
         {
             BindExamples(true);
         }
@@ -302,7 +314,7 @@ internal sealed class PopupPause : MonoBehaviour
         _scroll.StopMovement();
         _overlay.SetActive(false);
         _trigger.gameObject.SetActive(true);
-        _game.ResumePlay();
+        _resumePlay();
     }
 
     /// <summary>도움말 위치를 유지한 채 나가기 확인으로 전환한다.</summary>
@@ -346,6 +358,6 @@ internal sealed class PopupPause : MonoBehaviour
             _warning.text = LocalizationManager.Text("game.checking_account");
             return;
         }
-        _game.OnClickLobby();
+        _leaveGame();
     }
 }

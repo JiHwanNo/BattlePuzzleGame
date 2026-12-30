@@ -10,32 +10,23 @@ public class PuzzleCellView : MonoBehaviour
     [SerializeField]
     private SpriteRenderer _spriteRenderer;
 
-    /// <summary> 셀의 물리 충돌을 담당하는 컴포넌트 </summary>
-    [SerializeField]
-    private PuzzleCellCollider _boxCollider;
-
-    /// <summary> 외부(Collider 등)에서 스프라이트 정보를 얻기 위한 프로퍼티 </summary>
+    /// <summary>보드 스킨과 표시 준비 상태를 갱신할 셀 렌더러다.</summary>
     public SpriteRenderer SpriteRenderer => _spriteRenderer;
 
     /// <summary> 연결된 셀 모델 데이터 </summary>
     private PuzzleCell _cellData;
 
-    /// <summary> 보드 내 그리드 좌표 </summary>
-    private GridPos _gridPos;
-
     /// <summary> 관리 중인 보드 뷰 참조 </summary>
     private PuzzleBoardView _boardView;
 
     /// <summary>
-    /// 셀 뷰를 특정 모델 데이터 및 좌표로 초기화합니다.
+    /// 셀의 표시 데이터와 보드 모양을 연결한다.
     /// </summary>
     /// <param name="cellData">연결할 셀 모델 객체</param>
-    /// <param name="pos">배치될 그리드 좌표</param>
     /// <param name="boardView">보드 뷰 객체</param>
-    public void Initialize(PuzzleCell cellData, GridPos pos, PuzzleBoardView boardView)
+    public void Initialize(PuzzleCell cellData, PuzzleBoardView boardView)
     {
         _cellData = cellData;
-        _gridPos = pos;
         _boardView = boardView;
 
         UpdateVisual();
@@ -75,12 +66,6 @@ public class PuzzleCellView : MonoBehaviour
                             if (_spriteRenderer != null && sprite != null && _boardView != null && _boardView.Shape == requestedShape)
                             {
                                 _spriteRenderer.sprite = sprite;
-
-                                // 스프라이트 변경 후 콜라이더 크기 재조정
-                                if (_boxCollider != null)
-                                {
-                                    _boxCollider.AdjustColliderSize();
-                                }
                             }
                         }
 
@@ -91,36 +76,12 @@ public class PuzzleCellView : MonoBehaviour
                             successCallback = OnCellSpriteLoaded
                         });
                     }
-                    else
-                    {
-                        if (_boxCollider != null)
-                        {
-                            _boxCollider.AdjustColliderSize();
-                        }
-                    }
                     break;
 
                 case CellType.Close:
                     _spriteRenderer.gameObject.SetActive(false);
                     break;
             }
-        }
-    }
-
-    /// <summary>
-    /// 보드 뷰 등에 의해 이 셀이 클릭되었다고 판정되었을 때 호출됩니다.
-    /// </summary>
-    public void OnClicked()
-    {
-        if (_boardView == null || _cellData == null)
-        {
-            return;
-        }
-
-        // Generator이거나 Normal일 때 입력을 받도록 수정 (링크 연결 시작 지점으로 Generator 포함 가능성)
-        if (_cellData.CellType == CellType.Normal || _cellData.CellType == CellType.Generator)
-        {
-            _boardView.OnBlockInput(_gridPos);
         }
     }
 }

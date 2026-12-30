@@ -57,8 +57,8 @@ public sealed class BattleResultView : MonoBehaviour
     [SerializeField] private CanvasGroup _overlay;
     [SerializeField] private RectTransform _layout;
     [SerializeField] private TMP_Text _title;
-    [SerializeField] private PopupBattle.ProfileView _player;
-    [SerializeField] private PopupBattle.ProfileView _opponent;
+    [SerializeField] private BattleProfileView _player;
+    [SerializeField] private BattleProfileView _opponent;
     [SerializeField] private RectTransform _versus;
     [SerializeField] private RectTransform _check;
     [SerializeField] private Image _badge;
@@ -104,9 +104,10 @@ public sealed class BattleResultView : MonoBehaviour
     [SerializeField] private TMP_Text _fromRank;
     [SerializeField] private TMP_Text _toRank;
     [SerializeField] private TMP_Text _achieved;
-    [SerializeField] private LeaguePage.Caption[] _labels;
+    [SerializeField] private LocalizedCaption[] _labels;
 
-    private PuzzleGameController _controller;
+    private Action<bool> _retryRequested;
+    private Action _lobbyRequested;
     private UILayout.Viewport _viewport;
     private BattleScore _mine;
     private BattleScore _theirs;
@@ -124,11 +125,17 @@ public sealed class BattleResultView : MonoBehaviour
     private bool _continueTutorial;
     private bool _tutorial;
 
-    /// <summary><paramref name="controller"/>의 개인 기록 측정 결과로 <paramref name="type"/>과 <paramref name="score"/>만 표시한다.</summary>
-    internal void ShowTutorial(PuzzleGameController controller, PuzzleType type, int score)
+    /// <summary>결과창에서 재도전·다음 연습 <paramref name="retry"/>과 로비 복귀 <paramref name="lobby"/> 요청을 전달한다.</summary>
+    internal void Initialize(Action<bool> retry, Action lobby)
+    {
+        _retryRequested = retry;
+        _lobbyRequested = lobby;
+    }
+
+    /// <summary>개인 기록 측정 결과로 <paramref name="type"/>과 <paramref name="score"/>만 표시한다.</summary>
+    internal void ShowTutorial(PuzzleType type, int score)
     {
         gameObject.SetActive(true);
-        _controller = controller;
         _tutorial = true;
         _revealed = true;
         _time = EndTime;
@@ -163,20 +170,22 @@ public sealed class BattleResultView : MonoBehaviour
         RefreshLayout();
     }
 
-    /// <summary><paramref name="controller"/>의 <paramref name="type"/> 대결에서 확정된 <paramref name="mine"/>과 <paramref name="theirs"/>를 표시한다.
+    /// <summary>내 프로필 <paramref name="me"/>와 상대 닉네임 <paramref name="opponentName"/>, 등급 <paramref name="opponentRank"/>을 표시한다.</summary>
+    internal void BindProfiles(UserProfile me, string opponentName, string opponentRank)
+    {
+        _player.Show(me.Nickname, me.LeagueRank);
+        _opponent.Show(opponentName, opponentRank);
+    }
+
+    /// <summary><paramref name="type"/> 대결에서 확정된 <paramref name="mine"/>과 <paramref name="theirs"/>를 표시한다.
     /// <paramref name="penalty"/>는 한 마리당 감점이며 방어선이 없는 구형 기록은 음수로 구분한다.</summary>
-    internal void Show(PuzzleGameController controller, PuzzleType type, BattleScore mine, BattleScore theirs, int penalty)
+    internal void Show(PuzzleType type, BattleScore mine, BattleScore theirs, int penalty)
     {
         // 중첩 캔버스가 씬의 픽셀 밀도를 상속한 뒤에 9분할 테두리를 설정한다.
         gameObject.SetActive(true);
-        _controller = controller;
         _mine = mine;
         _theirs = theirs;
         _outcome = mine.CompareTo(theirs);
-        UserProfile me = UserDataManager.Instance.Profile;
-        StageInjection stage = StageInjection.Instance;
-        _player.Show(me.Nickname, me.LeagueRank);
-        _opponent.Show(stage.OpponentName, stage.OpponentRank);
         _left = _player.Root.anchoredPosition;
         _right = _opponent.Root.anchoredPosition;
         _buttons = ((RectTransform)_actions.transform).anchoredPosition;
@@ -393,7 +402,7 @@ public sealed class BattleResultView : MonoBehaviour
     /// <summary>서버에서 확정한 <paramref name="change"/>로 이전 점수와 이번 승급을 표시한다.</summary>
     private void ShowLeague(LeagueData.Change change)
     {
-        foreach (LeaguePage.Caption caption in _labels)
+        foreach (LocalizedCaption caption in _labels)
         {
             caption.Label.text = LocalizationManager.Text(caption.Key);
         }
@@ -561,19 +570,23 @@ public sealed class BattleResultView : MonoBehaviour
         return amount == "0" ? amount : "-" + amount;
     }
 
-    /// <summary>다음 튜토리얼은 로비에서 다음 퍼즐을 준비하고 일반 재도전은 같은 상대를 유지한다.</summary>
+    /// <summary>표시 중인 버튼의 의미에 따라 다음 연습이나 재도전을 요청한다.</summary>
     [Preserve]
     public void OnClickRetry()
     {
-        if (_continueTutorial)
+        if (_actions.gameObject.activeInHierarchy && _actions.interactable)
         {
-            _controller.ReturnToLobby(true);
-            return;
+            _retryRequested(_continueTutorial);
         }
-        _controller.OnClickRetry();
     }
 
     /// <summary>정산을 마치고 로비로 이동한다.</summary>
     [Preserve]
-    public void OnClickLobby() => _controller.OnClickLobby();
+    public void OnClickLobby()
+    {
+        if (_actions.gameObject.activeInHierarchy && _actions.interactable)
+        {
+            _lobbyRequested();
+        }
+    }
 }

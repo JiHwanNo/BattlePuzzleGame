@@ -5,71 +5,25 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>로비에서 양쪽 프로필을 보여주고, 서버가 돌려준 상대 기록과 같은 퍼즐 모드로 입장한다.</summary>
+/// <summary>로비 프로필과 같은 닉네임·등급 두 줄을 표시한다.</summary>
+[Serializable]
+internal sealed class BattleProfileView
+{
+    public RectTransform Root;
+    public TMP_Text Name;
+    public TMP_Text Rank;
+
+    /// <summary><paramref name="name"/>과 <paramref name="rank"/>를 표시하고 빈 등급을 미배치로 안내한다.</summary>
+    public void Show(string name, string rank)
+    {
+        LocalizationManager.ShowNickname(Name, name);
+        Rank.text = LeagueData.LocalRank(rank);
+    }
+}
+
+/// <summary>양쪽 프로필과 퍼즐 모드를 공개하고 연출이 끝나면 입장을 요청한다.</summary>
 public sealed class PopupBattle : PopupHandler
 {
-    /// <summary>상대가 남긴 퍼즐별 최신 기록과 공개 프로필이다.</summary>
-    [Serializable]
-    internal sealed class MatchResponse
-    {
-        public string[] records = null;
-        public string offerId = null;
-        public long expiresUtc = 0;
-        public LeagueData league = null;
-        [NonSerialized] internal string Uid;
-        [NonSerialized] internal ReplayData Replay;
-        [NonSerialized] internal GameSpec Battle;
-
-        /// <summary>팝업과 튜토리얼 소개 연출까지 5초의 여유를 더 두고 캐시를 선택한다.</summary>
-        internal bool CanStartPresentation => IsReady && expiresUtc > ServerProgress.Now + 35;
-
-        /// <summary>입장 준비 시간까지 유효한 현재 계정의 로비 기록만 사용한다.</summary>
-        internal bool IsReady
-        {
-            get
-            {
-                LeagueData.Season current = ServerProgress.League?.current;
-                if (Battle == null || Uid != UserDataManager.Instance.Profile?.Uid || current == null ||
-                    expiresUtc <= ServerProgress.Now + 30 || league?.current == null)
-                {
-                    return false;
-                }
-                // 분기 전환 직후에는 새 제안이 기존 로비 상태보다 먼저 도착할 수 있다.
-                return league.current.id > current.id || (league.current.id == current.id &&
-                    league.current.points == current.points && league.current.placementGames == current.placementGames &&
-                    league.current.games == current.games && league.tutorialGames == ServerProgress.League.tutorialGames);
-            }
-        }
-
-        public OpponentProfile opponent = null;
-    }
-
-    /// <summary>상대 프로필 창에 표시할 서버 정보다.</summary>
-    [Serializable]
-    internal sealed class OpponentProfile
-    {
-        public string nickname = null;
-        public string leagueRank = null;
-    }
-
-    /// <summary>로비 프로필과 같은 닉네임·등급 두 줄을 표시한다.</summary>
-    [Serializable]
-    internal sealed class ProfileView
-    {
-        public RectTransform Root;
-        public TMP_Text Name;
-        public TMP_Text Rank;
-        internal string Nickname { get; private set; }
-
-        /// <summary><paramref name="name"/>과 <paramref name="rank"/>를 표시하고 빈 등급을 미배치로 안내한다.</summary>
-        public void Show(string name, string rank)
-        {
-            Nickname = name;
-            LocalizationManager.ShowNickname(Name, name);
-            Rank.text = LeagueData.LocalRank(rank);
-        }
-    }
-
     /// <summary>모드 하나의 그림과 이름을 강조하는 프리팹 참조다.</summary>
     [Serializable]
     private sealed class ModeView
@@ -84,8 +38,8 @@ public sealed class PopupBattle : PopupHandler
     [SerializeField] private RectTransform _layout;
     [SerializeField] private TMP_Text _title;
     [SerializeField] private TMP_Text _versus;
-    [SerializeField] private ProfileView _player;
-    [SerializeField] private ProfileView _opponent;
+    [SerializeField] private BattleProfileView _player;
+    [SerializeField] private BattleProfileView _opponent;
     [SerializeField] private RawImage _question;
     [SerializeField] private Image _tray;
     [SerializeField] private Image _highlight;
@@ -98,7 +52,6 @@ public sealed class PopupBattle : PopupHandler
     [SerializeField] private TMP_Text _cost;
     [SerializeField] private RawImage _heart;
     private UILayout.Viewport _viewport;
-    internal MatchResponse Match { private get; set; }
     private int _active = -1;
     private bool _searching;
     private float _elapsed;
@@ -106,12 +59,18 @@ public sealed class PopupBattle : PopupHandler
     private Vector2 _left;
     private Vector2 _right;
 
-    /// <summary>서버가 정한 상대와 퍼즐 모드를 공개한 뒤 대전에 입장한다.</summary>
-    private IEnumerator Start()
+    /// <summary>내 프로필 <paramref name="me"/>와 상대 <paramref name="nickname"/>·<paramref name="rank"/>, <paramref name="league"/>와 <paramref name="type"/>을 표시한다.
+    /// 팝업이 열린 뒤 <paramref name="valid"/>로 확인하고 연출이 끝나면 <paramref name="enter"/>로 입장을 요청한다.</summary>
+    internal void Present(UserProfile me, string nickname, string rank, LeagueData league, PuzzleType type, Func<bool> valid, Func<string> enter)
     {
-        UserProfile me = UserDataManager.Instance.Profile;
-        InitializeView(me);
-        MatchResponse response = Match;
+        InitializeView(me, league.InTutorial);
+        StartCoroutine(PlayMatch(nickname, rank, league, type, valid, enter));
+    }
+
+    /// <summary>상대 <paramref name="nickname"/>·<paramref name="rank"/>와 <paramref name="league"/>·<paramref name="type"/>에 맞춘 연출이다.
+    /// 취소된 팝업은 <paramref name="valid"/> 검사와 <paramref name="enter"/> 요청을 진행하지 않는다.</summary>
+    private IEnumerator PlayMatch(string nickname, string rank, LeagueData league, PuzzleType type, Func<bool> valid, Func<string> enter)
+    {
         while ((_popup.IsAnimating || Main.Instance.IsAppInactive) && !Main.Instance.IsMovingScene)
         {
             yield return null;
@@ -121,14 +80,12 @@ public sealed class PopupBattle : PopupHandler
         {
             yield break;
         }
-        if (ServerProgress.Failed || response == null || !response.IsReady)
+        if (!valid())
         {
             ShowFailure("match.failed");
             yield break;
         }
-        LeagueData league = response.league;
-        GameSpec battle = response.Battle;
-        int index = Array.FindIndex(_modes, mode => mode.Type == battle.rule.puzzleType);
+        int index = Array.FindIndex(_modes, mode => mode.Type == type);
         if (index < 0)
         {
             ShowFailure("common.prepare_failed");
@@ -151,7 +108,7 @@ public sealed class PopupBattle : PopupHandler
                 yield break;
             }
         }
-        Reveal(response.opponent, me, index);
+        Reveal(nickname, rank, league, index);
         yield return new WaitForSecondsRealtime(league.InTutorial ? 4f : 1.5f);
         while (Main.Instance.IsAppInactive && !ServerProgress.Failed)
         {
@@ -161,26 +118,11 @@ public sealed class PopupBattle : PopupHandler
         {
             yield break;
         }
-        UserProfile current = UserDataManager.Instance.Profile;
-        if (ServerProgress.Failed || current == null || me.Uid != current.Uid || !response.IsReady)
+        string failure = enter();
+        if (failure != null)
         {
-            ShowFailure("match.failed");
-            yield break;
+            ShowFailure(failure);
         }
-        if (!league.InTutorial && !LobbyMain.TryAttachPlayerDefense(battle))
-        {
-            ShowFailure("common.prepare_failed");
-            yield break;
-        }
-        StageInjection stage = StageInjection.Instance;
-        stage.SetPreparedBattle(response.Replay, battle, league.InTutorial ? null : _opponent.Nickname,
-            league.InTutorial ? null : _opponent.Rank.text, response.offerId);
-        if (!stage.TryRequestEntry())
-        {
-            ShowFailure("ready.need_lives");
-            yield break;
-        }
-        Main.Instance.MoveScene(SceneEnum.LobbyScene, SceneEnum.GameScene);
     }
 
     /// <summary>닫기나 씬 이동이 시작된 팝업에서 늦은 응답으로 입장하지 않게 한다.</summary>
@@ -196,12 +138,11 @@ public sealed class PopupBattle : PopupHandler
         _tray.gameObject.SetActive(false);
     }
 
-    /// <summary>내 프로필 <paramref name="me"/>와 아직 정해지지 않은 상대를 표시한다.</summary>
-    private void InitializeView(UserProfile me)
+    /// <summary>내 프로필 <paramref name="me"/>와 연습 여부 <paramref name="tutorial"/>에 맞춰 탐색 화면을 준비한다.</summary>
+    private void InitializeView(UserProfile me, bool tutorial)
     {
         _status.text = LocalizationManager.Text("match.choosing");
         _duration.text = LocalizationManager.Text("match.duration");
-        bool tutorial = Match?.league?.InTutorial == true;
         _heart.gameObject.SetActive(!tutorial);
         _cost.text = tutorial ? LocalizationManager.Text("match.free")
             : LocalizationManager.Text("match.entry", SpendingCosts.Current.PuzzleEntryLives);
@@ -290,12 +231,10 @@ public sealed class PopupBattle : PopupHandler
         return LocalizationManager.Text(key);
     }
 
-    /// <summary>상대 <paramref name="profile"/>과 <paramref name="index"/> 모드를 공개한다.
-    /// 프로필이 없는 구형 단일 계정 서버에서는 기록 소유자인 <paramref name="me"/>를 사용한다.</summary>
-    private void Reveal(OpponentProfile profile, UserProfile me, int index)
+    /// <summary>상대 <paramref name="nickname"/>과 <paramref name="rank"/>를 표시하고 <paramref name="league"/> 단계의 <paramref name="index"/> 모드를 공개한다.</summary>
+    private void Reveal(string nickname, string rank, LeagueData league, int index)
     {
         _question.gameObject.SetActive(false);
-        LeagueData league = Match.league;
         _title.text = MatchTitle(league, "match.found");
         Highlight(index);
         _check.gameObject.SetActive(true);
@@ -304,15 +243,7 @@ public sealed class PopupBattle : PopupHandler
             _status.text = LocalizationManager.Text("tutorial." + _modes[index].Type.ToString().ToLowerInvariant());
             return;
         }
-        _player.Show(me.Nickname, me.LeagueRank);
-        if (profile == null || string.IsNullOrWhiteSpace(profile.nickname))
-        {
-            _opponent.Show(me.Nickname, me.LeagueRank);
-        }
-        else
-        {
-            _opponent.Show(profile.nickname, profile.leagueRank);
-        }
+        _opponent.Show(nickname, rank);
         _status.text = LocalizationManager.Text("match.confirmed", _modes[index].Label.text);
     }
 

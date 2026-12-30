@@ -140,7 +140,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | GET | `user/snapshot?replays=0` | — | `Snapshot` | `ServerProgress.LoadSnapshot()` |
 | GET | `user/cards` | — | `Snapshot.inventory` | `ServerProgress.LoadSnapshot()` |
 | GET | `user/progress` | — | `Snapshot.defense`, `motion` | `ServerProgress.LoadSnapshot()` |
-| GET | `user/replays?match=1&preview=1` | — | `PopupBattle.MatchResponse` | `LobbyMain.PrepareMatchOnce()` |
+| GET | `user/replays?match=1&preview=1` | — | `LobbyMain.MatchResponse` | `LobbyMain.PrepareMatchOnce()` |
 | POST | `user/actions` | `Command` | `Receipt` | `ServerProgress.Dispatch()` |
 | POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |
 | POST | `auth/link` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Link()` |
