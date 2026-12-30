@@ -19,7 +19,7 @@ CASES = {
     "identity": (
         {"GAME-FLOW": ["서버 계정 확인"], "IMPLEMENTATION": ["게임 플로우"],
          "SERVER": ["UserDataManager API", "IdentityLayer", "API 엔드포인트 목록"]},
-        {"UserDataManager.cs": "VerifyIdentity LoadIdentity", "IdentityLayer.cs": "Request Fail SetData",
+        {"UserDataManager.cs": "VerifyIdentity LoadIdentity", "IdentityLayer.cs": "IdentityLayer.Request Fail SetData",
          "Main.cs": "RequireAccount"}),
     "inventory": (
         {"LOBBY-TABS": ["탭 구성", "공통 규칙", "인벤토리", "다음에 정할 것"],

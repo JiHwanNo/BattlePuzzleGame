@@ -2,6 +2,7 @@
 import argparse
 import re
 import sys
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -17,7 +18,7 @@ SPEC_NAMES = {"SPEC.md", "LEAGUE.md"} | set(re.findall(
 def documents():
     yield from ROOT.glob("*.md")
     yield from (ROOT / "Client").glob("*.md")
-    for folder in ("Client/docs", "Client/Assets/06_Markdown", "AI", "Server"):
+    for folder in ("Client/docs", "Client/Assets/06_Markdown", "AI", "Server", "Design"):
         yield from (ROOT / folder).rglob("*.md")
 
 
@@ -43,13 +44,19 @@ def anchors(lines):
     return names
 
 
+@lru_cache(maxsize=None)
+def resolve_target(base, name):
+    """한 번의 검사 안에서 같은 상대 경로의 파일 시스템 조회를 공유한다."""
+    return (base / name).resolve()
+
+
 def check_links(path, lines, headings):
     for number, line in prose(lines):
         for _, target in context.LINK.findall(re.sub(r"`[^`]*`", "", line)):
             if re.match(r"\w+:", target):
                 continue
             name, _, anchor = target.partition("#")
-            dest = (path.parent / unquote(name)).resolve() if name else path
+            dest = resolve_target(path.parent, unquote(name)) if name else path
             if not dest.is_relative_to(ROOT) or not dest.exists():
                 yield f"{path.relative_to(ROOT)}:{number} 링크 대상 없음 {target}"
             elif anchor and dest.suffix == ".md" and unquote(anchor) not in headings.get(dest, set()):
@@ -72,7 +79,7 @@ def check_mapping(rows, sources):
         if loc.startswith("MAP.md:"):
             continue
         base = ROOT / "Server" if loc.startswith("Server/") else context.DOCS
-        paths = {(base / target).resolve() for _, target in context.LINK.findall(row)
+        paths = {resolve_target(base, target) for _, target in context.LINK.findall(row)
                  if target.endswith(".cs")}
         if not paths:
             yield f"{loc} C# 파일 링크 없음"
@@ -97,6 +104,7 @@ def mapped_sources():
 
 
 def audit():
+    resolve_target.cache_clear()
     files = {p: p.read_text(encoding="utf-8-sig").splitlines() for p in documents()
              if p.is_file() and p.resolve() == p}
     headings = {p: anchors(lines) for p, lines in files.items()}

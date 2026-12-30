@@ -22,6 +22,17 @@ def run_tool(name, *args):
 
 
 class ContextTests(unittest.TestCase):
+    def test_batch_queries(self):
+        result = run_tool("context.py", "loading", "GET /user/session", "--direct")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("LoadingScreen.cs", result.stdout)
+        self.assertIn("SessionCheck.Request()", result.stdout)
+        self.assertNotIn("연관 후보", result.stdout)
+        partial = run_tool("context.py", "없는 탐색 문구", "loading")
+        self.assertNotEqual(partial.returncode, 0)
+        self.assertIn("LoadingScreen.cs", partial.stdout)
+        self.assertIn("없는 탐색 문구", partial.stderr)
+
     def test_feature_routes(self):
         for query, expected in (
             ("inventory", ("LOBBY-TABS.md:", "UI.md:", "FilterOwnedCards")),
@@ -56,15 +67,29 @@ class ContextTests(unittest.TestCase):
             self.assertIn("클라이언트 규격만 있음", result.stdout)
             self.assertNotIn("Server/Program.cs", result.stdout)
 
+    def test_session_and_preview(self):
+        for query in ("GET /user/session", "정기 접속 확인", "SessionCheck.Request"):
+            result = run_tool("context.py", query, "--direct")
+            for expected in ("IdentityLayer.cs", "SessionCheck.Request()", "Server/AccountStore.cs",
+                             "GAME-FLOW.md:", "GET /user/session"):
+                self.assertIn(expected, result.stdout)
+        for route in ("GET /user/replays?match=1", "GET /user/replays?match=1&preview=1"):
+            result = run_tool("context.py", route)
+            self.assertIn("Server/AccountStore.cs", result.stdout)
+            self.assertNotIn("클라이언트 규격만 있음", result.stdout)
+
+    def test_detail_specs(self):
+        for query, name in (("강등 보호", "LEAGUE-RATING.md"), ("공식전 상대 선정", "LEAGUE-SEASON.md")):
+            self.assertIn(name + ":", run_tool("context.py", query).stdout)
+
     def test_api_table_matches_client(self):
         routes = list(context.api_routes())
         self.assertTrue(routes)
-        for _, verb, path, call in routes:
+        for _, verb, path, call, filename in routes:
             with self.subTest(path=path):
-                filename = call.split(".")[0] + ".cs"
                 source = methods.source_path(filename).read_text(encoding="utf-8-sig")
                 self.assertIn('"' + path + '"', source)
-                self.assertIn(call.split(".")[1].split("(")[0] + "(", source)
+                methods.selected_methods(source.splitlines(), [call.removesuffix("()")])
                 result = run_tool("context.py", f"{verb} /{path}")
                 self.assertIn(filename, result.stdout)
                 self.assertIn(call, result.stdout)
@@ -111,6 +136,15 @@ class ContextTests(unittest.TestCase):
 
 
 class MethodTests(unittest.TestCase):
+    def test_qualified_method(self):
+        session = run_tool("methods.py", "IdentityLayer.cs", "SessionCheck.Request")
+        self.assertIn('"user/session"', session.stdout)
+        self.assertNotIn('"user/identity"', session.stdout)
+        account = run_tool("methods.py", "IdentityLayer.cs", "IdentityLayer.Request")
+        self.assertNotIn('"user/session"', account.stdout)
+        self.assertIn('Endpoint', account.stdout)
+        self.assertNotEqual(run_tool("methods.py", "IdentityLayer.cs", "Missing.Request").returncode, 0)
+
     def test_repository_and_unity_paths(self):
         unity = "Assets/02_Scripts/UI/UIButton.cs"
         expected = context.ROOT / "Client" / unity
@@ -250,7 +284,8 @@ class AuditTests(unittest.TestCase):
     def test_workspace_documents(self):
         documents = {p.relative_to(context.ROOT).as_posix() for p in verify_docs.documents()}
         for name in ("README.md", "AI/AGENTS.md", "AI/Agents/AGENT_TEAM.md",
-                     "Client/docs/MAP.md", "Client/Assets/06_Markdown/MAP.md", "Server/README.md"):
+                     "Client/docs/MAP.md", "Client/Assets/06_Markdown/MAP.md", "Server/README.md",
+                     "Design/BattleLeague/README.md", "Design/BattleEffects/README.md"):
             self.assertIn(name, documents)
 
     def test_all_sources_mapped(self):

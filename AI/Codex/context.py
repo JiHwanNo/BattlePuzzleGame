@@ -2,6 +2,7 @@
 import argparse
 import re
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -9,10 +10,12 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "Client/docs"
 ALIASES = {"inventory": "인벤토리", "replay": "리플레이", "lobby": "로비",
            "puzzle": "퍼즐", "loading": "로딩", "swap": "스왑",
-           "server": "서버", "identity": "서버 계정 확인", "유저 정보": "서버 계정 확인"}
+           "server": "서버", "identity": "서버 계정 확인", "유저 정보": "서버 계정 확인",
+           "정기 접속 확인": "user/session", "접속 확인": "user/session", "정기 조회": "user/session"}
 LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
 
 
+@lru_cache(maxsize=None)
 def lines(name):
     path = DOCS / name
     if path.is_symlink() or path.parent != DOCS or path.suffix != ".md":
@@ -35,24 +38,36 @@ def sections(name):
         yield start + 1, title, content[start:]
 
 
-def spec_hits(matches):
+@lru_cache(maxsize=1)
+def spec_sections():
     # 최상위 사양서에서 실제 연결한 영역을 따라간다.
     names = dict.fromkeys(re.findall(r"\]\(([\w-]+\.md)(?=[#)])", "\n".join(lines("SPEC.md"))))
-    hits = []
+    sections_by_title = []
     for name in names:
         if name in ("README.md", "IMPLEMENTATION.md"):
             continue
         for start, title, block in sections(name):
-            if any(matches(line) for line in block):
-                hits.append((not matches(title), f"{name}:{start}-{start + len(block) - 1} {title}"))
+            sections_by_title.append((title, "\n".join(block).casefold(),
+                                      f"{name}:{start}-{start + len(block) - 1} {title}"))
+    return sections_by_title
+
+
+def spec_hits(terms):
+    hits = [(not any(word in title.casefold() for word in terms), result)
+            for title, block, result in spec_sections() if any(word in block for word in terms)]
     return [result for _, result in sorted(hits, key=lambda item: item[0])]
+
+
+@lru_cache(maxsize=1)
+def server_lines():
+    return (ROOT / "Server/README.md").read_text(encoding="utf-8-sig").splitlines()
 
 
 def server_rows():
     """서버 코드 지도의 파일과 심볼을 클라이언트와 같은 형식으로 반환한다."""
     name = "Server/README.md"
     active = False
-    for number, row in enumerate((ROOT / name).read_text(encoding="utf-8-sig").splitlines(), 1):
+    for number, row in enumerate(server_lines(), 1):
         if row.startswith("## "):
             active = row == "## 서버 코드 지도"
         elif active and row.startswith("|") and "](" in row:
@@ -80,35 +95,46 @@ def api_routes():
         if len(cells) != 5 or cells[0] not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
             continue
         verb, path, _, _, call = cells
-        yield number, verb, path.lstrip("/"), call
+        link = LINK.fullmatch(call)
+        if link:
+            call = link[1].strip("`")
+            source = Path(link[2]).name
+        else:
+            source = call.split(".")[0] + ".cs"
+        yield number, verb, path.lstrip("/"), call, source
 
 
 def local_routes():
     """서버 동작 표에서 로컬로 제공하는 경로와 구현 파일을 찾는다."""
-    path = ROOT / "Server/README.md"
-    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+    for number, line in enumerate(server_lines(), 1):
         route = re.match(r"^\| `([A-Z]+ /[^`]+)` \| ", line)
         if route:
             files = [f"Server/{target}" for _, target in LINK.findall(line) if target.endswith(".cs")]
             yield route[1], f"Server/README.md:{number} " + " · ".join(files)
 
 
-def technical_hits(matches):
+@lru_cache(maxsize=1)
+def technical_documents():
     # 작업 지도에서 링크한 Unity 기술 문서에서도 관련 절의 위치만 반환한다.
     base = DOCS.parent / "Assets/06_Markdown"
     targets = LINK.findall("\n".join(lines("MAP.md")) + "\n" +
                            (base / "MAP.md").read_text(encoding="utf-8-sig"))
-    seen = set()
+    documents = {}
     for _, target in targets:
         name = target.split("#")[0].removeprefix("../Assets/06_Markdown/")
         path = base / name
-        if not re.fullmatch(r"[\w-]+/[\w-]+\.md", name) or path in seen:
+        if not re.fullmatch(r"[\w-]+/[\w-]+\.md", name) or name in documents:
             continue
         if path.resolve() != path or not path.is_file():
             continue
-        seen.add(path)
+        documents[name] = path.read_text(encoding="utf-8-sig").splitlines()
+    return documents
+
+
+def technical_hits(matches):
+    for name, content in technical_documents().items():
         heading = ""
-        for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        for number, line in enumerate(content, 1):
             if line.startswith("#"):
                 heading = line.lstrip("# ")
             if matches(line):
@@ -153,8 +179,10 @@ def fallback(key):
     for path in sorted(methods.SCRIPTS.rglob("*.cs")):
         if path.resolve() != path:
             continue
-        content = path.read_text(encoding="utf-8-sig").splitlines()
-        for i, name, _ in methods.declarations(content):
+        content = path.read_text(encoding="utf-8-sig")
+        if key not in content.casefold():
+            continue
+        for i, name, _ in methods.declarations(content.splitlines()):
             if name.casefold() == key:
                 hits.append(f"{path.relative_to(methods.SCRIPTS)}:{i + 1} {name}")
     return hits
@@ -184,37 +212,25 @@ def mapping_summary(location, row, key, matches, full):
     return " | ".join(part for part in (label, shortlist(files, 3), methods) if part)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("query", help="기능명, 파일명 또는 심볼")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--related", action="store_true", help="같은 파일의 다른 매핑을 펼쳐서 출력")
-    mode.add_argument("--direct", action="store_true", help="연관 후보 생략")
-    parser.add_argument("--limit", type=int, default=5, help="분류별 최대 행 수")
-    parser.add_argument("--budget", type=int, default=4096, help="출력 목표 바이트(0은 제한 해제)")
-    args = parser.parse_args()
-    if args.budget < 0:
-        parser.error("출력 목표는 0 이상이어야 합니다.")
-    key = args.query.strip().casefold()
-    if not key or args.limit < 1:
-        parser.error("검색어와 양수 한도가 필요합니다.")
-
+def lookup(key, rows, args):
     terms = {key, ALIASES.get(key, key)}
     api = []
     local = dict(local_routes())
-    for number, verb, path, call in api_routes():
+    for number, verb, path, call, source in api_routes():
         route = f"{verb} /{path}"
         queries = {path.casefold(), "/" + path.casefold(), route.casefold(),
-                   path.rsplit("/", 1)[-1].casefold(), call.casefold()}
+                   path.rsplit("/", 1)[-1].casefold(), call.casefold(), call.removesuffix("()").casefold()}
         if call.startswith("IdentityLayer."):
             queries.update((ALIASES["identity"], "계정 확인", "유저 정보"))
-        if key not in queries:
+        if key not in queries and ALIASES.get(key) not in queries:
             continue
         location = local.pop(route, "클라이언트 규격만 있음")
         api.append(f"SERVER.md:{number} {route} · {call} · {location}")
-        terms.add(call.split(".")[0].casefold() + ".cs")
+        terms.add(source.casefold())
         if call.startswith("IdentityLayer."):
             terms.add(ALIASES["identity"])
+        if call.startswith("SessionCheck."):
+            terms.update(("정기 접속 확인", "정기 조회", "sessioncheck"))
 
     for route, location in local.items():
         path = route.split(" ", 1)[1].casefold()
@@ -226,14 +242,10 @@ def main():
         return any(term in value for term in terms)
 
     # 사양에는 스왑을 ‘교환’으로 표현하는 절도 있다.
-    def spec_matches(line):
-        return matches(line) or (key in ("swap", "스왑") and "3매치" in line)
-
-    specs = spec_hits(spec_matches)
-    rows = list(mapping_rows())
+    specs = spec_hits(terms | {"3매치"} if key in ("swap", "스왑") else terms)
     direct = [entry for entry in rows if matches(entry[1])]
     sources = set().union(*(entry[2] for entry in direct))
-    related = [entry for entry in rows if entry[2] & sources and not matches(entry[1])]
+    related = [] if args.direct else [entry for entry in rows if entry[2] & sources and not matches(entry[1])]
     status = [f"IMPLEMENTATION.md:{i} {line.split('|')[1].strip()}"
               for i, line in enumerate(lines("IMPLEMENTATION.md"), 1)
               if line.startswith("|") and matches(line)]
@@ -243,9 +255,8 @@ def main():
     if not (specs or direct or status or technical):
         hits = fallback(key)
         if hits:
-            print(compact([("문서 일치 없음 · C# 선언으로 재검색", hits)], args.limit, args.budget))
-            return
-        parser.error("일치 항목 없음. 더 짧은 기능명 또는 rg로 원문 확인 후 매핑을 점검하세요.")
+            return compact([("문서 일치 없음 · C# 선언으로 재검색", hits)], args.limit, args.budget)
+        return None
     output = [("사양 후보", specs), ("구현 현황", status), ("기술 문서", technical), ("API", api)]
     groups = [("직접 일치", direct)]
     if args.related:
@@ -260,10 +271,37 @@ def main():
             summary = mapping_summary(location, row, key, matches, args.related or not args.budget)
             results.append(f"{location} {summary}")
         output.append((label, results))
-    print(compact(output, args.limit, args.budget))
+    return compact(output, args.limit, args.budget)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("query", nargs="+", help="기능명, 파일명 또는 심볼. 여러 검색어는 각각 따옴표로 묶는다.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--related", action="store_true", help="같은 파일의 다른 매핑을 펼쳐서 출력")
+    mode.add_argument("--direct", action="store_true", help="연관 후보 생략")
+    parser.add_argument("--limit", type=int, default=5, help="분류별 최대 행 수")
+    parser.add_argument("--budget", type=int, default=4096, help="검색어별 출력 목표 바이트(0은 제한 해제)")
+    args = parser.parse_args()
+    if args.budget < 0:
+        parser.error("출력 목표는 0 이상이어야 합니다.")
+    if args.limit < 1 or not all(query.strip() for query in args.query):
+        parser.error("검색어와 양수 한도가 필요합니다.")
+    rows = list(mapping_rows())
+    failed = False
+    for query in args.query:
+        result = lookup(query.strip().casefold(), rows, args)
+        if not result:
+            print(f"일치 항목 없음 — {query}. 더 짧은 기능명 또는 rg로 확인하세요.", file=sys.stderr)
+            failed = True
+            continue
+        if len(args.query) > 1:
+            print(f"=== {query} ===")
+        print(result)
+    return 2 if failed else 0
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     sys.stderr.reconfigure(encoding="utf-8", newline="\n")
-    main()
+    sys.exit(main())
