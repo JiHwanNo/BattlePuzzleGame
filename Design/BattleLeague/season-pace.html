@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리그 점수 비교 · 배틀 리그 기획</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#152e48;background:#f3f6fa;font:16px/1.55 "Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+main{max-width:1080px;padding:32px 24px;margin:auto}
+header,nav,.pair,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+nav{font-size:14px;font-weight:bold;margin-bottom:18px;color:#465e75}
+h1,h2,p{margin:0 0 8px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px}h2{font-size:17px}p,footer{color:#486077}a{color:#006659;text-underline-offset:4px}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:#fff;border:1px solid #b8c8d9;border-radius:8px;padding:7px 11px;font-size:14px}
+button:hover,button:focus-visible{background:#e5f5f0;border-color:#007663}
+.layout{display:grid;grid-template-columns:275px 1fr;gap:18px;margin:18px 0;align-items:start}
+section,aside{background:white;border-radius:16px;padding:22px;border:1px solid #d9e3ef;min-width:0}
+label{display:block;margin-bottom:22px;font-size:15px;font-weight:bold}output{color:#006659}
+input{display:block;width:100%;margin:9px 0 0;accent-color:#007664;cursor:pointer}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+small,footer{font-size:14px}small{display:block;color:#52677c}
+.pair{align-items:stretch;flex-wrap:nowrap;margin-bottom:20px}
+article{width:50%;border-radius:12px;padding:14px;background:#eef3ff;color:#3856a2}
+article+article{background:#e1f6ef;color:#006455}
+article strong{font-size:clamp(21px,3vw,30px);display:block;line-height:1.4}
+article span{display:block;font-size:14px;margin-top:6px}article b{font-size:15px}
+svg{display:block;width:100%;overflow:visible;margin:8px 0 4px}
+.line{stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#before{stroke:#4666c1;stroke-dasharray:6 6}#after{stroke:#00795f}
+#summary{padding:12px 0;margin:10px 0;border-top:1px solid #d9e3ef;font-weight:bold}
+details{margin:14px 0;font-size:14px}summary{cursor:pointer;font-weight:bold}details p{margin:8px 0}
+@media(max-width:810px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.controls{grid-column:1/-1}}
+@media(max-width:520px){main{padding:18px 12px}section,aside{padding:13px}.pair{gap:6px}article{padding:10px}article span,article b{font-size:13px}label{font-size:14px}label .row{gap:2px}aside{column-gap:14px}}
+@media(max-width:370px){h1{font-size:21px}article{padding:8px}article span,article b{font-size:12px}}
+.match{margin:14px 0 26px}
+.match .pair{margin:14px 0}
+.choices{display:grid;grid-template-columns:1fr auto 1fr 1fr;align-items:end;gap:12px}
+.choices label{margin:0;min-width:0}
+.choices select,.choices input{display:block;width:100%;min-width:0;margin:5px 0 0;border:1px solid #b8c8d9;background:white;color:inherit;border-radius:8px;padding:6px;font:inherit;height:42px}
+.choices button{height:42px}
+.risk{padding:15px 0 0;border-top:1px solid #d9e3ef;margin-top:18px}
+.risk label{margin:4px 0;width:min(100%,260px)}
+.riskrow{display:grid;grid-template-columns:64px 1fr 64px;gap:12px;align-items:center;font-size:14px;margin-top:9px}
+.riskrow i{display:block;height:10px;border-radius:5px;background:#087b65}
+.riskrow:first-child i,.riskrow:last-child i{background:#7c92b0}
+.riskrow div{background:#eff3f7;border-radius:5px}
+@media(max-width:650px){.choices{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.choices button{grid-row:2;grid-column:2}.choices label:last-child{grid-column:1;grid-row:2}}
+</style>
+</head>
+<body>
+<main>
+<nav><span>배틀 리그　/　기획 검토용</span><a href="season-rewards.html">최종 등급과 다이아 확인 →</a></nav>
+<header><h1>상대 등급에 따라 달라지는 점수</h1></header>
+<section class="match">
+<div class="choices">
+<label>내 등급<select id="me"></select></label>
+<button id="swap">등급 바꾸기 ⇄</button>
+<label>상대 등급<select id="rival"></select></label>
+<label>내 리그 점수<input type="number" required step="1" id="points" value="4050"></label>
+</div>
+<div aria-live="polite">
+<div class="pair">
+<article><b>내가 이기면</b><strong id="win"></strong><span id="winTo"></span></article>
+<article><b>내가 지면</b><strong id="lose"></strong><span id="loseTo"></span></article>
+</div>
+<p id="context"></p>
+<small id="status"></small>
+</div>
+<small>무승부는 0점입니다. 비동기 대전에서는 도전자의 성적만 바뀝니다. 등급을 바꾸면 해당 등급의 진입 점수로 시작합니다.</small>
+<div class="risk">
+<div class="row"><h2>승급 직후 10판 중 유지선 아래로 내려갈 확률</h2>
+<label>동급전 승률 <output id="oddsText" for="odds"></output><input id="odds" type="range" min="0" max="100" value="50"></label></div>
+<small>마스터 II 진입 직후 3,900점부터 매 판 ±25점으로 비교합니다. 위 대진과 별개의 고정 조건입니다.</small>
+<div id="risks"></div>
+</div>
+</section>
+<header><h2>동급 상대만 만나는 한 시즌</h2><button id="reset">시즌 초기화</button></header>
+<p>배치가 끝난 날부터 현행과 제안의 마감 점수를 비교합니다. 동급전이므로 상대 등급 보정은 0점입니다.</p>
+<div class="layout">
+<aside>
+<label><span class="row">배치 후 점수 <output id="startText" for="start"></output></span><input id="start" type="range" min="1100" max="5100" step="5" value="1100"></label>
+<label><span class="row">승률 <output id="rateText" for="rate"></output></span><input id="rate" type="range" min="0" max="100" value="50"></label>
+<label><span class="row">하루 공식전 <output id="gamesText" for="games"></output></span><input id="games" type="range" min="1" max="10" value="5"></label>
+<label><span class="row">플레이 일수 <output id="daysText" for="days"></output></span><input id="days" type="range" min="1" max="92" value="90"></label>
+<div class="controls">
+<button data-case="1100,50,2,90">가볍게 하루 2판</button>
+<button data-case="1100,60,5,90">승률 60% 도전</button>
+<button data-case="3350,55,5,90">3,350점 복귀</button>
+<button data-case="4050,50,4,7">마지막 일주일</button>
+</div>
+</aside>
+<section>
+<div class="row"><h2>마감 점수 분포</h2><small id="total"></small></div>
+<div class="pair" aria-live="polite">
+<article><b>┄ 현행 · 고정 감점</b><strong id="oldScore"></strong><span id="oldBand"></span><span id="oldChance"></span></article>
+<article><b>━ 제안 · 차등 감점</b><strong id="newScore"></strong><span id="newBand"></span><span id="newChance"></span></article>
+</div>
+<h2>날짜별 리그 점수 중앙값</h2>
+<svg id="plot" role="img" aria-label="현행은 파란 점선, 제안은 녹색 실선으로 표시한 날짜별 점수 중앙값"></svg>
+<div id="summary"></div>
+<small>굵은 숫자는 중앙값, 범위는 하위 10%부터 90% 지점까지입니다. 4,100점 이상으로 마쳐도 월드 1,000위 안에 들어야 챔피언이 됩니다.</small>
+</section>
+</div>
+<footer>
+<details open><summary>계산 조건과 한계</summary>
+<p>승리하면 25점을 얻습니다. 패배 시 현행은 10점을 잃습니다. 제안한 규칙은 경기 전 점수에 따라 2,100점 미만은 10점, 2,100~3,099점은 15점, 3,100~3,599점은 20점, 3,600점 이상은 25점을 잃습니다. 두 안 모두 1,100점 아래로 내려가지 않습니다.</p>
+<p>매 판 독립적으로 같은 확률로 승패가 결정된다고 가정합니다. 가능한 점수별 확률을 다음 판으로 넘겨 계산하며 무승부, 상대 난이도 변화, 라이프 대기, 순위 경쟁은 제외합니다. 실제 유저 분포나 챔피언 진입 확률을 예측한 값이 아닙니다.</p>
+</details>
+<a href="../../Client/docs/LEAGUE-SEASON.md">리그 기획안 원문</a>
+</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString("ko-KR");
+const fields=["start","rate","games","days"];
+function loss(score){return score<2100?10:score<3100?15:score<3600?20:25}
+const tierNames=["브론즈","실버","골드","플래티넘","다이아","마스터","챔피언"];
+const gradeName=g=>tierNames[Math.floor(g/5)]+" "+["V","IV","III","II","I"][g%5];
+const entry=g=>Math.min(1100+100*g,4100);
+const protect=g=>g===0||g>=30?0:g%5===0?50:25;
+function matchScore(me,rival,score){
+  const mod=Math.max(-2,Math.min(2,rival-me))*5;
+  return {mod,win:25+mod,lose:Math.min(score-1100,Math.max(5,loss(score)-mod))};
+}
+function resultAt(g,score){
+  if(score>=4100)return "월드 순위로 판정";
+  const raw=Math.floor((score-1100)/100);
+  return gradeName(score>=entry(g)-protect(g)?Math.max(g,raw):raw);
+}
+function matchup(reset=false){
+  const g=+$("me").value,r=+$("rival").value,input=$("points");
+  const min=entry(g)-protect(g),max=g>=29?Number.MAX_SAFE_INTEGER-35:entry(g+1)-1;
+  input.min=min;input.max=max;
+  if(reset)input.value=entry(g);
+  const s=input.valueAsNumber;
+  const valid=input.validity.valid && Number.isSafeInteger(s);
+  if(!valid){
+    for(const id of ["win","lose","winTo","loseTo","status"])$(id).textContent="";
+    $("context").textContent=gradeName(g)+" 점수를 "+fmt(min)+(g>=29?"점 이상":"~"+fmt(max)+"점")+"으로 입력하세요.";
+    return;
+  }
+  const out=matchScore(g,r,s);
+  $("win").textContent="+"+out.win+"점";
+  $("lose").textContent=(out.lose?"−":"")+out.lose+"점";
+  for(const [id,value] of [["winTo",s+out.win],["loseTo",s-out.lose]]){
+    $(id).textContent=fmt(value)+"점 · "+resultAt(g,value);
+  }
+  const gap=Math.abs(r-g),range=g>=25?200:300;
+  const impossible=s+range<entry(r)-protect(r)||(r<29&&s-range>=entry(r+1));
+  $("context").textContent=(gap?"상대가 "+gap+"단계 "+(r>g?"높음":"낮음"):"동급 상대")+" · 승패 보정 "+(out.mod>0?"+":"")+out.mod+"점"+(impossible?" · 매칭 점수 범위 밖의 비교 예시":"");
+  $("status").textContent=g>=30?"챔피언은 보호 없이 점수와 월드 순위를 다시 확인합니다.":g===0?"브론즈 V는 1,100점 아래로 내려가지 않습니다.":fmt(min)+"점 미만이면 강등됩니다."+(s-out.lose<min?" 이번 판 패배 시 강등됩니다.":"")+(g===29&&s>=4100?" 월드 1,001위 이하로 가정합니다.":"");
+}
+function risk(p,buffer){
+  let paths=new Map([[0,1]]),dropped=0;
+  for(let game=0;game<10;game++){
+    const next=new Map();
+    for(const [d,mass] of paths){
+      next.set(d+25,(next.get(d+25)||0)+mass*p);
+      if(d-25 < -buffer)dropped+=mass*(1-p);
+      else next.set(d-25,(next.get(d-25)||0)+mass*(1-p));
+    }
+    paths=next;
+  }
+  return dropped;
+}
+function showRisk(){
+  const p=$("odds").valueAsNumber;
+  $("oddsText").value=p+"%";
+  $("risks").innerHTML=[0,25,50,100].map(t=>{
+    const pct=(risk(p/100,t)*100).toFixed(1);
+    return '<div class="riskrow"><span>'+t+'점 보호</span><div><i style="width:'+pct+'%"></i></div><b>'+pct+'%</b></div>';
+  }).join("");
+}
+for(const id of ["me","rival"])for(let i=34;i>=0;i--)$(id).add(new Option(gradeName(i),i));
+$("me").value=29;$("rival").value=30;
+$("me").onchange=()=>matchup(true);
+$("rival").onchange=$("points").oninput=()=>matchup();
+$("swap").onclick=()=>{const a=$("me").value;$("me").value=$("rival").value;$("rival").value=a;matchup(true)};
+$("odds").oninput=showRisk;
+matchup();showRisk();
+function distribution(start,p,games,days,proposed){
+  // 5점 단위로 각 점수의 확률을 저장한다. 배치 점수도 5의 배수만 입력받는다.
+  const offset=(start-1100)/5, size=offset+games*days*5+1;
+  let a=new Float64Array(size), b=new Float64Array(size), hi=offset;
+  a[offset]=1;
+  const line=[start];
+  function quantile(q){
+    let acc=0;
+    for(let i=0;i<=hi;i++){acc+=a[i];if(acc>=q-1e-12)return 1100+i*5}
+    return 1100+hi*5;
+  }
+  for(let day=0;day<days;day++){
+    for(let j=0;j<games;j++){
+      b.fill(0,0,hi+6);
+      for(let i=0;i<=hi;i++){
+        if(!a[i])continue;
+        const penalty=proposed?loss(1100+i*5)/5:2;
+        b[i+5]+=a[i]*p;
+        b[Math.max(i-penalty,0)]+=a[i]*(1-p);
+      }
+      hi+=5;
+      const swap=a;a=b;b=swap;
+    }
+    line.push(quantile(.5));
+  }
+  let chance=0;
+  for(let i=600;i<=hi;i++)chance+=a[i];
+  return {line,low:quantile(.1),high:quantile(.9),median:line.at(-1),chance};
+}
+function plot(a,b){
+  const svg=$("plot"), w=Math.max(230,Math.floor(svg.clientWidth)), h=238, last=a.length-1;
+  const min=Math.floor(Math.min(4000,...a,...b)/100)*100;
+  const max=Math.max(4100,...a,...b), step=Math.max(50,Math.ceil((max-min)/200)*50);
+  const x=i=>48+(w-70)*i/last, y=v=>197-(v-min)*179/(4*step);
+  svg.setAttribute("viewBox","0 0 "+w+" "+h);
+  const ticks=Array.from({length:5},(_,i)=>min+i*step);
+  let html="";
+  for(const v of ticks.filter(v=>Math.abs(y(v)-y(4100))>15).concat(4100)){
+    const c=v===4100?"#94531a":"#506780";
+    html+='<path stroke="'+(v===4100?"#d69a60":"#e0e8ef")+'" d="M48 '+y(v)+'H'+(w-22)+'"/><text x="41" y="'+(y(v)+4)+'" text-anchor="end" fill="'+c+'" font-size="12">'+fmt(v)+'</text>';
+  }
+  for(const i of new Set([0,Math.floor(last/2),last]))html+='<text x="'+x(i)+'" y="224" text-anchor="middle" fill="#506780" font-size="12">'+(i?i+"일":"배치")+'</text>';
+  for(const [id,line] of [["before",a],["after",b]])html+='<polyline class="line" id="'+id+'" points="'+line.map((v,i)=>x(i)+","+y(v)).join(" ")+'"/>';
+  svg.innerHTML=html;
+}
+function percent(value){
+  if(value>0&&value<.001)return "0.1% 미만";
+  if(value>.999&&value<1-1e-12)return "99.9% 초과";
+  return (value*100).toFixed(1)+"%";
+}
+let curves;
+function update(){
+  const [start,rate,games,days]=fields.map(k=>$(k).valueAsNumber);
+  [fmt(start)+"점",rate+"%",games+"판",days+"일"].forEach((v,i)=>$(fields[i]+"Text").value=v);
+  $("total").textContent="공식전 "+fmt(games*days)+"판";
+  curves=[false,true].map(use=>distribution(start,rate/100,games,days,use));
+  curves.forEach((r,i)=>{
+    const id=i?"new":"old";
+    $(id+"Score").textContent=fmt(r.median)+"점";
+    $(id+"Band").textContent=fmt(r.low)+" ~ "+fmt(r.high)+"점";
+    $(id+"Chance").textContent="4,100점 이상 "+percent(r.chance);
+  });
+  const diff=curves[0].median-curves[1].median;
+  $("summary").textContent=diff?"제안 적용 시 마감 중앙값이 "+fmt(diff)+"점 낮아집니다.":"두 규칙의 마감 중앙값이 같습니다.";
+  plot(curves[0].line,curves[1].line);
+}
+function preset(values){fields.forEach((k,i)=>$(k).value=values[i]);update()}
+$("reset").onclick=()=>preset([1100,50,5,90]);
+for(const b of document.querySelectorAll("[data-case]"))b.onclick=()=>preset(b.dataset.case.split(","));
+fields.forEach(k=>$(k).oninput=update);
+window.addEventListener("resize",()=>plot(curves[0].line,curves[1].line));
+update();
+</script>
+</html>

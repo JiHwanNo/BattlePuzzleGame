@@ -35,13 +35,15 @@ td button{font-weight:bold;color:inherit;background:none;border:0;padding:2px;te
 <div class="fields"><label>리그 점수<input id="score" type="number" min="1100" step="1" value="4100" inputmode="numeric" required></label>
 <label>월드 순위<input id="rank" type="number" min="1" step="1" value="1000" placeholder="집계 중" inputmode="numeric"></label></div>
 <small>순위를 비우면 집계 중인 상황으로 계산합니다.</small>
+<div style="margin-top:12px"><label><input id="held" type="checkbox">강등 보호안 비교 · 직전까지 한 단계 위 등급 유지</label></div>
+<small>확인할 점수를 입력하고 선택하세요. 일반 등급 25점, 티어 V 50점까지 보호합니다. <a href="season-pace.html">대진별 증감 보기</a></small>
 <output aria-live="polite"><strong id="grade"></strong><b id="amount"></b><div id="reason"></div></output>
 <h2>경계값 비교</h2><div class="wrap" id="samples"></div>
 </section>
 <small>기획서의 예시 계산입니다. 계정 조회나 보상 지급은 실행하지 않습니다. 순위는 동점 처리를 마친 해당 시즌의 월드 순위를 입력하세요.</small></article>
-<section><h2>35개 세부 등급</h2><p>등급 이름을 누르면 해당 등급의 예시가 열립니다.</p>
+<section><h2>35개 세부 등급</h2><p>표의 점수는 강등 보호 적용 전 기준입니다. 등급 이름을 누르면 보호를 끈 예시가 열립니다.</p>
 <table><thead><tr><th>등급</th><th>점수</th><th>월드 순위</th><th>다이아</th><th>지급 가치</th></tr></thead><tbody id="rows"></tbody></table>
-<p><small>마스터 I은 4,000점 이상에서 챔피언 조건에 들지 못한 경우입니다. 다이아 1개는 1,300원입니다. 등급별로 정해진 다이아 수량에 1,300원을 곱해 지급 가치를 표시합니다. 최종 등급 보상 한 건만 받습니다.</small></p></section>
+<p><small>마스터 I은 4,000점 이상에서 챔피언 조건에 들지 못한 경우입니다. 보호안에서는 직전 마스터 I을 3,975점까지 유지합니다. 다이아 1개는 1,300원입니다. 등급별로 정해진 다이아 수량에 1,300원을 곱해 지급 가치를 표시합니다. 최종 등급 보상 한 건만 받습니다.</small></p></section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -64,6 +66,7 @@ const unitPrice = 1300;
 const diamonds = i => payouts[i];
 function example(points,place) {
   $("eligible").checked=true;
+  $("held").checked=false;
   $("score").value=points;
   $("rank").value=place;
   update();
@@ -80,6 +83,14 @@ function update() {
   } else if (points<4100) {
     result=Math.floor((points-1100)/100);
     reason="챔피언 기준까지 "+format(4100-points)+"점 남았습니다. 현재 등급은 점수로 결정합니다.";
+    if($("held").checked){
+      const previous=result+1, minimum=1100+previous*100-(previous%5===0?50:25);
+      if(previous>=30)reason="챔피언은 강등 보호가 없습니다. 4,100점 미만입니다.";
+      else if(points>=minimum){
+        result=previous;
+        reason="강등 보호안 적용 · 직전 "+label(previous)+" 유지선은 "+format(minimum)+"점입니다.";
+      }else reason=label(previous)+" 유지선 "+format(minimum)+"점보다 낮아 점수 등급을 적용합니다.";
+    }
   } else if (!$("rank").value) {
     status="순위 집계 중"; reason="순위가 확정될 때까지 등급 확정과 지급을 보류합니다.";
   } else if (place>1000) {
@@ -112,7 +123,7 @@ for(const [p,r] of [[4099,1],[4100,100],[4100,101],[4100,1000],[5000,1001],[4200
   b.onclick=()=>example(p,r);
   $("samples").append(b);
 }
-for(const id of ["score","rank","eligible"]) $(id).addEventListener("input",update);
+for(const id of ["score","rank","eligible","held"]) $(id).addEventListener("input",update);
 update();
 </script>
 </html>
