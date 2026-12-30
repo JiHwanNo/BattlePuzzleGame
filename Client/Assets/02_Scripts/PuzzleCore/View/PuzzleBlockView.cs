@@ -134,6 +134,7 @@ public class PuzzleBlockView : MonoBehaviour
             // 풀 재사용 시 레이어가 리셋될 수 있으므로 명시적으로 설정
             _spriteRenderer.sortingLayerName = "Ingame";
             _spriteRenderer.sortingOrder = 10;
+            _spriteRenderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
 
             /// <summary> 현재 요청의 스프라이트를 적용하고 충돌체 크기를 갱신합니다. </summary>
             /// <param name="sprite">로드한 블럭 스프라이트</param>

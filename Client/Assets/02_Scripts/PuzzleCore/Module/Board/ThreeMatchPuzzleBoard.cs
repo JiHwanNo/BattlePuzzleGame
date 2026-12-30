@@ -742,7 +742,8 @@ namespace Puzzle.Core
                 AddView(new BoardViewAction
                 {
                     type = ViewType.CreateAndFall,
-                    position = new GridPos(x, generatorY + 1 + spawnSequence),
+                    position = new GridPos(x, generatorY),
+                    spawnIndex = spawnSequence,
                     targetPosition = new GridPos(x, y),
                     blockData = cell.Block
                 }, fallOrder);

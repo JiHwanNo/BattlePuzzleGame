@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using System.Collections.Generic;
 
 using Puzzle.Core;
@@ -23,6 +24,10 @@ public class PuzzleBoardView : MonoBehaviour
 
     /// <summary> 블럭들이 생성될 부모 트랜스폼 </summary>
     public Transform blockRoot;
+
+    private Transform _visibleBlocks;
+    private readonly Dictionary<int, Transform> _blockLayers = new Dictionary<int, Transform>();
+    private readonly List<Sprite> _maskSprites = new List<Sprite>();
 
     [Header("Settings")]
     /// <summary> 타일 한 칸의 시각적 크기 </summary>
@@ -281,6 +286,7 @@ public class PuzzleBoardView : MonoBehaviour
         DOTween.Kill(this);
         _isAnimating = false;
 
+        ClearBlockMasks();
         if (_lineMaterial != null)
         {
             Destroy(_lineMaterial);
@@ -368,6 +374,7 @@ public class PuzzleBoardView : MonoBehaviour
         {
             blockRoot = this.transform;
         }
+        _visibleBlocks = GetBlockLayer(_board.Height - 1);
 
         foreach (KeyValuePair<GridPos, PuzzleCell> kvp in _board.Cells)
         {
@@ -650,9 +657,115 @@ public class PuzzleBoardView : MonoBehaviour
         return boardPixels;
     }
 
+    /// <summary>보드마다 독립된 마스크를 사용한다. 중간 생성기는 낙하 중에만 <paramref name="topRow"/> 위쪽 칸을 가린다.</summary>
+    private Transform GetBlockLayer(int topRow)
+    {
+        topRow = Mathf.Min(topRow, _board.Height - 1);
+        if (_blockLayers.TryGetValue(topRow, out Transform layer))
+        {
+            return layer;
+        }
+
+        layer = new GameObject($"BlocksThroughRow_{topRow}").transform;
+        layer.SetParent(blockRoot, false);
+        SortingGroup group = layer.gameObject.AddComponent<SortingGroup>();
+        group.sortingLayerName = "Ingame";
+        group.sortingOrder = 10;
+        _blockLayers.Add(topRow, layer);
+
+        bool hex = Shape == BoardShape.Hexagon;
+        Vector2 span = new Vector2(_board.Width + (hex ? 1f / 3f : 0f), topRow + 1 + (hex ? 0.5f : 0f));
+        Vector2 origin = (Vector2)GetLocalPos(new GridPos(0, 0)) / cellSize - new Vector2(hex ? 2f / 3f : 0.5f, 0.5f);
+        Vector2[] corners = hex ? HexCorners : SquareCorners;
+        List<Vector2> vertices = new List<Vector2>();
+        List<ushort> triangles = new List<ushort>();
+        foreach (KeyValuePair<GridPos, PuzzleCell> entry in _board.Cells)
+        {
+            GridPos pos = entry.Key;
+            if (pos.X < 0 || pos.X >= _board.Width || pos.Y < 0 || pos.Y > topRow || entry.Value.CellType == CellType.Close)
+            {
+                continue;
+            }
+            // 스프라이트의 16비트 인덱스 범위 안에서 여러 칸을 한 번에 그린다.
+            if (vertices.Count + corners.Length > ushort.MaxValue)
+            {
+                AddBlockMask(layer, origin, span, vertices, triangles);
+                vertices.Clear();
+                triangles.Clear();
+            }
+            int first = vertices.Count;
+            Vector2 center = (Vector2)GetLocalPos(pos) / cellSize - origin;
+            foreach (Vector2 corner in corners)
+            {
+                Vector2 point = (center + corner) / span;
+                vertices.Add(new Vector2(Mathf.Clamp01(point.x), Mathf.Clamp01(point.y)));
+            }
+            for (int i = 2; i < corners.Length; i++)
+            {
+                triangles.Add((ushort)first);
+                triangles.Add((ushort)(first + i - 1));
+                triangles.Add((ushort)(first + i));
+            }
+        }
+        if (vertices.Count > 0)
+        {
+            AddBlockMask(layer, origin, span, vertices, triangles);
+        }
+        return layer;
+    }
+
+    private static readonly Vector2[] SquareCorners =
+    {
+        new Vector2(-0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, -0.5f), new Vector2(-0.5f, -0.5f)
+    };
+    private static readonly Vector2[] HexCorners =
+    {
+        new Vector2(-1f / 3f, 0.5f), new Vector2(1f / 3f, 0.5f), new Vector2(2f / 3f, 0f),
+        new Vector2(1f / 3f, -0.5f), new Vector2(-1f / 3f, -0.5f), new Vector2(-2f / 3f, 0f)
+    };
+
+    /// <summary><paramref name="layer"/> 아래 <paramref name="origin"/>부터 <paramref name="span"/> 칸 크기로
+    /// 정규화한 <paramref name="vertices"/>와 <paramref name="triangles"/>의 영역만 블럭을 표시한다.</summary>
+    private void AddBlockMask(Transform layer, Vector2 origin, Vector2 span, List<Vector2> vertices, List<ushort> triangles)
+    {
+        Sprite sprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f), Vector2.zero, 1f, 0, SpriteMeshType.FullRect);
+        sprite.OverrideGeometry(vertices.ToArray(), triangles.ToArray());
+        _maskSprites.Add(sprite);
+        GameObject mask = new GameObject("BlockMask");
+        mask.transform.SetParent(layer, false);
+        mask.transform.localPosition = origin * cellSize;
+        mask.transform.localScale = new Vector3(span.x * cellSize, span.y * cellSize, 1f);
+        mask.AddComponent<SpriteMask>().sprite = sprite;
+    }
+
+    /// <summary>다른 맵을 그리거나 씬이 닫힐 때 이전 마스크와 직접 만든 스프라이트를 해제한다.</summary>
+    private void ClearBlockMasks()
+    {
+        foreach (Transform layer in _blockLayers.Values)
+        {
+            if (layer != null)
+            {
+                layer.gameObject.SetActive(false);
+                Destroy(layer.gameObject);
+            }
+        }
+        _blockLayers.Clear();
+        foreach (Sprite sprite in _maskSprites)
+        {
+            Destroy(sprite);
+        }
+        _maskSprites.Clear();
+        _visibleBlocks = null;
+    }
+
     /// <summary> 기존 셀과 블럭 뷰를 반환하고 보드 표시 상태를 비웁니다. </summary>
     private void ClearBoard()
     {
+        // 이전 맵의 낙하가 새 맵의 마스크로 블럭을 옮기지 않게 한다.
+        StopAllCoroutines();
+        DOTween.Kill(this);
+        _batchActions.Clear();
+        _batchViews.Clear();
         foreach (PuzzleCellView view in _cellViews.Values)
         {
             if (view != null)
@@ -671,6 +784,7 @@ public class PuzzleBoardView : MonoBehaviour
 
         _cellViews.Clear();
         _blockViews.Clear();
+        ClearBlockMasks();
         _changedBlocks.Clear();
 
         while (_actionQueue.Count > 0)
@@ -718,7 +832,7 @@ public class PuzzleBoardView : MonoBehaviour
             return;
         }
 
-        GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, blockRoot);
+        GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, _visibleBlocks);
         blockObj.transform.localPosition = GetLocalPos(gridPos);
         blockObj.name = $"Block_{gridPos.X}_{gridPos.Y}";
 
@@ -1416,6 +1530,7 @@ public class PuzzleBoardView : MonoBehaviour
             }
         }
 
+        int firstSpawn = _batchViews.Count;
         for (int i = 0; i < moveActions.Count; i++)
         {
             BoardViewAction action = moveActions[i];
@@ -1428,8 +1543,11 @@ public class PuzzleBoardView : MonoBehaviour
                         HandleImmediateDestroy(action.targetPosition);
                     }
 
-                    GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, blockRoot);
-                    blockObj.transform.localPosition = GetLocalPos(action.position);
+                    Transform layer = GetBlockLayer(action.position.Y);
+                    GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, layer);
+                    // 생성기 위에 원래 크기 그대로 줄을 세운다. 표시 범위는 낙하 경로와 독립적이다.
+                    Vector3 offset = Vector3.up * (cellSize * (1 + action.spawnIndex));
+                    blockObj.transform.localPosition = GetLocalPos(action.position) + offset;
                     blockObj.name = $"Block_{action.targetPosition.X}_{action.targetPosition.Y}";
 
                     PuzzleBlockView bView = blockObj.GetComponent<PuzzleBlockView>();
@@ -1466,6 +1584,20 @@ public class PuzzleBoardView : MonoBehaviour
         {
             yield return null;
         }
+
+        // 착지 후에는 위쪽 구간으로 교환되더라도 보드 전체의 마스크를 따른다.
+        if (_blockLayers.Count == 1)
+        {
+            yield break;
+        }
+        for (int i = firstSpawn; i < _batchViews.Count; i++)
+        {
+            PuzzleBlockView view = _batchViews[i];
+            if (view.transform.parent != _visibleBlocks)
+            {
+                view.transform.SetParent(_visibleBlocks, false);
+            }
+        }
     }
 
     /// <summary> 단일 연출 액션을 실행하고 완료 콜백을 전달합니다. </summary>
@@ -1497,7 +1629,7 @@ public class PuzzleBoardView : MonoBehaviour
         else if (action.type == ViewType.Create && action.blockData != null && _blockPrefabObj != null)
         {
             HandleImmediateDestroy(action.position);
-            GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, blockRoot);
+            GameObject blockObj = PoolManager.Instance.Get(_blockPrefabObj, _visibleBlocks);
             blockObj.transform.localPosition = GetLocalPos(action.position);
             blockObj.name = $"Block_{action.position.X}_{action.position.Y}";
             if (blockObj.TryGetComponent(out PuzzleBlockView view))

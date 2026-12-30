@@ -11,8 +11,8 @@
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
 | 매 판 시드 생성, 입력·게임 루프·HUD·결과와 대전 완주 기록 | [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) | `Start`, `PrepareRound`, `WaitForRoundStart`, `TryPause`, `SetBoardsPaused`, `HasReleasedPointer`, `ResumePlay`, `CanDismissLoadingScreen`, `Update`, `UpdatePointer`, `SelectBlock`, `EndPointer`, `FixedUpdate`, `ConfirmRoundResult`, `SaveReplay`, `ShowBattleResult`, `BuildHudSurfaces`, `UpdatePlayHint`, `UpdateScoreUI`, `UpdateTimerUI`, `ShowRoundResult`, `OnClickRetry`, `OnClickLobby` |
-| 보드 공통 계약 | [IPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/IPuzzleBoard.cs) | `IPuzzleBoard`, `SwapActions`, `BoardViewAction.SwapSorted`, `BoardViewAction.FetchSorted`, `score`, `expanded` |
-| 초기 보충·연쇄별 득점·피벗·기록 호환·마지막 틱·연쇄 복구 회귀 검사 | [BoardRegression.cs](../Tests/PuzzleCore/BoardRegression.cs) | 저장소 루트에서 .NET 10으로 `dotnet run --project Client/Tests/PuzzleCore` 실행 |
+| 보드 공통 계약 | [IPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/IPuzzleBoard.cs) | `IPuzzleBoard`, `SwapActions`, `BoardViewAction.SwapSorted`, `BoardViewAction.FetchSorted`, `score`, `expanded`, `spawnIndex` |
+| 초기 보충·생성기별 출발점과 순번·연쇄별 득점·피벗·기록 호환·마지막 틱·연쇄 복구 회귀 검사 | [BoardRegression.cs](../Tests/PuzzleCore/BoardRegression.cs) | 저장소 루트에서 .NET 10으로 `dotnet run --project Client/Tests/PuzzleCore` 실행 |
 | 3매치 스왑·매칭·동시 파괴 연출 순서·낙하·셔플 | [ThreeMatchPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/ThreeMatchPuzzleBoard.cs) | `ProcessSwapInput`, `FindMatches`, `HasPossibleMoves`, `TryFindSwap`, `WouldMatch`, `ProcessMatching`, `AddView`, `ProcessFallingAndFilling`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `HasUnresolvableCascade`, `MatchTargetsExpanding` |
 | 드래그 링크 성립 기준·연결·해제·낙하·매칭 대상 확장 | [LinkPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/LinkPuzzleBoard.cs) | `MinimumLinkLength`, `Input`, `InputEnd`(큐 등록), `FixedUpdate`, `UpdateState`, `ProcessFallingAndFilling`, `FillFromGenerator`, `HasEmptyCell`, `EnsurePlayableLink`, `TryFindLink`, `MatchTargetsExpanding` |
 | 탭 매치 연결 블럭 탐색·파괴 | [TapMatchPuzzleBoard.cs](../Assets/02_Scripts/PuzzleCore/Module/Board/TapMatchPuzzleBoard.cs) | `Input`, `InputEnd`(큐 등록), `FixedUpdate`, `UpdateState`, `GetConnectedBlocks`, `TryFindTap`, `FillFromGenerator`, `CheckAndShuffleIfNoMoves`, `MatchTargetsExpanding` |
@@ -27,7 +27,7 @@
 | 점수·콤보·피버·시간 제한·목표 판정·누적 파괴/조작 성공 수 | [ObjectiveManager.cs](../Assets/02_Scripts/PuzzleCore/Module/ObjectiveManager.cs) | `IsResolvingOpening`, `OnMatchEvent`, `OnBlockDestroyed`, `BlockScore`, `UpdateTimer`, `ShouldFinish`, `TryFinishWithoutMoves`, `HasNoMoves`, `IsAllObjectivesCleared`, `GetCollectedCount`, `TotalDestroyedBlocks`, `TotalPlayerMatches`, `IsValidTimeLimit`, `GetTimeLimitFrames`, `RemainingSeconds` |
 | 내 보드 젤리 팝과 득점·콤보·피버·피벗 | [JellyPopView.cs](../Assets/02_Scripts/Battle/JellyPopView.cs) · [JellyPopView.Mesh.cs](../Assets/02_Scripts/Battle/JellyPopView.Mesh.cs) · [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) · [프리팹](../Assets/Resources/Prefab/UI/JellyPop.prefab) | `Bind`, `Pop`, `EndGroup`, `Tick`, `BuildPivotOutline`, `DrawHexBorder`, `HexStrip`, `PauseSound`, `OnPopulateMesh` |
 | 블록과 보드 스킨 | [PuzzleSkins.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleSkins.cs) · [목록](../Assets/04_Resources/PuzzleSkins.asset) · [재질 셰이더](../Assets/02_Scripts/PuzzleCore/View/PuzzleFinish.shader) | `Selected`, `Select`, `Style` |
-| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `RefreshSkins`, `SetPresentationPaused`, `FreezePresentation`, `MarkStateChanged`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
+| 보드 배치·좌표 변환·뷰 액션 순서·링크 성립 표시·파괴 파편·폭탄 충격파 | [PuzzleBoardView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs) | `DrawBoard`, `GetBlockLayer`, `AddBlockMask`, `ClearBlockMasks`, `RefreshSkins`, `SetPresentationPaused`, `FreezePresentation`, `MarkStateChanged`, `WaitForBoardArt`, `PreparationError`, `Shape`, `GetLocalPos`, `ExecuteBatchMovement`, `UpdateLineRenderer`, `CacheLinkPathIfChanged`, `AnimateLinkTip`, `PlayLinkRing`, `PlayMatchFragments`, `PlayBombWaves` |
 | 블럭 스프라이트·3매치 파괴 전 원색 유지·클릭/이동/낙하/파괴 연출 | [PuzzleBlockView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleBlockView.cs) | `UpdateVisual`, `CompleteMovement`, `MarkChanged`, `UpdateStateVisual`, `PlayMovement`, `OnMovementCompleted`, `OnDestroyCompleted`, `PlayDestroyAnimation` |
 | 사각·육각 보드 타일과 셀 상태 표시 | [PuzzleCellView.cs](../Assets/02_Scripts/PuzzleCore/View/PuzzleCellView.cs) | `Initialize`, `UpdateVisual` |
 | 입력 충돌체와 블럭 뷰 연결 | [PuzzleBlockCollider.cs](../Assets/02_Scripts/PuzzleCore/PuzzleBlockCollider.cs) | `PuzzleBlockCollider`, `BlockView` |
@@ -60,7 +60,7 @@ Waiting: 유저 입력 수신 대기
   ↓ 고정 틱에서 입력 큐 소비 → 스왑 시도
 Matching: FindMatches() → 3+ 연속 블럭 탐색 → 파괴 → AddView(Destroy)
   ↓
-Falling: 빈 칸으로 블럭 낙하 + Generator 셀에서 새 블럭 생성 → AddView(Fall, CreateAndFall)
+Falling: 빈 칸으로 블럭 낙하 + Generator 위에서 원래 크기로 낙하하고 보드 영역 안만 표시 → AddView(Fall, CreateAndFall)
   ↓ 다시 Matching으로 (연쇄 반응)
 Waiting: 매칭 없으면 복귀, HasPossibleMoves() 실패 시 자동 셔플
   ↓ 목표 달성 또는 시간 종료

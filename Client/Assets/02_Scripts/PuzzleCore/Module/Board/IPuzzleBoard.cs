@@ -17,6 +17,8 @@ namespace Puzzle.Core
         public GridPos position;
         /// <summary> 이동 시 목적지 좌표 </summary>
         public GridPos targetPosition;
+        /// <summary>같은 생성기에서 아래 칸부터 채우는 순번이다. 첫 블럭은 0이다.</summary>
+        internal int spawnIndex;
         /// <summary>주변 칸까지 확장된 매칭인지 표시한다.</summary>
         internal bool expanded;
         /// <summary> 생성하거나 파괴한 블럭으로, 파괴 시점의 폭탄 기믹도 포함합니다. </summary>

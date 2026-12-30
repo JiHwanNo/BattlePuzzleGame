@@ -54,6 +54,7 @@ internal static class BoardRegression
         {
             CheckBattleBlocks(type);
             CheckInitialFill(type);
+            CheckSpawnOrigins(type);
             CheckNoMoves(type);
             CheckActionBuffers(type);
             CheckFinalTick(type, GameMode.Stage, false);
@@ -223,6 +224,40 @@ internal static class BoardRegression
             PuzzleType.Link => new LinkPuzzleBoard(),
             _ => new TapMatchPuzzleBoard()
         };
+    }
+
+    /// <summary><paramref name="type"/>에서 한 열에 생성기가 둘일 때 각 낙하 액션이 담당 생성기 좌표와 아래부터의 순번을 기록하는지 확인한다.</summary>
+    private static void CheckSpawnOrigins(PuzzleType type)
+    {
+        GameSpec spec = CreateSpec(type, true, "ABA", "BAB", "BAB", "ABA");
+        spec.UseLegacyOpening = true;
+        foreach (CellData cell in spec.stageData.cells)
+        {
+            cell.block_id = "Unknown";
+            cell.cell_type = (int)(cell.y % 2 == 1 ? CellType.Generator : CellType.Normal);
+        }
+        IPuzzleBoard board = CreateBoard(type);
+        board.Initialize(spec);
+        board.FixedUpdate();
+        HashSet<GridPos> filled = new HashSet<GridPos>();
+        foreach (BoardViewAction action in board.FetchActions())
+        {
+            if (action.type != ViewType.CreateAndFall)
+            {
+                continue;
+            }
+            GridPos target = action.targetPosition;
+            int generatorY = target.Y < 2 ? 1 : 3;
+            if (action.position.X != target.X || action.position.Y != generatorY ||
+                action.spawnIndex != target.Y % 2 || !filled.Add(target))
+            {
+                throw new InvalidOperationException($"{type} 생성 낙하 경로 오류 ({action.position.X}, {action.position.Y}) → ({target.X}, {target.Y})");
+            }
+        }
+        if (filled.Count != spec.stageData.cells.Count)
+        {
+            throw new InvalidOperationException($"{type} 생성 낙하 누락 {spec.stageData.cells.Count - filled.Count}개");
+        }
     }
 
     /// <summary><paramref name="type"/> 보드의 미등록 블럭을 보충하고 구형 첫 틱과 같은 배치가 나오는지 확인한다.</summary>

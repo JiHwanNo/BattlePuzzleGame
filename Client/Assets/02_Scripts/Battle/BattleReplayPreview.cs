@@ -57,7 +57,8 @@ internal sealed class BattleReplayPreview : MonoBehaviour
     /// <summary><paramref name="board"/>를 플레이 영역 밖에 배치하고 전용 카메라의 영상을 UI에 연결한다.</summary>
     internal void ShowBoard(PuzzleBoardView board)
     {
-        _target = new RenderTexture(Resolution, Resolution, 16, RenderTextureFormat.ARGB32);
+        // 상대 보드의 블럭 마스크에도 스텐실 버퍼가 필요하다.
+        _target = new RenderTexture(Resolution, Resolution, 24, RenderTextureFormat.ARGB32);
         _target.name = "상대 퍼즐 영상";
         _target.filterMode = FilterMode.Bilinear;
         _target.wrapMode = TextureWrapMode.Clamp;

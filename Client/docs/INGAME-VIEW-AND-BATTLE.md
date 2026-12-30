@@ -28,7 +28,7 @@ board.SwapActions(ref _frameActions)
 | `frame` | 논리 프레임 번호 |
 | `orderIndex` | 시각 순서 (같은 frame 내 정렬) |
 | `type` | ViewType: Destroy, Create, Move, Fall, CreateAndFall, Land |
-| `position` | 원본 좌표 |
+| `position`, `spawnIndex` | 원본 좌표. `CreateAndFall`은 생성기 칸과 해당 생성기에서 아래부터 채우는 순번(0부터)을 기록한다. |
 | `targetPosition` | 이동 대상 좌표 |
 | `blockData` | 생성 또는 파괴한 블럭. 파괴 시 부착된 폭탄의 반경을 읽는다. |
 | `score`, `expanded` | 파괴 시점의 칸별 득점·유저 매칭 수·콤보·피버 상태와 이웃 확장 여부. 재생 순서와 무관하게 같은 그룹의 득점을 합친다. |
@@ -38,7 +38,7 @@ board.SwapActions(ref _frameActions)
 |------|------|------|
 | 클릭 | 스케일 1.1x, 0.038초, 2회 yoyo | — |
 | 이동 (Move) | 0.075초 | OutBack |
-| 낙하 (Fall) | 0.075초 | OutQuad |
+| 낙하 (Fall, CreateAndFall) | 0.075초. 새 블럭은 생성기보다 `spawnIndex + 1`칸 위에서 원래 크기로 출발한다. | OutQuad |
 | 파괴 (Destroy) | 스케일→0, 0.075초 | InBack |
 | 생성 (Create) | 스케일 0→1, 0.075초 | OutBack |
 | 액션 간 대기 | 0.019초 | — |
@@ -63,7 +63,7 @@ board.SwapActions(ref _frameActions)
 - 따라서 `ExecuteBatchMovement`나 `ProcessActionQueue` 등 뷰 액션을 소비하는 코드에서는 **타입별 처리 순서를 명시적으로 분리**해야 함.
 - `ExecuteBatchMovement`는 `_batchActions`/`_batchViews` 병렬 리스트를 사용 — Dictionary 열거 GC 할당 방지.
 - 새로운 ViewType을 추가할 때도 기존 타입과의 처리 순서 의존성을 반드시 확인할 것.
-- `PuzzleBoardView.OnDestroy()`에서 `StopAllCoroutines()` 호출 — 파괴 중 코루틴 접근 크래시 방지.
+- `GetBlockLayer`는 사각·육각 칸 중 닫힌 칸과 누락된 칸을 제외해 `SpriteMask`를 만든다. `SortingGroup`으로 보드별 마스크를 분리한다. 중간 생성기의 블럭은 착지까지 생성기 행과 그 아래만 보인다. 보드를 다시 그리거나 파괴할 때 `ClearBlockMasks`로 정리하고 파괴 시 코루틴도 중단한다.
 
 사각·육각 타일은 각 보드의 모양에 따라 `squareCell` 또는 `hexagonCell` 주소로 불러온다. 블록과 타일은 [스킨 목록](../Assets/04_Resources/PuzzleSkins.asset)의 번역 키를 `PlayerPrefs`에 따로 저장한다. 선택이 없거나 삭제된 키면 첫 항목을 사용한다. `RefreshSkins`는 바뀐 쪽의 공유 재질만 교체하고 새로 빌린 뷰에도 같은 재질을 쓴다. 피벗 게이지의 별 장식 프레임과 채움 이미지는 별도 스프라이트이며 충전 비율만큼 왼쪽부터 표시한다. [원화와 임포트 기준](ART-STYLE.md#보드-타일과-피벗-게이지)
 
@@ -122,7 +122,7 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 - 별도 모델/뷰를 사용하지만 논리 틱은 `PuzzleGameController.FixedUpdate()`의 `BattleSimulation`이 함께 진행하고 `ReplayController`는 재생기의 보드를 그리기만 한다. 플레이어가 먼저 끝나면 플레이어 틱 수와 점수를 확정하고, 게임 씬에 머무는 동안 상대 보드만 기록 종료까지 진행한다.
 - `BattleField` 안에 로비의 `DefenseWorld`를 중첩한다. 배치와 방향, 트랩 재충전, 정찰병의 이동·피격은 배틀의 논리 틱을 기준으로 로비와 같은 프리팹과 표시 코드를 쓴다. 로비의 전투 갱신과 조작은 꺼 둔다. [배틀 화면](INGAME-BATTLE.md#대전-화면-개편-사양)의 `FitBattle`은 상대 미리보기 높이를 제외한 영역을 `FitOverview`에 전달한다. 로비의 고정 창 크기는 배틀에 적용하지 않는다.
 - 배틀의 상대 보드는 전장 우상단의 어두운 프레임에서 원래 블록 색과 연출을 재생한다. 전장 높이에 맞춰 기준 UI 폭 176 이내로 배치하고 캐릭터와 투사체보다 앞에 그린다. 배치가 없는 구형 대전에서도 같은 미리보기를 HUD에 표시한다. 가로 화면에서는 오른쪽에 미리보기를 두고 왼쪽 공간에 내 퍼즐과 피벗을 맞춘다. 일반 리플레이는 기존 배율과 여백을 사용한다.
-- `PuzzleBoardView.skipCameraAlign = true`로 카메라 간섭 방지
+- `PuzzleBoardView.skipCameraAlign = true`로 카메라 간섭을 막는다. `BattleReplayPreview.ShowBoard`는 블럭 마스크에 필요한 스텐실을 제공하도록 24비트 깊이의 렌더 텍스처를 사용한다.
 
 ### 고정 틱 전환과 기존 리플레이
 - 매칭·낙하·입력에 따른 블럭 상태 변경은 모두 모델의 `FixedUpdate()`에서 실행한다. `Update()`에서는 입력 수집과 UI/뷰 연출만 실행한다.
