@@ -12,8 +12,9 @@ internal sealed class AccountFiles
 
     /// <summary>각 영역의 확정본과 재전송 응답에 필요한 공통 정보만 마지막에 교체한다.</summary>
     private sealed record Manifest(int Format, string Uid, long Revision, string LastRequest, string LastKind,
-        int LastFirst, int LastSecond, bool LastOption, long LastSeen, long TickAt, Grant[] Rewards, int PuzzleGold,
-        Guid HistoryId, int HistoryPages, Part User, Part Inventory, Part Defense, Part Recent, long IdleSince = 0, int LastDefenseSeconds = 0);
+        int LastFirst, int LastSecond, bool LastOption, long LastSeen, long TickAt, Grant[] Rewards, ulong PuzzleGold,
+        Guid HistoryId, int HistoryPages, Part User, Part Inventory, Part Defense, Part Recent, long IdleSince = 0,
+        int LastDefenseSeconds = 0, ReplayPublication[]? PendingReplays = null);
 
     private readonly string _path;
     private readonly Dictionary<LobbyCard, Guid> _ids = new Dictionary<LobbyCard, Guid>();
@@ -24,6 +25,7 @@ internal sealed class AccountFiles
     private int _eventCount;
     internal bool IsLegacy { get; private set; }
     internal Account? State { get; private set; }
+    internal ReplayPublication[] PendingReplays => _saved?.PendingReplays ?? [];
 
     /// <summary>한 계정의 확정 파일 <paramref name="path"/>을 기준으로 영역 파일을 찾는다.</summary>
     internal AccountFiles(string path)
@@ -91,7 +93,8 @@ internal sealed class AccountFiles
             State = document.RootElement.Deserialize<Account>(GameRules.Fields);
         }
         if (State == null || State.Board == null || State.Revision < 1 || State.Events == null ||
-            State.HistoryPages < 0 || State.HistoryPages > int.MaxValue / HistoryArchive.PageSize ||
+            State.PaidGold > State.Board.Gold || State.FreeDia > ulong.MaxValue - State.PaidDia ||
+            State.ExtraLives > ulong.MaxValue - PlayerLives.Capacity || State.HistoryPages < 0 || State.HistoryPages > int.MaxValue / HistoryArchive.PageSize ||
             (State.HistoryPages > 0 && State.HistoryId == Guid.Empty))
         {
             throw new InvalidDataException("계정 저장 형식 오류");
@@ -155,8 +158,8 @@ internal sealed class AccountFiles
         return new Part(slot, digest);
     }
 
-    /// <summary>변경된 영역을 먼저 준비하고 <paramref name="account"/>의 새 변경 번호와 참조를 한 번에 확정한다.</summary>
-    internal async Task SaveAsync(Account account)
+    /// <summary>변경된 영역을 먼저 준비하고 <paramref name="account"/>의 변경 번호와 게시 대기 목록 <paramref name="pendingReplays"/>를 함께 확정한다.</summary>
+    internal async Task SaveAsync(Account account, ReplayPublication[] pendingReplays)
     {
         // 첫 생성 도중 중단된 경우에만 미확정 영역 파일을 다시 쓸 수 있게 한다.
         if (_saved == null && !IsLegacy && !File.Exists(_path))
@@ -189,7 +192,8 @@ internal sealed class AccountFiles
         Manifest next = new Manifest(1, account.Uid, account.Revision, account.LastRequest, account.LastKind,
             account.LastFirst, account.LastSecond, account.LastOption, account.LastSeen, account.TickAt,
             account.Rewards, account.PuzzleGold,
-            account.HistoryId, account.HistoryPages, user, inventory, defense, recent, account.IdleSince, account.LastDefenseSeconds);
+            account.HistoryId, account.HistoryPages, user, inventory, defense, recent, account.IdleSince, account.LastDefenseSeconds,
+            pendingReplays.Length == 0 ? null : pendingReplays);
         if (IsLegacy)
         {
             await File.WriteAllBytesAsync(_path + ".next", JsonSerializer.SerializeToUtf8Bytes(next, GameRules.Fields));
@@ -203,6 +207,15 @@ internal sealed class AccountFiles
         _saved = next;
         State = account;
         _eventCount = account.Events.Count;
+    }
+
+    /// <summary>변경 번호와 거래 결과는 유지하고 게시가 끝난 <paramref name="publication"/>만 대기 목록에서 지운다.</summary>
+    internal async Task MarkPublishedAsync(ReplayPublication publication)
+    {
+        ReplayPublication[] remaining = Array.FindAll(PendingReplays, item => item.RecordId != publication.RecordId);
+        Manifest next = _saved! with { PendingReplays = remaining.Length == 0 ? null : remaining };
+        await AccountStore.WriteAsync(_path, next);
+        _saved = next;
     }
 
     /// <summary>연속 전투에서 재사용할 확정본의 크기와 시각을 기억한다.</summary>

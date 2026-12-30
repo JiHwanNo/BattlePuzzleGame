@@ -489,7 +489,7 @@ internal sealed class LeaguePage : MonoBehaviour
     /// <summary>참여에 필요한 라이프가 부족하면 <paramref name="season"/>의 <paramref name="rules"/> 안내 자리에 충전 시간을 표시한다.</summary>
     private void RefreshEntry(LeagueData.Season season, LeagueData.Rules rules)
     {
-        int cost = SpendingCosts.Current.EntryLives(_shown.InTutorial);
+        ulong cost = SpendingCosts.Current.EntryLives(_shown.InTutorial);
         _hasLives = ServerProgress.RemainingLives(out int seconds) >= cost;
         if (!_hasLives)
         {
@@ -606,10 +606,10 @@ internal sealed class LeaguePage : MonoBehaviour
     /// <summary><paramref name="season"/>의 공식전 승률이다.</summary>
     private static float Rate(LeagueData.Season season) => season.games > 0 ? 100f * season.wins / season.games : 0f;
 
-    /// <summary>무료 다이아 잔액에 시즌 보상 <paramref name="amount"/>를 더할 수 있는지 확인한다.</summary>
-    private static bool CanReceiveDiamonds(int amount)
+    /// <summary>무료와 유료 다이아 합계에 시즌 보상 <paramref name="amount"/>를 더할 수 있는지 확인한다.</summary>
+    private static bool CanReceiveDiamonds(ulong amount)
     {
         UserProfile profile = UserDataManager.Instance.Profile;
-        return amount > 0 && profile.FreeDia <= int.MaxValue - amount;
+        return amount > 0 && profile.TotalDia <= ulong.MaxValue - amount;
     }
 }

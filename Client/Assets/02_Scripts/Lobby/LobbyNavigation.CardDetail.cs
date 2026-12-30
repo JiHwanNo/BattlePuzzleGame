@@ -47,7 +47,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text[] _potionLabels;
     [SerializeField] private Image _afterHealthFill;
     private int _selectedPotion;
-    private readonly int[] _shownPotions = { -1, -1, -1, -1 };
+    private readonly ulong?[] _shownPotions = new ulong?[PotionPowers.Length];
     [SerializeField] private Image _healthTrack;
     [SerializeField] private Image _healthFill;
     [SerializeField] private Image _beforeHealthFill;
@@ -111,7 +111,7 @@ internal sealed partial class LobbyNavigation
         for (int i = 0; i < PotionPowers.Length; i++)
         {
             int power = PotionPowers[i];
-            int count = _field.Board.Save.PotionCount(power);
+            ulong count = _field.Board.Save.PotionCount(power);
             if (_shownPotions[i] == count)
             {
                 continue;
@@ -198,7 +198,7 @@ internal sealed partial class LobbyNavigation
         if (_treatment.activeSelf)
         {
             int power = PotionPowers[_selectedPotion];
-            int count = _field.Board.Save.PotionCount(power);
+            ulong count = _field.Board.Save.PotionCount(power);
             int gain = count > 0 ? Mathf.Min(power, maximum - hp) : 0;
             DisplayHealth(_beforeHealthFill, ratio);
             DisplayHealth(_afterHealthFill, (float)(hp + gain) / maximum);

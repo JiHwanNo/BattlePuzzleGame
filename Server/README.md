@@ -16,10 +16,10 @@
 |---|---|---|
 | 로컬 서버 시작·기본 프로필 | [Program](Program.cs) · [LocalProfileStore](LocalProfileStore.cs) | `Main`, `Health`, `PlayerProfile`, `LocalProfileStore` |
 | 잔액·등급·팩 상태 | [Account](Account.cs) · [CardPack](CardPack.cs) | `Credit`, `Rank`, `CardPack`, `TryRestore` |
-| 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
+| 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `MarkPublishedAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
 | 상대 선정·CPU 기록 생성 | [LocalBattleMatches](LocalBattleMatches.cs) | `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent` |
-| S3 인증·최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `FindUsbCredentials`, `ReadCredentials`, `ReplayMatch`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
-| 조회·진행·완주 재계산 | [AccountStore](AccountStore.cs) · [ProgressActions](ProgressActions.cs) · [GameRules](GameRules.cs) | `Read`, `TryCheckSession`, `Apply`, `Matches`, `Build`, `Verify` |
+| S3 인증·최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `FindUsbCredentials`, `ReadCredentials`, `ReplayMatch`, `ReplayPublication`, `PreparePublication`, `CanPublish`, `PublishPendingAsync`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
+| 조회·진행·완주 재계산 | [AccountStore](AccountStore.cs) · [ProgressActions](ProgressActions.cs) · [GameRules](GameRules.cs) | `Read`, `TryCheckSession`, `LimitPayouts`, `Apply`, `Matches`, `Build`, `Verify`, `SupportsReplayVersion` |
 | 중복 경기와 과거 행동 조회 | [HistoryArchive](HistoryArchive.cs) | `HasBattleAsync`, `IndexRecordsAsync` |
 | 시즌 전환·점수·보상 | [BattleLeague](BattleLeague.cs) · [등급표](Data/league.json) | `At`, `Participate`, `Join`, `FinishTutorial`, `TargetPercent`, `Play`, `Claim`, `LeagueRules` |
 
@@ -80,7 +80,8 @@ aws_secret_access_key =
 | `GET /user/cards` | [카드·성장·배치](AccountStore.cs) |
 | `GET /user/progress` | [스테이지·웨이브·탭 설정](AccountStore.cs) |
 | `GET /user/replays` | [퍼즐별 완주 기록](AccountStore.cs) · [일반 대전 상대 조회](JSON-API.md#리플레이와-이력) |
-| `GET /user/replays?match=1` · 로비 선조회는 `&preview=1` 추가 | [매칭 응답](AccountStore.cs) · [모드별 상대 선택](LocalBattleMatches.cs) |
+| `GET /user/replays?match=1` | [매칭 응답](AccountStore.cs) · [모드별 상대 선택](LocalBattleMatches.cs) |
+| `GET /user/replays?match=1&preview=1` | [로비 선조회와 입장 제안](AccountStore.cs) |
 | `GET /user/history` | [행동·보상·경기 이력과 범위 조회](HistoryArchive.cs) |
 | `POST /user/actions` | [진행 요청](ProgressActions.cs) · [경기 검증](GameRules.cs) |
 

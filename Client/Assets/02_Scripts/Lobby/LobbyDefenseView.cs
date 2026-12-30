@@ -735,7 +735,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         int roster = Board.RosterVersion;
         int deployed = Board.DeployedVersion;
         int health = Board.HealthVersion;
-        int gold = Board.Gold;
+        ulong gold = Board.Gold;
         while (_elapsed >= 1f && remaining > 0)
         {
             _elapsed -= 1f;

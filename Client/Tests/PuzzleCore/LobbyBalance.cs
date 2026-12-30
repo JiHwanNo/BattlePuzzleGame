@@ -29,17 +29,17 @@ internal static partial class LobbyBalance
         LobbyStageRules rules = LoadRules();
         SpendingCosts costs = SpendingCosts.Current;
         List<string> rows = new List<string>();
-        int gold = 0;
+        ulong gold = 0;
         Console.WriteLine($"시드 1~{Samples}, 각 단계 독립 실행, 웨이브 시간은 성공 시드의 중앙값");
         Console.WriteLine("단계 정찰병 병사 호위병 | 방어만(보유/성공/웨이브초) | 퍼즐 병행(보유/성공/웨이브초)");
         for (int stage = 1; stage <= 20; stage++)
         {
             string defense = Measure(rules, stage, gold);
-            string puzzle = Measure(rules, stage, gold + (stage - 1) * costs.FirstRoundGold);
+            string puzzle = Measure(rules, stage, gold + (ulong)(stage - 1) * costs.FirstRoundGold);
             Console.WriteLine($"{stage,2} {rules.GetHealth(Board.EnemyKind.Scout, stage),4} " +
                 $"{rules.GetHealth(Board.EnemyKind.Soldier, stage),4} {rules.GetHealth(Board.EnemyKind.Guard, stage),4} | {defense} | {puzzle}");
             rows.Add($"| {stage}단계 | {defense.Replace(" ", "")} | {puzzle.Replace(" ", "")} |");
-            gold += rules.GetEnemyCount(stage) * rules.KillGold + rules.GetStage(stage).FirstClearGold;
+            gold += (ulong)rules.GetEnemyCount(stage) * rules.KillGold + rules.GetStage(stage).FirstClearGold;
         }
         if (baseline != null)
         {
@@ -49,7 +49,7 @@ internal static partial class LobbyBalance
 
     /// <summary><paramref name="rules"/>의 <paramref name="stage"/> 단계를 <paramref name="gold"/> 골드로 독립 실행한다.
     /// 같은 카드로 세 배치 중 한 번이라도 성공한 시드와 첫 성공 때의 웨이브당 시간 중앙값을 센다.</summary>
-    private static string Measure(LobbyStageRules rules, int stage, int gold)
+    private static string Measure(LobbyStageRules rules, int stage, ulong gold)
     {
         SampleResult result = Simulate(rules, new Scenario(stage, 1, Samples, gold, -1, []));
         return $"{result.Cards,3}/{result.Wins,3}/{result.Median,4}";

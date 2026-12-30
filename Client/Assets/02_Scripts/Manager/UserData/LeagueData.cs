@@ -10,7 +10,7 @@ internal sealed class LeagueData
     internal sealed class Tier
     {
         public string name;
-        public int dia;
+        public ulong dia;
     }
 
     /// <summary>등급 표시와 다음 단계 안내에 필요한 서버 기준표다.</summary>

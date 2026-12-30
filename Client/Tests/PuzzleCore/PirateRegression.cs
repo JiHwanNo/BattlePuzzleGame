@@ -69,7 +69,24 @@ internal static partial class DefenseRouteRegression
         CheckPirateSkill(rules, 26, Kind.Potion);
         CheckPirateSkill(rules, 30, Kind.Moon);
         CheckPirateSkill(rules, 35, Kind.King);
+        CheckReinforcementTarget(rules);
         Console.WriteLine("해적단 60단계 편성·보스 등장·회복·보호막·증원과 저장 복원 검증 통과");
+    }
+
+    /// <summary><paramref name="rules"/>에서 해적왕의 증원이 같은 웨이브의 연속 공격을 끊지 않는지 확인한다.</summary>
+    private static void CheckReinforcementTarget(LobbyStageRules rules)
+    {
+        Board board = new Board(rules, 7, null);
+        board.Save.Stage = 35;
+        LobbyCard rabbit = Place(board, 4, 5, Rabbit);
+        Board.Monster king = board.Monsters[0];
+        king.Kind = Kind.King;
+        king.MaxHealth = rules.GetHealth(Kind.King, 35);
+        king.Health = king.MaxHealth / 2;
+        board.Save.Spawned = rules.GetEnemyCount(35);
+        board.Tick();
+        board.Tick();
+        Require(board.Monsters.Count == 3 && rabbit.Skill.LastTarget == king.TargetId, "증원 소환이 해적왕 표적을 초기화함");
     }
 
     /// <summary><paramref name="rules"/>의 <paramref name="stage"/>단계에서 <paramref name="kind"/>의 일회성 기술을 확인한다.</summary>

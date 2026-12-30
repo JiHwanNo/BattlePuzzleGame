@@ -70,7 +70,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     internal sealed class CardPointBalance
     {
         public string UnitKey;
-        public int Amount;
+        public ulong Amount;
     }
 
     /// <summary>카드와 성장 재료, 골드, 방어 배치와 진행 중인 적을 한 번에 저장한다.</summary>
@@ -90,16 +90,16 @@ internal sealed class LobbyDefenseBoard : ITraitField
             SpawnColumns == rules.SpawnColumns && ExitColumns == rules.ExitColumns;
         public List<LobbyCard> Cards = new List<LobbyCard>();
         public List<CardPointBalance> CardPoints = new List<CardPointBalance>();
-        public int AllCardPoint;
+        public ulong AllCardPoint;
         public int RecoveryVersion;
         // 기존 저장본의 Potions는 체력 10 회복약의 수량이다.
-        public int Potions;
-        public int Potions30;
-        public int Potions50;
-        public int Potions100;
+        public ulong Potions;
+        public ulong Potions30;
+        public ulong Potions50;
+        public ulong Potions100;
 
         /// <summary>회복량 <paramref name="power"/>에 해당하는 공용 물약의 보유 수량을 구한다.</summary>
-        internal int PotionCount(int power) => power switch
+        internal ulong PotionCount(int power) => power switch
         {
             10 => Potions,
             30 => Potions30,
@@ -108,11 +108,12 @@ internal sealed class LobbyDefenseBoard : ITraitField
             _ => 0
         };
 
-        /// <summary>회복량 <paramref name="power"/>의 물약을 <paramref name="delta"/>개 증감하고 실제 증감량을 반환한다.</summary>
-        internal int ChangePotions(int power, int delta)
+        /// <summary>회복량 <paramref name="power"/>의 물약을 <paramref name="amount"/>개 지급하거나 <paramref name="spend"/>이면 소비하고 처리한 수량을 반환한다.</summary>
+        internal ulong ChangePotions(int power, ulong amount, bool spend = false)
         {
-            int before = PotionCount(power);
-            int after = (int)Math.Clamp((long)before + delta, 0L, int.MaxValue);
+            ulong before = PotionCount(power);
+            ulong changed = Math.Min(amount, spend ? before : ulong.MaxValue - before);
+            ulong after = spend ? before - changed : before + changed;
             switch (power)
             {
                 case 10: Potions = after; break;
@@ -121,7 +122,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 case 100: Potions100 = after; break;
                 default: return 0;
             }
-            return after - before;
+            return changed;
         }
 
         /// <summary>서버가 구형 저장의 회복을 <paramref name="now"/>에 마감한다. 이후 체력은 시간에 따라 변하지 않는다.</summary>
@@ -139,14 +140,14 @@ internal sealed class LobbyDefenseBoard : ITraitField
 #if PUZZLE_SERVER
         /// <summary>기기 이관과 기존 서버 저장본에서만 이전 잔액 이름을 읽는다. 저장할 때는 AllCardPoint만 쓴다.</summary>
         [System.Text.Json.Serialization.JsonPropertyName("GoldenSand")]
-        public int LegacyAllCardPoint
+        public ulong LegacyAllCardPoint
         {
             set => AllCardPoint = value;
         }
 
         /// <summary>이전 서버가 CardPoint로 저장한 공용 잔액을 복원한다.</summary>
         [System.Text.Json.Serialization.JsonPropertyName("CardPoint")]
-        public int PreviousAllCardPoint
+        public ulong PreviousAllCardPoint
         {
             set => AllCardPoint = value;
         }
@@ -163,7 +164,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
 #endif
         public List<int> Sprouts = new List<int>();
         public List<Monster> Monsters = new List<Monster>();
-        public int Gold;
+        public ulong Gold;
         public bool HasAwayBaseline;
         public long AccountedAwaySeconds;
         public int IdleRemainder;
@@ -186,30 +187,26 @@ internal sealed class LobbyDefenseBoard : ITraitField
         public bool HasWaveProgress;
         public int LastSpawnTime;
         public int HighestClearedStage;
-        public int AwardedGold;
-        public int AwardedPotions;
+        public ulong AwardedGold;
+        public ulong AwardedPotions;
         public StageResult Result;
         public int Seconds;
         public bool Started;
 
         /// <summary>전투와 서버 정산에서 <paramref name="asset"/>의 <paramref name="amount"/>만큼 보드 잔액을 늘린다.
         /// 일반 별의 모래는 <paramref name="unitKey"/>의 잔액에 적립한다.</summary>
-        internal int Credit(AssetType asset, long amount, string unitKey = null)
+        internal ulong Credit(AssetType asset, ulong amount, string unitKey = null)
         {
-            if (amount < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(amount));
-            }
-            int count = (int)Math.Min(amount, int.MaxValue);
+            ulong count = amount;
             switch (asset)
             {
                 case AssetType.FreeGold:
                 case AssetType.PaidGold:
-                    count = Math.Min(count, int.MaxValue - Gold);
+                    count = Math.Min(count, ulong.MaxValue - Gold);
                     Gold += count;
                     return count;
                 case AssetType.AllCardPoint:
-                    count = Math.Min(count, int.MaxValue - AllCardPoint);
+                    count = Math.Min(count, ulong.MaxValue - AllCardPoint);
                     AllCardPoint += count;
                     return count;
                 case AssetType.CardPoint when !string.IsNullOrWhiteSpace(unitKey):
@@ -220,7 +217,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         }
 
         /// <summary>카드 <paramref name="unitKey"/>의 일반 별의 모래를 <paramref name="amount"/>만큼 적립하고 실제 증가량을 반환한다.</summary>
-        private int CreditCardPoint(string unitKey, int amount)
+        private ulong CreditCardPoint(string unitKey, ulong amount)
         {
             CardPointBalance balance = CardPoints.Find(item => item.UnitKey == unitKey);
             if (balance == null)
@@ -228,7 +225,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 balance = new CardPointBalance { UnitKey = unitKey };
                 CardPoints.Add(balance);
             }
-            int credited = Math.Min(amount, int.MaxValue - balance.Amount);
+            ulong credited = Math.Min(amount, ulong.MaxValue - balance.Amount);
             balance.Amount += credited;
             return credited;
         }
@@ -241,15 +238,14 @@ internal sealed class LobbyDefenseBoard : ITraitField
             {
                 CardPoints = new List<CardPointBalance>();
             }
-            if (AllCardPoint < 0 || Potions < 0 || Potions30 < 0 || Potions50 < 0 || Potions100 < 0 ||
-                RecoveryVersion < 0 || RecoveryVersion > 2)
+            if (RecoveryVersion < 0 || RecoveryVersion > 2)
             {
                 return false;
             }
             HashSet<string> keys = new HashSet<string>();
             foreach (CardPointBalance balance in CardPoints)
             {
-                if (balance == null || string.IsNullOrEmpty(balance.UnitKey) || balance.Amount < 0 || !keys.Add(balance.UnitKey))
+                if (balance == null || string.IsNullOrEmpty(balance.UnitKey) || !keys.Add(balance.UnitKey))
                 {
                     return false;
                 }
@@ -399,7 +395,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             int entrance = CentralCell(width, height);
             int exit = entrance + width - 1;
-            if (Cards == null || Cards.Count == 0 || Monsters == null || Stage < 1 || Gold < 0 ||
+            if (Cards == null || Cards.Count == 0 || Monsters == null || Stage < 1 ||
                 StageTime < 0 || BlockadeStartSecond < 0 || BlockadeStartSecond > StageTime ||
                 Seconds < 0 || Escaped < 0 || Spawned < Escaped ||
                 AccountedAwaySeconds < 0 || PendingPuzzleFrames < 0 || IdleRemainder < 0 || IdleRemainder >= IdleSecondsPerUnit || IdleWaves < 0 || IdleWaveSeconds < 0)
@@ -490,7 +486,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
             {
                 return livingEnemies <= Spawned - Escaped && IdleTime == 0 && IdleSpawned == 0;
             }
-            if (LastSpawnTime < 0 || LastSpawnTime > StageTime || HighestClearedStage < 0 || AwardedGold < 0)
+            if (LastSpawnTime < 0 || LastSpawnTime > StageTime || HighestClearedStage < 0)
             {
                 return false;
             }
@@ -591,7 +587,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     internal int CardInventoryLimit => _rules.CardInventoryLimit;
     /// <summary>기존 초과 보유분을 유지하면서 추가 구매에 사용할 수 있는 칸 수다.</summary>
     internal int FreeCardSlots => Math.Max(0, CardInventoryLimit - Save.Cards.Count);
-    public int Gold => Save.Gold;
+    public ulong Gold => Save.Gold;
     public int Stage => Save.Stage;
     public bool Started => Save.Started;
     private int EnemyCount => _rules.GetEnemyCount(Stage);
@@ -777,7 +773,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary>결제한 팩의 미지급 수량 <paramref name="reservedCards"/>을 제외하고 한 칸이 더 있을 때만 한 장을 뽑는다.</summary>
     internal LobbyCard Draw(int reservedCards = 0)
     {
-        int cost = SpendingCosts.Current.CardDrawGold;
+        ulong cost = SpendingCosts.Current.CardDrawGold;
         if (Gold < cost || reservedCards < 0 || FreeCardSlots <= reservedCards)
         {
             return null;
@@ -800,7 +796,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     }
 
     /// <summary><paramref name="card"/> 종류의 일반 별의 모래 잔액을 반환한다.</summary>
-    internal int CardPointFor(LobbyCard card)
+    internal ulong CardPointFor(LobbyCard card)
     {
         CardPointBalance balance = FindCardPoint(card.Unit.Key);
         return balance == null ? 0 : balance.Amount;
@@ -817,7 +813,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return "board.last_card";
         }
-        if (CardPointFor(card) > int.MaxValue - card.SalvageCardPoint)
+        if (CardPointFor(card) > ulong.MaxValue - card.SalvageCardPoint)
         {
             return "board.card_point_cap";
         }
@@ -911,7 +907,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
 
     /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 강화할 때 <paramref name="useAllCardPoint"/> 선택에 따른 카드별 재료와 공용 재료의 비용을
     /// <paramref name="normalCost"/>·<paramref name="allCardPointCost"/>로 전달하고, 확정할 수 없으면 사유를 반환한다.</summary>
-    internal string QuoteUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useAllCardPoint, out int normalCost, out int allCardPointCost)
+    internal string QuoteUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useAllCardPoint, out ulong normalCost, out ulong allCardPointCost)
     {
         normalCost = 0;
         allCardPointCost = 0;
@@ -927,8 +923,8 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return "board.upgrade_cap";
         }
-        int cost = SpendingCosts.Current.CardUpgradePoint;
-        int normal = CardPointFor(card);
+        ulong cost = SpendingCosts.Current.CardUpgradePoint;
+        ulong normal = CardPointFor(card);
         normalCost = cost;
         if (normal >= cost)
         {
@@ -946,7 +942,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary><paramref name="card"/>의 <paramref name="stat"/>을 1 올리고 <paramref name="useAllCardPoint"/> 선택대로 재료를 차감한다.</summary>
     internal bool TryUpgrade(LobbyCard card, LobbyCard.Stat stat, bool useAllCardPoint)
     {
-        if (QuoteUpgrade(card, stat, useAllCardPoint, out int normalCost, out int allCardPointCost) != null)
+        if (QuoteUpgrade(card, stat, useAllCardPoint, out ulong normalCost, out ulong allCardPointCost) != null)
         {
             return false;
         }
@@ -1253,7 +1249,7 @@ internal sealed class LobbyDefenseBoard : ITraitField
         {
             return false;
         }
-        if (Save.ChangePotions(power, -1) != -1)
+        if (Save.ChangePotions(power, 1, spend: true) != 1)
         {
             return false;
         }
@@ -1778,6 +1774,15 @@ internal sealed class LobbyDefenseBoard : ITraitField
             }
             if (monster.AwaitingSpawnAttack)
             {
+                // 직전 웨이브의 마지막 적과 첫 적이 같은 초에 소환될 수 있다.
+                // 재접속도 첫 사격 직전에 표적만 지우고, 진행 중인 웨이브의 해적왕 증원은 제외한다.
+                if (!monster.Reinforcement)
+                {
+                    foreach (LobbyCard card in Save.Cards)
+                    {
+                        card.Skill.LastTarget = 0;
+                    }
+                }
                 // 전투 시작과 웨이브 전환은 사격 단계 밖에서 소환하므로 첫 사격 판정 뒤부터 이동한다.
                 monster.AwaitingSpawnAttack = false;
                 continue;

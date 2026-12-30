@@ -8,15 +8,15 @@ internal sealed class PlayerProfile
     public required string Uid { get; init; }
     public required string Nickname { get; init; }
     public string? LeagueRank { get; init; }
-    public required int FreeGold { get; init; }
-    public required int PaidGold { get; init; }
-    public required int FreeDia { get; init; }
-    public required int PaidDia { get; init; }
+    public required ulong FreeGold { get; init; }
+    public required ulong PaidGold { get; init; }
+    public required ulong FreeDia { get; init; }
+    public required ulong PaidDia { get; init; }
 
     /// <summary>계정 식별자와 닉네임이 있고 잔액이 모두 유효한지 확인한다.</summary>
     public bool IsValid() =>
         !string.IsNullOrWhiteSpace(Uid) && !string.IsNullOrWhiteSpace(Nickname) &&
-        FreeGold >= 0 && PaidGold >= 0 && (long)FreeGold + PaidGold <= int.MaxValue && FreeDia >= 0 && PaidDia >= 0;
+        FreeGold <= ulong.MaxValue - PaidGold && FreeDia <= ulong.MaxValue - PaidDia;
 }
 
 /// <summary>로컬 테스트 계정 한 개를 관리한다. 매 요청에서 파일을 다시 확인한다.</summary>

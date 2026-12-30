@@ -120,8 +120,8 @@ public sealed class BattleResultView : MonoBehaviour
     private bool _revealed;
     private string _earnedRank;
     private int _earnedPoints;
-    private int _shownRoundGold = -1;
-    private int _shownPendingGold = -1;
+    private ulong? _shownRoundGold;
+    private ulong? _shownPendingGold;
     private bool _continueTutorial;
     private bool _tutorial;
 
@@ -265,7 +265,7 @@ public sealed class BattleResultView : MonoBehaviour
     /// <summary>완주 적립액과 복귀 지급액을 구분하고 점수 변동이 없는 공식전도 시즌으로 판별한다.</summary>
     private void ShowSettlement()
     {
-        int reward = ServerProgress.RetryGold;
+        ulong reward = ServerProgress.RetryGold;
         _retryHint.text = reward > 0 ? LocalizationManager.Text("result.retry_reward", reward) :
             LocalizationManager.Text("result.retry_none");
         _settlement.gameObject.SetActive(true);
@@ -321,8 +321,8 @@ public sealed class BattleResultView : MonoBehaviour
     /// <summary>이번 판 증가분과 누적액을 차례로 세며 동전을 움직인다.</summary>
     private IEnumerator CountGold()
     {
-        int reward = ServerProgress.RoundGold;
-        int total = ServerProgress.PendingPuzzleGold;
+        ulong reward = ServerProgress.RoundGold;
+        ulong total = ServerProgress.PendingPuzzleGold;
         if (!ServerProgress.Motion || reward == 0)
         {
             ShowGold(reward, total);
@@ -330,16 +330,16 @@ public sealed class BattleResultView : MonoBehaviour
         }
 
         // 표시만 보간한다. 재도전 전까지 쌓인 금액은 그대로 두고 이번 판 몫만 더한다.
-        int lastRound = -1;
-        int lastTotal = -1;
+        ulong? lastRound = null;
+        ulong? lastTotal = null;
         float elapsed = 0f;
         const float duration = 1.95f;
         while (true)
         {
             float earned = Mathf.SmoothStep(0f, 1f, (elapsed - 0.15f) / 0.75f);
             float received = Mathf.SmoothStep(0f, 1f, (elapsed - 1.05f) / 0.7f);
-            int round = (int)Math.Round(reward * (double)earned);
-            int pending = total - reward + (int)Math.Round(reward * (double)received);
+            ulong round = (ulong)Math.Round(reward * (decimal)earned);
+            ulong pending = total - reward + (ulong)Math.Round(reward * (decimal)received);
             if (round != lastRound || pending != lastTotal)
             {
                 ShowGold(round, pending);
@@ -360,7 +360,7 @@ public sealed class BattleResultView : MonoBehaviour
     }
 
     /// <summary>이번 판 <paramref name="round"/>와 로비 지급 예정액 <paramref name="pending"/>을 표시한다.</summary>
-    private void ShowGold(int round, int pending)
+    private void ShowGold(ulong round, ulong pending)
     {
         if (round != _shownRoundGold)
         {

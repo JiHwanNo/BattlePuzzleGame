@@ -111,7 +111,7 @@ internal sealed partial class LobbyNavigation
     private bool _growthComplete;
     private bool _growthAllowed;
     private bool _fusionAllowed;
-    private int _fusionGold;
+    private ulong _fusionGold;
     private int _warningMask;
     private double _warningReadyAt;
 
@@ -372,9 +372,9 @@ internal sealed partial class LobbyNavigation
     {
         LobbyDefenseBoard board = _field.Board;
         _fusionGold = board.Gold;
-        int cost = SpendingCosts.Current.CardFusionGold;
+        ulong cost = SpendingCosts.Current.CardFusionGold;
         _fusionCardCount.SetBalance(board.Cards.Count, _fusionGold >= cost ? -1 : 0);
-        _fusionGoldAmount.SetBalance(_fusionGold, -cost);
+        _fusionGoldAmount.SetBalance(_fusionGold, -(decimal)cost);
         BindFusionMaterial(_fusionFirstColumn, _growthCard, "A");
         LobbyCard partner = _fusionPartner;
         _fusionSelection.text = "+";
@@ -539,7 +539,7 @@ internal sealed partial class LobbyNavigation
         }
         LobbyCard card = _growthCard;
         LobbyDefenseBoard board = _field.Board;
-        int normal = board.CardPointFor(card);
+        ulong normal = board.CardPointFor(card);
         _growthTitle.text = LocalizationManager.Text(Salvaging ? "growth.title_salvage" : "growth.title_upgrade", LocalizationManager.Text(card.Unit.Name));
         _growthCardInfo.text = LocalizationManager.Text("common.pair_wide", LocalizationManager.Text(card.Grade), LocalizationManager.Text("unit.stats", card.TotalAttack, card.TotalDefense, card.TotalHealth));
         _growthBalanceTitle.text = LocalizationManager.Text("growth.sand", LocalizationManager.Text(card.Unit.Name));
@@ -571,7 +571,7 @@ internal sealed partial class LobbyNavigation
     }
 
     /// <summary><paramref name="card"/>의 능력치별 성장 상태와 일반 모래 <paramref name="normal"/>개를 기준으로 이번 한 점의 지출을 표시한다.</summary>
-    private void RefreshUpgradePreview(LobbyCard card, int normal)
+    private void RefreshUpgradePreview(LobbyCard card, ulong normal)
     {
         LobbyDefenseBoard board = _field.Board;
         for (int i = 0; i < _statChoices.Length; i++)
@@ -590,11 +590,12 @@ internal sealed partial class LobbyNavigation
         {
             _useAllCardPoint = false;
         }
-        string blocked = board.QuoteUpgrade(card, _growthStat, _useAllCardPoint, out int regularCost, out int allCardPointCost);
-        int allCardPoint = board.Save.AllCardPoint;
-        _upgradeSand.SetBalance(normal, blocked == null || regularCost > normal ? -regularCost : 0);
-        _upgradeGoldenSand.SetBalance(allCardPoint, -allCardPointCost);
-        int shortage = Mathf.Max(0, SpendingCosts.Current.CardUpgradePoint - normal);
+        string blocked = board.QuoteUpgrade(card, _growthStat, _useAllCardPoint, out ulong regularCost, out ulong allCardPointCost);
+        ulong allCardPoint = board.Save.AllCardPoint;
+        _upgradeSand.SetBalance(normal, blocked == null || regularCost > normal ? -(decimal)regularCost : 0);
+        _upgradeGoldenSand.SetBalance(allCardPoint, -(decimal)allCardPointCost);
+        ulong price = SpendingCosts.Current.CardUpgradePoint;
+        ulong shortage = price > normal ? price - normal : 0;
         _allCardPointText.text = _useAllCardPoint ? LocalizationManager.Text("growth.all_card_point_off") : LocalizationManager.Text("growth.all_card_point_on", shortage);
         _allCardPointOption.interactable = remaining > 0 && allCardPoint > 0;
         LagoonUI.Surface((Image)_allCardPointOption.targetGraphic, _useAllCardPoint ? Lemon : Mint);

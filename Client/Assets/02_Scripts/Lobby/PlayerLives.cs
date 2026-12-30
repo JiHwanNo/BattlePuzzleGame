@@ -8,15 +8,15 @@ internal static class PlayerLives
 
     /// <summary>완충 시각 <paramref name="fullAt"/>과 서버 시각 <paramref name="now"/>로 잔량과 <paramref name="secondsToNext"/>를 구한다.
     /// 자연 충전 한도 위에 보상 <paramref name="extraLives"/>가 남아 있으면 충전하지 않는다.</summary>
-    internal static int Remaining(long fullAt, long now, int extraLives, out int secondsToNext)
+    internal static ulong Remaining(long fullAt, long now, ulong extraLives, out int secondsToNext)
     {
         if (extraLives > 0)
         {
             secondsToNext = 0;
-            return Capacity + extraLives;
+            return checked(Capacity + extraLives);
         }
         long debt = Math.Max(0L, Math.Min((long)Capacity * RechargeSeconds, fullAt - now));
         secondsToNext = debt == 0 ? 0 : (int)((debt - 1) % RechargeSeconds) + 1;
-        return Capacity - (int)((debt + RechargeSeconds - 1) / RechargeSeconds);
+        return (ulong)(Capacity - (debt + RechargeSeconds - 1) / RechargeSeconds);
     }
 }

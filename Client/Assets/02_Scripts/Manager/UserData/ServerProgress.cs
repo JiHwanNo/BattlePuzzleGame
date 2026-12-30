@@ -36,7 +36,7 @@ internal static class ServerProgress
     {
         public RewardType currency;
         public string unitKey;
-        public int amount;
+        public ulong amount;
     }
 
     [Serializable]
@@ -49,17 +49,17 @@ internal static class ServerProgress
         public LeagueData.Change leagueChange;
         public string lastRequest;
         public int seed;
-        public int allCardPoint;
-        public int potions;
-        public int potions30;
-        public int potions50;
-        public int potions100;
+        public ulong allCardPoint;
+        public ulong potions;
+        public ulong potions30;
+        public ulong potions50;
+        public ulong potions100;
         public HealingState healed;
         public long actionUtc;
         public long idleSince;
         public int idleWaves;
         public Grant[] idlePreview;
-        public int pendingPuzzleGold;
+        public ulong pendingPuzzleGold;
         public bool supportsSnapshot;
         public int shopDay;
         public int shopMask;
@@ -104,11 +104,11 @@ internal static class ServerProgress
     {
         public List<LobbyCard> Cards;
         public List<LobbyDefenseBoard.CardPointBalance> CardPoints;
-        public int AllCardPoint;
-        public int Potions;
-        public int Potions30;
-        public int Potions50;
-        public int Potions100;
+        public ulong AllCardPoint;
+        public ulong Potions;
+        public ulong Potions30;
+        public ulong Potions50;
+        public ulong Potions100;
         public int RecoveryVersion;
     }
 
@@ -162,7 +162,7 @@ internal static class ServerProgress
     }
 
     /// <summary>현재 계정의 라이프와 다음 회복까지 남은 <paramref name="secondsToNext"/>를 반환한다.</summary>
-    internal static int RemainingLives(out int secondsToNext) =>
+    internal static ulong RemainingLives(out int secondsToNext) =>
         PlayerLives.Remaining(FullAt, Now, ExtraLives, out secondsToNext);
 
     private static bool _confirmedMotion;
@@ -179,10 +179,17 @@ internal static class ServerProgress
     internal static bool RoundActive { get; private set; }
     internal static bool CanRetry { get; private set; }
     internal static bool IsRetry { get; private set; }
-    internal static int RoundGold { get; private set; }
-    internal static int PendingPuzzleGold { get; private set; }
+    internal static ulong RoundGold { get; private set; }
+    internal static ulong PendingPuzzleGold { get; private set; }
     /// <summary>현재 잔액과 이미 적립된 금액을 제외하고 다음 재도전으로 받을 수 있는 골드다.</summary>
-    internal static int RetryGold => Math.Min(SpendingCosts.Current.RetryGold, Math.Max(0, int.MaxValue - Board.Gold - PendingPuzzleGold));
+    internal static ulong RetryGold
+    {
+        get
+        {
+            ulong room = ulong.MaxValue - Board.Gold;
+            return room > PendingPuzzleGold ? Math.Min(SpendingCosts.Current.RetryGold, room - PendingPuzzleGold) : 0;
+        }
+    }
     /// <summary>승인이 끝나지 않은 카드 성장 요청은 재전송 중에도 같은 결과창에서 기다린다.</summary>
     internal static bool SavingGrowth => _pending?.kind is "salvage" or "upgrade" or "fuse";
     internal static bool Busy { get; private set; }
@@ -194,7 +201,7 @@ internal static class ServerProgress
         Main.Instance != null && !Main.Instance.IsMovingScene && !Main.Instance.IsAppInactive;
     internal static int Seed { get; private set; }
     internal static long FullAt { get; private set; }
-    internal static int ExtraLives { get; private set; }
+    internal static ulong ExtraLives { get; private set; }
     internal static LeagueData League { get; private set; }
     internal static LeagueData.Rules LeagueRules { get; private set; }
     internal static LeagueData.Change LeagueChange { get; private set; }
@@ -441,11 +448,11 @@ internal static class ServerProgress
         {
             LeagueChange = result.leagueChange;
             // 승인된 입장과 완주 사이의 증가분만 이번 판에 표시한다. 실제 잔액 반영은 복귀 응답에서 한다.
-            RoundGold = Math.Max(0, result.pendingPuzzleGold - PendingPuzzleGold);
+            RoundGold = result.pendingPuzzleGold - Math.Min(result.pendingPuzzleGold, PendingPuzzleGold);
             PendingPuzzleGold = result.pendingPuzzleGold;
         }
         FullAt = result.user.fullAtUtc;
-        ExtraLives = Math.Max(0, result.user.lives - PlayerLives.Capacity);
+        ExtraLives = result.user.lives > PlayerLives.Capacity ? result.user.lives - PlayerLives.Capacity : 0;
         _receivedAt = Time.realtimeSinceStartupAsDouble;
         Seed = result.seed;
         _shopDay = result.shopDay;
@@ -655,7 +662,7 @@ internal static class ServerProgress
         Board.RecoveryVersion = snapshot.inventory.RecoveryVersion;
         _confirmedSeconds = Board.Seconds;
         IdlePreview = null;
-        Board.Gold = (int)_identity.Profile.TotalGold;
+        Board.Gold = _identity.Profile.TotalGold;
         _confirmedMotion = snapshot.motion;
         Defense = null;
         VerifyAwards();
@@ -663,7 +670,7 @@ internal static class ServerProgress
 
     /// <summary>서버가 확인한 계정과 카드 정보에서 <paramref name="asset"/>의 잔액을 조회한다.
     /// 카드별 포인트는 <paramref name="unitKey"/>에 해당하는 카드 종류의 수량만 반환한다.</summary>
-    internal static int GetBalance(AssetType asset, string unitKey = null)
+    internal static ulong GetBalance(AssetType asset, string unitKey = null)
     {
         UserProfile user = _identity.Profile;
         switch (asset)
@@ -698,11 +705,12 @@ internal static class ServerProgress
         foreach (Grant grant in _pendingAwardChecks)
         {
             AssetType asset = grant.currency.ToAssetType();
-            // 무료·유료 골드는 합계에 한도를 적용한다.
+            // 무료·유료 골드와 다이아는 합계에 한도를 적용한다.
             bool capped = asset switch
             {
-                AssetType.FreeGold or AssetType.PaidGold => Board.Gold == int.MaxValue,
-                _ => GetBalance(asset, grant.unitKey) == int.MaxValue
+                AssetType.FreeGold or AssetType.PaidGold => Board.Gold == ulong.MaxValue,
+                AssetType.FreeDia or AssetType.PaidDia => _identity.Profile.TotalDia == ulong.MaxValue,
+                _ => GetBalance(asset, grant.unitKey) == ulong.MaxValue
             };
             if (!rules.IsValidIdleGrant(Math.Max(1, Board.HighestClearedStage), grant.currency, grant.amount, grant.unitKey, capped))
             {

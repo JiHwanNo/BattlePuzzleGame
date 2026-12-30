@@ -103,8 +103,9 @@ internal static class DefenseRegression
     internal static void Run()
     {
         CheckPivotDrain();
-        ReplayData opponent = PlaySolo(11, 5);
-        ReplayData record = PlayMatch(29, 7, opponent, CreateDefense(6), out BattleDefenseResult livePlayer, out BattleDefenseResult liveOpponent);
+        // 60초 안에 양쪽에서 피벗을 발동하는 입력을 사용한다.
+        ReplayData opponent = PlaySolo(11, 2);
+        ReplayData record = PlayMatch(29, 2, opponent, CreateDefense(6), out BattleDefenseResult livePlayer, out BattleDefenseResult liveOpponent);
         if (livePlayer.Spawned == 0 || liveOpponent.Spawned == 0 || livePlayer.Defeated == 0 || livePlayer.Survivors == 0)
         {
             throw new InvalidOperationException("검증용 경기에서 소환·처치·생존이 모두 일어나지 않아 판정을 확인할 수 없음");
@@ -127,6 +128,7 @@ internal static class DefenseRegression
         CheckRewardAssets();
         CheckCurrencySpending();
         CheckLegacyRandom(opponent);
+        CheckLegacyDuration();
         CheckSameReplay(opponent);
         CheckTampering(record, opponent);
         CheckServerRules(record, opponent);
@@ -153,7 +155,7 @@ internal static class DefenseRegression
     /// <summary>골드와 다이아의 무료 우선 차감과 잔액 부족 시 원자성을 검사한다.</summary>
     private static void CheckCurrencySpending()
     {
-        (int free, int paid, int cost, bool success, int freeLeft, int paidLeft)[] cases =
+        (ulong free, ulong paid, ulong cost, bool success, ulong freeLeft, ulong paidLeft)[] cases =
         {
             (10, 7, 0, true, 10, 7),
             (10, 7, 3, true, 7, 7),
@@ -161,12 +163,12 @@ internal static class DefenseRegression
             (10, 7, 15, true, 0, 2),
             (0, 7, 7, true, 0, 0),
             (10, 7, 18, false, 10, 7),
-            (10, 7, -1, false, 10, 7),
-            (1, int.MaxValue, int.MaxValue, true, 0, 1)
+            (10, 7, ulong.MaxValue, false, 10, 7),
+            (1, ulong.MaxValue, ulong.MaxValue, true, 0, 1)
         };
-        foreach ((int free, int paid, int cost, bool success, int freeLeft, int paidLeft) in cases)
+        foreach ((ulong free, ulong paid, ulong cost, bool success, ulong freeLeft, ulong paidLeft) in cases)
         {
-            bool spent = CurrencyBalance.TrySpend(free, paid, cost, out int remainingFree, out int remainingPaid);
+            bool spent = CurrencyBalance.TrySpend(free, paid, cost, out ulong remainingFree, out ulong remainingPaid);
             if (spent != success || remainingFree != freeLeft || remainingPaid != paidLeft)
             {
                 throw new InvalidOperationException($"무료 {free}, 유료 {paid}, 비용 {cost}의 차감 결과 불일치");
@@ -249,8 +251,8 @@ internal static class DefenseRegression
     /// <summary>복귀 정산이 사양의 예시 금액을 내고, 나눠서 정산해도 한 번에 정산한 것과 같은 합계와 이월값이 되는지 확인한다.</summary>
     private static void CheckReturnReward()
     {
-        // 웨이브 하나에 30초 걸리는 배치로 1시간 비우면 120웨이브가 쌓이고, 90초 대전 한 판은 15골드다.
-        ReturnReward hour = new ReturnReward(3600, 3, 0, GameSpec.BattleFrameCount, 30);
+        // 웨이브 하나에 30초 걸리는 배치로 1시간 비우면 120웨이브가 쌓이고, 구형 90초 대전의 미정산 4,500틱은 기존 비율로 15골드다.
+        ReturnReward hour = new ReturnReward(3600, 3, 0, 90 * GameSpec.LogicFramesPerSecond, 30);
         if (hour.IdleUnits != 120 || hour.PuzzleGold != 15 || hour.IdleRemainder != 0 || hour.PendingPuzzleFrames != 0)
         {
             throw new InvalidOperationException("복귀 정산의 기준 금액 오류");
@@ -308,12 +310,33 @@ internal static class DefenseRegression
         Expect(BattleVerdict.ReplayMismatch, legacy, null, "난수열 버전 조작");
     }
 
+    /// <summary>구형 90초 퍼즐은 기록 끝까지 재생되지만 현재 대전의 상대로는 선택할 수 없다.</summary>
+    private static void CheckLegacyDuration()
+    {
+        ReplayData legacy = PlaySolo(11, GameSpec.BattleFrameCount);
+        legacy.timeLimit = 90;
+        legacy.frameCount = 4500;
+        using ReplayRunner runner = ReplayRunner.TryCreate(legacy, Spec(legacy), out string error);
+        if (runner == null || legacy.HasCompatibleBattleRules(legacy.pivotSettings))
+        {
+            throw new InvalidOperationException($"구형 대전 길이 판정 오류 {error}");
+        }
+        for (int frame = 0; frame < 4500; frame++)
+        {
+            runner.Advance();
+        }
+        if (!runner.ResultValid || runner.Frame != 4500)
+        {
+            throw new InvalidOperationException("구형 퍼즐 재생이 4,500틱에 완료되지 않음");
+        }
+    }
+
     /// <summary>같은 시드와 입력으로 다시 플레이한 기록이 <paramref name="first"/>와 같은 입력 해시와 점수를 내는지 확인한다.</summary>
     private static void CheckSameReplay(ReplayData first)
     {
-        ReplayData second = PlaySolo(11, 5);
+        ReplayData second = PlaySolo(11, 2);
         if (second.finalScore != first.finalScore || second.ComputeInputHash() != first.ComputeInputHash() ||
-            PlaySolo(12, 5).ComputeInputHash() == first.ComputeInputHash())
+            PlaySolo(12, 2).ComputeInputHash() == first.ComputeInputHash())
         {
             throw new InvalidOperationException("입력 해시가 같은 플레이를 식별하지 못함");
         }
@@ -366,7 +389,9 @@ internal static class DefenseRegression
 
         Expect(BattleVerdict.OpponentMismatch, record, PlaySolo(12, 5), "다른 상대 기록으로 바꿔치기");
 
-        int removedIndex = record.inputs.Count / 2;
+        // 임의의 탭은 빗나갈 수 있으므로 상대 전장에 첫 정찰병을 보낸 탭을 제거한다.
+        ulong firstSummon = record.opponentFieldSummons.entries[0].frame;
+        int removedIndex = record.inputs.FindLastIndex(input => input.frame <= firstSummon);
         InputRecord removed = record.inputs[removedIndex];
         record.inputs.RemoveAt(removedIndex);
         Expect(BattleVerdict.ReplayMismatch, record, opponent, "입력 삭제");
@@ -638,6 +663,17 @@ internal static class DefenseRegression
         IPuzzleBoard board = StartBoard(11, out BattlePivotSession pivot);
         BattleSummonCounter counter = new BattleSummonCounter(board.Objective);
         ulong stop = BattleDefenseRules.StopFrame;
+        BattleSummonTimeline boundary = new BattleSummonTimeline();
+        boundary.Add(stop - 1, 1);
+        if (!boundary.IsValid())
+        {
+            throw new InvalidOperationException("소환 종료 직전 틱을 거부함");
+        }
+        boundary.Add(stop, 1);
+        if (boundary.IsValid())
+        {
+            throw new InvalidOperationException("소환 종료 틱에 신규 정찰병을 허용함");
+        }
         if (counter.Take(stop, true) != 0 || counter.Take(stop + 1, false) != 0 ||
             counter.Timeline.pivotFrames.Count != 2 || !counter.Timeline.IsValid())
         {

@@ -103,7 +103,7 @@ board.SwapActions(ref _frameActions)
 ```
 게임 시작 → PuzzleGameController.Start가 플레이어의 새 randomSeed 생성 → Board.Initialize(spec)에 시드 주입
 게임 중   → Board가 InputRecord / InputEndRecord 자동 기록
-90초 대전 완주 → PuzzleGameController가 Finish 감지
+60초 대전 완주 → PuzzleGameController가 Finish 감지
   → board.GetRecordedInputs() + GetRecordedInputEnds()
     → 실제 board.Random.Seed로 ReplayData 조립 → ServerProgress.Send("finish") → 해당 퍼즐의 최신 기록 교체
 ```
@@ -132,16 +132,16 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 
 - `ObjectiveManager.IsValidTimeLimit`는 NaN·Infinity·음수와 정수 틱 범위 초과를 거부한다. 0은 무제한이다. 새 규칙의 최대 입력 float는 42,949,672초이며 2,147,483,600틱으로 정확히 변환된다.
 - `GetTimeLimitFrames`는 double로 초×50을 계산한다. 정수 틱과의 차이가 float 입력의 상대 표현 오차 `2^-24` 이내면 해당 정수로 보정하고, 나머지 부분 틱은 올림한다. 따라서 0.3초는 15틱, 0.301초는 16틱이다. 타이머 표시의 올림은 `RemainingSeconds`가 정수 나눗셈으로 계산한다.
-- `numericRuleVersion: 0` 기록은 `UseLegacyNumericRules`로 이전 float 곱셈·올림을 복원하므로 0.3초 기록의 16틱 종료도 유지한다. 버전 1부터 정수 점수와 보정된 시간을 사용한다. 버전 3부터 첫 배치의 빈칸 보충을 화면 생성 전에 처리하고 초기 연쇄 보상을 제외한다. 버전 2부터 3매치·링크도 4,499번 틱에 성립한 매칭을 반영한 뒤 종료한다. 0·1의 재생은 당시 마지막 틱 판정을 유지한다.
+- `numericRuleVersion: 0` 기록은 `UseLegacyNumericRules`로 이전 float 곱셈·올림을 복원하므로 0.3초 기록의 16틱 종료도 유지한다. 버전 1부터 정수 점수와 보정된 시간을 사용한다. 버전 3부터 첫 배치의 빈칸 보충을 화면 생성 전에 처리하고 초기 연쇄 보상을 제외한다. 버전 2부터 3매치·링크도 2,999번 틱에 성립한 매칭을 반영한 뒤 종료한다. 0·1의 재생은 당시 마지막 틱 판정을 유지한다.
 - 맵은 양수 크기와 범위 안의 셀 좌표만 허용한다. 로드와 보드 초기화에서 `StageData.HasValidCoordinates`로 검사한다. 사각형·육각형 인접 판정은 좌표를 long으로 확장한 뒤 뺄셈·절댓값을 계산한다.
 
-## 스테이지와 90초 대전
+## 스테이지와 60초 대전
 - `GameSpec.mode`의 기본값은 `Stage`. 목표 전체 달성 또는 Rule의 제한 시간 종료 시 끝난다.
-- `Battle`은 목표 달성으로 끝나지 않으며, 50틱/초 × 90초 = 4,500틱을 정확히 진행한다. 양쪽은 같은 규칙과 맵을 사용한다. 플레이어 보드는 매 판 새 시드로 시작하고 상대 보드는 기록 당시 시드를 복원한다. 배틀 HUD는 내 퍼즐 바로 위에 시계와 시간 게이지, 피벗, 점수를 한 줄로 배치한다. `FitBattleBoard`는 내 보드를 안전 영역 하단에 맞춘다. 상대 보드는 미리보기 상단에 맞춘다.
+- `Battle`은 목표 달성으로 끝나지 않으며, 50틱/초 × 60초 = 3,000틱을 정확히 진행한다. 양쪽은 같은 규칙과 맵을 사용한다. 플레이어 보드는 매 판 새 시드로 시작하고 상대 보드는 기록 당시 시드를 복원한다. 배틀 HUD는 내 퍼즐 바로 위에 시계와 시간 게이지, 피벗, 점수를 한 줄로 배치한다. `FitBattleBoard`는 내 보드를 안전 영역 하단에 맞춘다. 상대 보드는 미리보기 상단에 맞춘다.
 - `ObjectiveManager`는 시간을 정수 틱으로 관리하고 표시할 때만 초로 변환한다. 콤보/피버도 기존처럼 논리 틱을 사용한다.
 - 배틀에서는 우상단 상대 보드 아래에 점수 또는 복원 실패·불일치를 한 줄로 표시한다. 경기 후 [시즌 대전 이력](LOBBY-TABS.md#시즌-대전-이력)은 기획 단계다.
 - 개별 스테이지에서는 조작법·목표 진행도와 남은 시간·점수 배지를 표시한다. 배틀 중에는 상시 안내를 숨기고 마지막 5초를 시간 게이지에서 알린다. 시간이 소환 종료 문구로 바뀌면 숫자용 자간을 해제하고 문장 양쪽에 여백을 둔다.
-- 대전 종료 시 승리/패배/무승부와 양쪽 점수를 표시한다. 서버가 검증한 90초 완주 기록을 해당 퍼즐의 최신 기록으로 저장한다. 통신이 끊기면 재시도를 기다린다. 재도전은 같은 규칙·맵·상대로 내 보드를 새 시드에서 시작한다.
+- 대전 종료 시 승리/패배/무승부와 양쪽 점수를 표시한다. 서버가 검증한 60초 완주 기록을 해당 퍼즐의 최신 기록으로 저장한다. 통신이 끊기면 재시도를 기다린다. 재도전은 같은 규칙·맵·상대로 내 보드를 새 시드에서 시작한다.
 - 기록의 종료 틱·최종 점수가 재생 결과와 다르면 오류 상태를 표시하고 승패 비교에서 제외한다.
 - [일시정지](INGAME-BATTLE.md#일시정지와-도움말) 창은 [PopupPause 프리팹](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 `Popup` 정렬 레이어(순서 1)에 그린다. 경기 컨트롤러가 `Awake`에서 정지·재개·스킨 갱신·나가기 동작을 연결하고 첫 입력 준비가 끝나면 `Bind`로 버튼을 공개한다. 자체 `GraphicRaycaster`로 버튼과 스크롤 입력을 받는다. `_topics`에서 대상(`Audience`)을 걸러 현재 조작법(`Mode`)을 첫 장으로 옮긴다. 각 장에 예시(`Illustration`)와 [번역 표](../Assets/04_Resources/Localization.xml)의 제목(`TitleKey`), 요약(`BodyKey`), 상세(`DetailKey`)를 연결한다. 상세 창만 번역 길이에 맞춰 세로로 스크롤한다. 방어선 요약과 상세의 `{0}`은 현재 정찰병 한 마리의 감점이다.
 - `PuzzleGameController.ShowBattleResult`는 대결의 두 `BattleScore`를 [BattleResultView](../Assets/02_Scripts/UI/Popup/BattleResultView.cs)에 전달한다. 결과창은 전장 위에 표시하도록 `Popup` 정렬 레이어(순서 2)와 전용 `GraphicRaycaster`를 쓴다. 프로필은 매칭 때 받은 이름·등급을 쓰고, [막대](../Assets/02_Scripts/UI/Popup/BattleScoreBars.cs)는 각 행의 큰 값이 절반 너비를 채우며 두 값이 모두 0이면 비운다. [공개 순서](INGAME-BATTLE.md#현재-승패와-기록)는 화면 애니메이션 설정을 따른다. `ShowSettlement`가 완주 승인 후 무료 재도전 조건과 리그 반영 여부를 표시한다. `CountGold`는 서버 확정값을 기준으로 이번 판·누적 골드의 표시 숫자만 변경한다. 대결은 `AnimateCoins`로 양쪽 숫자 사이에 동전을 이동시킨다. 스테이지와 오류는 `ShowRoundResult`가 HUD를 숨기고 민트색 결과 카드를 띄운다.
@@ -189,11 +189,11 @@ ReplayData 로드 → ReplayRunner.BuildSpec으로 GameSpec 복원 (동일 Rule/
 - 새 기록은 `LinkNeighborClear`와 `comboRuleVersion: 1`을 저장한다. 해당 효과 필드가 없는 기존 기록은 이웃 파괴 없이 재생하고, 콤보 버전이 없는 기록은 당시 자동 매칭/파괴 기준 콤보로 재생한다.
 - 대전 상대는 [득점 규칙이 호환](DATA.md)되고 콤보 규칙과 피벗 설정이 같은 완주 기록만 선택한다. 이전 기록도 [대결 기본 블럭 규칙](INGAME-BATTLE.md#퍼즐-조작과-득점)을 위반하면 재생할 수 없다. 로컬 서버의 첫 판과 연습 상대 선택은 [배틀 매칭 규칙](INGAME-BATTLE.md#현재-승패와-기록)을 따른다.
 
-### 90초 대전 충전 밸런스와 사각형 피벗
+### 60초 대전 충전 밸런스와 사각형 피벗
 
 - 대전에서 체감하는 충전·유지 사례는 [인게임 사양서의 득점과 피벗](INGAME-BATTLE.md#퍼즐-조작과-득점)에 있다.
 - `SquareNeighborClear`는 3매치·탭 매치 JSON에서 true, 링크 및 기존 기록에서는 false다. `ThreeMatchPuzzleBoard.MatchTargetsExpanding`과 `TapMatchPuzzleBoard.MatchTargetsExpanding`에 `LinkPivotEffect.ExpandSquareTargets`를 연결한다.
 - 3매치는 확정 매칭(자동 연쇄 포함), 탭 매치는 유효한 2개 이상 연결 덩어리의 상하좌우 한 겹을 색상과 무관하게 추가 파괴한다. 대각선, 빈칸, 누락 셀, Close/Lock은 제외한다. 추가 대상에서 다시 확장하지 않는다.
 - 새 효과가 구독된 보드는 원래 매칭을 Y→X 순으로 수집하고 고정 오프셋 순으로 이웃을 추가한다. 효과가 없는 기존 기록은 기존 파괴 순서를 유지한다. 추가 파괴는 점수·수집에 반영하지만 유저 매칭 횟수를 늘리지 않는다.
 - `PivotSettings` 클래스 초기값은 구형 리플레이 복원을 위해 유지한다. 새 플레이 밸런스는 Rule JSON이 기준이다. 두 효과 플래그 모두 스냅샷 복사와 호환성 비교에 포함한다.
-- 기존 60초 기록은 `UseRecordedBattleDuration`으로 원래 3,000틱 동안 재생한다. 새 플레이는 항상 90초이며 60초 기록은 상대 선택과 승패 비교에서 제외한다.
+- 이전 90초 퍼즐 기록은 `UseRecordedBattleDuration`으로 원래 4,500틱 동안 재생한다. 새 플레이는 60초이며 90초 기록은 상대 선택과 승패 비교에서 제외한다.

@@ -6,10 +6,10 @@ using Progress = LobbyDefenseBoard.Progress;
 namespace PuzzleGame.Server;
 
 /// <summary>유저의 재화와 설정, 대전 진행 및 기록을 보관한다.</summary>
-internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia, long FullAt, bool Motion,
+internal sealed record UserData(ulong Gold, ulong PaidGold, ulong FreeDia, ulong PaidDia, long FullAt, bool Motion,
     long AwaySince, string[] Records, bool HasCompletedBattle, bool InRound, bool CanRetry, string? Opponent,
-    string? RoundRule, long RoundStart, long RoundPausedSeconds, int ExtraLives = 0,
-    BattleLeague? League = null, bool Ranked = false, LeagueChange? Change = null, int PendingPuzzleGold = 0,
+    string? RoundRule, long RoundStart, long RoundPausedSeconds, ulong ExtraLives = 0,
+    BattleLeague? League = null, bool Ranked = false, LeagueChange? Change = null, ulong PendingPuzzleGold = 0,
     int ShopDay = 0, int ShopMask = 0, bool TutorialRound = false,
     int OwnedSkins = 0, int BlockSkin = 0, int BoardSkin = 0, ulong LastSkinPrice = 0)
 {
@@ -31,19 +31,11 @@ internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia
         account.ShopDay = ShopDay;
         account.ShopMask = ShopMask;
         account.FullAt = FullAt;
-        if (ExtraLives < 0 || ExtraLives > int.MaxValue - PlayerLives.Capacity)
-        {
-            throw new InvalidDataException("라이프 초과 보유량 오류");
-        }
         account.ExtraLives = ExtraLives;
         account.League = League;
         account.Ranked = Ranked;
         account.TutorialRound = TutorialRound || (League?.InTutorial == true && Opponent == null && (InRound || CanRetry));
         account.Change = Change;
-        if (PendingPuzzleGold < 0)
-        {
-            throw new InvalidDataException("미정산 퍼즐 골드 오류");
-        }
         account.PendingPuzzleGold = PendingPuzzleGold;
         account.Motion = Motion;
         account.OwnedSkins = OwnedSkins;
@@ -88,11 +80,11 @@ internal readonly record struct OwnedCard(Guid Id, string UnitKey, int Kind, int
 }
 
 /// <summary>강화로 수량이 변하므로 원본 객체와 분리해 비교하는 종류별 모래 잔액이다.</summary>
-internal readonly record struct MaterialBalance(string UnitKey, int Amount);
+internal readonly record struct MaterialBalance(string UnitKey, ulong Amount);
 
 /// <summary>보유 목록과 성장 재료, 회복약, 진행 중인 팩을 같은 영역에 저장한다.</summary>
-internal sealed record InventoryData(OwnedCard[] Cards, MaterialBalance[] CardPoints, int AllCardPoint,
-    int Potions, int Potions30, int Potions50, int Potions100, int RecoveryVersion, int Seed, CardPack? Pack)
+internal sealed record InventoryData(OwnedCard[] Cards, MaterialBalance[] CardPoints, ulong AllCardPoint,
+    ulong Potions, ulong Potions30, ulong Potions50, ulong Potions100, int RecoveryVersion, int Seed, CardPack? Pack)
 {
     /// <summary>변경된 <paramref name="account"/>의 목록을 복사하고 새 카드에만 <paramref name="ids"/>에 번호를 발급한다.</summary>
     internal static InventoryData Capture(Account account, Dictionary<LobbyCard, Guid> ids)

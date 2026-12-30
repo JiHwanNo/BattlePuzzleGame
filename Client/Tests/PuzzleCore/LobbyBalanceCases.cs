@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 internal static partial class LobbyBalance
 {
     /// <summary>배치가 -1이면 최대 세 배치를 시도한다. 덱이 비어 있으면 실제 뽑기를 그대로 쓴다.</summary>
-    private sealed record Scenario(int Stage, int Seed, int Samples, int Gold, int Layout, string[] Deck);
+    private sealed record Scenario(int Stage, int Seed, int Samples, ulong Gold, int Layout, string[] Deck);
 
     /// <summary>성공한 시드 수와 실패한 배치별 원인, 첫 성공의 웨이브당 시간 중앙값이다.</summary>
     private sealed record SampleResult(int Cards, int Wins, int Breaches, int Timeouts, string Median);
@@ -123,19 +123,19 @@ internal static partial class LobbyBalance
             {
                 throw new InvalidDataException($"{line + 1}행의 1단계는 시작 카드 세 장의 고정 배치만 지원합니다.");
             }
-            int gold = extraGold;
+            ulong gold = (ulong)extraGold;
             for (int stage = 1; stage <= last; stage++)
             {
                 if (stage > 1)
                 {
-                    gold = checked(gold + rules.GetEnemyCount(stage - 1) * rules.KillGold + rules.GetStage(stage - 1).FirstClearGold +
-                        puzzles * SpendingCosts.Current.FirstRoundGold);
+                    gold = checked(gold + (ulong)rules.GetEnemyCount(stage - 1) * rules.KillGold + rules.GetStage(stage - 1).FirstClearGold +
+                        (ulong)puzzles * SpendingCosts.Current.FirstRoundGold);
                 }
                 if (stage < first)
                 {
                     continue;
                 }
-                int available = Math.Min(gold / SpendingCosts.Current.CardDrawGold, rules.CardInventoryLimit - LobbyUnit.Starters.Count);
+                int available = (int)Math.Min(gold / SpendingCosts.Current.CardDrawGold, (ulong)(rules.CardInventoryLimit - LobbyUnit.Starters.Count));
                 if (deck.Length > available)
                 {
                     throw new InvalidDataException($"{line + 1}행 {stage}단계에서 추가 카드 {deck.Length}장 중 {available}장만 뽑을 수 있습니다.");

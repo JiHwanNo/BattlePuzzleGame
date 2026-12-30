@@ -33,6 +33,7 @@
 - UI 시안과 구현에서 같은 역할의 버튼·팝업은 [공용 리소스 재사용 기준](../Client/docs/ART-STYLE.md#공용-ui-리소스)에 따라 같은 원본과 프리팹을 우선 사용한다. 콘텐츠의 개성이나 조작에 필요한 부분만 전용으로 만든다.
 - [대결 모드](../Client/docs/INGAME-BATTLE.md#퍼즐-조작과-득점)의 공용 규칙, 초기 맵, 생성기, CPU·테스트 상대에는 기본 블럭만 쓴다. 특수 블럭과 기믹은 스테이지 전용 데이터에서만 실험한다.
 - C# 작업 전 [코딩 규칙](../Client/docs/DEVELOPMENT.md#코딩-규칙)을 읽고 전부 적용한다. 새 C#은 UTF-8 BOM, 한글 XML 주석, 명시적 타입, Allman 스타일을 지킨다.
+- 재화 잔액·지급량·비용은 클라이언트와 서버, 저장 파일과 API에서 기본적으로 C# `ulong`을 사용한다. [재화 연산 지침](../Client/docs/DEVELOPMENT.md#명시적인-변수-타입)에 따라 합산·차감과 한도 경계를 검증한다.
 - [아키텍처](../Client/docs/ARCHITECTURE.md)의 MVC 분리, 데이터 기반 생성, 결정론적 리플레이, 인터페이스 확장을 지킨다.
 - UI 작업 전 [UI 배치와 연결](../Client/docs/DEVELOPMENT.md#ui-배치와-연결)을 읽고 전부 적용한다. 화면은 씬·프리팹에서 편집하고 참조를 미리 연결한다. 버튼은 [공용 UIButton](../Client/Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md#2-입력-배선-uibutton)에 클릭을 한 번만 직렬화하고 `onClick.AddListener`를 쓰지 않는다. `GetComponent`·`AddComponent`는 실행 시에만 정해지는 대상에 쓰고 동적 배치는 [UILayout](../Client/Assets/02_Scripts/UI/UILayout.cs)의 공용 함수를 먼저 확인한다.
 - 데이터·Model·정렬·기믹·뷰 액션·최적화·풀·리소스 작업 전 [주의사항](../Client/docs/DEVELOPMENT.md#주의사항-known-pitfalls)의 해당 절을 반드시 확인한다. 에셋은 AssetManager로 로드한다.

@@ -15,7 +15,7 @@
 | `/user/snapshot` | 기본 응답은 카드·진행도·기록을 포함한다. 로비는 `?replays=0`으로 카드와 진행도만 같은 변경 번호로 조회한다. |
 | `/user/cards` | 보유 카드의 종류, 뽑기 보너스, 강화 수치, 배치 칸과 전투 상태, 일반·황금 별의 모래 |
 | `/user/progress` | 스테이지, 웨이브 진행에 필요한 소환·시간·적 정보, 최고 클리어 단계, 탭 효과 설정 |
-| `/user/replays` | 개인의 퍼즐별 최근 90초 완주 기록을 최신순으로 최대 세 건. `?match=1`은 [매칭 전용 응답](JSON-API.md#리플레이와-이력) |
+| `/user/replays` | 개인의 퍼즐별 최근 60초 완주 기록을 최신순으로 최대 세 건. `?match=1`은 [매칭 전용 응답](JSON-API.md#리플레이와-이력) |
 | `/user/history` | 행동, 관련 카드와 대상 값, 시간, 잔액·골드 증감, 라이프, 지급 내역과 경기 점수. 단순 접속 확인과 변화 없는 전투 초는 제외 |
 
 ## 첫 연결과 재시도
@@ -29,9 +29,9 @@
 
 ## 재화 차감
 
-- [재화 사양](../Client/docs/ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)에 따라 [CurrencyBalance.TrySpend](../Client/Assets/02_Scripts/PuzzleCore/Module/AssetType.cs)가 무료분부터 차감한다. 비용이 음수이거나 총액이 부족하면 잔액을 변경하지 않는다.
-
 [퍼즐 스킨](../Client/docs/LOBBY-TABS.md#인벤토리)은 `ProgressActions`가 [공용 상품표](../Client/Assets/02_Scripts/PuzzleCore/Module/SkinCatalog.cs)로 미보유 가격을 계산하고 구매 동의와 확인 금액, 잔액을 검사한다. 차감과 구매·장착을 같은 변경 번호로 저장하며 동일 요청 재전송은 직전 영수증으로 응답한다.
+
+- [재화 사양](../Client/docs/ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)에 따라 [CurrencyBalance.TrySpend](../Client/Assets/02_Scripts/PuzzleCore/Module/AssetType.cs)가 무료분부터 차감한다. 잔액과 비용은 `ulong`이다. 음수는 입력에서 거절하고 무료분을 넘는 비용만 유료분과 비교한다. 총액이 부족하면 두 잔액을 유지한다.
 - [ProgressActions.Apply](ProgressActions.cs)는 상점·뽑기·합성에서 보드가 차감한 골드만큼 유료 잔액을 정산한다. 무료 골드는 보드 총액에서 유료 잔액을 뺀 값이다.
 - [Account.TrySpendDia](Account.cs)는 같은 규칙으로 다이아를 차감한다. [상점 구매](JSON-API.md)는 지정된 상품 가격만 사용하며 골드 부족 시 다이아를 자동으로 사용하지 않는다.
 
@@ -58,12 +58,12 @@
 
 - [CardPack.Apply](CardPack.cs)는 전장 재구성 없이 구매·수동 선택·남은 팩 자동 선택·결과 확인을 처리한다. [RecordAction](ProgressActions.cs)은 일반 행동과 팩의 유료 골드 정산·진행 번호·이력 저장을 공통으로 처리한다. [보유 한도](../Client/docs/LOBBY-CARDS.md#상점-카드-팩-개봉)는 결제 전 수량 전체로 검사한다. 한 장 뽑기는 결제한 팩에서 받을 장수를 남겨 둔다. 미공개 후보는 서버에서 확정하고 지급한 장만 인벤토리에 추가한다. [팩 요청과 응답](JSON-API.md)
 - `draw`, `fuse`, `salvage`, `upgrade`, `place`, `recall`, `heal`, `move`, `next`, `motion`은 서버의 [공용 모델](Engine/PuzzleGame.Engine.csproj)과 비용표를 사용한다. 공용 코드·XML·퍼즐 규칙 변경 후 서버를 다시 빌드하고 실행한다.
-- `enter`에서 서버가 계정의 `InTutorial`을 기준으로 [EntryLives](../Client/Assets/02_Scripts/Manager/SpendingCosts.cs)를 계산한다. 개인 연습은 라이프와 충전 시각을 유지한다. 배치전부터는 [TrySpendLives](Account.cs)가 초과분부터 차감한다. 자연 충전 한도 아래로 내려갈 때 충전을 시작하고 이미 충전 중이면 남은 시간을 유지한다. 튜토리얼은 마지막으로 제시한 모드만 허용하며 상대 해시를 거절한다. 배치전은 로컬에서도 마지막 상대의 해시만 5분간 허용한다. 로컬 정규전에서 상대 해시가 있으면 [FindOpponent](LocalBattleMatches.cs)가 개인 기록과 해당 기록이 없는 모드의 연습 상대 중 일치하는 원문을 보관한다. 알 수 없는 해시는 거절하고 비어 있으면 단독 경기로 시작한다. [S3 실행](README.md#s3-리플레이)은 대전에서 서버가 마지막으로 제시한 상대의 해시만 5분간 허용한다. 입장한 상대는 원본이 바뀌어도 재도전까지 유지한다. 내 퍼즐 시드는 클라이언트가 정한다.
+- `enter`에서 서버가 계정의 `InTutorial`을 기준으로 [EntryLives](../Client/Assets/02_Scripts/Manager/SpendingCosts.cs)를 계산한다. 개인 연습은 라이프와 충전 시각을 유지한다. 배치전부터는 [TrySpendLives](Account.cs)가 초과분부터 차감한다. 자연 충전 한도 아래로 내려갈 때 충전을 시작하고 이미 충전 중이면 남은 시간을 유지한다. 튜토리얼은 마지막으로 제시한 모드만 허용하며 상대 해시를 거절한다. 배치전은 로컬에서도 마지막 상대의 해시만 5분간 허용한다. 선조회한 대전은 `offerId`와 마지막 제안의 해시가 모두 필요하다. 선조회 번호를 쓰지 않는 로컬 정규전에서 상대 해시가 있으면 [FindOpponent](LocalBattleMatches.cs)가 개인 기록과 해당 기록이 없는 모드의 연습 상대 중 일치하는 원문을 보관한다. 알 수 없는 해시는 거절하고 비어 있으면 단독 경기로 시작한다. [S3 실행](README.md#s3-리플레이)은 대전에서 서버가 마지막으로 제시한 상대의 해시만 5분간 허용한다. 입장한 상대는 원본이 바뀌어도 재도전까지 유지한다. 내 퍼즐 시드는 클라이언트가 정한다.
 - `finish`에서 [완주 검증](GameRules.cs)을 통과하면 퍼즐별 최신 기록을 교체하고 감점 후 점수를 이력에 남긴다. 이미 승인한 기록 ID는 최신 기록에서 빠져도 이력으로 확인해 거부한다. 서버가 재계산한 승패로 [공식전](../Client/docs/LEAGUE.md#로컬-테스트-규칙)만 시즌에 합산한다. 완주 후 `retry`는 같은 상대·규칙으로 무료다. 분기가 바뀌어도 입장 시 저장한 `TutorialRound`로 재도전까지 검증과 업로드 여부를 결정한다. 결과 화면에서는 카드·배치 변경 및 새 입장을 거부한다. `lobby`는 완주 보상을 정산하고 재도전 권한을 끝낸다.
-- 서버는 입장·재도전부터 `pause`와 `resume` 사이의 시간을 모두 빼고 90초가 지나야 완주를 승인한다. 정지 시간 차감에는 방치 보상의 8시간 상한을 적용하지 않는다. 새 완주 기록은 [공용 지문](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)이 필수다. 서버와 Unity를 함께 갱신한다. 입력 유무와 관계없이 검증을 통과한 판마다 [완주 골드](../Client/docs/LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 확정해 저장한다. 다음 `lobby` 또는 `open`에서 지급하며 `resume`으로는 지급하지 않는다. [행동 응답](JSON-API.md)의 `pendingPuzzleGold`는 지급 후 0이 되며 지급액은 `puzzleGold`에 담는다.
+- 서버는 입장·재도전부터 `pause`와 `resume` 사이의 시간을 모두 빼고 60초가 지나야 완주를 승인한다. 정지 시간 차감에는 방치 보상의 8시간 상한을 적용하지 않는다. 새 완주 기록은 [공용 지문](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)이 필수다. 서버와 Unity를 함께 갱신한다. 입력 유무와 관계없이 검증을 통과한 판마다 [완주 골드](../Client/docs/LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 확정해 저장한다. 다음 `lobby` 또는 `open`에서 지급하며 `resume`으로는 지급하지 않는다. [행동 응답](JSON-API.md)의 `pendingPuzzleGold`는 지급 후 0이 되며 지급액은 `puzzleGold`에 담는다.
 - [서버 처리기](ProgressActions.cs)는 `defenseSeconds`를 서버 시각과 대조하고 승인한 배치에서 [자동 방어](../Client/docs/LOBBY-DEFENSE.md#5-자리-비움과-복귀)까지 먼저 재현한다. 초과·비활성·경기 중 전투 시간은 거절한다. 뒤따른 행동이 거절되면 전투도 저장하지 않는다.
 - 첫 클리어까지 전멸을 확인한 웨이브는 저장한다. 이후 `IdleBalance`는 서버의 `IdleSince`부터 접속·비접속 시간을 합쳐 웨이브당 평균 초(`IdleWaveSeconds`)로 나누고 이월분과 `idleMaxHours`·`idleMaxWaves`를 반영한다. 기기의 방치 시간·웨이브·평균 초는 이관하지 않는다.
-- `PreviewIdle`은 잔액 사본으로 예상 지급량을 구한다. `ClaimIdle`은 수령 시점에 [로비 스테이지 규칙 XML](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml)의 최고 클리어 단계별 `idleWaves`마다 `idleReward`를 지급하고 남은 초와 웨이브를 이월한다. 지급이 없으면 거절한다. 조회·재접속·재전송으로 수령 기준을 옮기지 않는다.
+- `PreviewIdle`은 잔액 사본으로 예상 지급량을 구한다. `ClaimIdle`은 수령 시점에 [로비 스테이지 규칙 XML](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml)의 최고 클리어 단계별 `idleWaves`마다 `idleReward`를 지급하고 남은 초와 웨이브를 이월한다. `LimitPayouts`는 보상 전부가 들어가는 횟수만 허용한다. 받지 못한 회차의 웨이브는 남기고 한 회도 지급할 수 없으면 거절한다. 조회·재접속·재전송으로 수령 기준을 옮기지 않는다.
 - 한 단계에 `idleReward="freeGold:10 paidGold:1 freeDia:2 paidDia:1 lives:1 all_CardPoint:3 cardPoint/Rabbit:2"`처럼 여러 재화를 공백으로 연결할 수 있다. 같은 보상과 카드 ID 조합은 한 번만 지정한다. [Credit](Account.cs)은 자연 충전 한도를 넘은 라이프도 지급한다. 각 재화의 실제 증가량만 응답과 이력에 남긴다. 현재 게임 설정은 황금 별의 모래만 지급한다.
 - 모든 행동 요청의 `data`는 판정 버전과 클라이언트가 읽은 [게임 데이터 XML](../Client/Assets/04_Resources/GameData)의 버전 값이다. 직전 승인 요청의 동일 재전송에는 버전 검사 전에 영수증을 반환한다. 새 요청의 값이 서버와 다르면 계정을 바꾸지 않고 HTTP 412를 반환한다. 서버 값은 `/health`의 `dataVersion`으로 확인한다.
 
@@ -80,7 +80,7 @@
 | 다른 계정의 기록 | 별도 서버의 테스트 계정이 가진 리플레이 해시로 입장을 요청하면 HTTP 422가 반환됐다. 라이프와 변경 번호는 유지됐다. |
 | 상대 기록 ID 불일치 | 당시에는 ID가 달라도 승인됐다. 현재는 [상대 검증](../Client/Assets/02_Scripts/Battle/BattleSimulation.cs)이 ID와 해시·방어선을 대조한다. 단독 경기와 ID가 없는 구형 상대는 빈 ID만 허용한다. |
 
-[S3 매칭](S3ReplayStore.cs)은 서버가 승인한 `finish`의 모드별 최신 기록만 업로드한다. 이관 기록과 튜토리얼은 올리지 않는다. PUT 실패 시 HTTP 503을 반환하고 로컬 정산은 확정하지 않는다. 같은 요청 ID로 재시도하면 이미 확정된 요청은 기존 응답을 반환한다. S3와 파일 저장은 별개라 PUT 성공 후 로컬 저장에 실패하면 S3가 앞설 수 있다.
+[S3 매칭](S3ReplayStore.cs)은 서버가 승인한 `finish`의 모드별 최신 기록만 업로드한다. 이관 기록과 튜토리얼은 올리지 않는다. 정산과 게시 대기 정보를 [같은 확정 파일](AccountFiles.cs)에 먼저 저장한다. 저장에 실패하면 PUT을 보내지 않는다. PUT 실패 시 정산은 유지하고 `finish`에 503을 반환한다. 직전 요청을 같은 ID로 재전송하거나 `open`으로 재접속하면 같은 버킷에 남은 최신 기록만 다시 게시한다. 재접속 중 S3 장애는 접속을 막지 않는다. 게시 완료 표시 전에 중단되면 같은 키에 같은 내용을 다시 쓸 수 있다.
 
 매칭 목록과 다운로드는 진행 저장 잠금 밖에서 처리한다. 모드별로 다음 목록 위치를 기억하고 요청당 최대 128개 키씩 3쪽, 다운로드는 최대 10건으로 제한한다. 서버는 목록을 매번 확인하고 키와 ETag가 같은 검증 완료 기록만 최대 2분간 재사용한다. 캐시는 추산 크기 8 MiB로 제한한다. ETag가 없거나 목록과 본문이 다르면 캐시에 넣지 않는다. 내부 탐색 시간이 끝나면 검증을 마친 후보를 사용하되 호출자가 취소하면 중단한다. 잠금을 다시 얻은 뒤 UID·요청 순서·시즌 만료를 확인한다. 새 요청이나 로비 재진입으로 무효가 된 조회는 409를 반환한다.
 
@@ -94,7 +94,7 @@
 - 배치전은 모드별 기본 CPU 점수 대비 튜토리얼 점수 비율을 50~150%로 제한한다. 구형 단독 탭 매치만 있으면 그 비율을 쓰고 자료가 없으면 75%로 시작한다. 전 시즌 성적이 있으면 이월 등급 기준(75%부터 세부 단계당 5%p)을 두 배 가중해 평균을 낸다. 튜토리얼 점수가 없으면 이월 기준만 쓴다. 배치 승패 차이마다 15%p를 조정하고 50~150%로 제한한다.
 - [S3](S3ReplayStore.cs)는 같은 모드의 호환 후보 최대 5건에서 배치전은 목표 퍼즐 점수, 공식전은 업로드 당시 `LeaguePoints`와 현재 내 리그 점수의 차이가 가장 작은 기록을 고른다. 점수 없는 후보는 공식전에서 후순위다. 로컬이나 후보가 없는 경우 [CPU](LocalBattleMatches.cs)의 세 입력 간격(0.5·1·2초) 중 목표에 가장 가까운 검증본을 쓴다. 공식전 선조회에서 개인·원격 후보가 없으면 `ForLeague`가 등급별 기준(75%부터 세부 단계당 5%p, 최대 150%)으로 연습 상대를 고른다. 배치 중에는 CPU도 한 판으로 인정한다.
 
-`leagueClaim`은 마감 시즌 번호로 미수령 내역을 찾는다. 마감 시 확정한 무료 다이아만 지급한다. 구형 미수령분에서도 골드와 모래를 제외한다. 무료 다이아를 전액 적립할 수 있을 때만 수령 상태와 잔액을 함께 저장한다. [요청과 응답](JSON-API.md#행동-요청과-결과) · [계정 필드](STORAGE.md#계정)
+`leagueClaim`은 마감 시즌 번호로 미수령 내역을 찾는다. 마감 시 확정한 무료 다이아만 지급한다. 구형 미수령분에서도 골드와 모래를 제외한다. 무료·유료 다이아 합계에 전액을 더할 수 있을 때만 수령 상태와 잔액을 함께 저장한다. [요청과 응답](JSON-API.md#행동-요청과-결과) · [계정 필드](STORAGE.md#계정)
 
 ## 다음 서버 작업
 

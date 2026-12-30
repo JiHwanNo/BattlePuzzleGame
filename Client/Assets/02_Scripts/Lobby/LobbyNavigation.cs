@@ -52,9 +52,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private Image[] _marks = new Image[5];
     [SerializeField] private TMP_Text[] _tabLabels = new TMP_Text[5];
     [SerializeField] private ShopPage _shop;
-    private int _barGold = -1;
+    private ulong? _barGold;
     private bool? _canSubmitCard;
-    private int _barLives = -1;
+    private ulong? _barLives;
     private int _barSecondsToNextLife = -1;
     private UserDataManager _user;
     [SerializeField] private TMP_Text _lifeAmount;
@@ -77,7 +77,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private TMP_Text _profileRank;
     [SerializeField] private TMP_Text _inventorySand;
     [SerializeField] private RectTransform _tabs;
-    private int _shownSand = -1;
+    private ulong? _shownSand;
     [SerializeField] private RectTransform _resourceBar;
     private UILayout.Viewport _layout;
     private int _shownRosterVersion = -1;
@@ -367,14 +367,14 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void RefreshResources()
     {
         RefreshPotions();
-        int sand = _field.Board.Save.AllCardPoint;
+        ulong sand = _field.Board.Save.AllCardPoint;
         if (_shownSand != sand)
         {
             _shownSand = sand;
             _inventorySand.text = sand.ToString("N0", CultureInfo.InvariantCulture);
             _detailGoldenSand.text = LocalizationManager.Text("inv.sand_balance", LocalizationManager.Text("currency.all_card_point"), _inventorySand.text);
         }
-        int gold = _field.Board.Gold;
+        ulong gold = _field.Board.Gold;
         if (gold != _barGold)
         {
             _barGold = gold;
@@ -397,7 +397,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     /// <summary>라이프 잔량과 충전 배지를 각각 갱신한다. 자연 충전 한도 이상이면 배지를 숨긴다.</summary>
     private void RefreshLives()
     {
-        int lives = ServerProgress.RemainingLives(out int seconds);
+        ulong lives = ServerProgress.RemainingLives(out int seconds);
         if (lives != _barLives)
         {
             _barLives = lives;

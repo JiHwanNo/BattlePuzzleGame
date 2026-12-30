@@ -46,7 +46,7 @@ internal sealed class CardPack
         CardPack? pack = account.Pack;
         if (cmd.Kind == "packBuy")
         {
-            if (pack != null || !SpendingCosts.Current.TryGetDrawCost(cmd.First, out int cost) ||
+            if (pack != null || !SpendingCosts.Current.TryGetDrawCost(cmd.First, out ulong cost) ||
                 cmd.First > cardLimit - account.Board.Cards.Count || account.Board.Gold < cost || cmd.Second != 0)
             {
                 return false;

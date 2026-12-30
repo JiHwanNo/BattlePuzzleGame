@@ -2,7 +2,7 @@
 
 namespace Puzzle.Core
 {
-    /// <summary>90초 대전의 퍼즐 점수에서 자기 전장에 살아남은 정찰병의 감점을 빼 최종 점수와 승패를 정한다.</summary>
+    /// <summary>60초 대전의 퍼즐 점수에서 자기 전장에 살아남은 정찰병의 감점을 빼 최종 점수와 승패를 정한다.</summary>
     public readonly struct BattleScore
     {
         /// <summary>감점 전 퍼즐 점수다.</summary>

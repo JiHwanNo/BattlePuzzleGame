@@ -137,7 +137,7 @@
 
 ## 8. 게임 흐름
 
-`Main`이 씬을 전환하고, 로비는 `StageInjection`에 대전 조건을 전달한다. `PuzzleGameController`가 보드를 초기화하고 라운드 결과를 표시하며, 90초 배틀을 완주하면 해당 퍼즐 모드의 최신 기록을 교체한다.
+`Main`이 씬을 전환하고, 로비는 `StageInjection`에 대전 조건을 전달한다. `PuzzleGameController`가 보드를 초기화하고 라운드 결과를 표시하며, 60초 배틀을 완주하면 해당 퍼즐 모드의 최신 기록을 교체한다.
 
 [콘텐츠별 진입·저장 호출 경로](../Assets/06_Markdown/01_Architecture/ARCHITECTURE_FLOW.md) · [씬 전환 구현](SCENE.md)
 

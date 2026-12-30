@@ -18,15 +18,15 @@
     {
         /// <summary>무료분 <paramref name="free"/>부터 비용 <paramref name="cost"/>을 빼고 부족분만 유료분 <paramref name="paid"/>에서 뺀다.
         /// <paramref name="freeLeft"/>와 <paramref name="paidLeft"/>에 남은 잔액을 반환하며 실패하면 두 잔액을 유지한다.</summary>
-        internal static bool TrySpend(int free, int paid, int cost, out int freeLeft, out int paidLeft)
+        internal static bool TrySpend(ulong free, ulong paid, ulong cost, out ulong freeLeft, out ulong paidLeft)
         {
             freeLeft = free;
             paidLeft = paid;
-            if (free < 0 || paid < 0 || cost < 0 || (long)free + paid < cost)
+            if (cost > free && cost - free > paid)
             {
                 return false;
             }
-            int freeSpent = System.Math.Min(free, cost);
+            ulong freeSpent = System.Math.Min(free, cost);
             freeLeft -= freeSpent;
             paidLeft -= cost - freeSpent;
             return true;

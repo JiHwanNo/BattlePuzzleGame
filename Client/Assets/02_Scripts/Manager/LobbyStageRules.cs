@@ -57,10 +57,10 @@ internal sealed class LobbyStageRules
     {
         internal readonly RewardType Currency;
         internal readonly string UnitKey;
-        internal readonly int Amount;
+        internal readonly ulong Amount;
 
         /// <summary><paramref name="currency"/>와 카드 ID <paramref name="unitKey"/>를 한 번에 <paramref name="amount"/>개 지급하도록 기록한다.</summary>
-        internal IdleReward(RewardType currency, string unitKey, int amount)
+        internal IdleReward(RewardType currency, string unitKey, ulong amount)
         {
             Currency = currency;
             UnitKey = unitKey;
@@ -78,7 +78,7 @@ internal sealed class LobbyStageRules
         /// <summary>편성에 적힌 적만 나올 때의 제한 시간(초)이다.</summary>
         internal int TimeLimit { get; }
         /// <summary>이 스테이지를 처음 클리어했을 때 주는 골드다.</summary>
-        internal int FirstClearGold { get; }
+        internal ulong FirstClearGold { get; }
         /// <summary>단계 성장으로 구한 적 체력에 이 편성만 곱하는 보정 비율(%)이며 100이면 보정이 없다.</summary>
         internal int HealthPercent { get; }
         /// <summary>이 스테이지가 최고 클리어 단계일 때 방치형 보상 한 번에 필요한 처치 웨이브 수다.</summary>
@@ -94,7 +94,7 @@ internal sealed class LobbyStageRules
             Interval = Number(row, "interval", 1, 600);
             WaveSize = Number(row, "waveSize", 1, 1000);
             TimeLimit = Number(row, "timeLimit", 1, 36000);
-            FirstClearGold = Number(row, "firstClearGold", 0, MaxValue);
+            FirstClearGold = (ulong)Number(row, "firstClearGold", 0, MaxValue);
             HealthPercent = Number(row, "healthPercent", 1, 10000);
             string list = (string)row.Attribute("enemies");
             string[] names = list == null ? new string[0] : list.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -131,7 +131,7 @@ internal sealed class LobbyStageRules
                 RewardType currency = RewardKey.Parse(parts[0], out string unitKey);
                 if (parts.Length != 2 || currency == RewardType.None ||
                     rewards.Any(reward => reward.Currency == currency && reward.UnitKey == unitKey) ||
-                    !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int amount) || amount < 1 || amount > MaxValue)
+                    !ulong.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out ulong amount) || amount < 1 || amount > MaxValue)
                 {
                     throw new FormatException($"Stage의 idleReward 항목 '{items[index]}'은 중복 없는 '재화:1 이상의 수량'이어야 합니다.");
                 }
@@ -181,7 +181,7 @@ internal sealed class LobbyStageRules
 
     /// <summary>서버가 최고 클리어 <paramref name="stage"/>의 방치형 보상으로 알린 <paramref name="currency"/> <paramref name="amount"/>개가
     /// 카드 ID <paramref name="unitKey"/>와 한도 도달 여부 <paramref name="capped"/>에 맞는지 확인한다.</summary>
-    internal bool IsValidIdleGrant(int stage, RewardType currency, int amount, string unitKey, bool capped)
+    internal bool IsValidIdleGrant(int stage, RewardType currency, ulong amount, string unitKey, bool capped)
     {
         if (stage < 1 || amount < 1)
         {
@@ -191,14 +191,14 @@ internal sealed class LobbyStageRules
         {
             if (reward.Currency == currency && reward.UnitKey == unitKey)
             {
-                return (capped || amount % reward.Amount == 0) && amount <= (long)reward.Amount * (IdleMaxWaves / GetStage(stage).IdleWaves);
+                return (capped || amount % reward.Amount == 0) && amount <= reward.Amount * (ulong)(IdleMaxWaves / GetStage(stage).IdleWaves);
             }
         }
         return false;
     }
 
     /// <summary>스테이지 적 한 기를 처치할 때 주는 골드다.</summary>
-    internal int KillGold { get; }
+    internal ulong KillGold { get; }
     /// <summary>직접 편성한 스테이지 수이며 그 뒤 단계는 반복 구간의 편성을 되풀이한다.</summary>
     internal int StageCount => _stages.Length;
 
@@ -252,7 +252,7 @@ internal sealed class LobbyStageRules
         GhostAttack = Number(ghost, "attack", 1, MaxValue);
         GhostSpawnSeconds = Number(ghost, "spawnSeconds", 1, 3600);
         XElement reward = Single(root, "Reward");
-        KillGold = Number(reward, "killGold", 0, MaxValue);
+        KillGold = (ulong)Number(reward, "killGold", 0, MaxValue);
         IdleMaxSeconds = Number(reward, "idleMaxHours", 1, 240) * 3600;
         IdleMaxWaves = Number(reward, "idleMaxWaves", 1, MaxValue);
         XElement stages = Single(root, "Stages");

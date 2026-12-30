@@ -60,7 +60,7 @@ internal sealed class ShopPage : MonoBehaviour
     private Coroutine _resetTimer;
     private int _selected = -1;
     private int _pending = -1;
-    private long _shownBalance = -1;
+    private ulong? _shownBalance;
     private bool _claimRequested;
     private readonly System.Collections.Generic.HashSet<RawImage> _loadingBanners = new System.Collections.Generic.HashSet<RawImage>();
 
@@ -160,7 +160,7 @@ internal sealed class ShopPage : MonoBehaviour
             case 13: return $"{dia} x{item.Diamonds}\n{potion} x{item.Potion30}";
             case 14: return $"{dia} x{item.Diamonds}\n{sand} x{item.Sand}";
         }
-        return $"x{item.Potion10 + item.Potion30 + item.Potion50 + item.Potion100 + item.Sand + item.Coins + item.Diamonds}";
+        return $"x{(decimal)item.Potion10 + item.Potion30 + item.Potion50 + item.Potion100 + item.Sand + item.Coins + item.Diamonds}";
     }
 
     /// <summary>원화 상품은 표시가, 할인 상품은 원가와 <paramref name="item"/> 실제 결제액을 보여 준다.</summary>
@@ -262,7 +262,7 @@ internal sealed class ShopPage : MonoBehaviour
         _saving.text = item.Original == 0 ? "" : $"-{item.Discount}%    " +
             LocalizationManager.Text("shop.saving", item.Original - item.Price, unit);
         _balance.text = external ? LocalizationManager.Text(id == 0 ? "shop.ad_wait" : "shop.cash_wait") : "";
-        _shownBalance = -1;
+        _shownBalance = null;
         PopupMotion.Open(_dialog, _purchasePanel);
         ShowConfirm(!external && !_claimRequested);
         if (_claimRequested)
@@ -290,13 +290,13 @@ internal sealed class ShopPage : MonoBehaviour
             return;
         }
         Offer item = SpendingCosts.Current.Shop[_selected];
-        long balance = item.Currency == "dia" ? UserDataManager.Instance.Profile.TotalDia : ServerProgress.Board.Gold;
+        ulong balance = item.Currency == "dia" ? UserDataManager.Instance.Profile.TotalDia : ServerProgress.Board.Gold;
         if (_shownBalance != balance && _selected != 0)
         {
             _shownBalance = balance;
             string unit = LocalizationManager.Text(item.Currency == "dia" ? "currency.dia" : "shop.gold");
             _balance.text = LocalizationManager.Text(balance >= item.Price ? "shop.balance" : "shop.short",
-                Math.Abs(balance - item.Price), unit);
+                balance >= item.Price ? balance - item.Price : item.Price - balance, unit);
         }
         _buy.interactable = balance >= item.Price && ServerProgress.CanAct;
     }

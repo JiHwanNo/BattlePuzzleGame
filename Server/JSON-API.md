@@ -8,6 +8,7 @@
 
 - GET은 본문 없이 호출한다. POST는 `Content-Type: application/json`을 사용한다. 성공 시 HTTP 200과 JSON 객체를 받는다. [Unity 요청 제한](../Client/Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs)은 10초다.
 - 경로와 필드의 대소문자를 그대로 사용한다. 응답 최상위는 주로 camelCase이며 `inventory`와 `defense` 안에는 PascalCase 필드가 있다. 공통 응답 래퍼는 없다.
+- 재화 잔액·비용·지급량은 `ulong` 범위의 JSON 정수다. 골드와 다이아는 각각 무료·유료 합계가 한도 이하여야 한다. 이력의 `goldChange`는 음수도 가능하다. 정밀도를 잃는 부동소수점 변환을 피한다.
 - 시각은 별도 표시가 없으면 Unix UTC 초다. 변경 번호 `revision`은 64비트 정수다. [리플레이](STORAGE.md#리플레이)의 64비트 검증값도 정밀도를 보존한다.
 - 아래 값은 가상 계정 예시다. 같은 계정에서 최초 연결 후 카드 한 장을 86번 셀에 배치한 시점을 변경 번호 2로 표시한다. 요청마다 실제 계정과 로컬 게임 데이터에 맞는 값을 쓴다.
 
@@ -22,7 +23,7 @@
 
 ## 서버 상태와 계정
 
-`GET https://api.example.com/health` 응답 예시다. `dataVersion`은 [판정 버전과 네 개 XML](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)의 SHA-256을 소문자 16진수로 표시한다. XML 앞에 `LobbyStageRules/4`와 널 문자를 붙여 회복약 전용 치료 이전의 앱을 구분한다. 퍼즐 규칙과 맵 JSON은 계산에서 제외한다.
+`GET https://api.example.com/health` 응답 예시다. `dataVersion`은 [판정 버전과 네 개 XML](../Client/Assets/02_Scripts/Manager/GameDataVersion.cs)의 SHA-256을 소문자 16진수로 표시한다. XML 앞에 `LobbyStageRules/5`와 널 문자를 붙여 웨이브 전환 시 표적을 초기화하는 앱을 구분한다. 서버와 앱을 함께 갱신해야 한다. 퍼즐 규칙과 맵 JSON은 계산에서 제외한다.
 
 ```json
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
@@ -30,13 +31,7 @@
 
 `GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 초기 계정에서 읽는다. `leagueRank`는 참여·정산 이력이 없으면 초기 프로필을 따르고, 배치 중에는 비우며, 배치가 끝나면 현 시즌 점수에서 구한다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
 
-```json
-{
-  "uid":"sample","nickname":"샘플","freeGold":100,"paidGold":5,
-  "freeDia":1,"paidDia":0,"lives":5,"fullAtUtc":0,"nextLifeAtUtc":0,
-  "serverUtc":1800000000,"revision":2
-}
-```
+예시는 [행동 응답](#행동-요청과-결과)의 `user` 객체를 참조한다. 계정 단독 조회에는 `user` 래퍼가 없다.
 
 ## 행동 요청과 결과
 
@@ -78,11 +73,11 @@
 | `upgrade` | `first` 카드, `second`는 공격 0·방어 1·체력 2, `option`은 공용 모래 보충 허용 |
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
 | `next`, `motion` | 다음 도전 시작, `option`으로 탭 효과 설정 |
-| `enter`, `retry` | `enter`는 서버가 지정한 개인 연습일 때만 무료. 그 외에는 라이프를 차감하며 `opponent`가 비면 단독 경기. `retry`는 무료로 직전 상대 유지 |
 | `skin` | `first`는 블록, `second`는 보드 번호다. 미보유 상품은 `option=true`와 유저가 확인한 총액 `skinPrice`를 보낸다. 서버의 [상품표](../Client/Assets/02_Scripts/PuzzleCore/Module/SkinCatalog.cs) 기준과 다르면 거절한다. 보유 조합은 false와 0으로 장착한다. 영수증에 `supportsSkins`, `ownedSkins`, `blockSkin`, `boardSkin`이 포함된다. |
+| `enter`, `retry` | 개인 연습은 무료이며 상대 해시를 보내지 않는다. 배치전·대전 선조회는 상대 해시가 필수다. 일반 대전의 단독 입장 예외는 [입장 규칙](PROGRESS.md#진행과-정산)을 따른다. `retry`는 무료로 직전 상대 유지 |
 | `leagueJoin` | [참여하기](PROGRESS.md#시즌-성적과-보상)를 별도 요청하는 구형 경로다. 로비 선조회는 `enter`에서 함께 처리한다. 신규 계정은 튜토리얼을 이어가고 완료 후 다음 요청에서 자동으로 가입한다. 이 요청으로 라이프를 차감하지 않는다. |
 | `leagueClaim` | `first`에 마감된 시즌 ID를 지정한다. [수령 조건](PROGRESS.md#시즌-성적과-보상)을 확인한 뒤 잔액과 수령 상태를 함께 갱신한다. |
-| `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
+| `finish`, `lobby` | 정지를 제외한 60초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
 | `pause`, `resume`, `heartbeat`, `idle`, `claim` | 비활성 시작, 복귀, 로비 전투·시즌 갱신, 방치형 보상 조회, 수령 |
 
 팩 지원 서버는 `supportsPacks`를 반환한다. `open`, `lobby`, 구매·선택·자동 개봉 응답의 `pack`은 진행 중인 묶음의 수량 `Total`, 지급 목록 `Won`, 직전 수동 선택의 후보 `Revealed`와 위치 `Choice`를 담는다. 자동 선택은 빈 후보와 -1을 반환한다. 동일한 팩 요청을 재전송할 때 `first` 또는 `second`를 바꾸면 409를 반환한다.
@@ -153,11 +148,11 @@
 
 ## 리플레이와 이력
 
-`GET /user/replays?match=1`은 `revision`, `records`, `opponent`를 반환한다. 튜토리얼은 `records: []`, `opponent: null`, `league.tutorialMode`를 반환한다. 로비에서 `&preview=1`로 받은 `offerId`만 상대 해시 없이 `enter`에 보낸다. 대전은 [서버가 선택한 모드](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)의 기록 한 건이다. `opponent.nickname`과 `opponent.leagueRank`는 개인 기록이면 해당 프로필, 연습 상대면 `CPU`와 null이다. 매칭 조회는 다음 모드를 뽑지만 라이프와 `revision`은 그대로 유지한다.
+`GET /user/replays?match=1`은 `revision`, `records`, `opponent`를 반환한다. 튜토리얼은 `records: []`, `opponent: null`, `league.tutorialMode`를 반환한다. 개인 연습 선조회에서는 `offerId`만 보내고 대전 선조회에서는 `offerId`와 `opponent` 입력 해시를 함께 보낸다. 대전은 [서버가 선택한 모드](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)의 기록 한 건이다. `opponent.nickname`과 `opponent.leagueRank`는 개인 기록이면 해당 프로필, 연습 상대면 `CPU`와 null이다. 매칭 조회는 다음 모드를 뽑지만 라이프와 `revision`은 그대로 유지한다.
 
 `GET /user/replays?match=1&preview=1`은 참여 예정 단계 `league`와 `offerId`, `expiresUtc`를 추가한다. 최신 제안 한 건은 5분 또는 시즌 종료 중 이른 시각까지 유효하다. 선조회는 가입이나 라이프 차감 없이 진행하며 `enter`가 참여를 확정한다. 개인 연습은 라이프를 쓰지 않는다.
 
-[S3 모드](README.md#s3-리플레이)는 다른 UID의 같은 퍼즐 최신 기록과 완주 당시의 닉네임·등급을 반환한다. 튜토리얼은 S3를 사용하지 않는다. 튜토리얼과 배치전은 로컬에서도 제안 만료와 입장 검사를 적용한다. 대전 `enter`는 방금 받은 기록의 입력 해시가 필요하다. 마지막 매칭 후 5분 경과, 입장 전 서버 재시작 또는 불일치 시 422이며 재매칭해야 한다. S3 접근 실패는 503이다. Unity는 버킷 키를 직접 지정할 수 없다.
+[S3 모드](README.md#s3-리플레이)는 다른 UID의 같은 퍼즐 최신 기록과 완주 당시의 닉네임·등급을 반환한다. 튜토리얼은 S3를 사용하지 않는다. 튜토리얼과 배치전은 로컬에서도 제안 만료와 입장 검사를 적용한다. S3 대전과 로컬 배치전·선조회 대전은 `enter`에 마지막 제안의 입력 해시를 보낸다. 마지막 매칭 후 5분 경과, 입장 전 서버 재시작 또는 불일치 시 422이며 재매칭해야 한다. 계정 저장이 성공한 뒤에만 S3에 게시한다. `finish`의 503은 게시만 실패하고 정산은 확정된 경우도 포함한다. 같은 요청 ID와 변경 번호로 재전송하면 중복 정산 없이 게시를 재시도한다. [재접속 처리](PROGRESS.md)도 지원한다. Unity는 버킷 키를 직접 지정할 수 없다.
 
 `GET /user/replays`는 첫 `open` 이후 퍼즐별 최신 기록을 최신순으로 최대 세 건 반환한다. 처음 연결할 때 호환되는 기기 기록을 이관했다면 서버에서 아직 완주한 적이 없어도 해당 기록이 보인다. 이관한 기록도 완주한 기록도 없으면 아래처럼 빈 배열을 받는다.
 
@@ -168,7 +163,7 @@
 `records[]`의 각 원소와 `finish`의 `replay`는 **JSON 문자열**이다. 바깥 응답을 읽은 뒤 각 문자열을 [ReplayData](STORAGE.md#리플레이)로 한 번 더 파싱한다. 아래는 문자열 이스케이프를 보여 주려고 내부 필드를 생략한 예시이며 완주 검증용 입력으로 쓸 수 없다.
 
 ```json
-{"revision":4,"records":["{\"recordId\":\"sample-round\",\"frameCount\":4500,\"finalScore\":2400}"]}
+{"revision":4,"records":["{\"recordId\":\"sample-round\",\"frameCount\":3000,\"finalScore\":2400}"]}
 ```
 
 `GET /user/history?offset=0&limit=100`은 오래된 순서로 0건을 건너뛰고 최대 100건을 읽는다. `offset`은 0 이상, `limit`은 1~1000이며 범위를 벗어나면 400이다. 생략하면 처음부터 끝까지 조회한다. 아래 배치 이력의 `score`와 `opponentScore`는 감점 후 최종 점수다. 경기 외 행동에는 null이며 단독 경기에서는 상대 점수만 null이다.
@@ -195,6 +190,6 @@
 | 409 | 진행도 생성 전 분리 조회 또는 변경 번호 충돌. 계정과 진행도 재확인 |
 | 412 | 게임 데이터 버전 불일치. 데이터 갱신 후 재시작 |
 | 422 | 현재 상태에서 불가능한 행동 또는 기록 검증 실패. 저장된 상태에서 재개 |
-| 503 | 계정 원본이나 진행도 저장소를 읽거나 쓸 수 없음. 복구 후 재시도 |
+| 503 | 계정 원본·진행도 저장소 또는 S3 접근 실패. 정산이 이미 끝났을 수 있으므로 같은 요청으로 재시도 |
 
 응답을 받지 못하면 같은 요청을 재전송한다. 직전 승인 건과 UID·요청 ID·행동 이름이 같고 요청 번호가 현재 변경 번호보다 1 작으면 재적용 없이 현재 영수증을 보낸다. 이때 서버 시각과 라이프는 다시 계산한다. 회복·강화·분해·합성의 대상이나 두 번째 인자, 강화의 황금 모래 선택이나 분해·합성의 배치 확인 여부를 바꾸면 409를 반환한다.

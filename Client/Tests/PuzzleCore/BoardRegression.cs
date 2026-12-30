@@ -547,9 +547,13 @@ internal static class BoardRegression
         }
     }
 
-    /// <summary>완주 기록 중 최초 자동 매칭의 득점 규칙이 다른 3매치만 대전 상대에서 제외한다.</summary>
+    /// <summary>현재 대전의 종료 시점과 득점 규칙을 검사하고 구형 90초 기록은 재생용으로만 인정한다.</summary>
     private static void CheckReplayCompatibility()
     {
+        if (GameSpec.BattleDurationSeconds != 60 || GameSpec.BattleFrameCount != 3000 || BattleDefenseRules.StopFrame != 2750)
+        {
+            throw new InvalidOperationException("대전 60초 종료 또는 소환 55초 중단 시점 오류");
+        }
         ReplayData replay = new ReplayData
         {
             mode = GameMode.Battle, formatVersion = ReplayData.CurrentFormatVersion,
@@ -569,6 +573,16 @@ internal static class BoardRegression
         if (!replay.HasCompatibleBattleRules(replay.pivotSettings, PuzzleType.ThreeMatch))
         {
             throw new InvalidOperationException("현재 3매치 기록의 대전 호환 오류");
+        }
+        replay.timeLimit = 90;
+        if (replay.IsCompleteBattleRecord())
+        {
+            throw new InvalidOperationException("제한 시간과 틱 수가 다른 기록을 허용함");
+        }
+        replay.frameCount = 4500;
+        if (!replay.IsCompleteBattleRecord() || replay.HasCompatibleBattleRules(replay.pivotSettings, PuzzleType.ThreeMatch))
+        {
+            throw new InvalidOperationException("구형 90초 기록의 완주 또는 상대 판정 오류");
         }
     }
 

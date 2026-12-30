@@ -75,7 +75,7 @@ namespace Puzzle.Core
         /// <summary> 기록 당시 피벗 규칙입니다. 없는 기존 기록은 기본 설정으로 표시합니다. </summary>
         public PivotSettings pivotSettings;
 
-        /// <summary> 지원하는 60초 또는 90초 규칙으로 완료한 대전 기록인지 검사합니다. </summary>
+        /// <summary> 현재 60초 또는 이전 90초 대전 기록의 완주 여부를 검사합니다. </summary>
         /// <returns>지원하는 제한 시간까지 완주한 기록이면 true</returns>
         public bool IsCompleteBattleRecord()
         {
@@ -83,7 +83,7 @@ namespace Puzzle.Core
                 comboRuleVersion < 0 || comboRuleVersion > CurrentComboRuleVersion ||
                 numericRuleVersion < 0 || numericRuleVersion > CurrentNumericRuleVersion ||
                 randomVersion < 0 || randomVersion > PuzzleRandom.CurrentVersion ||
-                (timeLimit != 60f && timeLimit != GameSpec.BattleDurationSeconds) ||
+                (timeLimit != 90f && timeLimit != GameSpec.BattleDurationSeconds) ||
                 frameCount != (ulong)(timeLimit * GameSpec.LogicFramesPerSecond) ||
                 finalScore < 0 || ScoutStepFrames < 0 || ScoutHealth < 0 || inputs == null || inputEnds == null ||
                 string.IsNullOrEmpty(ruleAddress) || string.IsNullOrEmpty(stageAddress))

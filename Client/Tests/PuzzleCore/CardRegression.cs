@@ -30,6 +30,8 @@ internal static class CardRegression
         Check(LocalizationTable.TryParse(File.ReadAllText(Path.Combine(dir, "Localization.xml")), out LocalizationTable text, out error), error);
         CheckHaste(rules, true);
         CheckHaste(rules, false);
+        CheckWaveTargets(rules, false);
+        CheckWaveTargets(rules, true);
         CheckRecovery(rules);
         long midnight = 15 * 3600;
         Check(SpendingCosts.NextShopReset(midnight - 1) == midnight &&
@@ -44,6 +46,12 @@ internal static class CardRegression
         reward.SetAttributeValue("retryGold", "0");
         Check(SpendingCosts.TryParse(table.ToString(), out SpendingCosts free, out _) &&
             free.RetryGold == 0 && free.LifeReferenceGold == costs.LifeReferenceGold, "무료 재도전 보상만 끄기");
+        table.Root.Element("CardDraw").SetAttributeValue("gold", ulong.MaxValue);
+        Check(SpendingCosts.TryParse(table.ToString(), out SpendingCosts high, out _) &&
+            high.TryGetDrawCost(1, out ulong price) && price == ulong.MaxValue &&
+            !high.TryGetDrawCost(5, out _) && !high.TryGetDrawCost(10, out _), "묶음 구매 금액 초과 거절");
+        table.Root.Element("Shop").Element("Item").SetAttributeValue("id", ulong.MaxValue);
+        Check(!SpendingCosts.TryParse(table.ToString(), out _, out _), "범위를 벗어난 상품 번호 거절");
         costs.Apply();
         CheckPlacedMaterials(rules);
         CheckRetry(rules, 4);
@@ -79,6 +87,53 @@ internal static class CardRegression
         }
         Check(traits.Count == 19, "공격 유닛별 고유 특성 누락");
         Console.WriteLine("방치형 반복 전투, 카드 체력·치료와 19종의 공격·특성 발동, 번역, 전장 복원·재생 검증 통과");
+    }
+
+    /// <summary><paramref name="rules"/>의 일반 도전과 정비 전투(<paramref name="idle"/>)에서 소환 시각이 같은 두 웨이브의 표적을 구별한다.</summary>
+    private static void CheckWaveTargets(LobbyStageRules rules, bool idle)
+    {
+        Board board = new Board(rules, 1, null);
+        int cell = board.Entrance - board.Width + 3;
+        Place(board, cell + 1, "Rabbit");
+        Place(board, cell, "Prefab/LobbyRoster/ChickEgg");
+        // 1단계 첫 두 마리가 사라진 뒤 6초째 세 번째 적을 출현 즉시 처치한다.
+        Board.Progress state = board.Save;
+        state.Monsters.Clear();
+        state.Seconds = 5;
+        state.Spawned = 2;
+        if (idle)
+        {
+            state.Result = Board.StageResult.TimedOut;
+            state.IdleSpawned = 2;
+            state.IdleTime = 5;
+            state.IdleLastSpawnTime = 3;
+        }
+        else
+        {
+            state.StageTime = 5;
+            state.LastSpawnTime = 3;
+        }
+        board = new Board(rules, 1, state);
+        board.Tick();
+        Board.Monster previous = board.Defeated.Single();
+        Board.Monster next = board.Monsters.Single();
+        Check(previous.SpawnSecond == next.SpawnSecond && board.CompletedWaves == 1, "같은 초에 웨이브 교체");
+        // 두 사수의 사거리 안에서 새 표적과 같은 표적에 대한 첫 두 사격의 차이를 측정한다.
+        next.Cell = previous.Cell;
+        next.Health = next.MaxHealth = 100;
+        next.Stun = 2;
+        JsonSerializerOptions options = new JsonSerializerOptions { IncludeFields = true };
+        Board.Progress saved = JsonSerializer.Deserialize<Board.Progress>(JsonSerializer.Serialize(state, options), options);
+        Check(saved.TryRestoreLayout(rules), "웨이브 경계 복원");
+        Board restored = new Board(rules, 1, saved);
+        board.Tick();
+        restored.Tick();
+        Check(next.Health == 100 - 22 - 6, $"새 표적의 병아리 첫 공격 누락 (정비 {idle})");
+        Check(board.CardAt(cell + 1).Skill.NextShot == 410, $"새 표적에 토끼 연속 사격 적용 (정비 {idle})");
+        board.Tick();
+        restored.Tick();
+        Check(next.Health == 100 - 22 - 6 - 22, "같은 표적의 병아리 일반 공격 두 번");
+        Check(JsonSerializer.Serialize(state, options) == JsonSerializer.Serialize(saved, options), "웨이브 전환 후 복원 결과 불일치");
     }
 
     /// <summary><paramref name="rules"/>의 1초 주기 아군에게 <paramref name="frogFirst"/> 순서와 관계없이 두 번 가속이 적용되는지 확인한다.</summary>
@@ -117,7 +172,7 @@ internal static class CardRegression
         LobbyCard first = board.CardAt(cell);
         LobbyCard second = board.CardAt(cell + 1);
         int total = board.Cards.Count;
-        int cost = SpendingCosts.Current.CardFusionGold;
+        ulong cost = SpendingCosts.Current.CardFusionGold;
         board.Save.Gold = cost;
         Check(board.Started && !board.Finished && board.RouteLength > direct, "합성 전 우회 경로");
         Check(board.TryFuse(first, second) == null && !board.TrySalvage(first), "배치 경고 미확인");
@@ -164,7 +219,7 @@ internal static class CardRegression
         Check(board.Save.TryRestoreLayout(rules) && !board.PlaceCard(cell, rabbit), "저장 복원 후 부상 재배치 차단");
         Check(board.Save.Potions == 0 && !board.TryHeal(rabbit, 10), "신규 계정은 회복약 없이 시작");
         board.Save.Potions = 2;
-        int stock = board.Save.Potions;
+        ulong stock = board.Save.Potions;
         Check(board.TryHeal(rabbit, 10) && rabbit.RemainingHealth == 11 && board.Save.Potions == stock - 1, "회복약 한 개 차감");
         if (rabbit.NeedsTreatment)
         {
@@ -219,8 +274,8 @@ internal static class CardRegression
         int waves = board.IdleWaves;
         int completed = board.CompletedWaves;
         int stageTime = board.Save.StageTime;
-        int potions = board.Save.Potions;
-        int gold = board.Gold;
+        ulong potions = board.Save.Potions;
+        ulong gold = board.Gold;
         Check(board.Monsters.Count > 0 && board.Save.IdleSpawned > 0, "정비 중 자동 소환 누락");
         JsonSerializerOptions options = new JsonSerializerOptions { IncludeFields = true };
         string saved = JsonSerializer.Serialize(board.Save, options);
@@ -268,7 +323,7 @@ internal static class CardRegression
         Check(!board.IsCharged(trap), "정비 중 불 트랩 발동 누락");
         Place(board, board.Entrance + 10, "Prefab/LobbyRoster/BeaverLog");
         Check(board.StartNextAttempt() && board.IsCharged(trap), $"정비 {idleSeconds}초 후 트랩 재충전 이월");
-        int gold = board.Gold;
+        ulong gold = board.Gold;
         while (!board.Finished && board.RemainingTime > 0)
         {
             board.Tick();

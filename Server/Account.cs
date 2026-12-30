@@ -5,8 +5,8 @@ using Puzzle.Core;
 namespace PuzzleGame.Server;
 
 /// <summary>진행도 생성 전후에 같은 형식으로 전달하는 계정 정보다. 등급이 없는 계정은 기존 필드만 보낸다.</summary>
-internal sealed record IdentityResponse(string Uid, string Nickname, int FreeGold, int PaidGold, int FreeDia,
-    int PaidDia, int Lives, long FullAtUtc, long NextLifeAtUtc, long ServerUtc, long Revision,
+internal sealed record IdentityResponse(string Uid, string Nickname, ulong FreeGold, ulong PaidGold, ulong FreeDia,
+    ulong PaidDia, ulong Lives, long FullAtUtc, long NextLifeAtUtc, long ServerUtc, long Revision,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LeagueRank);
 
 /// <summary>기기 저장본은 첫 연결에서만 받고 이후에는 게임 행동과 대상만 받는다.</summary>
@@ -32,7 +32,7 @@ internal sealed class Command
 }
 
 /// <summary>한 종류의 보상과 지급량이다.</summary>
-internal sealed record Grant(RewardType Currency, int Amount,
+internal sealed record Grant(RewardType Currency, ulong Amount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? UnitKey = null);
 
 /// <summary>기존 서버의 문자열 재화 키와 현재 숫자 ID를 읽고, 새 이력에는 공용 번호만 쓴다.</summary>
@@ -45,7 +45,7 @@ internal sealed class StoredGrantConverter : JsonConverter<Grant>
         JsonElement row = document.RootElement;
         if (!row.TryGetProperty(nameof(Grant.Currency), out JsonElement key) ||
             !row.TryGetProperty(nameof(Grant.Amount), out JsonElement amount) ||
-            amount.ValueKind != JsonValueKind.Number || !amount.TryGetInt32(out int count) || count <= 0)
+            amount.ValueKind != JsonValueKind.Number || !amount.TryGetUInt64(out ulong count) || count <= 0)
         {
             throw new JsonException("저장된 보상 형식 오류");
         }
@@ -100,14 +100,14 @@ internal sealed class StoredGrantConverter : JsonConverter<Grant>
 }
 
 /// <summary>시즌 수령 영수증이다. 과거에 지급한 골드와 모래만 거래 내역에 보존한다.</summary>
-internal sealed record LeagueReceipt(string Name, int Dia,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Gold = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Sand = 0);
+internal sealed record LeagueReceipt(string Name, ulong Dia,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ulong Gold = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ulong Sand = 0);
 
 /// <summary>한 행동의 거래 내역과 경기 결과를 보관한다.</summary>
-internal sealed record History(long Revision, long Utc, string Kind, int Gold, int Stage,
-    int GoldChange, int PaidGold, int FreeDia, int PaidDia, string? UnitKey, int First, int Second,
-    int Lives, Grant[] IdleRewards, int PuzzleGold, string? RecordId, int? Score, int? OpponentScore,
+internal sealed record History(long Revision, long Utc, string Kind, ulong Gold, int Stage,
+    decimal GoldChange, ulong PaidGold, ulong FreeDia, ulong PaidDia, string? UnitKey, int First, int Second,
+    ulong Lives, Grant[] IdleRewards, ulong PuzzleGold, string? RecordId, int? Score, int? OpponentScore,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? DrawnUnitKeys = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeagueChange? League = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeagueReceipt? SeasonReward = null);
@@ -132,16 +132,16 @@ internal sealed class Account
     public long IdleSince { get; set; }
     public bool TutorialRound { get; set; }
     public long FullAt { get; set; }
-    public int ExtraLives { get; set; }
+    public ulong ExtraLives { get; set; }
     public bool Motion { get; set; } = true;
     public int OwnedSkins { get; set; }
     public int BlockSkin { get; set; }
     public int BoardSkin { get; set; }
     public ulong LastSkinPrice { get; set; }
     public int Seed { get; set; } = Random.Shared.Next();
-    public int PaidGold { get; set; }
-    public int FreeDia { get; set; }
-    public int PaidDia { get; set; }
+    public ulong PaidGold { get; set; }
+    public ulong FreeDia { get; set; }
+    public ulong PaidDia { get; set; }
     public int ShopDay { get; set; }
     public int ShopMask { get; set; }
     public string[] Records { get; set; } = [];
@@ -158,16 +158,16 @@ internal sealed class Account
     public long RoundPausedSeconds { get; set; }
     public Grant[] Rewards { get; set; } = [];
     /// <summary>완주 시점에 확정한 골드다. 로비 정산 시 영수증에 실제 지급량을 남기고 비운다.</summary>
-    public int PendingPuzzleGold { get; set; }
-    public int PuzzleGold { get; set; }
+    public ulong PendingPuzzleGold { get; set; }
+    public ulong PuzzleGold { get; set; }
     public List<History> Events { get; set; } = [];
     public Guid HistoryId { get; set; }
     public int HistoryPages { get; set; }
 
     /// <summary>서버에서 정한 다이아 비용 <paramref name="cost"/>을 무료 잔액부터 차감한다.</summary>
-    internal bool TrySpendDia(int cost)
+    internal bool TrySpendDia(ulong cost)
     {
-        if (!CurrencyBalance.TrySpend(FreeDia, PaidDia, cost, out int freeLeft, out int paidLeft))
+        if (!CurrencyBalance.TrySpend(FreeDia, PaidDia, cost, out ulong freeLeft, out ulong paidLeft))
         {
             return false;
         }
@@ -177,13 +177,13 @@ internal sealed class Account
     }
 
     /// <summary>서버 시각 <paramref name="now"/>에 입장 비용 <paramref name="cost"/>을 초과분부터 차감한다.</summary>
-    internal bool TrySpendLives(int cost, long now)
+    internal bool TrySpendLives(ulong cost, long now)
     {
         if (PlayerLives.Remaining(FullAt, now, ExtraLives, out _) < cost)
         {
             return false;
         }
-        int extra = Math.Min(ExtraLives, cost);
+        ulong extra = Math.Min(ExtraLives, cost);
         ExtraLives -= extra;
         if (cost > extra)
         {
@@ -194,26 +194,22 @@ internal sealed class Account
 
     /// <summary>콘텐츠 공통으로 서버 시각 <paramref name="now"/>에 <paramref name="asset"/>를 <paramref name="amount"/>만큼 지급한다.
     /// 카드 재료에는 <paramref name="unitKey"/>를 지정하고 실제 증가량만 반환한다.</summary>
-    internal int Credit(AssetType asset, long amount, long now, string? unitKey = null)
+    internal ulong Credit(AssetType asset, ulong amount, long now, string? unitKey = null)
     {
-        if (amount < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(amount));
-        }
-        int count = (int)Math.Min(amount, int.MaxValue);
+        ulong count = amount;
         switch (asset)
         {
             case AssetType.FreeDia:
-                count = Math.Min(count, int.MaxValue - FreeDia);
+                count = Math.Min(count, ulong.MaxValue - FreeDia - PaidDia);
                 FreeDia += count;
                 return count;
             case AssetType.PaidDia:
-                count = Math.Min(count, int.MaxValue - PaidDia);
+                count = Math.Min(count, ulong.MaxValue - FreeDia - PaidDia);
                 PaidDia += count;
                 return count;
             case AssetType.Life:
-                int lives = PlayerLives.Remaining(FullAt, now, ExtraLives, out _);
-                count = Math.Min(count, int.MaxValue - lives);
+                ulong lives = PlayerLives.Remaining(FullAt, now, ExtraLives, out _);
+                count = Math.Min(count, ulong.MaxValue - lives);
                 if (lives + count >= PlayerLives.Capacity)
                 {
                     ExtraLives = lives + count - PlayerLives.Capacity;
@@ -247,7 +243,7 @@ internal sealed class Account
     /// <summary>기본 정보 <paramref name="profile"/>와 서버 시각 <paramref name="now"/>를 이용해 보유 재화와 충전 시각을 반환한다.</summary>
     internal IdentityResponse Identity(PlayerProfile profile, long now)
     {
-        int lives = PlayerLives.Remaining(FullAt, now, ExtraLives, out int next);
+        ulong lives = PlayerLives.Remaining(FullAt, now, ExtraLives, out int next);
         return new IdentityResponse(Uid, profile.Nickname, Board.Gold - PaidGold, PaidGold, FreeDia, PaidDia,
             lives, FullAt, next == 0 ? 0 : now + next, now, Revision, Rank(profile, now));
     }

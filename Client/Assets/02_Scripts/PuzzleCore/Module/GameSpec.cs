@@ -14,7 +14,7 @@ namespace Puzzle.Core
         /// <summary> 초당 논리 틱 수입니다. Unity의 고정 간격은 0.02초로 설정합니다. </summary>
         public const int LogicFramesPerSecond = 50;
         /// <summary> 대전 한 판의 공통 제한 시간입니다. </summary>
-        public const int BattleDurationSeconds = 90;
+        public const int BattleDurationSeconds = 60;
         /// <summary> 대전 한 판의 총 논리 틱 수입니다. </summary>
         public const int BattleFrameCount = LogicFramesPerSecond * BattleDurationSeconds;
         /// <summary>배틀 정찰병의 초기 기본 체력이며 구형 기록 복원에도 사용한다.</summary>

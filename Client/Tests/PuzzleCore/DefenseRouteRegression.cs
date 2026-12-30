@@ -557,11 +557,13 @@ internal static partial class DefenseRouteRegression
         board = new Board(rules, 11, null);
         int fox = Place(board, 5, 5, "Prefab/LobbyRoster/FoxSpark").Cell;
         field = new BattleSummonField(board.CaptureDefense(), battle);
+        // 마지막 4초의 피벗 가속 20%로 40틱을 더해 80틱 주기 사격을 마지막 틱에 맞춘다.
+        const int pivotStart = GameSpec.BattleFrameCount - 4 * GameSpec.LogicFramesPerSecond;
         for (ulong frame = 0; frame < GameSpec.BattleFrameCount; frame++)
         {
-            field.Advance(frame, frame == 4249 ? 1 : 0, frame >= 4200);
+            field.Advance(frame, frame == BattleSummonField.StopFrame - 1 ? 1 : 0, frame >= pivotStart);
         }
-        Require(field.LastHits[fox].Frame == 4499 && field.Monsters.Count == 0, "마지막 피벗 가속으로 정찰병 처치");
+        Require(field.LastHits[fox].Frame == GameSpec.BattleFrameCount - 1 && field.Monsters.Count == 0, "마지막 피벗 가속으로 정찰병 처치");
     }
 
     /// <summary><paramref name="rules"/>의 10열을 막고 <paramref name="battle"/>에서 정찰병과 유령의 합류, 파괴와 재생을 검증한다.</summary>
@@ -606,7 +608,7 @@ internal static partial class DefenseRouteRegression
         }
         Require(replay.Field.Monsters[0].Cell == wall - 1 && replay.Field.DestroyedUnits == 0 && replay.Field.Ghosts.Count == 0,
             "방어 규칙 2의 원래 정지 판정이 달라짐");
-        Console.WriteLine($"배틀 봉쇄 해제 검증 통과: {broken}틱에 10열 파괴, 다음 걸음에 통과, 90초 생존 {field.SurvivorCount}마리");
+        Console.WriteLine($"배틀 봉쇄 해제 검증 통과: {broken}틱에 10열 파괴, 다음 걸음에 통과, {GameSpec.BattleDurationSeconds}초 생존 {field.SurvivorCount}마리");
     }
 
     /// <summary><paramref name="rules"/>의 손상된 사수를 <paramref name="battle"/>에서 파괴하고 같은 틱의 이동과 사격 순서를 확인한다.</summary>
@@ -667,7 +669,7 @@ internal static partial class DefenseRouteRegression
         Require(field.Ghosts.Count == 1 && field.Ghosts[0].Cell == board.Entrance, "첫 유령 소환 시각 오류");
         Advance(field, 0, GameSpec.BattleFrameCount - 1);
         Require(field.Ghosts.Count > 0 && field.Ghosts.All(ghost => ghost.SpawnFrame > (ulong)join && ghost.SpawnFrame < BattleSummonField.StopFrame),
-            "출구에서 유령이 순환하거나 85초 이후 신규 소환됨");
+            "출구에서 유령이 순환하거나 55초 이후 신규 소환됨");
         Require(field.TotalSpawned == 0 && field.SurvivorCount == 0 && field.IsTrapReady(trap) && field.HasHitSource(trap) &&
             field.LastHits.All(hit => !hit.HasHit) && field.Contacts.All(hit => hit.Frame == 0), "유령의 트랩·표적·우회로 처리 오류");
     }

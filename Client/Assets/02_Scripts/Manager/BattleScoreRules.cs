@@ -6,7 +6,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Puzzle.Core;
 
-/// <summary>90초 대전의 종료 점수 규칙을 XML에서 검증해 승패 판정에 제공한다.</summary>
+/// <summary>60초 대전의 종료 점수 규칙을 XML에서 검증해 승패 판정에 제공한다.</summary>
 internal sealed class BattleScoreRules
 {
     internal const string Address = "BattleScoreRules";

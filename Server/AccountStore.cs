@@ -275,6 +275,7 @@ internal sealed class AccountStore
             {
                 return Results.Conflict();
             }
+            await PublishPendingAsync(files, account);
             return Receipt(account, profile, now);
         }
         // 클라이언트가 다른 게임 데이터로 예측한 행동은 판정하지 않고 데이터부터 맞추게 한다. 이미 확정한 요청의 재전송은 위에서 그대로 답한다.
@@ -350,13 +351,20 @@ internal sealed class AccountStore
         {
             return Results.UnprocessableEntity();
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        await _history.ArchiveAsync(account);
+        ReplayPublication[] pending = files.PendingReplays;
+        if (pending.Length > 0 && cmd.Kind is "open" or "finish")
+        {
+            // 호환되지 않거나 같은 모드의 새 완주로 교체된 기록은 뒤늦게 게시하지 않는다.
+            HashSet<string> retained = account.Records.Select(text => GameRules.Parse(text).recordId).ToHashSet(StringComparer.Ordinal);
+            pending = Array.FindAll(pending, item => retained.Contains(item.RecordId));
+        }
         if (cmd.Kind == "finish" && _replays.Enabled && !account.TutorialRound)
         {
-            await _replays.UploadAsync(account, profile, now);
+            pending = [_replays.PreparePublication(account, profile, now), .. pending];
         }
-        await files.SaveAsync(account);
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        await _history.ArchiveAsync(account);
+        await files.SaveAsync(account, pending);
         if (cmd.Kind is "enter" or "open" or "lobby" or "leagueJoin" or "finish" or "retry")
         {
             ++_matchGeneration;
@@ -364,12 +372,46 @@ internal sealed class AccountStore
             _offer = null;
             _offeredTutorial = PuzzleType.None;
         }
+        await PublishPendingAsync(files, account);
         if (cmd.DefenseSeconds > 0)
         {
             files.RememberFiles();
             _lastDefense = files;
         }
         return Receipt(account, profile, now);
+    }
+
+    /// <summary><paramref name="files"/>에 확정된 <paramref name="account"/>의 이번 완주를 게시하고 재접속 때 남은 모드도 재시도한다.</summary>
+    private async Task PublishPendingAsync(AccountFiles files, Account account)
+    {
+        bool reconnect = account.LastKind == "open";
+        if (files.PendingReplays.Length == 0 || !_replays.Enabled ||
+            (!reconnect && (account.LastKind != "finish" || account.TutorialRound)))
+        {
+            return;
+        }
+        // 완주 직후에는 첫 기록만, 재접속 때는 남아 있는 모드별 최신 기록을 모두 확인한다.
+        int count = reconnect ? account.Records.Length : 1;
+        for (int i = 0; i < count && files.PendingReplays.Length > 0; i++)
+        {
+            string record = account.Records[i];
+            ReplayData replay = GameRules.Parse(record);
+            ReplayPublication? publication = Array.Find(files.PendingReplays, item => item.RecordId == replay.recordId);
+            if (publication == null || !_replays.CanPublish(publication))
+            {
+                continue;
+            }
+            try
+            {
+                await _replays.UploadAsync(account.Uid, replay.RecordedPuzzleType, record, publication);
+                await files.MarkPublishedAsync(publication);
+            }
+            catch (Exception error) when (reconnect && error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
+            {
+                _log.LogWarning("S3 게시 재시도 보류 {Type}", error.GetType().Name);
+                break;
+            }
+        }
     }
 
     /// <summary><paramref name="value"/>를 임시 파일에 모두 쓴 뒤 <paramref name="path"/>를 한 번에 교체한다.</summary>
@@ -396,7 +438,7 @@ internal sealed class AccountStore
         } : null,
         leagueRules = IncludesLeague(account) ? account.League!.Rules : null,
         leagueChange = account.LastKind == "finish" ? account.Change : null,
-        pendingPuzzleGold = Math.Min(account.PendingPuzzleGold, int.MaxValue - account.Board.Gold),
+        pendingPuzzleGold = Math.Min(account.PendingPuzzleGold, ulong.MaxValue - account.Board.Gold),
         account.ShopDay, account.ShopMask,
         supportsSkins = true, account.OwnedSkins, account.BlockSkin, account.BoardSkin,
         supportsPacks = true, potions = account.Board.Potions, account.Board.Potions30, account.Board.Potions50,

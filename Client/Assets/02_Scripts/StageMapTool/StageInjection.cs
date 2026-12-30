@@ -74,7 +74,7 @@ public class StageInjection
             }
             return true;
         }
-        int cost = SpendingCosts.Current.EntryLives(IsTutorial);
+        ulong cost = SpendingCosts.Current.EntryLives(IsTutorial);
         if (ServerProgress.RemainingLives(out _) < cost)
         {
             return false;

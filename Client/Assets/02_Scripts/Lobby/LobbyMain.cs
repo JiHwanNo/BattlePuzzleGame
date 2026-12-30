@@ -252,7 +252,7 @@ public class LobbyMain : MonoBehaviour
             }
             return;
         }
-        int entryLives = SpendingCosts.Current.EntryLives(ServerProgress.League?.InTutorial == true);
+        ulong entryLives = SpendingCosts.Current.EntryLives(ServerProgress.League?.InTutorial == true);
         if (ServerProgress.RemainingLives(out int seconds) < entryLives)
         {
             _statusText.text = LocalizationManager.Text("lobby.need_lives", entryLives, seconds / 60, seconds % 60);

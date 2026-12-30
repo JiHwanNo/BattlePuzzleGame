@@ -63,11 +63,11 @@ public sealed class UserIdentity
     public string uid;
     public string nickname;
     public string leagueRank;
-    public int freeGold;
-    public int paidGold;
-    public int freeDia;
-    public int paidDia;
-    public int lives;
+    public ulong freeGold;
+    public ulong paidGold;
+    public ulong freeDia;
+    public ulong paidDia;
+    public ulong lives;
     public long serverUtc;
     public long fullAtUtc;
     public long nextLifeAtUtc;
@@ -80,17 +80,17 @@ public sealed class UserProfile
     public string Uid { get; }
     public string Nickname { get; }
     public string LeagueRank { get; }
-    public int FreeGold { get; }
-    public int PaidGold { get; }
-    public int FreeDia { get; }
-    public int PaidDia { get; }
-    public int Lives { get; }
+    public ulong FreeGold { get; }
+    public ulong PaidGold { get; }
+    public ulong FreeDia { get; }
+    public ulong PaidDia { get; }
+    public ulong Lives { get; }
     public long FullAtUtc { get; }
     public long NextLifeAtUtc { get; }
     public long ServerUtc { get; }
     public long Revision { get; }
-    public long TotalGold => (long)FreeGold + PaidGold;
-    public long TotalDia => (long)FreeDia + PaidDia;
+    public ulong TotalGold => FreeGold + PaidGold;
+    public ulong TotalDia => FreeDia + PaidDia;
 
     /// <summary>응답 <paramref name="data"/>의 값을 복사해 이후 응답 객체의 수정과 분리한다.</summary>
     internal UserProfile(UserIdentity data)
@@ -110,13 +110,14 @@ public sealed class UserProfile
     }
 
     /// <summary>조회·로그인·연동 응답 <paramref name="data"/>에 계정 식별자가 있는지 검사한다.</summary>
-    internal static bool IsValid(UserData data) => data != null && !string.IsNullOrWhiteSpace(data.uid);
+    internal static bool IsValid(UserData data) => data != null && !string.IsNullOrWhiteSpace(data.uid) &&
+        data.freeCoin >= 0 && data.paidCoin >= 0 && data.freeDia >= 0 && data.paidDia >= 0;
 
     /// <summary>서버 응답 <paramref name="data"/>에 진행 확인에 필요한 정보가 있는지 검사한다.</summary>
     internal static bool IsValid(UserIdentity data) => data != null && !string.IsNullOrWhiteSpace(data.uid) &&
         !string.IsNullOrWhiteSpace(data.nickname) && data.serverUtc > 0 && data.revision >= 0 &&
-        data.lives >= 0 && data.fullAtUtc >= 0 && data.nextLifeAtUtc >= 0 && data.freeGold >= 0 && data.paidGold >= 0 &&
-        (long)data.freeGold + data.paidGold <= int.MaxValue && data.freeDia >= 0 && data.paidDia >= 0;
+        data.fullAtUtc >= 0 && data.nextLifeAtUtc >= 0 &&
+        data.freeGold <= ulong.MaxValue - data.paidGold && data.freeDia <= ulong.MaxValue - data.paidDia;
 }
 
 /// <summary>기본 정보 조회를 하나로 합치고 현재 계정의 마지막 정상 응답을 보관한다.</summary>
@@ -213,8 +214,8 @@ public sealed class IdentityLayer
     {
         SetData(new UserIdentity
         {
-            uid = data.uid, nickname = data.nickname, freeGold = data.freeCoin, paidGold = data.paidCoin,
-            freeDia = data.freeDia, paidDia = data.paidDia
+            uid = data.uid, nickname = data.nickname, freeGold = (ulong)data.freeCoin, paidGold = (ulong)data.paidCoin,
+            freeDia = (ulong)data.freeDia, paidDia = (ulong)data.paidDia
         });
     }
 

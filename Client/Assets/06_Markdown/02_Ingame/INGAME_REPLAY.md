@@ -5,7 +5,7 @@
 ## 기록 흐름
 
 1. [PuzzleGameController](../../02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs)가 내 보드에 새 시드를 지정한다. 위치와 손 떼기 입력은 고정 틱과 공통 순번으로 기록한다.
-2. 90초 완주 시 `SaveReplay`가 시드, 입력, 규칙, 스테이지, 피벗 설정과 전장 결과를 모아 [ServerProgress](../../02_Scripts/Manager/UserData/ServerProgress.cs)의 `finish` 요청으로 보낸다.
+2. 60초 완주 시 `SaveReplay`가 시드, 입력, 규칙, 스테이지, 피벗 설정과 전장 결과를 모아 [ServerProgress](../../02_Scripts/Manager/UserData/ServerProgress.cs)의 `finish` 요청으로 보낸다.
 3. [서버 검증](../../../docs/SERVER.md#대전-기록-검증)이 성공하면 해당 모드의 최신 완주 기록을 교체한다. [ReplayStorage](../../02_Scripts/PuzzleCore/Module/ReplayStorage.cs)는 응답의 최신 기록을 읽고 첫 이관 때 구형 파일을 찾는다.
 
 ## 재생 흐름

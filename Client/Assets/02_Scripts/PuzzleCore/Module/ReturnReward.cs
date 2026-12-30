@@ -12,7 +12,7 @@ namespace Puzzle.Core
         internal const int IdleSecondsPerUnit = 3600;
 
         /// <summary>구형 저장의 미정산 퍼즐 시간으로 지급할 골드다.</summary>
-        internal readonly long PuzzleGold;
+        internal readonly ulong PuzzleGold;
         /// <summary>경과 시간으로 구한 방치형 웨이브 수다. 한 단계도 클리어하지 않았으면 0이다.</summary>
         internal readonly long IdleUnits;
         /// <summary>골드 1개에 못 미쳐 다음 정산으로 넘기는 퍼즐 틱이다.</summary>
@@ -29,7 +29,7 @@ namespace Puzzle.Core
             {
                 throw new ArgumentOutOfRangeException(nameof(elapsedAwaySeconds), "복귀 정산 값은 0 이상이어야 하며 방치 이월은 한 단위 미만이어야 합니다.");
             }
-            PuzzleGold = pendingPuzzleFrames / PuzzleFramesPerGold;
+            PuzzleGold = (ulong)(pendingPuzzleFrames / PuzzleFramesPerGold);
             PendingPuzzleFrames = pendingPuzzleFrames % PuzzleFramesPerGold;
 
             // 첫 클리어 전에는 쌓지 않고, 그 뒤에는 이월한 초를 합쳐 웨이브 하나에 걸리는 시간 단위로 끊는다.

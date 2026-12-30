@@ -67,11 +67,11 @@ internal sealed class LobbyUnit
     /// <summary>등급별 분해 보상, 강화 상한과 체력 회복·회복약 지급 설정을 보관한다.</summary>
     internal sealed class GrowthRules
     {
-        public readonly int CardPointPerGrade;
+        public readonly ulong CardPointPerGrade;
         public readonly int CapPerGrade;
         public readonly int RecoverySeconds;
-        public readonly int InitialPotions;
-        public readonly int ClearPotions;
+        public readonly ulong InitialPotions;
+        public readonly ulong ClearPotions;
         private readonly int _potionStageInterval;
 
         /// <summary>첫 클리어 <paramref name="stage"/>에 지급하는 물약의 회복량을 구한다.</summary>
@@ -87,10 +87,10 @@ internal sealed class LobbyUnit
         internal GrowthRules(XElement row, int gradeCount)
         {
             RecoverySeconds = Number(row, "recoverySeconds", 1, 86400);
-            InitialPotions = Number(row, "initialPotions", 0, 10000);
-            ClearPotions = Number(row, "clearPotions", 0, 10000);
+            InitialPotions = (ulong)Number(row, "initialPotions", 0, 10000);
+            ClearPotions = (ulong)Number(row, "clearPotions", 0, 10000);
             _potionStageInterval = Number(row, "potionStageInterval", 1, 10000);
-            CardPointPerGrade = Number(row, "cardPointPerGrade", 1, int.MaxValue / gradeCount);
+            CardPointPerGrade = (ulong)Number(row, "cardPointPerGrade", 1, int.MaxValue / gradeCount);
             CapPerGrade = Number(row, "capPerGrade", 1, (int.MaxValue - MaxSupportedBonus - 1) / gradeCount);
         }
     }
@@ -563,7 +563,7 @@ internal sealed class LobbyCard
     internal string Grade => LobbyUnit.Grades[GradeIndex].Name;
     internal LobbyUnit.GradeRule GradeRule => LobbyUnit.Grades[GradeIndex];
     internal int GrowthLimit => (GradeIndex + 1) * LobbyUnit.Growth.CapPerGrade;
-    internal int SalvageCardPoint => (GradeIndex + 1) * LobbyUnit.Growth.CardPointPerGrade;
+    internal ulong SalvageCardPoint => (ulong)(GradeIndex + 1) * LobbyUnit.Growth.CardPointPerGrade;
 
     internal const int FusionOutcomeCount = 8;
 

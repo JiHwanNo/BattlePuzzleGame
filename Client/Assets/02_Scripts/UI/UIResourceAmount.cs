@@ -36,7 +36,7 @@ internal sealed class UIResourceAmount : MonoBehaviour
     }
 
     /// <summary>지급 알림에는 받은 수량 <paramref name="amount"/>만 표시한다.</summary>
-    internal void SetReward(long amount)
+    internal void SetReward(ulong amount)
     {
         _delta.gameObject.SetActive(false);
         _amount.color = Ink;
@@ -44,7 +44,7 @@ internal sealed class UIResourceAmount : MonoBehaviour
     }
 
     /// <summary>팝업의 보상 칸 안에서는 아이콘 터치 영역을 유지하고 <paramref name="amount"/>를 이름 옆에 표시한다.</summary>
-    internal void SetInlineReward(long amount)
+    internal void SetInlineReward(ulong amount)
     {
         _surface.color = Color.clear;
         _delta.gameObject.SetActive(false);
@@ -52,14 +52,14 @@ internal sealed class UIResourceAmount : MonoBehaviour
     }
 
     /// <summary>보유량 <paramref name="balance"/>과 증감량 <paramref name="delta"/>로 거래 전후를 표시한다. 부족하면 보유량과 필요량을 나란히 둔다.</summary>
-    internal void SetBalance(int balance, int delta = 0)
+    internal void SetBalance(decimal balance, decimal delta = 0)
     {
-        bool shortfall = balance + (long)delta < 0;
+        bool shortfall = balance + delta < 0;
         _delta.gameObject.SetActive(delta != 0 && !shortfall);
         _amount.color = shortfall ? Debit : Ink;
         if (shortfall)
         {
-            _amount.text = $"{balance:N0} / {-(long)delta:N0}";
+            _amount.text = $"{balance:N0} / {-delta:N0}";
             return;
         }
         if (delta == 0)
@@ -69,7 +69,7 @@ internal sealed class UIResourceAmount : MonoBehaviour
         }
         _delta.color = delta > 0 ? Credit : Debit;
         _delta.text = delta.ToString("+#,0;-#,0");
-        _amount.text = LocalizationManager.Text("growth.next", balance.ToString("N0"), (balance + (long)delta).ToString("N0"));
+        _amount.text = LocalizationManager.Text("growth.next", balance.ToString("N0"), (balance + delta).ToString("N0"));
     }
 
     /// <summary>거래 선택은 유지하고 이 아이콘의 용도만 안내한다. 아래쪽 보충과 확정 버튼을 가리지 않도록 위쪽을 우선한다.</summary>

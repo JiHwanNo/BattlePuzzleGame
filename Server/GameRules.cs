@@ -16,6 +16,10 @@ internal sealed class GameRules
     internal LobbyStageRules Stages { get; }
     /// <summary>서버가 읽은 게임 데이터 XML의 버전 값이며 클라이언트가 보낸 값과 대조한다.</summary>
     internal string DataVersion { get; }
+    private readonly string _previousReplayVersion;
+
+    /// <summary>저장된 대전의 <paramref name="version"/>에만 로비 웨이브 판정 변경 전의 동일한 XML도 허용한다.</summary>
+    internal bool SupportsReplayVersion(string version) => version == DataVersion || version == _previousReplayVersion;
     private readonly BattleScoreRules _scoring;
     private readonly Dictionary<string, string> _rules = new Dictionary<string, string>();
     private readonly Dictionary<string, string> _fingerprints = new Dictionary<string, string>();
@@ -48,7 +52,9 @@ internal sealed class GameRules
             }
         }
         Stages = stages;
-        DataVersion = GameDataVersion.Compute(GameDataVersion.Names.Select(name => Read(name + ".xml")).ToArray());
+        string[] texts = GameDataVersion.Names.Select(name => Read(name + ".xml")).ToArray();
+        DataVersion = GameDataVersion.Compute(texts);
+        _previousReplayVersion = GameDataVersion.PreviousReplayVersion(texts);
         _scoring = scoring;
         costs.Apply();
         _stage = Read("Stage.json");

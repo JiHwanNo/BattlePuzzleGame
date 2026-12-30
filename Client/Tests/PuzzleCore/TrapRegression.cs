@@ -190,7 +190,7 @@ internal static partial class DefenseRouteRegression
             ghost.Cell = trap.Cell + 1;
             enemies[1].Cell = trap.Cell + (lightning ? 2 : 1);
             enemies[2].Cell = trap.Cell + (lightning ? 4 : 2);
-            int gold = board.Gold;
+            ulong gold = board.Gold;
             board.Tick();
             Require(ghost.Cell == trap.Cell + 2 && ghost.Stun == 0, "유령을 속성 대상에 포함");
             if (lightning)

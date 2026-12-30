@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- 90초 대전이 끝났을 때 최종 점수와 승패를 정하는 규칙 -->
+<!-- 60초 대전이 끝났을 때 최종 점수와 승패를 정하는 규칙 -->
 <BattleScoreRules>
   <!-- survivorPenalty: 종료 시 내 전장에 살아남은 정찰병 한 마리당 깎는 점수 -->
   <Score survivorPenalty="30" />

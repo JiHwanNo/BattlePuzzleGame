@@ -51,8 +51,8 @@ internal sealed partial class ForestPackView : MonoBehaviour
     [SerializeField] private Button _cancelButton;
     private LobbyDefenseBoard.Progress _purchaseBoard;
     private int _purchaseCount;
-    private int _purchasePrice;
-    private int _gold = -1;
+    private ulong _purchasePrice;
+    private ulong? _gold;
     private int _freeSlots = -1;
     private bool _locked;
     private bool _summary;
@@ -106,7 +106,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
             StoreTitle.text = LocalizationManager.Text("pack.title");
             Shop.SetActive(true);
             PopupMotion.Play(Shop.transform);
-            _gold = -1;
+            _gold = null;
             RefreshShop();
             yield break;
         }
@@ -152,10 +152,10 @@ internal sealed partial class ForestPackView : MonoBehaviour
     {
         _gold = _field.Board.Gold;
         _freeSlots = _field.Board.FreeCardSlots;
-        Balance.text = _gold.ToString("N0");
+        Balance.text = _gold.Value.ToString("N0");
         for (int i = 0; i < Sizes.Length; i++)
         {
-            bool valid = SpendingCosts.Current.TryGetDrawCost(Sizes[i], out int cost);
+            bool valid = SpendingCosts.Current.TryGetDrawCost(Sizes[i], out ulong cost);
             Offers[i].text = LocalizationManager.Text("pack.buy", Sizes[i]);
             Prices[i].text = valid ? cost.ToString("N0") : "-";
             Purchases[i].interactable = valid && cost <= _gold && Sizes[i] <= _freeSlots;
@@ -190,7 +190,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
     public void Buy(string value)
     {
         if (_locked || _purchaseCount != 0 || Pack != null || !Shop.activeSelf ||
-            !int.TryParse(value, out int count) || !SpendingCosts.Current.TryGetDrawCost(count, out int cost) ||
+            !int.TryParse(value, out int count) || !SpendingCosts.Current.TryGetDrawCost(count, out ulong cost) ||
             cost > _field.Board.Gold || count > _field.Board.FreeCardSlots)
         {
             return;
@@ -307,7 +307,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
         {
             yield break;
         }
-        if (kind == "packBuy" && (!SpendingCosts.Current.TryGetDrawCost(value, out int cost) ||
+        if (kind == "packBuy" && (!SpendingCosts.Current.TryGetDrawCost(value, out ulong cost) ||
             cost != _purchasePrice || board.Gold < cost || value > _field.Board.FreeCardSlots))
         {
             RefreshShop();

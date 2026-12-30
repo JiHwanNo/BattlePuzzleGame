@@ -14,17 +14,17 @@ internal sealed class SpendingCosts
     internal const string Address = "SpendingCosts";
 
     internal static SpendingCosts Current { get; private set; }
-    internal int CardDrawGold { get; }
-    internal int CardFusionGold { get; }
-    internal int CardUpgradePoint { get; }
-    internal int PuzzleEntryLives { get; }
-    internal int LifeReferenceGold { get; }
-    internal int FirstRoundGold { get; }
-    internal int RetryGold { get; }
+    internal ulong CardDrawGold { get; }
+    internal ulong CardFusionGold { get; }
+    internal ulong CardUpgradePoint { get; }
+    internal ulong PuzzleEntryLives { get; }
+    internal ulong LifeReferenceGold { get; }
+    internal ulong FirstRoundGold { get; }
+    internal ulong RetryGold { get; }
     internal ShopOffer[] Shop { get; }
 
     /// <summary>서버가 지정한 튜토리얼 <paramref name="tutorial"/>에서는 라이프를 사용하지 않는다.</summary>
-    internal int EntryLives(bool tutorial) => tutorial ? 0 : PuzzleEntryLives;
+    internal ulong EntryLives(bool tutorial) => tutorial ? 0 : PuzzleEntryLives;
 
     /// <summary>한국 시각 자정을 경계로 <paramref name="utc"/>의 상점 영업일을 계산한다.</summary>
     internal static int ShopDay(long utc) => (int)((utc + 9 * 3600) / 86400);
@@ -35,15 +35,19 @@ internal sealed class SpendingCosts
     /// <summary>화면과 서버에서 같은 가격과 지급 수량을 쓰는 고정 상품 한 종류다.</summary>
     internal sealed class ShopOffer
     {
-        internal readonly int Id, Price, Original, Coins, Diamonds, Sand, Potion10, Potion30, Potion50, Potion100;
+        internal readonly int Id;
+        internal readonly ulong Price, Original, Coins, Diamonds, Sand, Potion10, Potion30, Potion50, Potion100;
         internal readonly string Currency;
         internal int DailyBit => Id <= 3 ? 1 << Id : 0;
-        internal int Discount => Original == 0 ? 0 : (int)(100L * (Original - Price) / Original);
+        internal int Discount => Original == 0 ? 0 : (int)(100m * (Original - Price) / Original);
 
         /// <summary>상품 <paramref name="item"/>의 가격과 수량을 검증하고 일일 할인 또는 상시 상품으로 구분한다.</summary>
         internal ShopOffer(XElement item)
         {
-            Id = Quantity(item, "id", true);
+            if (!int.TryParse((string)item.Attribute("id"), NumberStyles.None, CultureInfo.InvariantCulture, out Id))
+            {
+                throw new FormatException("상점 상품 번호 오류");
+            }
             Currency = (string)item.Attribute("currency");
             Price = Quantity(item, "price", true);
             Original = Quantity(item, "original");
@@ -58,21 +62,21 @@ internal sealed class SpendingCosts
                 (Id >= 12 ? Currency != "krw" : Id > 0 && Currency != "gold" && Currency != "dia") ||
                 (Id >= 1 && Id <= 3 ? Original <= Price : Original != 0) ||
                 (Currency == "gold" && Coins > 0) || (Currency != "krw" && Diamonds > 0) ||
-                (long)Coins + Diamonds + Sand + Potion10 + Potion30 + Potion50 + Potion100 == 0)
+                (Coins | Diamonds | Sand | Potion10 | Potion30 | Potion50 | Potion100) == 0)
             {
                 throw new FormatException($"상점 상품 {Id}의 결제 수단, 가격 또는 지급 수량 오류");
             }
         }
 
         /// <summary><paramref name="item"/>에서 음수가 아닌 <paramref name="name"/> 값을 읽고 선택 수량 생략 시 0을 쓴다.</summary>
-        private static int Quantity(XElement item, string name, bool required = false)
+        private static ulong Quantity(XElement item, string name, bool required = false)
         {
             string value = (string)item.Attribute(name);
             if (value == null && !required)
             {
                 return 0;
             }
-            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int amount))
+            if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong amount))
             {
                 throw new FormatException($"상점 {name} 값 오류");
             }
@@ -81,19 +85,18 @@ internal sealed class SpendingCosts
     }
 
     /// <summary>한 번에 구매할 수 있는 <paramref name="count"/>팩의 전체 골드 비용을 계산한다.</summary>
-    internal bool TryGetDrawCost(int count, out int cost)
+    internal bool TryGetDrawCost(int count, out ulong cost)
     {
         cost = 0;
         if (count != 1 && count != 5 && count != 10)
         {
             return false;
         }
-        long sum = (long)CardDrawGold * count;
-        if (sum > int.MaxValue)
+        if (CardDrawGold > ulong.MaxValue / (ulong)count)
         {
             return false;
         }
-        cost = (int)sum;
+        cost = CardDrawGold * (ulong)count;
         return true;
     }
 
@@ -125,7 +128,7 @@ internal sealed class SpendingCosts
 
     /// <summary><paramref name="root"/> 안의 유일한 <paramref name="action"/> 항목에서
     /// <paramref name="currency"/> 수량이 <paramref name="minimum"/> 이상인지 확인한다.</summary>
-    private static int ReadCost(XElement root, string action, string currency, int minimum = 1)
+    private static ulong ReadCost(XElement root, string action, string currency, ulong minimum = 1)
     {
         XElement element = root.Element(action);
         if (element == null || element.ElementsAfterSelf(action).Any())
@@ -133,7 +136,7 @@ internal sealed class SpendingCosts
             throw new FormatException($"{action} 항목은 하나여야 합니다.");
         }
         string value = (string)element.Attribute(currency);
-        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int cost) || cost < minimum)
+        if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong cost) || cost < minimum)
         {
             throw new FormatException($"{action}의 {currency} 값은 {minimum} 이상의 정수여야 합니다.");
         }

@@ -15,6 +15,10 @@ namespace PuzzleGame.Server;
 /// <summary>서버가 선택한 한 건의 원문과 매칭 화면에 공개할 프로필이다.</summary>
 internal sealed record ReplayMatch(string Record, string Nickname, string? LeagueRank, bool Ranked, int? LeaguePoints = null);
 
+/// <summary>저장된 경기 원문을 다시 게시할 때도 완주 당시의 버킷과 버전, 공개 프로필을 유지한다.</summary>
+internal sealed record ReplayPublication(string RecordId, string Bucket, string DataVersion, string Nickname,
+    string? LeagueRank, int? LeaguePoints);
+
 /// <summary>같은 버킷의 계정별·퍼즐별 최신 완주본을 교환한다. AWS 인증과 객체 선택은 서버에서만 수행한다.</summary>
 internal sealed class S3ReplayStore : IDisposable
 {
@@ -124,14 +128,22 @@ internal sealed class S3ReplayStore : IDisposable
     /// <summary>계정 <paramref name="uid"/>를 경로 구분자가 없는 고정 길이 파일명으로 변환한다.</summary>
     private static string FileName(string uid) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(uid))) + ".json";
 
-    /// <summary>검증을 마친 <paramref name="account"/>의 최신 한 판과 <paramref name="profile"/>의 <paramref name="now"/> 시점 등급을 한 번에 교체한다.</summary>
-    internal async Task UploadAsync(Account account, PlayerProfile profile, long now)
+    /// <summary><paramref name="account"/>의 완주 기록과 함께 저장할 <paramref name="profile"/>의 <paramref name="now"/> 시점 정보를 만든다.</summary>
+    internal ReplayPublication PreparePublication(Account account, PlayerProfile profile, long now)
     {
-        string record = account.Records[0];
-        PuzzleType mode = GameRules.Parse(record).RecordedPuzzleType;
+        return new ReplayPublication(account.Events[^1].RecordId!, _bucket!, _rules.DataVersion, profile.Nickname,
+            account.Rank(profile, now), account.League?.Current.Placed == true ? account.League.Current.Points : null);
+    }
+
+    /// <summary>현재 서버가 <paramref name="publication"/>을 저장한 버킷에 연결되어 있는지 확인한다.</summary>
+    internal bool CanPublish(ReplayPublication publication) => Enabled && publication.Bucket == _bucket;
+
+    /// <summary>계정 <paramref name="uid"/>의 <paramref name="mode"/> 키에 확정 원문 <paramref name="record"/>와 완주 정보 <paramref name="publication"/>를 게시한다.</summary>
+    internal async Task UploadAsync(string uid, PuzzleType mode, string record, ReplayPublication publication)
+    {
         using JsonDocument document = JsonDocument.Parse(record);
-        StoredReplay value = new StoredReplay(_rules.DataVersion, profile.Nickname, account.Rank(profile, now), document.RootElement,
-            account.League?.Current.Placed == true ? account.League.Current.Points : null);
+        StoredReplay value = new StoredReplay(publication.DataVersion, publication.Nickname, publication.LeagueRank,
+            document.RootElement, publication.LeaguePoints);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(value);
         if (bytes.Length > MaxBytes)
         {
@@ -142,7 +154,7 @@ internal sealed class S3ReplayStore : IDisposable
         // 삭제 후 쓰면 요청이 실패한 동안 정상 기록까지 사라진다. 같은 키를 PUT으로 교체한다.
         await _s3!.PutObjectAsync(new PutObjectRequest
         {
-            BucketName = _bucket, Key = Prefix + mode + "/" + FileName(account.Uid),
+            BucketName = _bucket, Key = Prefix + mode + "/" + FileName(uid),
             ContentType = "application/json", InputStream = body, UseChunkEncoding = false
         }, timeout.Token);
     }
@@ -257,7 +269,7 @@ internal sealed class S3ReplayStore : IDisposable
             return null;
         }
         StoredReplay? value = await JsonSerializer.DeserializeAsync<StoredReplay>(response.ResponseStream, cancellationToken: cancellation);
-        if (value == null || value.DataVersion != _rules.DataVersion || string.IsNullOrWhiteSpace(value.Nickname) ||
+        if (value == null || !_rules.SupportsReplayVersion(value.DataVersion) || string.IsNullOrWhiteSpace(value.Nickname) ||
             value.Replay.ValueKind != JsonValueKind.Object)
         {
             return null;

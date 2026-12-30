@@ -11,7 +11,7 @@
 | [대전 점수 규칙](../Assets/04_Resources/GameData/BattleScoreRules.xml)의 검증과 세션 적용 | [BattleScoreRules.cs](../Assets/02_Scripts/Manager/BattleScoreRules.cs) · [카드 피벗 규칙](../Assets/02_Scripts/Battle/BattleSummonField.cs) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) · [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `BattleScoreRules.TryParse`, `ReadPivot`, `CardPivotRules`, `BlockadePenalty`, `BlockadePenalty.Damage`, `SurvivorPenalty`, `Defense`, `GameDataManager.Apply`, `GameDataManager.BattleScoreRules`, `EnsureLobbyData` |
 | [소비 비용표](../Assets/04_Resources/GameData/SpendingCosts.xml)와 세션 적용 | [SpendingCosts.cs](../Assets/02_Scripts/Manager/SpendingCosts.cs) · [입장 라이프](../Assets/02_Scripts/Lobby/PlayerLives.cs) | `SpendingCosts.TryParse`, `EntryLives`, `ShopOffer`, `ShopDay`, `NextShopReset`, `LifeReferenceGold`, `FirstRoundGold`, `RetryGold`, `Apply`, `PlayerLives.Remaining` |
 | [보유 재화와 콘텐츠 보상](../../Server/PROGRESS.md#공용-보상-번호) | [AssetType.cs](../Assets/02_Scripts/PuzzleCore/Module/AssetType.cs) · [RewardType.cs](../Assets/02_Scripts/PuzzleCore/Module/RewardType.cs) | `AssetType`, `CurrencyBalance.TrySpend`, `RewardType`, `RewardAsset.ToAssetType`, `RewardKey.Parse` |
-| [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)의 검증과 세션 적용, 방치형 보상 재확인, 서버와 대조할 데이터 버전 | [LobbyStageRules.cs](../Assets/02_Scripts/Manager/LobbyStageRules.cs) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) · [GameDataVersion.cs](../Assets/02_Scripts/Manager/GameDataVersion.cs) · [ServiceSettings.cs](../Assets/02_Scripts/Manager/ServiceSettings.cs) | `LobbyStageRules.TryParse`, `BoardWidth`, `BoardHeight`, `SpawnColumns`, `ExitColumns`, `MaxPlacedCards`, `CardInventoryLimit`, `ImportCardLimit`, `VisibleRows`, `GetStage`, `ReadCrews`, `GetEnemyKind`, `GetHealth`, `GetAttack`, `GetTimeLimit`, `IsValidIdleGrant`, `ReadIdleRewards`, `GameDataManager.LobbyStageRules`, `GameDataVersion.Compute`, `GameDataVersion.BattleFingerprint`, `ServiceSettings.CdnBaseUrl`, `ServerBaseUrl` |
+| [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)의 검증과 세션 적용, 방치형 보상 재확인, 서버와 대조할 데이터 버전 | [LobbyStageRules.cs](../Assets/02_Scripts/Manager/LobbyStageRules.cs) · [GameDataManager.cs](../Assets/02_Scripts/Manager/GameDataManager.cs) · [GameDataVersion.cs](../Assets/02_Scripts/Manager/GameDataVersion.cs) · [ServiceSettings.cs](../Assets/02_Scripts/Manager/ServiceSettings.cs) | `LobbyStageRules.TryParse`, `BoardWidth`, `BoardHeight`, `SpawnColumns`, `ExitColumns`, `MaxPlacedCards`, `CardInventoryLimit`, `ImportCardLimit`, `VisibleRows`, `GetStage`, `ReadCrews`, `GetEnemyKind`, `GetHealth`, `GetAttack`, `GetTimeLimit`, `IsValidIdleGrant`, `ReadIdleRewards`, `GameDataManager.LobbyStageRules`, `GameDataVersion.Compute`, `GameDataVersion.PreviousReplayVersion`, `GameDataVersion.BattleFingerprint`, `ServiceSettings.CdnBaseUrl`, `ServerBaseUrl` |
 | [카드 종류·기본 능력치·성장 규칙](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml), 보유 카드 복원과 전투 반영 | [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) | `Catalog`, `Starters`, `TryGetById`, `ResolveUnit`, `LobbyUnit.Trait`, `LobbyCard.NeedsTreatment`, `MigrateRecovery`, `TryHeal`, `LobbyUnit.Area`, `AttackIntervalFrames`, `LobbyUnit.ScaleAttackBonus`, `LobbyCard.AttackBonus`, `LobbyCard.TotalAttack`, `TryRestoreLayout`, `CaptureDefense`, `InArea`, `AttackCount` · [AttackArea.cs](../Assets/02_Scripts/PuzzleCore/Module/AttackArea.cs) `AttackShape`, `Contains`, `IsValid` |
 | 스테이지 저장 경로와 JSON 조회 | [StageStorage.cs](../Assets/02_Scripts/StageMapTool/StageStorage.cs) | `TryLoadStageJson`, `GetResourceKey`, `GetDownloadedPath` |
 | [스테이지 맵 툴](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL.md) 편집·저장·로드 | [StageMapToolController.cs](../Assets/02_Scripts/StageMapTool/Runtime/StageMapToolController.cs) | `OnClickEditMode`, `OnClickSave`, `OnClickLoad`, `OnClickTestPlay`, `TryNormalizeAndValidate` |
@@ -29,7 +29,9 @@
 
 ## 데이터 흐름
 
-타이틀이 [서비스 설정 에셋](../Assets/04_Resources/ServiceSettings.asset)에서 고른 환경(Dev·Alpha·Live)의 CDN 폴더와 서버 주소를 `Main.Apply`로 넘기고 CDN을 쓰는 빌드(`dev_cdn`·`alpha`·`live`)에서는 `SyncGameData`로 [게임 데이터 폴더](../Assets/04_Resources/GameData)의 `GameData` 팩 최신본을 받아 둔다(`dev`는 앱에 포함한 데이터를 쓴다). 첫 로비 진입 전 `Main.EnsureLobbyData`가 Addressables 카탈로그의 변경을 확인·적용한 뒤 `AssetManager`를 통해 XML 원문을 읽는다. 모든 표의 검증이 끝나야 유저 저장을 열 수 있고, 판정 버전과 읽은 원문으로 [GameDataVersion.cs](../Assets/02_Scripts/Manager/GameDataVersion.cs)의 버전 값을 만들어 [서버와 대조](SERVER.md)한다. 오류 화면에서 재시도하면 카탈로그부터 다시 조회한다. 모바일에서는 [설치한 콘텐츠 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)의 주소와 타입이 일치하면 해당 팩을 우선하고, 없으면 앱에 포함한 데이터를 사용한다. [로딩 사양](GAME-FLOW.md#로딩)
+[서비스 설정](../Assets/04_Resources/ServiceSettings.asset)의 서버·CDN 주소를 `Main.Apply`에 전달한다. `dev`는 앱 내장 데이터를 쓴다. 모바일 `dev_cdn`·`alpha`·`live`는 타이틀에서 [SyncGameData](../Assets/02_Scripts/Manager/Main.cs)로 CDN의 [GameData 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)을 받는다. 실패하면 기존 설치본이나 내장 데이터를 사용한다. 서버 API는 XML을 배포하지 않고 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 대조한다.
+- 첫 로비에서 `EnsureLobbyData`가 Addressables 카탈로그를 갱신한다. `AssetManager`는 주소·타입이 일치하는 설치 팩을 우선한다. [XML 4종](../Assets/04_Resources/GameData)을 모두 검증해야 계정을 연다. 이미 읽은 팩의 새 버전은 다음 시작에 적용한다.
+- XML 오류에서 **다시 시도**는 카탈로그와 표를 다시 읽는다. 같은 버전을 강제로 다시 받는 [필수 폰트 복구](LOCALIZATION.md#폰트-팩-배포와-설치)와 달리, [설치기](../Assets/02_Scripts/Manager/ContentPackDownloader.cs)는 파일 구성과 `catalog.hash` 값이 맞으면 기존 팩을 재사용한다. 같은 오류가 반복되면 설치본과 CDN의 실제 XML·번들 및 [서버 버전](SERVER.md#대전-기록-검증)을 대조한다.
 
 [소비 비용표](../Assets/04_Resources/GameData/SpendingCosts.xml)는 [상점](LOBBY-TABS.md#상점) 상품별 결제 수단·판매가·할인 전 가격·지급 수량, 카드 뽑기·합성의 골드, 능력치 1회 강화의 모래, 입장 라이프 수와 [라이프 가치 기준](ITEMS-AND-CURRENCIES.md#다음에-정할-경제-수치), [퍼즐 완주 보상](LOBBY-DEFENSE.md#5-자리-비움과-복귀)을 담는다. 카드 팩은 [SpendingCosts.TryGetDrawCost](../Assets/02_Scripts/Manager/SpendingCosts.cs)가 1·5·10팩에 단가를 곱한다. 무료 선물을 제외한 비용과 기준가는 양의 정수이고 입장 비용은 최대 라이프 이하다. `EntryLives`는 [개인 연습](LEAGUE.md#입장-종류별-결과)에만 비용 0을 반환한다. 완주 보상은 각각 0 이상의 정수이며 0이면 해당 보상만 꺼진다. 유저의 실제 잔액은 거래와 함께 유저 데이터에 기록한다. [재화 사양](ITEMS-AND-CURRENCIES.md)
 
@@ -70,8 +72,6 @@ Rule JSON + Stage JSON
 | `BattleDefenseResult` | **struct** | X | 결과 유무는 `ReplayData.hasDefenseResult`로 구분 |
 | `ReplayData` | class | O | |
 
----
-
 ## GameSpec 구조
 
 ```
@@ -109,12 +109,10 @@ GameSpec
     └─ gimmickIds      (List<string>) — 부착할 기믹 id 목록 (예: ["Bomb"]). 없거나 비어있으면 기믹 없음
 ```
 
----
-
 [규칙과 스테이지 데이터](RULES-AND-STAGES.md)에서 상세 내용을 확인한다.
 
 ## ReplayData JSON 구조
-서버는 검증을 마친 90초 대전 기록을 퍼즐별로 한 개씩 보관한다. `TryLoadLatest`는 [매칭 응답](../../Server/JSON-API.md#리플레이와-이력)을 서버 순서대로 읽는다. 연습 상대는 개인 기록에 저장하지 않는다.
+서버는 검증을 마친 60초 대전 기록을 퍼즐별로 한 개씩 보관한다. `TryLoadLatest`는 [매칭 응답](../../Server/JSON-API.md#리플레이와-이력)을 서버 순서대로 읽는다. 연습 상대는 개인 기록에 저장하지 않는다.
 
 서버에 진행도가 없을 때만 `TryReadLegacy`가 기존 `replay_*.json`에서 퍼즐별 최신 완주 기록을 읽는다. 에디터에서는 `Assets/05_Table/Replay/`, 빌드는 `Application.persistentDataPath/Replay/`를 사용한다. 원본은 보존한다.
 
@@ -128,8 +126,8 @@ GameSpec
     "restoresBlockedLinks": true,
     "mode": 1,
     "puzzleType": 2,
-    "timeLimit": 90,
-    "frameCount": 4500,
+    "timeLimit": 60,
+    "frameCount": 3000,
     "ScoutStepFrames": 50,
     "ScoutHealth": 40, "ScoutAttack": 3, "GhostAttack": 3,
     "GhostSeconds": 5, "RangedDamagePercent": 200, "defenseRuleVersion": 6, "Penalty": {"BonusSeconds":5,"MaxBonusDamage":2}, "CardPivot": { "Archer": {"Effect":1,"Percent":20}, "Wall": {"Effect":2,"Percent":20}, "Trap": {"Effect":3,"Percent":20} },
@@ -192,7 +190,7 @@ GameSpec
 
 ### 대전 기록 호환성
 
-- `ReplayStorage.TryLoadLatest()`는 저장 형식, 모드, 시간, 알려진 계산 버전을 검사한다. `IsCompleteBattleRecord()`는 대전 모드와 종료 틱의 일치, 입력 프레임의 범위·정렬, 스냅샷이 있는 경우 피벗 설정의 유효성을 검사한다. 재생기는 구형 60초/3,000틱과 현재 90초/4,500틱을 모두 읽으며, 로비의 저장·조회·이전은 90초 완주만 대상으로 한다.
+- `ReplayStorage.TryLoadLatest()`는 저장 형식, 모드, 시간, 알려진 계산 버전을 검사한다. `IsCompleteBattleRecord()`는 대전 모드와 종료 틱의 일치, 입력 프레임의 범위·정렬, 스냅샷이 있는 경우 피벗 설정의 유효성을 검사한다. 퍼즐 재생기는 현재 60초/3,000틱과 구형 90초/4,500틱을 모두 읽는다. 새 대전과 상대 선정은 60초 완주 기록 중 규칙이 호환되는 것만 허용한다.
 - `ReplayRunner.BuildSpec()`은 기록의 판정 버전으로 `UseLegacyAutomaticCombos`, `UseLegacyNumericRules`, `UseLegacyFinalTickScoring`, `UseLegacyOpening`, `UseLegacyLinkLayout`을 설정한다. 현재 저장 형식의 재생은 `UseRecordedBattleDuration`으로 기록 당시 제한 시간을 복원한다.
 - `HasCompatibleBattleRules`는 현재 대전 시간·콤보 규칙·피벗 설정과 일치하는 완주 기록에서 수치 버전 3과 득점 규칙이 같은 기록을 허용한다. 3매치는 버전 3, 링크는 2·3, 탭 매치는 1~3이 대상이다. 이전 3매치 기록은 재생 시 초기 자동 득점과 충전을 복원한다. 링크 대전은 막힌 보드 복구 플래그도 검사한다. 이 조건을 쓰는 상대 선택과 승패 판정은 [인게임 사양](INGAME-BATTLE.md#현재-승패와-기록)을 따른다.
 - 대전은 선택한 기록의 스테이지를 공유한다. 내 보드는 재도전을 포함해 매 판 새 시드로, 상대 보드는 기록에 저장된 시드로 시작한다. 맵 사본이 없는 구형 기록은 주소의 현행 맵을 두 보드에 함께 쓴다. 규칙 해시가 없는 구형 기록은 당시 콘텐츠와의 일치를 보장할 수 없다. `ReplayController`는 재생한 종료 틱과 점수를 기록값과 대조한다.

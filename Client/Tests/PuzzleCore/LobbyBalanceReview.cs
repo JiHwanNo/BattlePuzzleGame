@@ -55,7 +55,7 @@ internal static partial class DefenseRouteRegression
     private static string MeasureBarrier(LobbyStageRules rules, string label, int gap, bool refill)
     {
         int clears = 0;
-        int gold = 0;
+        decimal gold = 0;
         int destroyed = 0;
         int replacements = 0;
         for (int stage = 1; stage <= 10; stage++)
@@ -79,7 +79,7 @@ internal static partial class DefenseRouteRegression
                     spares[i].Recover();
                     board.Save.Cards.Add(spares[i]);
                 }
-                int initialGold = board.Gold;
+                ulong initialGold = board.Gold;
                 int used = 0;
                 while (!board.Finished && board.RemainingTime > 0)
                 {
@@ -96,7 +96,7 @@ internal static partial class DefenseRouteRegression
                 {
                     clears++;
                 }
-                gold += board.Gold - initialGold;
+                gold += (decimal)board.Gold - initialGold;
                 replacements += used;
                 // 전투 중 회수하지 않으므로 배치한 장수에서 남은 장수를 빼면 파괴 수다.
                 destroyed += 12 + used - board.Save.Cards.FindAll(card => card.Cell >= 0).Count;

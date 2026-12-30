@@ -6,7 +6,7 @@
 
 ## 서비스 데이터베이스
 
-계정과 정산은 [로컬 파일](AccountStore.cs)을 사용한다. [S3 실행](README.md#s3-리플레이)에서는 [검증된 리플레이](S3ReplayStore.cs)를 `replays/v1/{ThreeMatch|Link|TapMatch}/{UID의 SHA-256 소문자 64자리}.json`에 저장한다. 각 객체는 `DataVersion`, `Nickname`, `LeagueRank`, `Replay`를 담는다. 같은 모드의 다음 완주가 이 키를 덮어쓴다. 개인 조회용 최신 세 건과 입장한 상대 사본은 로컬에도 남는다.
+계정과 정산은 [로컬 파일](AccountStore.cs)을 사용한다. [S3 실행](README.md#s3-리플레이)에서는 정산을 확정한 뒤 [검증된 리플레이](S3ReplayStore.cs)를 `replays/v1/{ThreeMatch|Link|TapMatch}/{UID의 SHA-256 소문자 64자리}.json`에 저장한다. 각 객체는 `DataVersion`, `Nickname`, `LeagueRank`, `LeaguePoints`, `Replay`를 담는다. [버전 검사](GameRules.cs)의 `SupportsReplayVersion`은 현재 XML 네 개가 모두 일치하면 로비 판정 4의 기록도 허용한다. 대전 입력과 점수는 그대로 재검증한다. 같은 모드의 다음 완주가 이 키를 덮어쓴다. 개인 조회용 최신 세 건과 입장한 상대 사본은 로컬에도 남는다.
 
 버킷이 [버전 관리](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html)를 사용하면 이전 버전이 보관된다. 게임은 최신 버전만 읽으며 버킷의 버전 관리와 수명 주기 설정을 변경하지 않는다.
 
@@ -46,8 +46,8 @@
 |---|---|---|
 | `uid` | string | 저장된 `Uid`와 일치해야 한다 |
 | `nickname` | string | 매번 이 파일에서 표시 이름을 읽는다 |
-| `freeGold`, `paidGold` | int | 생성 시 기존 기기 골드와 합산해 유저 파일의 `Gold`에 저장하고 유료분은 `PaidGold`에도 기록 |
-| `freeDia`, `paidDia` | int | 생성 시 `FreeDia`, `PaidDia`에 각각 복사 |
+| `freeGold`, `paidGold` | ulong | 생성 시 기존 기기 골드와 합산해 유저 파일의 `Gold`에 저장하고 유료분은 `PaidGold`에도 기록 |
+| `freeDia`, `paidDia` | ulong | 생성 시 `FreeDia`, `PaidDia`에 각각 복사 |
 
 이후 초기 파일의 재화 수치를 바꿔도 기존 잔액은 유지된다. 예를 들어 총 골드 105에 유료 골드 5라면 응답의 `freeGold`는 100이다.
 
@@ -70,13 +70,13 @@
 | `IdleSince` | long | 첫 클리어 또는 마지막 방치형 수령 승인 시각. 구형 서버 저장은 비활성 시작 또는 마지막 행동 시각에서 이어간다. |
 | `LastDefenseSeconds` | int | 마지막 승인 요청에 포함된 로비 전투 초. 재전송 검사에 사용 |
 | `FullAt` | long | 라이프 완충 시각. 초과분과 합친 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |
-| `ExtraLives` | int | 자연 충전 한도를 넘긴 라이프 보상 수량. 누락된 이전 저장본은 0으로 읽는다. |
+| `ExtraLives` | ulong | 자연 충전 한도를 넘긴 라이프 보상 수량. 누락된 이전 저장본은 0으로 읽는다. |
 | `Motion` | bool | 로비 탭 효과 사용 여부 |
 | `OwnedSkins`, `BlockSkin`, `BoardSkin` | int | 보유 비트(블록 0~2, 보드 3~5)와 각 분류의 장착 번호. 이전 저장은 0으로 읽고 각 분류의 기본 상품을 항상 허용한다. |
 | `LastSkinPrice` | ulong | 스킨 구매 또는 장착 시 승인한 금액이다. 직전 요청이 스킨이면 재전송한 금액도 대조한다. |
 | `Seed` | int | 로비 카드 뽑기와 합성에 쓰는 난수 시드 |
-| `PaidGold`, `FreeDia`, `PaidDia` | int | 유료 골드, 무료 다이아, 유료 다이아 잔액 |
-| `Gold` | int | 유저 파일의 무료·유료 골드 합계 |
+| `PaidGold`, `FreeDia`, `PaidDia` | ulong | 유료 골드, 무료 다이아, 유료 다이아 잔액 |
+| `Gold` | ulong | 유저 파일의 무료·유료 골드 합계 |
 | `Records` | string[] | 개인 완주 리플레이를 각각 JSON 문자열로 저장. 연습 상대는 제외 |
 | `HasCompletedBattle` | bool | 서버 완주 또는 호환 기록 이관 시 유지. 기존 계정은 `open`에서 최근 이력과 [보관 이력](HistoryArchive.cs)으로도 복원 |
 | `InRound`, `CanRetry` | bool | 경기 진행 여부, 직전 완주 후 무료 재도전 가능 여부 |
@@ -85,7 +85,9 @@
 | `RoundStart` | long | 입장 또는 재도전 승인 시각 |
 | `RoundPausedSeconds` | long | 경기 중 복귀할 때마다 합산한 정지 시간. 다음 입장·재도전·로비 복귀 때 초기화 |
 | `RoundRule` | string? | 완주 시 확정한 규칙 주소. 같은 상대와 재도전할 때 유지 |
-| `Rewards`, `PuzzleGold` | Grant[], int | 마지막 행동에서 지급한 방치형 보상 목록과 퍼즐 완주 골드 |
+| `Rewards`, `PuzzleGold` | Grant[], ulong | 마지막 행동에서 지급한 방치형 보상 목록과 퍼즐 완주 골드 |
+| `PendingPuzzleGold` | ulong | 아직 지급하지 않은 퍼즐 완주 골드 |
+| `PendingReplays` | ReplayPublication[]? | 모드별 최신 미게시 기록의 ID와 버킷, 버전, 완주 당시 닉네임·등급·점수. 누락되면 빈 목록으로 처리 |
 | `HistoryId`, `HistoryPages` | Guid, int | 이력 파일 집합의 ID와 확정된 묶음 수 |
 | `recent` 파일의 배열 | List&lt;History&gt; | 아직 분리하지 않은 최근 행동·정산·점수 이력. 저장 후 최대 255건 |
 
@@ -97,13 +99,13 @@
 |---|---|---|
 | `Version` | int | 보드 저장 형식 버전. 1은 100×10, 2는 20×10, 3부터 열·행 수를 저장한다. |
 | `BoardWidth`, `BoardHeight`, `SpawnColumns`, `ExitColumns` | int | 저장 당시 열·행 수와 출현·도착 열 수. [전장 설정](../Client/docs/LOBBY-DEFENSE.md#3-보드와-배치-규칙)이 달라지면 좌표를 변환하고 전용 구역에 걸린 카드를 회수한다. |
-| `AwardedPotions` | int | 이번 첫 클리어로 받은 회복약 수량 |
+| `AwardedPotions` | ulong | 이번 첫 클리어로 받은 회복약 수량 |
 | `Sprouts` | List&lt;int&gt; | 현재 도전에서 새싹이 남은 셀 |
 | `Stage`, `HighestClearedStage` | int | 현재 스테이지와 최고 클리어 단계 |
 | `Started`, `HasWaveProgress` | bool | 방어 시작 여부와 웨이브 진행 형식 사용 여부 |
 | `Result` | StageResult | 0 진행, 1 돌파, 2 시간 초과, 3 클리어 |
 | `Seconds`, `StageTime`, `LastSpawnTime`, `BlockadeStartSecond` | int | 방어 누적 초, 현재 시도 경과 초, 마지막 일반 적 소환 시각, 완전 봉쇄 후 첫 타격 시각(도전 경과 초, 0이면 가중 없음) |
-| `Spawned`, `Escaped`, `AwardedGold` | int | 소환 수, 돌파 수, 최초 클리어로 받은 골드 |
+| `Spawned`, `Escaped`, `AwardedGold` | int, int, ulong | 소환 수, 돌파 수, 최초 클리어로 받은 골드 |
 | `Monsters` | List&lt;Monster&gt; | 현재 적과 유령의 상태 |
 | `HasAwayBaseline`, `AccountedAwaySeconds` | bool, long | 기존 기기의 비활성 집계 기준과 이미 반영한 초 |
 | `IdleTime`, `IdleSpawned`, `IdleLastSpawnTime` | int | 도전 종료 뒤 자동 방어의 경과 초·누적 소환 수·최근 소환 초. 남은 적은 `Monsters`에 저장하고 새 도전이나 반복 시작 시 초기화 |
@@ -114,7 +116,7 @@
 
 인벤토리의 `Cards[]`는 한 장마다 고유한 `Id`(Guid), 종류와 보너스·강화량을 저장한다. 전장의 `States[]`는 같은 `Id`와 아래 표의 `Cell`부터 나오는 항목을 저장한다. 상태를 생략한 장은 미배치·완전 회복으로 복원한다. [LobbyCard](../Client/Assets/02_Scripts/Lobby/LobbyUnit.cs)와 공개 API는 기존대로 합친 정보를 쓰며 카드 행동은 해당 변경 번호의 배열 인덱스를 사용한다.
 
-인벤토리의 `AllCardPoint`는 공용 황금 별의 모래다. `Potions`·`Potions30`·`Potions50`·`Potions100`은 +10·+30·+50·+100 회복약 개수, `RecoveryVersion`은 0이 최초 지급 전, 1이 자동 회복, 2가 회복약 전용이다. 모두 int다.
+인벤토리의 `AllCardPoint`는 공용 황금 별의 모래다. `Potions`·`Potions30`·`Potions50`·`Potions100`은 +10·+30·+50·+100 회복약 개수, `RecoveryVersion`은 0이 최초 지급 전, 1이 자동 회복, 2가 회복약 전용이다. 잔액은 `ulong`이고 `RecoveryVersion`은 `int`다.
 
 | 필드 | 형식 | 용도 |
 |---|---|---|
@@ -123,10 +125,10 @@
 | `AttackGrowth`, `DefenseGrowth`, `HealthGrowth` | int | 강화 증가량. [간격 보정](../Client/docs/LOBBY-CARDS.md#뽑기-보너스와-별-등급) 전 뽑기 점수를 저장하고 보정 후 강화량을 더한다 |
 | `Cell` | int | 미배치 -1, 배치 시 0부터 시작하는 행 번호 × 저장된 열 수 + 0부터 시작하는 열 번호 |
 | `RecoveryEndUtc`, `RecoveryMaxHealth` | long, int | 구형 자동 회복의 종료 시각과 기준 최대 체력. 버전 2 전환 후에는 모두 0이며 부상은 `RemainingHealth`로 보존한다. |
-| `Skill` | TraitState | 장별 사격 시각, 최근 표적, 연속 공격, 지원과 비축 상태 |
+| `Skill` | TraitState | 장별 사격 시각, 최근 표적, 연속 공격, 지원과 비축 상태. [로비 전투](../Client/Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)의 `AdvanceMonsters`는 웨이브 첫 사격 직전에 `LastTarget`만 지운다. 같은 웨이브의 증원은 제외한다. |
 | `RemainingHealth`, `ReadyAt` | int | 남은 체력, 트랩을 다시 쓸 수 있는 방어 누적 초 |
 
-인벤토리의 `CardPoints[]`는 종류별 `UnitKey`(string)와 `Amount`(int)를 보관한다. 예전 키의 변환은 [공용 보상 번호](PROGRESS.md#공용-보상-번호)를 따른다.
+인벤토리의 `CardPoints[]`는 종류별 `UnitKey`(string)와 `Amount`(ulong)를 보관한다. 예전 키의 변환은 [공용 보상 번호](PROGRESS.md#공용-보상-번호)를 따른다.
 
 ### 전장에 남은 적
 
@@ -176,8 +178,8 @@
 |---|---|---|
 | `Revision`, `Utc`, `Kind` | long, long, string | 승인 후 변경 번호, 서버 시각, 행동 이름 |
 | `Stage`, `First`, `Second`, `UnitKey` | int, int, int, string? | 스테이지, 행동 인자 두 개, 관련 카드 종류 |
-| `Gold`, `GoldChange`, `PaidGold`, `FreeDia`, `PaidDia`, `Lives` | int | 행동 후 총 골드, 증감량, 유료 골드, 무료·유료 다이아와 라이프 |
-| `IdleRewards`, `PuzzleGold` | Grant[], int | 방치형 보상과 완주로 지급한 골드 |
+| `Gold`, `GoldChange`, `PaidGold`, `FreeDia`, `PaidDia`, `Lives` | ulong, 증감량만 decimal | 행동 후 총 골드, 증감량, 유료 골드, 무료·유료 다이아와 라이프 |
+| `IdleRewards`, `PuzzleGold` | Grant[], ulong | 방치형 보상과 완주로 지급한 골드 |
 | `RecordId`, `Score`, `OpponentScore` | string?, int?, int? | 완주 기록 ID와 감점 후 양쪽 점수. 상대가 없으면 상대 점수는 null |
 
-`Grant`는 `Currency`(보상 번호), `Amount`(실제 증가량), 해당 시 `UnitKey`(카드 종류)를 담는다. 공식전의 등급 변동은 `League`, 시즌 보상 수령 내역은 `SeasonReward`에 티어와 무료 다이아 수량으로 남긴다. [LeagueReceipt](Account.cs)는 구형 거래에서 이미 지급한 골드와 모래도 보존한다. 상대 입력 원문은 이력에 보관하지 않는다.
+`Grant`는 `Currency`(보상 번호), `Amount`(ulong, 실제 증가량), 해당 시 `UnitKey`(카드 종류)를 담는다. 공식전의 등급 변동은 `League`, 시즌 보상 수령 내역은 `SeasonReward`에 티어와 무료 다이아 수량으로 남긴다. [LeagueReceipt](Account.cs)는 구형 거래에서 이미 지급한 골드와 모래도 보존한다. 상대 입력 원문은 이력에 보관하지 않는다.

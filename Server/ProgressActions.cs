@@ -48,13 +48,50 @@ internal sealed class ProgressActions
         return ClaimIdle(preview, account.LastSeen);
     }
 
+    /// <summary><paramref name="account"/>가 <paramref name="now"/>에 <paramref name="stage"/>의 보상을 온전히 받을 수 있는 횟수로 <paramref name="payouts"/>를 제한한다.</summary>
+    private static ulong LimitPayouts(Account account, long now, LobbyStageRules.Stage stage, ulong payouts)
+    {
+        LobbyDefenseBoard.Progress board = account.Board;
+        ulong gold = 0;
+        ulong dia = 0;
+        foreach (LobbyStageRules.IdleReward item in stage.IdleRewards)
+        {
+            // 무료분과 유료분은 한 잔액 한도를 공유한다. 한 회에 두 종류가 함께 지급될 수도 있다.
+            switch (item.Currency)
+            {
+                case RewardType.FreeGold:
+                case RewardType.PaidGold:
+                    gold += item.Amount;
+                    payouts = Math.Min(payouts, (ulong.MaxValue - board.Gold) / gold);
+                    break;
+                case RewardType.FreeDia:
+                case RewardType.PaidDia:
+                    dia += item.Amount;
+                    payouts = Math.Min(payouts, (ulong.MaxValue - account.FreeDia - account.PaidDia) / dia);
+                    break;
+                case RewardType.Lives:
+                    ulong lives = PlayerLives.Remaining(account.FullAt, now, account.ExtraLives, out _);
+                    payouts = Math.Min(payouts, (ulong.MaxValue - lives) / item.Amount);
+                    break;
+                case RewardType.AllCardPoint:
+                    payouts = Math.Min(payouts, (ulong.MaxValue - board.AllCardPoint) / item.Amount);
+                    break;
+                case RewardType.CardPoint:
+                    ulong amount = board.CardPoints.Find(point => point.UnitKey == item.UnitKey)?.Amount ?? 0;
+                    payouts = Math.Min(payouts, (ulong.MaxValue - amount) / item.Amount);
+                    break;
+            }
+        }
+        return payouts;
+    }
+
     /// <summary><paramref name="account"/>가 <paramref name="now"/>에 실제로 받을 수 있는 보상만 적립하고 나머지를 다음 수령까지 보존한다.</summary>
     private Grant[] ClaimIdle(Account account, long now)
     {
         LobbyDefenseBoard.Progress state = account.Board;
         LobbyStageRules.Stage stage = _rules.Stages.GetStage(Math.Max(1, state.HighestClearedStage));
         (int waves, int remainder) = IdleBalance(account, now);
-        long payouts = waves / stage.IdleWaves;
+        ulong payouts = LimitPayouts(account, now, stage, (ulong)(waves / stage.IdleWaves));
         if (payouts == 0)
         {
             return [];
@@ -62,7 +99,7 @@ internal sealed class ProgressActions
         List<Grant> granted = new List<Grant>();
         foreach (LobbyStageRules.IdleReward item in stage.IdleRewards)
         {
-            int count = account.Credit(item.Currency.ToAssetType(), payouts * item.Amount, now, item.UnitKey);
+            ulong count = account.Credit(item.Currency.ToAssetType(), payouts * item.Amount, now, item.UnitKey);
             if (count > 0)
             {
                 granted.Add(new Grant(item.Currency, count, item.UnitKey));
@@ -70,7 +107,7 @@ internal sealed class ProgressActions
         }
         if (granted.Count > 0)
         {
-            state.IdleWaves = waves % stage.IdleWaves;
+            state.IdleWaves = waves - (int)payouts * stage.IdleWaves;
             state.IdleRemainder = remainder;
             account.IdleSince = now;
         }
@@ -84,7 +121,8 @@ internal sealed class ProgressActions
         LobbyDefenseBoard.Progress state = account.Board;
         if (includePuzzle)
         {
-            long gold = state.PendingPuzzleFrames / ReturnReward.PuzzleFramesPerGold + account.PendingPuzzleGold;
+            ulong legacyGold = checked((ulong)(state.PendingPuzzleFrames / ReturnReward.PuzzleFramesPerGold));
+            ulong gold = account.PendingPuzzleGold + Math.Min(legacyGold, ulong.MaxValue - account.PendingPuzzleGold);
             account.PuzzleGold = account.Credit(RewardType.FreeGold.ToAssetType(), gold, now);
             account.PendingPuzzleGold = 0;
             state.PendingPuzzleFrames %= ReturnReward.PuzzleFramesPerGold;
@@ -179,9 +217,9 @@ internal sealed class ProgressActions
         int mask = account.ShopDay == day ? account.ShopMask : 0;
         LobbyDefenseBoard.Progress board = account.Board;
         if ((mask & item.DailyBit) != 0 || item.Currency == "krw" ||
-            board.Gold > int.MaxValue - item.Coins || board.AllCardPoint > int.MaxValue - item.Sand ||
-            board.Potions > int.MaxValue - item.Potion10 || board.Potions30 > int.MaxValue - item.Potion30 ||
-            board.Potions50 > int.MaxValue - item.Potion50 || board.Potions100 > int.MaxValue - item.Potion100)
+            board.Gold > ulong.MaxValue - item.Coins || board.AllCardPoint > ulong.MaxValue - item.Sand ||
+            board.Potions > ulong.MaxValue - item.Potion10 || board.Potions30 > ulong.MaxValue - item.Potion30 ||
+            board.Potions50 > ulong.MaxValue - item.Potion50 || board.Potions100 > ulong.MaxValue - item.Potion100)
         {
             return false;
         }
@@ -263,7 +301,7 @@ internal sealed class ProgressActions
             long baseline = account.AwaySince > 0 ? account.AwaySince : account.LastSeen;
             account.IdleSince = baseline > 0 ? Math.Min(now, baseline) : now;
         }
-        int oldGold = state.Gold;
+        ulong oldGold = state.Gold;
         bool defenseChanged = false;
         LobbyDefenseBoard? advanced = null;
         if (cmd.DefenseSeconds != 0)
@@ -320,8 +358,7 @@ internal sealed class ProgressActions
         if (cmd.Kind == "skin")
         {
             if (!SkinCatalog.Quote(account.OwnedSkins, cmd.First, cmd.Second, out ulong price) ||
-                cmd.SkinPrice != price || cmd.Option != (price > 0) ||
-                price > int.MaxValue || !account.TrySpendDia((int)price))
+                cmd.SkinPrice != price || cmd.Option != (price > 0) || !account.TrySpendDia(price))
             {
                 return false;
             }
@@ -418,7 +455,7 @@ internal sealed class ProgressActions
                     }
                     account.RoundRule = null;
                     account.TutorialRound = account.League.InTutorial;
-                    int cost = SpendingCosts.Current.EntryLives(account.TutorialRound);
+                    ulong cost = SpendingCosts.Current.EntryLives(account.TutorialRound);
                     if (!account.TrySpendLives(cost, now))
                     {
                         return false;
@@ -468,8 +505,8 @@ internal sealed class ProgressActions
                 account.Ranked = false;
                 account.HasCompletedBattle = true;
                 SpendingCosts costs = SpendingCosts.Current;
-                int reward = retry ? costs.RetryGold : costs.FirstRoundGold;
-                account.PendingPuzzleGold += Math.Min(reward, int.MaxValue - account.PendingPuzzleGold);
+                ulong reward = retry ? costs.RetryGold : costs.FirstRoundGold;
+                account.PendingPuzzleGold += Math.Min(reward, ulong.MaxValue - account.PendingPuzzleGold);
                 account.InRound = false;
                 account.CanRetry = true;
                 break;
@@ -488,15 +525,15 @@ internal sealed class ProgressActions
     }
 
     /// <summary>행동 전 골드로 유료 잔액을 정산하고 진행 번호와 이력을 함께 확정한다.</summary>
-    private static bool RecordAction(Account account, Command cmd, long now, int oldGold, bool record,
+    private static bool RecordAction(Account account, Command cmd, long now, ulong oldGold, bool record,
         string? unit = null, string? id = null, int? score = null, int? opponentScore = null)
     {
         LobbyDefenseBoard.Progress state = account.Board;
         // 뽑기·합성 비용은 보드에서 이미 뺐으므로 유료 잔액만 갱신한다.
         if (state.Gold < oldGold)
         {
-            int freeGold = oldGold - account.PaidGold;
-            if (!CurrencyBalance.TrySpend(freeGold, account.PaidGold, oldGold - state.Gold, out _, out int paidLeft))
+            ulong freeGold = oldGold - account.PaidGold;
+            if (!CurrencyBalance.TrySpend(freeGold, account.PaidGold, oldGold - state.Gold, out _, out ulong paidLeft))
             {
                 return false;
             }
@@ -517,7 +554,7 @@ internal sealed class ProgressActions
                 receipt = new LeagueReceipt(reward.Name, reward.Dia);
             }
             account.Events.Add(new History(account.Revision, now, cmd.Kind, state.Gold, state.Stage,
-                state.Gold - oldGold, account.PaidGold, account.FreeDia, account.PaidDia, unit, cmd.First, cmd.Second,
+                (decimal)state.Gold - oldGold, account.PaidGold, account.FreeDia, account.PaidDia, unit, cmd.First, cmd.Second,
                 PlayerLives.Remaining(account.FullAt, now, account.ExtraLives, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore,
                 cmd.Kind == "packSkip" ? account.Pack!.Won.Skip(cmd.Second).Select(card => card.UnitKey).ToArray() : null,
                 cmd.Kind == "finish" ? account.Change : null, receipt));

@@ -25,9 +25,9 @@ FIRST_GOLD = int(ROUND_REWARD.get("firstGold"))
 RETRY_GOLD = int(ROUND_REWARD.get("retryGold"))
 
 
-def data_version(root=DATA, *, legacy=False):
-    """같은 XML을 쓰는 구 앱과 반복 단계 보정을 해석하는 앱의 지문을 구분한다."""
-    joined = "" if legacy else "LobbyStageRules/4\0"
+def data_version(root=DATA, *, version=5):
+    """로비 판정 버전과 XML을 함께 대조한다. 최초 앱은 버전 접두사가 없다."""
+    joined = f"LobbyStageRules/{version}\0" if version else ""
     for name in ("BattleScoreRules", "LobbyStageRules", "LobbyUnitCatalog", "SpendingCosts"):
         text = (root / f"{name}.xml").read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
         joined += f"{name}\n{text}\0"
@@ -121,7 +121,8 @@ class LocalApiTests(unittest.TestCase):
     def test_invalid_data_and_recovery(self):
         self.assertEqual(self.request()[0], 200)
         for bad in (dict(self.player, uid=" "), dict(self.player, freeDia=-1),
-                    dict(self.player, freeGold=2**31), {"uid": "test"}, None):
+                    dict(self.player, freeGold=2**64), dict(self.player, freeGold=2**64 - 1),
+                    dict(self.player, freeDia=2**64 - 1), {"uid": "test"}, None):
             self.write(bad)
             self.assertEqual(self.request()[0], 503)
         self.profile.write_text("{", encoding="utf-8")
@@ -303,6 +304,50 @@ class LocalApiTests(unittest.TestCase):
         path.write_bytes(damaged)
         self.action("shop", 422, first=0, second=day, revision=opened["user"]["revision"])
         self.assertEqual(path.read_bytes(), damaged)
+
+    def test_currency_uint64_round_trip(self):
+        """부호 있는 64비트 범위를 넘는 잔액과 차감 이력을 재시작 후에도 그대로 읽는다."""
+        limit = 2**64 - 1
+        self.player.update(freeGold=limit - 4, paidGold=4, freeDia=12, paidDia=limit - 12)
+        self.write(self.player)
+        opened = self.action("open")
+        day = (opened["user"]["serverUtc"] + 9 * 3600) // 86400
+        self.action("shop", 422, first=0, second=day)
+        inventory = self.part("Inventory")
+        inventory.update(Potions30=limit - 2, AllCardPoint=limit - 5,
+                         CardPoints=[dict(UnitKey="Rabbit", Amount=limit)])
+        self.write_part("Inventory", inventory)
+        self.assertEqual(self.action("shop", first=1, second=day)["potions30"], limit)
+        self.assertEqual(self.action("shop", first=2, second=day)["allCardPoint"], limit)
+        self.stop_server()
+        self.start_server()
+        user = self.get("identity")
+        self.assertEqual((user["freeGold"], user["paidGold"]), (limit - 49, 4))
+        self.assertEqual((user["freeDia"], user["paidDia"]), (0, limit - 20))
+        cards = self.get("snapshot")["inventory"]
+        self.assertEqual((cards["Potions30"], cards["AllCardPoint"], cards["CardPoints"][0]["Amount"]),
+                         (limit, limit, limit))
+        purchases = [e for e in self.get("history")["events"] if e["kind"] == "shop"]
+        self.assertEqual([e["goldChange"] for e in purchases], [-45, 0])
+        self.assertEqual(purchases[-1]["gold"], limit - 45)
+
+    def test_uint64_pack_cost_and_debit(self):
+        """한 팩 가격이 최대치이면 묶음 결제는 차단하고 단품의 전체 차감액은 음수로 기록한다."""
+        limit = 2**64 - 1
+        app = self.copy_test_app("PackCost")
+        self.rules_root = app / "Rules"
+        path = self.rules_root / "SpendingCosts.xml"
+        table = ElementTree.parse(path)
+        table.find("CardDraw").set("gold", str(limit))
+        table.write(path, encoding="utf-8")
+        self.player.update(freeGold=limit - 4, paidGold=4)
+        self.write(self.player)
+        self.start_server(app / DLL.name)
+        self.action("open")
+        self.action("packBuy", 422, first=5)
+        paid = self.action("packBuy", first=1)["user"]
+        self.assertEqual((paid["freeGold"], paid["paidGold"]), (0, 0))
+        self.assertEqual(self.get("history")["events"][-1]["goldChange"], -limit)
 
     def test_skin_purchase_and_equip(self):
         self.player.update(freeDia=110, paidDia=140)
@@ -621,6 +666,31 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual((enemy["Cell"], enemy["Health"]), (cell, 5))
         self.action("heartbeat", defenseSeconds=1)
         self.assertEqual(self.get("identity")["freeGold"], self.player["freeGold"] + 3)
+
+    def test_same_second_wave_after_restart(self):
+        """병아리가 방금 처치한 정찰병과 같은 초에 등장한 다음 웨이브 병사를 두 번 공격한다."""
+        app = self.copy_test_app("WaveTargets")
+        self.rules_root = app / "Rules"
+        path = self.rules_root / "LobbyStageRules.xml"
+        table = ElementTree.parse(path)
+        table.find("DefenseBoard").set("spawnColumns", "1")
+        table.find("Stages/Stage").attrib.update(interval="4", waveSize="2", enemies="Scout Scout Soldier")
+        table.write(path, encoding="utf-8")
+        self.start_server(app / DLL.name)
+        # 위쪽 길을 막아 세 번째 적도 병아리 사거리를 지나게 한다.
+        keys = ["ChickEgg", "ArmadilloAmber", "ArmadilloAmber"]
+        cards = [dict(UnitKey="Prefab/LobbyRoster/" + key, Cell=-1) for key in keys]
+        self.action("open", legacyBoard=json.dumps(dict(Cards=cards, HasWaveProgress=True)))
+        for index, cell in enumerate((101, 41, 61)):
+            self.action("place", first=index, second=cell)
+        self.shift_clock(TickAt=6)
+        self.action("heartbeat", defenseSeconds=4)
+        waiting = self.get("progress")["defense"]
+        self.assertEqual((waiting["Spawned"], waiting["Monsters"][0]["SpawnSecond"]), (3, 4))
+        self.stop_server()
+        self.start_server(app / DLL.name)
+        self.action("heartbeat", defenseSeconds=2)
+        self.assertEqual(self.get("progress")["defense"]["HighestClearedStage"], 1)
 
     def test_lobby_batch_failed_write_and_reload(self):
         self.action("open")
@@ -957,7 +1027,7 @@ class LocalApiTests(unittest.TestCase):
         replay = self.duel(mine, cpu)
         self.action("enter", 422, opponent="wrong")
         self.assertEqual(self.action("enter", opponent=replay["opponentInputHash"])["user"]["lives"], 4)
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         result = self.action("finish", replay=json.dumps(replay))
         self.assertIsNone(result["leagueChange"])
         self.assertEqual(result["league"]["current"]["games"], 0)
@@ -995,7 +1065,7 @@ class LocalApiTests(unittest.TestCase):
         layout = ElementTree.parse(getattr(self, "rules_root", DATA) / "LobbyStageRules.xml").find("DefenseBoard")
         width, height, spawn, goal = (int(layout.get(key)) for key in ("width", "height", "spawnColumns", "exitColumns"))
         entrance = (height - 1) // 2 * width
-        return dict(recordId=record_id, formatVersion=1, mode=1, timeLimit=90, frameCount=4500,
+        return dict(recordId=record_id, formatVersion=1, mode=1, timeLimit=60, frameCount=3000,
                     ruleAddress=address, stageAddress="Stage", ruleFingerprint=fingerprint, puzzleType=mode, finalScore=0,
                     restoresBlockedLinks=mode == 2,
                     numericRuleVersion=3, comboRuleVersion=1, randomVersion=1, randomSeed=73,
@@ -1044,13 +1114,13 @@ class LocalApiTests(unittest.TestCase):
 
     def test_pending_gold_at_balance_limit(self):
         """보유 한도까지 남은 금액만 안내하고 재도전과 복귀 때 중복 지급하지 않는다."""
-        limit = 2**31 - 1
+        limit = 2**64 - 1
         self.player["freeGold"] = limit - self.player["paidGold"] - 3
         self.write(self.player)
         self.action("open")
         for i, kind in enumerate(("enter", "retry")):
             self.assertEqual(self.action(kind)["pendingPuzzleGold"], 0 if i == 0 else 3)
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             receipt = self.action("finish", replay=json.dumps(self.solo(f"cap-{i}")))
             self.assertEqual(receipt["pendingPuzzleGold"], 3)
         returned = self.action("lobby")
@@ -1073,7 +1143,7 @@ class LocalApiTests(unittest.TestCase):
         self.action("open")
         for i, kind in enumerate(("enter", "retry", "retry")):
             self.assertEqual(self.action(kind)["pendingPuzzleGold"], (0, 23, 27)[i])
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             receipt = self.action("finish", replay=json.dumps(self.solo(f"reward-{i}")))
             self.assertEqual((receipt["pendingPuzzleGold"], receipt["puzzleGold"]), (23 + 4 * i, 0))
         self.assertEqual(self.part("User")["PendingPuzzleGold"], 31)
@@ -1088,7 +1158,7 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.action("lobby")["puzzleGold"], 0)
         for kind in ("enter", "retry"):
             self.action(kind)
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             receipt = self.action("finish", replay=json.dumps(self.solo(kind)))
             self.assertEqual(receipt["pendingPuzzleGold"], 23)
         self.assertEqual(self.action("lobby")["puzzleGold"], 23)
@@ -1144,7 +1214,7 @@ class LocalApiTests(unittest.TestCase):
             match = self.get("replays?match=1&preview=1")
             user = self.action("enter", offerId=match["offerId"])["user"]
             self.assertEqual((user["lives"], user["fullAtUtc"]), (0, full_at))
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             replay = self.tutorial(f"free-practice-{index}", mode)
             result = self.action("finish", replay=json.dumps(replay))
             self.assertEqual(result["league"]["tutorialGames"], index)
@@ -1223,7 +1293,7 @@ class LocalApiTests(unittest.TestCase):
                     replay = self.duel(mine, cpu)
                     entered = self.action("enter", opponent=replay["opponentInputHash"])
                     self.assertEqual(entered["user"]["lives"], 4 - attempt)
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             if n < 3:
                 for bad in (self.tutorial("wrong-mode", mode % 3 + 1), self.solo("field", mode),
                             dict(replay, opponentDefense=self.solo("field")["playerDefense"]),
@@ -1250,7 +1320,7 @@ class LocalApiTests(unittest.TestCase):
                 self.assertEqual(bool(result["leagueChange"].get("rank")), n == 7)
             if n in (0, 3):
                 self.action("retry")
-                self.shift_clock(RoundStart=90)
+                self.shift_clock(RoundStart=60)
                 replay["recordId"] = f"free-{n}"
                 retry = self.action("finish", replay=json.dumps(replay))
                 self.assertEqual(retry["league"], league)
@@ -1258,7 +1328,7 @@ class LocalApiTests(unittest.TestCase):
             if n == 8:
                 # 상대가 있는 재도전 도중 분기가 바뀌어도 튜토리얼로 바뀌지 않는다.
                 self.action("retry")
-                self.shift_clock(RoundStart=90)
+                self.shift_clock(RoundStart=60)
                 user = self.part("User")
                 user["League"]["Current"]["Id"] -= 10
                 self.write_part("User", user)
@@ -1330,7 +1400,7 @@ class LocalApiTests(unittest.TestCase):
         first = self.duel(self.played("first"), json.loads(match["records"][0]))
         self.action("enter", 422, opponent="wrong")
         self.action("enter", opponent=first["opponentInputHash"])
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         self.action("finish", 422, replay=json.dumps(dict(first, finalScore=10)))
         self.assertFalse(bucket.objects)
         result = self.action("finish", replay=json.dumps(first))
@@ -1351,7 +1421,7 @@ class LocalApiTests(unittest.TestCase):
         other.write(other.player)
         other.action("open")
         other.action("enter")
-        other.shift_clock(RoundStart=90)
+        other.shift_clock(RoundStart=60)
         other.action("finish", replay=json.dumps(other.solo("second")))
         other.action("lobby")
         other.placed_account()
@@ -1391,6 +1461,14 @@ class LocalApiTests(unittest.TestCase):
         self.assertNotEqual(bucket.objects[key], original)
         self.assertEqual(other.match_mode()["opponent"]["nickname"], "CPU")
         self.assertEqual(bucket.downloads, downloads + 1)
+        # 같은 XML을 사용한 이전 로비 판정의 대전만 허용한다.
+        stored = json.loads(original)
+        stored["DataVersion"] = "0" * 64
+        bucket.objects[key] = json.dumps(stored).encode()
+        self.assertEqual(other.match_mode()["opponent"]["nickname"], "CPU")
+        stored["DataVersion"] = data_version(version=4)
+        bucket.objects[key] = json.dumps(stored).encode()
+        self.assertEqual(other.match_mode()["opponent"]["nickname"], self.player["nickname"])
         bucket.objects[key] = original
         match = other.match_mode()
         opponent = json.loads(match["records"][0])
@@ -1400,20 +1478,37 @@ class LocalApiTests(unittest.TestCase):
         other.action("enter", 422)
         self.assertEqual(other.get("identity")["lives"], lives)
 
-        # 첫 계정이 같은 모드를 새로 완주한다. 쓰기 실패 시 이전 기록과 로컬 정산을 유지한다.
+        # 영역 저장 후 확정 파일 교체가 막히면 재시작해도 새 기록이 게시되지 않는다.
         rival = json.loads(self.match_mode()["records"][0])
         replacement = self.duel(self.solo("replacement"), rival)
         self.action("enter", opponent=replacement["opponentInputHash"])
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         request = dict(replay=json.dumps(replacement), requestId=uuid.uuid4().hex,
                        revision=self.get("identity")["revision"])
+        blocked = self.root / "App_Data/progress.json.next"
+        blocked.mkdir()
+        self.action("finish", 503, **request)
+        blocked.rmdir()
+        self.stop_server()
+        self.start_server()
+        self.assertEqual(self.get("identity")["revision"], request["revision"])
+        self.assertTrue(self.part("User")["InRound"])
+        self.assertEqual(bucket.puts, 2)
+        self.assertEqual(bucket.objects[key], original)
+
+        # S3만 실패하면 정산은 한 번만 확정하고 재시작 후 같은 요청으로 게시만 재시도한다.
         bucket.deny = True
         self.action("finish", 503, **request)
         self.assertEqual(bucket.objects[key], original)
-        self.assertEqual(self.get("identity")["revision"], request["revision"])
+        self.assertEqual(self.get("identity")["revision"], request["revision"] + 1)
+        saved = self.part("User")
+        self.assertFalse(saved["InRound"])
+        self.stop_server()
+        self.start_server()
         bucket.deny = False
         self.action("finish", **request)
         self.action("finish", **request)
+        self.assertEqual(self.part("User"), saved)
         self.assertEqual(bucket.puts, 3)
         self.assertEqual(len(bucket.objects), 2)
         self.assertEqual(json.loads(bucket.objects[key])["Replay"]["recordId"], "replacement")
@@ -1421,7 +1516,7 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(json.loads(other.part("User")["Opponent"])["recordId"], "first")
         other.stop_server()
         other.start_server()
-        other.shift_clock(RoundStart=90)
+        other.shift_clock(RoundStart=60)
         result = other.action("finish", replay=json.dumps(replay))
         self.assertEqual(result["league"]["current"]["games"], 1)
         other.action("lobby")
@@ -1434,7 +1529,7 @@ class LocalApiTests(unittest.TestCase):
             mine = dict(cpu, recordId=f"new-{mode}", playerDefense=self.solo("empty")["playerDefense"])
             duel = self.duel(mine, cpu)
             self.action("enter", opponent=duel["opponentInputHash"])
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             self.assertIsNone(self.action("finish", replay=json.dumps(duel))["leagueChange"])
             self.action("lobby")
             self.assertEqual(json.loads(other.match_mode(mode)["records"][0])["recordId"], mine["recordId"])
@@ -1458,7 +1553,7 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(self.get("replays?match=1")["league"]["tutorialMode"], mode)
             replay = self.tutorial(f"tutorial-{index}", mode)
             self.action("enter")
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             result = self.action("finish", replay=json.dumps(replay))
             self.assertEqual(result["league"]["tutorialGames"], index+1)
             self.action("lobby")
@@ -1481,13 +1576,14 @@ class LocalApiTests(unittest.TestCase):
         rollover = self.action("heartbeat")["league"]["current"]
         self.assertEqual(rollover["placementGames"], 0)
         self.assertFalse(rollover["joined"])
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         bucket.deny = True
         self.action("finish", 503, replay=json.dumps(replay))
-        self.assertEqual(self.part("User")["League"]["Current"]["PlacementGames"], 0)
-        self.assertTrue(self.part("User")["Ranked"])
+        self.assertEqual(self.part("User")["League"]["Current"]["PlacementGames"], 1)
+        self.assertFalse(self.part("User")["Ranked"])
+        self.action("open")
         bucket.deny = False
-        league = self.action("finish", replay=json.dumps(replay))["league"]
+        league = self.action("open")["league"]
         self.assertEqual(league["current"]["placementGames"], 1)
         self.assertEqual(league["history"], [])
         self.assertEqual(league["tutorialGames"], 3)
@@ -1499,7 +1595,7 @@ class LocalApiTests(unittest.TestCase):
         subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
         self.action("open")
         self.action("enter")
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         self.action("finish", replay=json.dumps(self.solo("first")))
         self.assertEqual(self.action("lobby")["puzzleGold"], FIRST_GOLD)
         self.placed_account()
@@ -1512,7 +1608,7 @@ class LocalApiTests(unittest.TestCase):
                 ["dotnet", str(core / "bin/Debug/net10.0/PuzzleCore.dll"), "--league-match"],
                 input=json.dumps(pair), text=True))
             self.action("enter", opponent=replay["opponentInputHash"])
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             request = dict(replay=json.dumps(replay), requestId=uuid.uuid4().hex,
                            revision=self.get("identity")["revision"])
             self.action("finish", 412, data="0" * 64, **request)
@@ -1527,7 +1623,7 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(again["pendingPuzzleGold"], FIRST_GOLD)
             self.assertEqual(again["user"]["revision"], result["user"]["revision"])
             self.assertEqual(self.action("retry")["pendingPuzzleGold"], FIRST_GOLD)
-            self.shift_clock(RoundStart=90)
+            self.shift_clock(RoundStart=60)
             replay["recordId"] = f"retry-{number}"
             retry = self.action("finish", replay=json.dumps(replay))
             self.assertEqual(retry["league"]["current"], current)
@@ -1669,7 +1765,7 @@ class LocalApiTests(unittest.TestCase):
         closed = current["id"] - 10
         user = self.part("User")
         user["League"]["Current"].update(Id=closed, Games=1)
-        user["FreeDia"] = 2**31 - 1
+        user["FreeDia"] = 2**64 - 1 - user["PaidDia"]
         self.write_part("User", user)
         self.action("heartbeat")
         self.action("leagueClaim", 422, first=closed)
@@ -1702,7 +1798,7 @@ class LocalApiTests(unittest.TestCase):
         self.write_part("User", user)
         self.assertEqual(self.action("heartbeat")["league"]["history"], [])
         self.action("enter")
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         legacy_solo = self.action("finish", replay=json.dumps(self.solo("legacy_solo")))
         self.assertEqual(legacy_solo["league"]["current"]["games"], 0)
         self.assertIsNone(legacy_solo["leagueChange"])
@@ -1724,17 +1820,18 @@ class LocalApiTests(unittest.TestCase):
             self.assertGreaterEqual(resumed["idleWaves"], 5)
             self.action("resume")
             self.action("finish", 422, replay=replay)
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         self.action("finish", replay=replay)
         self.assertEqual(self.action("lobby")["puzzleGold"], FIRST_GOLD)
 
     def test_round_states_and_fingerprints(self):
         self.action("open")
         self.action("enter")
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         record = self.solo("solo")
         revision = self.get("identity")["revision"]
-        for change in [dict(opponentRecordId="other"), dict(ruleFingerprint="0" * 64),
+        for change in [dict(timeLimit=90, frameCount=4500), dict(frameCount=2999), dict(frameCount=3001),
+                       dict(opponentRecordId="other"), dict(ruleFingerprint="0" * 64),
                        dict(ruleFingerprint="f" * 32), dict(ruleFingerprint=None)]:
             self.action("finish", 422, replay=json.dumps(dict(record, **change)))
         self.assertEqual(self.get("identity")["revision"], revision)
@@ -1752,7 +1849,7 @@ class LocalApiTests(unittest.TestCase):
         """도움말에서 나가면 직전 완주만 보존하고 현재 판의 보상과 무료 재도전을 막는다."""
         self.action("open")
         self.action("enter")
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         self.action("finish", replay=json.dumps(self.played("completed")))
         records = self.get("replays")["records"]
         self.assertEqual(len(records), 1)
@@ -1801,7 +1898,7 @@ class LocalApiTests(unittest.TestCase):
         """구버전 계정의 완주 이력만 남아도 세 모드를 제공하고 연습 기록은 개인 기록에 넣지 않는다."""
         self.action("open")
         self.action("enter")
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         self.action("finish", replay=json.dumps(self.solo("completed")))
         self.action("lobby")
         path = self.root / "App_Data/progress.json"
@@ -1819,7 +1916,7 @@ class LocalApiTests(unittest.TestCase):
                 self.assertEqual(len(response["records"]), 1)
                 record = json.loads(response["records"][0])
                 self.assertEqual(response["opponent"]["nickname"], "CPU")
-                self.assertEqual(record["frameCount"], 4500)
+                self.assertEqual(record["frameCount"], 3000)
                 self.assertGreater(record["finalScore"], 0)
                 self.assertTrue(record["inputs"] and record["inputEnds"] and record["playerDefense"]["Cards"])
                 self.assertNotEqual(previous, record["puzzleType"])
@@ -1888,7 +1985,7 @@ class LocalApiTests(unittest.TestCase):
         self.action("open")
         self.assertEqual(self.get("replays?match=1")["opponent"]["nickname"], "CPU")
         self.action("enter")
-        self.shift_clock(RoundStart=90)
+        self.shift_clock(RoundStart=60)
         self.action("finish", 422, replay=json.dumps(self.solo("archived")))
         self.action("finish", replay=json.dumps(self.played("new")))
         self.assertEqual(self.action("lobby")["puzzleGold"], FIRST_GOLD)
@@ -1905,8 +2002,8 @@ class LocalApiTests(unittest.TestCase):
         self.action("open")
         self.action("enter")
         for record_id, status in (("a", 200), ("b", 200), ("a", 422)):
-            # 임시 계정에서만 시작 시각을 당겨 실제 90초 대기 없이 전체 재생을 검사한다.
-            self.shift_clock(RoundStart=90)
+            # 임시 계정에서만 시작 시각을 당겨 실제 60초 대기 없이 전체 재생을 검사한다.
+            self.shift_clock(RoundStart=60)
             self.action("finish", status, replay=json.dumps(self.played(record_id)))
             if status == 200:
                 self.action("retry")
@@ -2017,6 +2114,17 @@ class LocalApiTests(unittest.TestCase):
         self.action("upgrade", first=0, second=0)
         self.assertEqual(self.get("cards")["inventory"]["CardPoints"][0]["Amount"], 0)
 
+        # 무료·유료 다이아를 합친 한 회분(6개)이 들어가지 않으면 다른 재화도 지급하지 않는다.
+        state = self.part("User")
+        state["FreeDia"] = 2**64 - 1 - state["PaidDia"] - 5
+        self.write_part("User", state)
+        self.shift_clock(IdleSince=3600)
+        preview = self.action("idle")
+        self.assertEqual(preview["idlePreview"], [])
+        self.action("claim", 422)
+        self.assertEqual(self.get("identity")["freeGold"], user["freeGold"])
+        self.assertEqual(self.action("idle")["idleWaves"], 60)
+
     def test_life_overflow_and_recharge(self):
         """충전 중 받은 보상이 한도를 넘으면 재접속 뒤에도 초과분부터 소모한다."""
         app = self.copy_test_app("LifeRewards")
@@ -2052,6 +2160,27 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(user["lives"], 4)
         self.assertEqual(user["nextLifeAtUtc"], user["fullAtUtc"])
         self.assertGreater(user["nextLifeAtUtc"] - user["serverUtc"], 1790)
+
+    def test_idle_uint64_limit_keeps_unpaid_waves(self):
+        """황금 모래 한 개만 들어갈 때 한 회만 지급하고 나머지 두 회는 보존한다."""
+        limit = 2**64 - 1
+        row = ElementTree.parse(DATA / "LobbyStageRules.xml").find("Stages")[0]
+        waves = int(row.get("idleWaves"))
+        self.action("open")
+        data = self.legacy_account()
+        data["Board"].update(Stage=2, HighestClearedStage=1, IdleWaveSeconds=60,
+                             IdleWaves=3 * waves, AllCardPoint=limit - 1)
+        (self.root / "App_Data/progress.json").write_text(json.dumps(data))
+        self.assertEqual(self.action("idle")["idlePreview"], [dict(currency=6, amount=1)])
+        receipt = self.action("claim")
+        self.assertEqual((receipt["allCardPoint"], receipt["idleWaves"]), (limit, 2 * waves))
+        self.action("claim", 422)
+        self.assertEqual(self.action("idle")["idleWaves"], 2 * waves)
+        inventory = self.part("Inventory")
+        inventory["AllCardPoint"] -= 2
+        self.write_part("Inventory", inventory)
+        paid = self.action("claim")
+        self.assertEqual((paid["allCardPoint"], paid["idleWaves"]), (limit, 0))
 
     def test_idle_all_card_point_by_stage(self):
         self.action("open")
@@ -2223,7 +2352,8 @@ class LocalApiTests(unittest.TestCase):
     def test_data_version(self):
         # 서버와 다른 게임 데이터로 보낸 행동은 판정 전에 거절하고 계정을 만들지 않는다.
         self.assertEqual(json.loads(self.request("/health")[2])["dataVersion"], data_version())
-        self.action("open", 412, data=data_version(legacy=True))
+        self.action("open", 412, data=data_version(version=0))
+        self.action("open", 412, data=data_version(version=4))
         self.action("open", 412, data="0" * 64)
         self.action("open", 412, data=None)
         self.assertEqual(self.get("identity")["revision"], 0)
