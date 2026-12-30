@@ -36,7 +36,8 @@
 
 | 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
 |---|---|---|
-| [젤리 팝과 스킨](INGAME-BATTLE.md#퍼즐-조작과-득점) | 구현 | [JellyPopView](../Assets/02_Scripts/Battle/JellyPopView.cs)가 세 모드의 연쇄별 득점과 피버·피벗을 표시한다. 링크의 [테두리](../Assets/02_Scripts/Battle/JellyPopView.Mesh.cs)는 육각 칸 외곽을 따라 그린다. 옵션과 일시정지는 같은 스킨 목록을 쓰며 블럭·바닥은 따로 저장한다. |
+| [젤리 팝과 스킨](INGAME-BATTLE.md#퍼즐-조작과-득점) | 구현 | [JellyPopView](../Assets/02_Scripts/Battle/JellyPopView.cs)가 세 모드의 연쇄별 득점과 피버·피벗을 표시한다. 링크의 [테두리](../Assets/02_Scripts/Battle/JellyPopView.Mesh.cs)는 육각 칸 외곽을 따라 그린다. [인벤토리](LOBBY-TABS.md#인벤토리)의 장착 조합을 사용한다. 일시정지에서는 보유 상품만 임시로 바꾼다. |
+| [스킨과 옵션](LOBBY-TABS.md#옵션) | 부분 구현 | [InventorySkins](../Assets/02_Scripts/Lobby/InventorySkins.cs)는 [상품 가격](../Assets/02_Scripts/PuzzleCore/Module/SkinCatalog.cs)과 [서버 승인](../../Server/ProgressActions.cs)으로 블록·보드를 구매하고 장착한다. 추가 디펜스 배경은 미리보기만 제공한다. [AudioOptions](../Assets/02_Scripts/Lobby/AudioOptions.cs)에서 [소리 설정](../Assets/02_Scripts/Manager/SoundManager.cs)을 기기에 저장한다. 배경음 음원·SNS 연동·약관 주소는 준비 중이다. |
 | [퍼즐 일시정지와 도움말](INGAME-BATTLE.md#일시정지와-도움말) | 구현 | [일시정지 창](../Assets/02_Scripts/UI/Popup/PopupPause.cs)은 버튼이 활성화된 뒤에만 정지를 요청한다. [경기 컨트롤러](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs)가 입력·틱·양쪽 연출을 멈춘다. 창 조작은 기록하지 않는다. 중도 종료 시 앞서 확정한 기록과 보상을 유지한다. |
 | 퍼즐과 대전 시간 | 구현 | [세 보드](INGAME.md#콘텐츠와-c-매핑)는 대전에서 기본 블럭만 쓰고 마지막 틱까지 득점한다. 초기 빈칸은 카운트 전, 구형 링크·탭 상대는 첫 틱에 채운다. [입력·재배치](INGAME-BATTLE.md#퍼즐-조작과-득점) |
 | 배틀 표시 | 구현 | [HUD](../Assets/02_Scripts/Battle/BattleHudLayout.cs)는 보드 위에 시계·시간·피벗·점수를 표시한다. 세 모드와 상대 미리보기는 [보드 마스크](../Assets/02_Scripts/PuzzleCore/View/PuzzleBoardView.cs)로 블럭의 경계 밖 부분을 자른다. 새 블럭은 원래 크기로 내려온다. 개인 연습은 선택한 [전장 스킨](../Assets/02_Scripts/Lobby/LobbyFieldSkin.cs)에서 숲만 그린 뒤 [큰 동작 시범](../Assets/02_Scripts/Battle/TutorialDemoView.cs)을 표시한다. 숲은 퍼즐 뒤까지 이어지고, 방어 전장과 상대 퍼즐은 배치전부터 나타난다. 배율이나 계정 확인 상태가 바뀌어도 마지막 판정 틱의 잔량을 유지한다. 득점 시 0.25초 동안 최대 12% 확대하고 피벗 활성 중 테두리와 게이지의 밝기 주기를 맞춘다. |

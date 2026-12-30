@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Scripting;
 using UnityEngine.UI;
 
-/// <summary>옵션과 일시정지에서 공통으로 쓰는 두 스킨 선택 줄과 조합 미리보기다.</summary>
+/// <summary>일시정지에서 보유한 스킨만 골라 현재 대전에 적용하는 조합 미리보기다.</summary>
 internal sealed class PuzzleSkinPicker : MonoBehaviour
 {
     [SerializeField] private PuzzleSkins _skins;

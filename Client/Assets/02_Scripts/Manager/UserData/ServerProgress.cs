@@ -18,6 +18,7 @@ internal static class ServerProgress
         public int first;
         public int second;
         public bool option;
+        public ulong skinPrice;
         public string opponent;
         public string offerId;
         public string replay;
@@ -63,6 +64,10 @@ internal static class ServerProgress
         public int shopDay;
         public int shopMask;
         public bool supportsPacks;
+        public bool supportsSkins;
+        public int ownedSkins;
+        public int blockSkin;
+        public int boardSkin;
         public PackState pack;
         public Grant[] rewards;
     }
@@ -110,6 +115,10 @@ internal static class ServerProgress
 #pragma warning restore CS0649
 
     internal static event Action Approved;
+    internal static bool SupportsSkins { get; private set; }
+    internal static int OwnedSkins { get; private set; }
+    internal static int BlockSkin { get; private set; }
+    internal static int BoardSkin { get; private set; }
     internal static event Action AvailabilityChanged;
     internal static long IdleSince { get; private set; }
 
@@ -202,6 +211,8 @@ internal static class ServerProgress
         _retrySession = false;
         _pending = null;
         _uid = null;
+        SupportsSkins = false;
+        OwnedSkins = BlockSkin = BoardSkin = 0;
         _identity = null;
         _version = 0;
         _supportsSnapshot = false;
@@ -288,7 +299,7 @@ internal static class ServerProgress
     /// <summary>서버 행동 <paramref name="kind"/>과 대상 <paramref name="first"/>, <paramref name="second"/>, 선택값 <paramref name="option"/>,
     /// 완주 기록 <paramref name="replay"/> 또는 상대 식별값 <paramref name="opponent"/>와 선조회 번호 <paramref name="offerId"/>를 보낸다.</summary>
     internal static void Send(string kind, int first = 0, int second = 0, bool option = false,
-        string replay = null, string opponent = null, string offerId = null)
+        string replay = null, string opponent = null, string offerId = null, ulong skinPrice = 0)
     {
         if (_pending != null || Busy || Failed)
         {
@@ -303,7 +314,8 @@ internal static class ServerProgress
         {
             uid = _uid, revision = _version, requestId = Guid.NewGuid().ToString("N"), kind = kind,
             defenseSeconds = Board == null ? 0 : Board.Seconds - _confirmedSeconds,
-            first = first, second = second, option = option, replay = replay, opponent = opponent, offerId = offerId
+            first = first, second = second, option = option, replay = replay, opponent = opponent, offerId = offerId,
+            skinPrice = skinPrice
         };
         _pending.allowUnchanged = kind == "heartbeat" && _pending.defenseSeconds == 0;
         if (kind == "open" && _version == 0)
@@ -402,6 +414,10 @@ internal static class ServerProgress
             IdlePreview = result.idlePreview;
         }
         _supportsSnapshot = result.supportsSnapshot;
+        SupportsSkins = result.supportsSkins;
+        OwnedSkins = result.ownedSkins;
+        BlockSkin = SkinCatalog.Equipped(OwnedSkins, true, result.blockSkin);
+        BoardSkin = SkinCatalog.Equipped(OwnedSkins, false, result.boardSkin);
         _serverUtc = result.user.serverUtc;
         if (result.leagueRules != null && result.leagueRules.tiers != null && result.leagueRules.tiers.Length > 0)
         {

@@ -145,7 +145,7 @@ internal sealed partial class LobbyNavigation
                 RefreshHealthDetail();
             }
         }
-        if (_current == 1 && !_itemsPanel.activeSelf)
+        if (_current == 1 && _cardsPanel.activeSelf)
         {
             foreach (InventoryCardView slot in _ownedSlots)
             {

@@ -22,6 +22,7 @@ internal sealed class Command
     public int First { get; init; }
     public int Second { get; init; }
     public bool Option { get; init; }
+    public ulong SkinPrice { get; init; }
     public string? Replay { get; init; }
     public string? LegacyBoard { get; init; }
     public long LegacyFullAt { get; init; }
@@ -133,6 +134,10 @@ internal sealed class Account
     public long FullAt { get; set; }
     public int ExtraLives { get; set; }
     public bool Motion { get; set; } = true;
+    public int OwnedSkins { get; set; }
+    public int BlockSkin { get; set; }
+    public int BoardSkin { get; set; }
+    public ulong LastSkinPrice { get; set; }
     public int Seed { get; set; } = Random.Shared.Next();
     public int PaidGold { get; set; }
     public int FreeDia { get; set; }

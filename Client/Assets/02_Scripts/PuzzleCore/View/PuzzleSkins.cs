@@ -1,5 +1,6 @@
 ﻿using System;
 using UnityEngine;
+using Puzzle.Core;
 
 /// <summary>논리 블록과 격자 모양은 유지하고 블록과 바닥의 표시 재질을 독립적으로 고른다.</summary>
 [CreateAssetMenu(menuName = "Puzzle/보드와 블록 스킨")]
@@ -15,37 +16,61 @@ internal sealed class PuzzleSkins : ScriptableObject
 
     [SerializeField] private Style[] _blocks;
     [SerializeField] private Style[] _tiles;
-    private const string BlockKey = "Puzzle.Cosmetic.Block";
-    private const string TileKey = "Puzzle.Cosmetic.Tile";
+    private static int _roundBlock = -1;
+    private static int _roundTile = -1;
 
-    /// <summary>현재 <paramref name="block"/> 종류에서 저장한 항목을 찾고 없으면 첫 항목으로 복귀한다.</summary>
-    internal Style Selected(bool block) => Select(block, 0);
+    /// <summary>로비에 들어올 때 일시정지에서 고른 임시 조합을 해제한다.</summary>
+    internal static void ResetRound()
+    {
+        _roundBlock = _roundTile = -1;
+    }
 
-    /// <summary><paramref name="block"/>이 참이면 블록, 아니면 보드 선택을 <paramref name="step"/>만큼 순환한다.</summary>
-    internal Style Select(bool block, int step)
+    /// <summary>서버 상품 번호를 프리팹 순서와 독립적인 번역 키로 찾아 미리보기와 게임에 공유한다.</summary>
+    internal Style At(bool block, int index)
     {
         Style[] list = block ? _blocks : _tiles;
-        if (list == null || list.Length == 0)
+        string key = SkinCatalog.Key(block, index);
+        foreach (Style style in list)
         {
-            return new Style { Key = block ? "skin.jelly" : "skin.lagoon" };
-        }
-        string key = block ? BlockKey : TileKey;
-        string saved = PlayerPrefs.GetString(key, "");
-        int index = 0;
-        for (int i = 0; i < list.Length; i++)
-        {
-            if (list[i].Key == saved)
+            if (style.Key == key)
             {
-                index = i;
-                break;
+                return style;
             }
+        }
+        return list[0];
+    }
+
+    /// <summary>현재 보유한 조합을 반환한다.</summary>
+    internal Style Selected(bool block) => Select(block, 0);
+
+    /// <summary>일시정지에서 서버가 확인한 보유 상품만 <paramref name="step"/> 방향으로 순환한다.</summary>
+    internal Style Select(bool block, int step)
+    {
+        int index = block ? _roundBlock : _roundTile;
+        if (index < 0)
+        {
+            index = block ? ServerProgress.BlockSkin : ServerProgress.BoardSkin;
+        }
+        if ((uint)index >= SkinCatalog.Count || SkinCatalog.Cost(ServerProgress.OwnedSkins, block, index) != 0)
+        {
+            index = 0;
         }
         if (step != 0)
         {
-            index = (index + step + list.Length) % list.Length;
-            PlayerPrefs.SetString(key, list[index].Key);
-            PlayerPrefs.Save();
+            do
+            {
+                index = (index + Math.Sign(step) + SkinCatalog.Count) % SkinCatalog.Count;
+            }
+            while (SkinCatalog.Cost(ServerProgress.OwnedSkins, block, index) != 0);
+            if (block)
+            {
+                _roundBlock = index;
+            }
+            else
+            {
+                _roundTile = index;
+            }
         }
-        return list[index];
+        return At(block, index);
     }
 }

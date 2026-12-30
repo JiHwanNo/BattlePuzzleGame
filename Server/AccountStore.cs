@@ -267,10 +267,11 @@ internal sealed class AccountStore
         }
         if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
         {
-            bool growth = cmd.Kind is "upgrade" or "salvage" or "fuse";
-            bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind is "heal" or "leagueClaim" or "shop" or "place" or "move" or "recall" || growth) &&
+            bool hasOption = cmd.Kind is "upgrade" or "salvage" or "fuse" or "skin" or "shop";
+            bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind is "heal" or "leagueClaim" or "place" or "move" or "recall" || hasOption) &&
                 (account.LastFirst != cmd.First || account.LastSecond != cmd.Second);
-            if (account.LastDefenseSeconds != cmd.DefenseSeconds || differentSelection || ((growth || cmd.Kind == "shop") && account.LastOption != cmd.Option))
+            if (account.LastDefenseSeconds != cmd.DefenseSeconds || differentSelection ||
+                (hasOption && account.LastOption != cmd.Option) || (cmd.Kind == "skin" && account.LastSkinPrice != cmd.SkinPrice))
             {
                 return Results.Conflict();
             }
@@ -296,7 +297,7 @@ internal sealed class AccountStore
                 return Results.BadRequest();
             }
             // 전장을 만들지 않는 첫 요청도 이관 전에 구형 좌표와 카드 번호를 검증한다.
-            else if (files.IsLegacy && (cmd.Kind is "heartbeat" or "shop" || CardPack.IsCommand(cmd.Kind)) &&
+            else if (files.IsLegacy && (cmd.Kind is "heartbeat" or "shop" or "skin" || CardPack.IsCommand(cmd.Kind)) &&
                 !account.Board.TryRestoreLayout(_rules.Stages))
             {
                 return Results.UnprocessableEntity();
@@ -397,6 +398,7 @@ internal sealed class AccountStore
         leagueChange = account.LastKind == "finish" ? account.Change : null,
         pendingPuzzleGold = Math.Min(account.PendingPuzzleGold, int.MaxValue - account.Board.Gold),
         account.ShopDay, account.ShopMask,
+        supportsSkins = true, account.OwnedSkins, account.BlockSkin, account.BoardSkin,
         supportsPacks = true, potions = account.Board.Potions, account.Board.Potions30, account.Board.Potions50,
         account.Board.Potions100, actionUtc = account.LastSeen,
         healed = account.LastKind == "heal" ? new

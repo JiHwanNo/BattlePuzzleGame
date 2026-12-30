@@ -224,9 +224,18 @@ internal static class UIPrefabValidation
                 SerializedProperty style = styles.GetArrayElementAtIndex(i);
                 string key = style.FindPropertyRelative("Key").stringValue;
                 bool hasMaterial = style.FindPropertyRelative("Finish").objectReferenceValue != null;
-                if (string.IsNullOrWhiteSpace(key) || !keys.Add(key) || hasMaterial != (i > 0))
+                if (string.IsNullOrWhiteSpace(key) || !keys.Add(key) || hasMaterial != (i > 0) ||
+                    i == 0 && key != Puzzle.Core.SkinCatalog.Key(name == "_blocks", 0))
                 {
                     throw new InvalidOperationException($"퍼즐 스킨의 저장 키와 재질을 확인하세요. {name} {i}");
+                }
+            }
+            for (int i = 0; i < Puzzle.Core.SkinCatalog.Count; i++)
+            {
+                string key = Puzzle.Core.SkinCatalog.Key(name == "_blocks", i);
+                if (!keys.Contains(key))
+                {
+                    throw new InvalidOperationException($"판매할 퍼즐 스킨의 원화가 없습니다. {key}");
                 }
             }
         }
@@ -295,13 +304,15 @@ internal static class UIPrefabValidation
         }
     }
 
-    /// <summary><paramref name="lobby"/>에서 두 탭의 기본 표시와 카드 및 아이템 전용 조작부의 소속을 검사한다.</summary>
+    /// <summary><paramref name="lobby"/>에서 세 탭의 기본 표시와 전용 조작부의 소속을 검사한다.</summary>
     private static void CheckInventoryTabs(SerializedObject lobby)
     {
         GameObject tabs = (GameObject)lobby.FindProperty("_inventoryTabs").objectReferenceValue;
         GameObject cards = (GameObject)lobby.FindProperty("_cardsPanel").objectReferenceValue;
         GameObject items = (GameObject)lobby.FindProperty("_itemsPanel").objectReferenceValue;
-        if (!tabs.activeSelf || !cards.activeSelf || items.activeSelf)
+        InventorySkins shelf = (InventorySkins)lobby.FindProperty("_skinShelf").objectReferenceValue;
+        Check(shelf);
+        if (!tabs.activeSelf || !cards.activeSelf || items.activeSelf || shelf.Panel.activeSelf || !shelf.Tab.transform.IsChildOf(tabs.transform))
         {
             throw new InvalidOperationException("인벤토리는 탭과 카드 목록만 표시한 상태로 시작해야 합니다.");
         }

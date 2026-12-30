@@ -6,7 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>인벤토리 카드·아이템 전환, 태그 검색과 정렬, 보유·배치 목록의 슬롯 재사용을 담당한다.</summary>
+/// <summary>인벤토리 카드·아이템·스킨 전환, 태그 검색과 정렬, 보유·배치 목록의 슬롯 재사용을 담당한다.</summary>
 internal sealed partial class LobbyNavigation
 {
     private const int InventoryColumns = 3;
@@ -21,6 +21,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _itemsLabel;
     [SerializeField] private GameObject _cardsPanel;
     [SerializeField] private GameObject _itemsPanel;
+    [SerializeField] private InventorySkins _skinShelf;
     [SerializeField] private ScrollRect _inventoryScroll;
     [SerializeField] private RectTransform _inventoryViewport;
     [SerializeField] private RectTransform _inventoryContent;
@@ -211,16 +212,16 @@ internal sealed partial class LobbyNavigation
 
     /// <summary>태그와 정렬을 그대로 두고 카드 목록으로 돌아온다.</summary>
     [UnityEngine.Scripting.Preserve]
-    public void OpenInventoryCards() => SelectInventoryPanel(false);
+    public void OpenInventoryCards() => SelectInventoryPanel(_cardsPanel);
 
     /// <summary>회복량별 공용 회복약과 황금 별의 모래의 보유량을 확인한다.</summary>
     [UnityEngine.Scripting.Preserve]
-    public void OpenInventoryItems() => SelectInventoryPanel(true);
+    public void OpenInventoryItems() => SelectInventoryPanel(_itemsPanel);
 
-    /// <summary><paramref name="items"/>에 따라 보이는 목록만 교체하고 각 목록의 스크롤 위치를 유지한다.</summary>
-    private void SelectInventoryPanel(bool items)
+    /// <summary><paramref name="panel"/>에 따라 보이는 목록만 교체하고 각 목록의 스크롤 위치를 유지한다.</summary>
+    private void SelectInventoryPanel(GameObject panel)
     {
-        if (_growthMode != GrowthMode.None || _itemsPanel.activeSelf == items)
+        if (_growthMode != GrowthMode.None || panel.activeSelf)
         {
             return;
         }
@@ -229,15 +230,18 @@ internal sealed partial class LobbyNavigation
         _inventoryScroll.StopMovement();
         _tagScroll.StopMovement();
         _tagInput.DeactivateInputField();
-        _cardsPanel.SetActive(!items);
+        bool cards = panel == _cardsPanel;
+        bool items = panel == _itemsPanel;
+        _cardsPanel.SetActive(cards);
         _itemsPanel.SetActive(items);
+        _skinShelf.Show(!cards && !items);
         if (items)
         {
             RefreshPotions();
         }
-        LagoonUI.Surface(_cardsTab.image, items ? Mint : Lagoon);
+        LagoonUI.Surface(_cardsTab.image, cards ? Lagoon : Mint);
         LagoonUI.Surface(_itemsTab.image, items ? Lagoon : Mint);
-        _cardsLabel.color = items ? Ink : Pearl;
+        _cardsLabel.color = cards ? Pearl : Ink;
         _itemsLabel.color = items ? Pearl : Ink;
         if (_pages[1].gameObject.activeInHierarchy)
         {

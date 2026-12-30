@@ -10,14 +10,16 @@ internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia
     long AwaySince, string[] Records, bool HasCompletedBattle, bool InRound, bool CanRetry, string? Opponent,
     string? RoundRule, long RoundStart, long RoundPausedSeconds, int ExtraLives = 0,
     BattleLeague? League = null, bool Ranked = false, LeagueChange? Change = null, int PendingPuzzleGold = 0,
-    int ShopDay = 0, int ShopMask = 0, bool TutorialRound = false)
+    int ShopDay = 0, int ShopMask = 0, bool TutorialRound = false,
+    int OwnedSkins = 0, int BlockSkin = 0, int BoardSkin = 0, ulong LastSkinPrice = 0)
 {
     /// <summary>현재 <paramref name="account"/>의 유저 정보를 추린다.</summary>
     internal static UserData Capture(Account account) => new UserData(account.Board.Gold, account.PaidGold,
         account.FreeDia, account.PaidDia, account.FullAt, account.Motion, account.AwaySince, account.Records,
         account.HasCompletedBattle, account.InRound, account.CanRetry, account.Opponent, account.RoundRule,
         account.RoundStart, account.RoundPausedSeconds, account.ExtraLives, account.League, account.Ranked, account.Change,
-        account.PendingPuzzleGold, account.ShopDay, account.ShopMask, account.TutorialRound);
+        account.PendingPuzzleGold, account.ShopDay, account.ShopMask, account.TutorialRound,
+        account.OwnedSkins, account.BlockSkin, account.BoardSkin, account.LastSkinPrice);
 
     /// <summary>읽은 값을 <paramref name="account"/>의 공용 판정 모델에 연결한다.</summary>
     internal void Restore(Account account)
@@ -44,6 +46,10 @@ internal sealed record UserData(int Gold, int PaidGold, int FreeDia, int PaidDia
         }
         account.PendingPuzzleGold = PendingPuzzleGold;
         account.Motion = Motion;
+        account.OwnedSkins = OwnedSkins;
+        account.BlockSkin = SkinCatalog.Equipped(OwnedSkins, true, BlockSkin);
+        account.BoardSkin = SkinCatalog.Equipped(OwnedSkins, false, BoardSkin);
+        account.LastSkinPrice = LastSkinPrice;
         account.AwaySince = AwaySince;
         account.Records = Records;
         account.HasCompletedBattle = HasCompletedBattle;

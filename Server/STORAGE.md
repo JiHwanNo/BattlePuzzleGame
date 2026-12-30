@@ -72,6 +72,8 @@
 | `FullAt` | long | 라이프 완충 시각. 초과분과 합친 잔량과 다음 충전 시각은 [PlayerLives](../Client/Assets/02_Scripts/Lobby/PlayerLives.cs)로 계산 |
 | `ExtraLives` | int | 자연 충전 한도를 넘긴 라이프 보상 수량. 누락된 이전 저장본은 0으로 읽는다. |
 | `Motion` | bool | 로비 탭 효과 사용 여부 |
+| `OwnedSkins`, `BlockSkin`, `BoardSkin` | int | 보유 비트(블록 0~2, 보드 3~5)와 각 분류의 장착 번호. 이전 저장은 0으로 읽고 각 분류의 기본 상품을 항상 허용한다. |
+| `LastSkinPrice` | ulong | 스킨 구매 또는 장착 시 승인한 금액이다. 직전 요청이 스킨이면 재전송한 금액도 대조한다. |
 | `Seed` | int | 로비 카드 뽑기와 합성에 쓰는 난수 시드 |
 | `PaidGold`, `FreeDia`, `PaidDia` | int | 유료 골드, 무료 다이아, 유료 다이아 잔액 |
 | `Gold` | int | 유저 파일의 무료·유료 골드 합계 |

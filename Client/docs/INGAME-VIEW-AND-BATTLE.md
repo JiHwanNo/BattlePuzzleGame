@@ -65,7 +65,7 @@ board.SwapActions(ref _frameActions)
 - 새로운 ViewType을 추가할 때도 기존 타입과의 처리 순서 의존성을 반드시 확인할 것.
 - `GetBlockLayer`는 사각·육각 칸 중 닫힌 칸과 누락된 칸을 제외해 `SpriteMask`를 만든다. `SortingGroup`으로 보드별 마스크를 분리한다. 중간 생성기의 블럭은 착지까지 생성기 행과 그 아래만 보인다. 보드를 다시 그리거나 파괴할 때 `ClearBlockMasks`로 정리하고 파괴 시 코루틴도 중단한다.
 
-사각·육각 타일은 각 보드의 모양에 따라 `squareCell` 또는 `hexagonCell` 주소로 불러온다. 블록과 타일은 [스킨 목록](../Assets/04_Resources/PuzzleSkins.asset)의 번역 키를 `PlayerPrefs`에 따로 저장한다. 선택이 없거나 삭제된 키면 첫 항목을 사용한다. `RefreshSkins`는 바뀐 쪽의 공유 재질만 교체하고 새로 빌린 뷰에도 같은 재질을 쓴다. 피벗 게이지의 별 장식 프레임과 채움 이미지는 별도 스프라이트이며 충전 비율만큼 왼쪽부터 표시한다. [원화와 임포트 기준](ART-STYLE.md#보드-타일과-피벗-게이지)
+사각·육각 타일은 각 보드의 모양에 따라 `squareCell` 또는 `hexagonCell` 주소로 불러온다. [PuzzleSkins](../Assets/02_Scripts/PuzzleCore/View/PuzzleSkins.cs)는 서버가 승인한 블록·보드 번호를 [상품 키](../Assets/02_Scripts/PuzzleCore/Module/SkinCatalog.cs)로 바꿔 [스킨 목록](../Assets/04_Resources/PuzzleSkins.asset)에서 찾는다. 미보유 상품이나 잘못된 번호는 기본으로 표시한다. `RefreshSkins`는 바뀐 쪽의 공유 재질만 교체하고 새로 빌린 뷰에도 같은 재질을 쓴다. 피벗 게이지의 별 장식 프레임과 채움 이미지는 별도 스프라이트이며 충전 비율만큼 왼쪽부터 표시한다. [원화와 임포트 기준](ART-STYLE.md#보드-타일과-피벗-게이지)
 
 ### 좌표 변환 (GetLocalPos)
 - 사각형: 보드 중앙 기준 `(X - width/2, Y - height/2) × cellSize`

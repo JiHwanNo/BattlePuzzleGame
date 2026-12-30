@@ -131,7 +131,17 @@ internal sealed partial class JellyPopView : MaskableGraphic
             _wave = center;
             _waveAt = _now;
         }
-        _speaker.PlayOneShot(_tones[Mathf.Min((int)_reward.Combo, _tones.Length - 1)]);
+        PlayTone(Mathf.Min((int)_reward.Combo, _tones.Length - 1));
+    }
+
+    /// <summary>음소거 상태에서는 재생 채널을 점유하지 않는다.</summary>
+    private void PlayTone(int index)
+    {
+        float volume = SoundManager.Volume(1);
+        if (volume > 0f)
+        {
+            _speaker.PlayOneShot(_tones[index], volume);
+        }
     }
 
     /// <summary>상태는 <paramref name="objective"/>와 <paramref name="pivot"/>을 읽고 화면 시간만 <paramref name="delta"/>만큼 진행한다.</summary>
@@ -150,7 +160,7 @@ internal sealed partial class JellyPopView : MaskableGraphic
             }
             _bannerAt = _now;
             _banner.color = enterPivot ? Gold : Mint;
-            _speaker.PlayOneShot(_tones[7]);
+            PlayTone(7);
         }
         _pivot = pivot;
         _feverLeft = fever ? (float)objective.FeverTimerFrames / ObjectiveManager.FEVER_TIME_LIMIT : 0f;

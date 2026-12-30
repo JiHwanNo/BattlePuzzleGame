@@ -317,6 +317,20 @@ internal sealed class ProgressActions
         {
             return Purchase(account, cmd, now) && RecordAction(account, cmd, now, oldGold, true);
         }
+        if (cmd.Kind == "skin")
+        {
+            if (!SkinCatalog.Quote(account.OwnedSkins, cmd.First, cmd.Second, out ulong price) ||
+                cmd.SkinPrice != price || cmd.Option != (price > 0) ||
+                price > int.MaxValue || !account.TrySpendDia((int)price))
+            {
+                return false;
+            }
+            account.OwnedSkins |= SkinCatalog.Mask(cmd.First, cmd.Second);
+            account.BlockSkin = cmd.First;
+            account.BoardSkin = cmd.Second;
+            account.LastSkinPrice = price;
+            return RecordAction(account, cmd, now, oldGold, true);
+        }
         // 팩은 잔액과 수집 목록만 바꾼다. 한 장을 열 때마다 방어선과 이동 거리표를 재구성하지 않는다.
         if (CardPack.IsCommand(cmd.Kind))
         {

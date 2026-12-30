@@ -324,6 +324,38 @@
   <Text key="lobby.profile_blank" en="-" ko="·" />
   <Text key="lobby.coming_soon" en="Coming soon" ko="준비 중" />
   <Text key="skin.title" en="Skins" ko="스킨" />
+  <Text key="skin.preview" en="Preview" ko="미리보기" />
+  <Text key="skin.undo" en="Reset" ko="되돌리기" />
+  <Text key="skin.blocks" en="Blocks" ko="블록" />
+  <Text key="skin.tiles" en="Board" ko="보드" />
+  <Text key="skin.field" en="Defense field" ko="디펜스 배경" />
+  <Text key="skin.all" en="All" ko="전체" />
+  <Text key="skin.types" en="Skin types" ko="스킨 분류" />
+  <Text key="skin.brook" en="Brook Bridge" ko="시냇물 다리" />
+  <Text key="skin.willow" en="Willow Grove" ko="버드나무 숲" />
+  <Text key="skin.meadow" en="Sunny Meadow" ko="햇살 초원" />
+  <Text key="skin.owned" en="Owned" ko="보유" />
+  <Text key="skin.active" en="Equipped" ko="장착 중" />
+  <Text key="skin.soon" en="Coming soon" ko="준비 중" />
+  <Text key="skin.count" en="Owned {0} / {1}" ko="보유  {0} / {1}" />
+  <Text key="skin.default" en="Default skin" ko="기본 스킨" />
+  <Text key="skin.defaults" en="Defaults" ko="기본 조합" />
+  <Text key="skin.equip" en="Equip" ko="장착하기" />
+  <Text key="skin.buy" en="Buy &amp; equip ({0} gems)" ko="{0} 다이아  구매 후 장착" />
+  <Text key="skin.short" en="Not enough gems" ko="다이아 부족" />
+  <Text key="skin.purchase" en="Buy skins" ko="스킨 구매" />
+  <Text key="skin.confirm" en="{0}&#10;Buy and equip for {1} gems?" ko="{0}&#10;{1} 다이아로 구매하고 장착할까요?" />
+  <Text key="skin.balance" en="Gems   {0} to {1}" ko="다이아 잔액   {0} > {1}" />
+  <Text key="skin.accept" en="Buy &amp; equip" ko="구매 후 장착" />
+  <Text key="skin.close" en="Close" ko="닫기" />
+  <Text key="skin.back" en="Card backs" ko="카드 뒷면" />
+  <Text key="skin.profile" en="Profile frames" ko="프로필 테두리" />
+  <Text key="options.music" en="Music" ko="배경음" />
+  <Text key="options.fx" en="Sound effects" ko="효과음" />
+  <Text key="options.accounts" en="Link social account" ko="SNS 계정 연동" />
+  <Text key="options.kakao" en="Kakao" ko="카카오" />
+  <Text key="options.terms" en="Terms of service" ko="서비스 이용약관" />
+  <Text key="options.privacy" en="Privacy policy" ko="개인정보 처리방침" />
   <Text key="skin.block" en="Block skin" ko="블록 스킨" />
   <Text key="skin.board" en="Board skin" ko="보드 스킨" />
   <Text key="skin.jelly" en="Jelly" ko="젤리" />

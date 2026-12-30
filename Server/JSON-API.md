@@ -79,6 +79,7 @@
 | `place`, `move` | `first`는 배치할 카드 인덱스 또는 이동할 출발 셀, `second`는 도착 셀 |
 | `next`, `motion` | 다음 도전 시작, `option`으로 탭 효과 설정 |
 | `enter`, `retry` | `enter`는 서버가 지정한 개인 연습일 때만 무료. 그 외에는 라이프를 차감하며 `opponent`가 비면 단독 경기. `retry`는 무료로 직전 상대 유지 |
+| `skin` | `first`는 블록, `second`는 보드 번호다. 미보유 상품은 `option=true`와 유저가 확인한 총액 `skinPrice`를 보낸다. 서버의 [상품표](../Client/Assets/02_Scripts/PuzzleCore/Module/SkinCatalog.cs) 기준과 다르면 거절한다. 보유 조합은 false와 0으로 장착한다. 영수증에 `supportsSkins`, `ownedSkins`, `blockSkin`, `boardSkin`이 포함된다. |
 | `leagueJoin` | [참여하기](PROGRESS.md#시즌-성적과-보상)를 별도 요청하는 구형 경로다. 로비 선조회는 `enter`에서 함께 처리한다. 신규 계정은 튜토리얼을 이어가고 완료 후 다음 요청에서 자동으로 가입한다. 이 요청으로 라이프를 차감하지 않는다. |
 | `leagueClaim` | `first`에 마감된 시즌 ID를 지정한다. [수령 조건](PROGRESS.md#시즌-성적과-보상)을 확인한 뒤 잔액과 수령 상태를 함께 갱신한다. |
 | `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |

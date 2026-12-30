@@ -109,6 +109,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _field = field;
         _motion = ServerProgress.Motion;
         BindArtwork();
+        PuzzleSkins.ResetRound();
+        _skinShelf.Bind(SelectInventoryPanel, _gemIcon);
         _shop.Bind(DrawCard);
         _sortMenu.Bind(_field.CardIcons, ShowFirstInventoryRow);
         _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
@@ -785,7 +787,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void RefreshCatalog(int tab)
     {
         _shownRosterVersion = _field.Board.RosterVersion;
-        if (tab == 1 && !_itemsPanel.activeSelf)
+        if (tab == 1 && _cardsPanel.activeSelf)
         {
             RefreshInventoryList(true);
         }
