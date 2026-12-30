@@ -74,6 +74,7 @@ internal sealed class PopupPause : MonoBehaviour
     private Func<bool> _refreshSkins;
     private Action _leaveGame;
     private UILayout.Viewport _layout;
+    private float _panelFit = 1f;
     private bool _triggerOnRight;
     private int _resumeFrame = -1;
     private bool _leavePending;
@@ -218,7 +219,8 @@ internal sealed class PopupPause : MonoBehaviour
         _trigger.SetAnchors(x, _layout.Anchors.yMax, x, _layout.Anchors.yMax);
         _panel.anchoredPosition = safe.center - _layout.CanvasSize * 0.5f;
         Vector2 fit = safe.size / _panel.sizeDelta;
-        _panel.localScale = Vector3.one * Mathf.Min(1f, Mathf.Min(fit.x, fit.y));
+        _panelFit = Mathf.Min(1f, Mathf.Min(fit.x, fit.y));
+        PopupMotion.Fit(_panel, _panelFit);
     }
 
     /// <summary>일시정지 버튼에서 시작한 드래그가 퍼즐까지 이어지지 않게 <paramref name="point"/>를 판별한다.</summary>
@@ -237,7 +239,7 @@ internal sealed class PopupPause : MonoBehaviour
             return;
         }
         HideTrigger();
-        _overlay.SetActive(true);
+        PopupMotion.Open(_overlay, _panel, _panelFit);
         ShowPage(0);
     }
 
@@ -251,6 +253,7 @@ internal sealed class PopupPause : MonoBehaviour
         }
         _guide.SetActive(false);
         _details.SetActive(true);
+        PopupMotion.Play(_details.transform);
         _detailTitle.text = _heading.text;
         _detailBody.text = LocalizationManager.Text(_pages[_pageIndex].DetailKey, _penalty);
         RectTransform body = _detailBody.rectTransform;
@@ -283,6 +286,7 @@ internal sealed class PopupPause : MonoBehaviour
         {
             _guide.SetActive(false);
             _stylePanel.SetActive(true);
+            PopupMotion.Play(_stylePanel.transform);
         }
     }
 
@@ -327,6 +331,7 @@ internal sealed class PopupPause : MonoBehaviour
         }
         _guide.SetActive(false);
         _confirm.SetActive(true);
+        PopupMotion.Play(_confirm.transform);
     }
 
     /// <summary>정지 상태를 유지하고 읽던 도움말로 돌아간다.</summary>

@@ -496,12 +496,17 @@ internal sealed class ProgressActions
             {
                 unit = state.Cards[^1].UnitKey;
             }
+            LeagueReceipt? receipt = null;
+            if (cmd.Kind == "leagueClaim")
+            {
+                LeagueTier reward = account.League!.History.Single(item => item.Season.Id == cmd.First).Reward;
+                receipt = new LeagueReceipt(reward.Name, reward.Dia);
+            }
             account.Events.Add(new History(account.Revision, now, cmd.Kind, state.Gold, state.Stage,
                 state.Gold - oldGold, account.PaidGold, account.FreeDia, account.PaidDia, unit, cmd.First, cmd.Second,
                 PlayerLives.Remaining(account.FullAt, now, account.ExtraLives, out _), account.Rewards, account.PuzzleGold, id, score, opponentScore,
                 cmd.Kind == "packSkip" ? account.Pack!.Won.Skip(cmd.Second).Select(card => card.UnitKey).ToArray() : null,
-                cmd.Kind == "finish" ? account.Change : null,
-                cmd.Kind == "leagueClaim" ? account.League!.History.Single(item => item.Season.Id == cmd.First).Reward : null));
+                cmd.Kind == "finish" ? account.Change : null, receipt));
         }
         return true;
     }

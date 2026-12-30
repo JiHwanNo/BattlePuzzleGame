@@ -178,4 +178,4 @@
 | `IdleRewards`, `PuzzleGold` | Grant[], int | 방치형 보상과 완주로 지급한 골드 |
 | `RecordId`, `Score`, `OpponentScore` | string?, int?, int? | 완주 기록 ID와 감점 후 양쪽 점수. 상대가 없으면 상대 점수는 null |
 
-`Grant`는 `Currency`(보상 번호), `Amount`(실제 증가량), 해당 시 `UnitKey`(카드 종류)를 담는다. 공식전의 등급 변동은 `League`, 시즌 보상 수령 내역은 `SeasonReward`에 남긴다. 상대 입력 원문은 이력에 보관하지 않는다.
+`Grant`는 `Currency`(보상 번호), `Amount`(실제 증가량), 해당 시 `UnitKey`(카드 종류)를 담는다. 공식전의 등급 변동은 `League`, 시즌 보상 수령 내역은 `SeasonReward`에 티어와 무료 다이아 수량으로 남긴다. [LeagueReceipt](Account.cs)는 구형 거래에서 이미 지급한 골드와 모래도 보존한다. 상대 입력 원문은 이력에 보관하지 않는다.

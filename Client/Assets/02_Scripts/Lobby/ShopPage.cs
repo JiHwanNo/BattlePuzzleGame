@@ -45,6 +45,7 @@ internal sealed class ShopPage : MonoBehaviour
     [SerializeField] private Button[] _deals;
     [SerializeField] private GameObject[] _priceIcons;
     [SerializeField] private GameObject _dialog;
+    [SerializeField] private RectTransform _purchasePanel;
     [SerializeField] private TMP_Text _title;
     [SerializeField] private TMP_Text _description;
     [SerializeField] private RawImage _preview;
@@ -264,7 +265,7 @@ internal sealed class ShopPage : MonoBehaviour
             LocalizationManager.Text("shop.saving", item.Original - item.Price, unit);
         _balance.text = external ? LocalizationManager.Text(id == 0 ? "shop.ad_wait" : "shop.cash_wait") : "";
         _shownBalance = -1;
-        _dialog.SetActive(true);
+        PopupMotion.Open(_dialog, _purchasePanel);
         ShowConfirm(!external && !_claimRequested);
         if (_claimRequested)
         {

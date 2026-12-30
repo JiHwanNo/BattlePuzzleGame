@@ -5,14 +5,12 @@
 internal sealed class LeagueData
 {
 #pragma warning disable CS0649
-    /// <summary>서버 티어 이름과 무료 골드·다이아·황금 별의 모래 수량이다.</summary>
+    /// <summary>서버 티어 이름과 시즌 정산으로 받는 무료 다이아 수량이다.</summary>
     [Serializable]
     internal sealed class Tier
     {
         public string name;
-        public int gold;
         public int dia;
-        public int sand;
     }
 
     /// <summary>등급 표시와 다음 단계 안내에 필요한 서버 기준표다.</summary>

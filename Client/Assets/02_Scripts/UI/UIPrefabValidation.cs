@@ -80,6 +80,15 @@ internal static class UIPrefabValidation
                         {
                             throw new InvalidOperationException("게임 화면에 공용 패널 프리팹이 없습니다.");
                         }
+                        GameObject panel = (GameObject)scene.FindProperty("_resultPanel").objectReferenceValue;
+                        RectTransform content = (RectTransform)scene.FindProperty("_resultContent").objectReferenceValue;
+                        TMPro.TMP_Text summary = (TMPro.TMP_Text)scene.FindProperty("_summaryText").objectReferenceValue;
+                        if (panel == null || content == null || content.parent != panel.transform ||
+                            summary == null || !summary.transform.IsChildOf(content) ||
+                            content.GetComponentsInChildren<Button>(true).Length != 2)
+                        {
+                            throw new InvalidOperationException("라운드 결과창의 확대 패널 안에 요약과 버튼 두 개를 연결하세요.");
+                        }
                         BattleResultView result = (BattleResultView)scene.FindProperty("_battleResult").objectReferenceValue;
                         Check(result);
                         BattleVictoryBurst burst = result.GetComponentInChildren<BattleVictoryBurst>(true);

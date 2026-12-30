@@ -47,6 +47,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private RectTransform _placementBar;
     [SerializeField] private RectTransform _placementSafeArea;
     [SerializeField] private RectTransform _siegePrompt;
+    [SerializeField] private RectTransform _siegePanel;
     [SerializeField] private InventoryTagView _tagPrefab;
     [SerializeField] private InventoryCardView _inventoryPrefab;
     [SerializeField] private InventoryCardView _placementPrefab;
@@ -113,6 +114,7 @@ internal sealed partial class LobbyNavigation
         if (visible)
         {
             _siegePrompt.SetAsLastSibling();
+            PopupMotion.Play(_siegePanel);
             _cancelSiege.Select();
         }
     }

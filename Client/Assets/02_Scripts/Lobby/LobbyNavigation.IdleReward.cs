@@ -10,6 +10,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private Button _idleButton;
     [SerializeField] private TMP_Text _idleBadge;
     [SerializeField] private GameObject _idlePopup;
+    [SerializeField] private RectTransform _idleCard;
     [SerializeField] private TMP_Text _idleRewardText;
     [SerializeField] private TMP_Text _idleFeedbackText;
     [SerializeField] private Button _idleClaim;
@@ -121,7 +122,7 @@ internal sealed partial class LobbyNavigation
         _resourceTip.Hide();
         JoinPending = false;
         _idlePopup.transform.SetAsLastSibling();
-        _idlePopup.SetActive(true);
+        PopupMotion.Open(_idlePopup, _idleCard);
         _requestPreview = true;
         _shownIdleWaves = -1;
         RefreshIdleReward();

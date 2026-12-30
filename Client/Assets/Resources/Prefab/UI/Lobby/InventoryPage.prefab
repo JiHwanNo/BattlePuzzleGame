@@ -2458,6 +2458,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::InventorySortMenu
   _overlay: {fileID: 6598110268532000120}
+  _sortPanel: {fileID: 6598110268532000161}
   _triggerIcon: {fileID: 6598110268532000083}
   _triggerLabel: {fileID: 6598110268532000103}
   _directionLabel: {fileID: 6598110268532000343}

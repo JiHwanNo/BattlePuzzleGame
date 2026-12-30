@@ -8,6 +8,7 @@ internal sealed class InventorySortMenu : MonoBehaviour
 {
     private const int VisibleRows = 5;
     [SerializeField] private GameObject _overlay;
+    [SerializeField] private RectTransform _sortPanel;
     [SerializeField] private RawImage _triggerIcon;
     [SerializeField] private TMP_Text _triggerLabel;
     [SerializeField] private TMP_Text _directionLabel;
@@ -58,7 +59,7 @@ internal sealed class InventorySortMenu : MonoBehaviour
     [UnityEngine.Scripting.Preserve]
     public void OpenSortMenu()
     {
-        _overlay.SetActive(true);
+        PopupMotion.Open(_overlay, _sortPanel);
         int overflow = _options.Length - VisibleRows;
         int first = Mathf.Clamp(_selected - VisibleRows / 2, 0, Mathf.Max(0, overflow));
         if (overflow > 0)

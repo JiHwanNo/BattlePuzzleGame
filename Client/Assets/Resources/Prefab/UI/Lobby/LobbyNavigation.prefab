@@ -253,6 +253,7 @@ MonoBehaviour:
   _healthFill: {fileID: 8124917000000000200}
   _recoveryTime: {fileID: 8124917000000000290}
   _treatment: {fileID: 8124917000000000310}
+  _treatmentFrame: {fileID: 7118417844824220577}
   _healQuestion: {fileID: 8124917000000000410}
   _beforeHealthFill: {fileID: 8124917000000030080}
   _healChanges: {fileID: 8124917000000000430}
@@ -332,6 +333,7 @@ MonoBehaviour:
   _growthConfirm: {fileID: 6672275843943309981}
   _allCardPointOption: {fileID: 2223391370609224392}
   _fusionOverlay: {fileID: 1478115044626930860}
+  _fusionPanel: {fileID: 2450286231517493053}
   _fusionTitle: {fileID: 5253268739999252148}
   _fusionSummary: {fileID: 1768465730555932815}
   _fusionSelection: {fileID: 694479252574789466}
@@ -362,6 +364,7 @@ MonoBehaviour:
   _idleButton: {fileID: 4285506490860492237}
   _idleBadge: {fileID: 485920707462016271}
   _idlePopup: {fileID: 5816602769030074073}
+  _idleCard: {fileID: 3621723611925895709}
   _idleRewardText: {fileID: 8700840431149087635}
   _idleFeedbackText: {fileID: 8984010987631554090}
   _idleClaim: {fileID: 4300582519177229560}
@@ -380,6 +383,7 @@ MonoBehaviour:
   _placementBar: {fileID: 8449628122487892641}
   _placementSafeArea: {fileID: 6382342078823239741}
   _siegePrompt: {fileID: 5366131052585174736}
+  _siegePanel: {fileID: 8631214926826341600}
   _tagPrefab: {fileID: 4641620868865590831, guid: 387d43c532edd4486840428c0b8340e2, type: 3}
   _inventoryPrefab: {fileID: 5902125808235483544, guid: 6ac788891348745a0baa9bdf1c88e3cd, type: 3}
   _placementPrefab: {fileID: 1528143089588315774, guid: a0e09cf90c32a417e9b672c2ec4258b0, type: 3}
@@ -1284,6 +1288,11 @@ MonoBehaviour:
 --- !u!224 &1478115044626930860 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 6433460041253993696, guid: 29d56004ba3d54df0b3d797b2b04760a, type: 3}
+  m_PrefabInstance: {fileID: 6900464303489405612}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &2450286231517493053 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 9061935010006607249, guid: 29d56004ba3d54df0b3d797b2b04760a, type: 3}
   m_PrefabInstance: {fileID: 6900464303489405612}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &1497243237032386137 stripped
@@ -2439,6 +2448,11 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5790584986609622440, guid: 2261c53bacaf74f70b4a888bace89bdc, type: 3}
   m_PrefabInstance: {fileID: 1883658716836518776}
   m_PrefabAsset: {fileID: 0}
+--- !u!224 &8631214926826341600 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7920747220651171736, guid: 2261c53bacaf74f70b4a888bace89bdc, type: 3}
+  m_PrefabInstance: {fileID: 1883658716836518776}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &5826746730701062875 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5402308377508370851, guid: 2261c53bacaf74f70b4a888bace89bdc, type: 3}
@@ -2970,6 +2984,11 @@ MonoBehaviour:
 --- !u!1 &5816602769030074073 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2010348475993841129, guid: 4228a4d57341c404f9722249503d44ed, type: 3}
+  m_PrefabInstance: {fileID: 5430927937002738480}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &3621723611925895709 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8726984595493865773, guid: 4228a4d57341c404f9722249503d44ed, type: 3}
   m_PrefabInstance: {fileID: 5430927937002738480}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &7639684611551839893 stripped
@@ -4959,6 +4978,11 @@ MonoBehaviour:
 --- !u!1 &8124917000000000310 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8124917000000000300, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
+  m_PrefabInstance: {fileID: 1299345281175057120}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &7118417844824220577 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8124917000000000321, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
   m_PrefabInstance: {fileID: 1299345281175057120}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &8124917000000000330 stripped

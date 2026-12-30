@@ -85,6 +85,7 @@ internal sealed partial class LobbyNavigation
 
     [Header("합성")]
     [SerializeField] private RectTransform _fusionOverlay;
+    [SerializeField] private RectTransform _fusionPanel;
     [SerializeField] private TMP_Text _fusionTitle;
     [SerializeField] private TMP_Text _fusionSummary;
     [SerializeField] private TMP_Text _fusionSelection;
@@ -338,7 +339,7 @@ internal sealed partial class LobbyNavigation
     {
         LobbyCard card = _fusionPartner;
         SetInventoryInput(false);
-        _fusionOverlay.gameObject.SetActive(true);
+        PopupMotion.Open(_fusionOverlay.gameObject, _fusionPanel);
         _fusionTitle.text = LocalizationManager.Text("fusion.title");
         _firstPortrait.Bind(_growthCard.Unit, _field);
         _secondPortrait.Bind(card.Unit, _field);
@@ -495,7 +496,7 @@ internal sealed partial class LobbyNavigation
         _useAllCardPoint = false;
         _growthStat = _field.Board.UsesAttack(_growthCard.Unit) ? LobbyCard.Stat.Attack : LobbyCard.Stat.Defense;
         SetInventoryInput(false);
-        _growthOverlay.gameObject.SetActive(true);
+        PopupMotion.Open(_growthOverlay.gameObject, _growthPanel);
         _growthCancel.Select();
         _growthPortrait.Bind(_growthCard.Unit, _field);
         RefreshGrowthPreview();

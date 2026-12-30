@@ -157,7 +157,10 @@ internal static class ServerProgress
     internal static int RemainingLives(out int secondsToNext) =>
         PlayerLives.Remaining(FullAt, Now, ExtraLives, out secondsToNext);
 
-    internal static bool Motion { get; private set; }
+    private static bool _confirmedMotion;
+
+    /// <summary>저장 요청 중에도 새로 여는 팝업과 로비가 선택한 모션 옵션을 즉시 따른다.</summary>
+    internal static bool Motion => _pending?.kind == "motion" ? _pending.option : _confirmedMotion;
     private static int _shopDay;
     private static int _shopMask;
     internal static long ShopResetUtc => SpendingCosts.NextShopReset(Now);
@@ -520,7 +523,7 @@ internal static class ServerProgress
         {
             case "pause": _paused = true; _pauseRequested = false; break;
             case "resume": _paused = false; break;
-            case "motion": Motion = sent.option; break;
+            case "motion": _confirmedMotion = sent.option; break;
             case "enter":
             case "retry": RoundActive = true; CanRetry = false; break;
             case "finish": RoundActive = false; CanRetry = true; break;
@@ -639,7 +642,7 @@ internal static class ServerProgress
         _confirmedSeconds = Board.Seconds;
         IdlePreview = null;
         Board.Gold = (int)_identity.Profile.TotalGold;
-        Motion = snapshot.motion;
+        _confirmedMotion = snapshot.motion;
         Defense = null;
         VerifyAwards();
     }

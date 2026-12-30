@@ -222,6 +222,7 @@ MonoBehaviour:
   _giftButton: {fileID: 8556700000000000114}
   _giftLabel: {fileID: 8556700000000000118}
   _dialog: {fileID: 8556700000000000758}
+  _purchasePanel: {fileID: 8556700000000000763}
   _title: {fileID: 8556700000000000769}
   _preview: {fileID: 8556700000000000773}
   _description: {fileID: 8556700000000000777}

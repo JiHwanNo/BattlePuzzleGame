@@ -169,7 +169,7 @@ public sealed class PopupBattle : PopupHandler
     /// <summary>안전 영역에 맞춰 배율을 갱신하고 탐색 중에만 프로필과 모드 강조를 움직인다.</summary>
     private void Update()
     {
-        if (UILayout.TryUpdate(ref _viewport, _title.canvas.rootCanvas.scaleFactor))
+        if (UILayout.TryUpdate(ref _viewport, ((RectTransform)_title.canvas.rootCanvas.transform).rect.size))
         {
             Rect safe = _viewport.SafeArea;
             float scale = Mathf.Min(1f, safe.width / _layout.sizeDelta.x, safe.height / _layout.sizeDelta.y);

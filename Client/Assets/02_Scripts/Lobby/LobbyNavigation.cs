@@ -38,6 +38,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     }
 
     private const int MainPage = 2;
+    private const int LeagueTab = 3;
     private static readonly Color Ink = new Color32(13, 67, 79, 255);
     private static readonly Color Lagoon = new Color32(6, 105, 117, 255);
     private static readonly Color Mint = new Color32(159, 245, 222, 255);
@@ -73,7 +74,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private bool _availabilityChanged;
     internal bool JoinPending { get; set; }
     internal bool CanOpenMatch => _current == _target && !_field.IsPlacing && !_idlePopup.activeSelf &&
-        !_detailPanel.activeSelf && (_current == MainPage || (_current == 3 && _leaguePage.AtHome));
+        !_detailPanel.activeSelf && (_current == MainPage || (_current == LeagueTab && _leaguePage.AtHome));
     private readonly Queue<ServerProgress.Grant> _rewardMessages = new Queue<ServerProgress.Grant>();
     [SerializeField] private TMP_Text _gemAmount;
     [SerializeField] private TMP_Text _profileName;
@@ -154,9 +155,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         LagoonUI.Surface(_healthFill, _healthFill.color);
         BindAtlas(_navigationArt, "LobbyNavigation");
         LobbyFrames tab = AssetManager.Instance.LoadResource<LobbyFrames>("Texture/UI/Lobby/LeagueTab");
-        if (tab == null || !tab.Bind(_tabIcons[3], "Texture/UI/Lobby/LeagueArt"))
+        if (tab == null || !tab.Bind(_tabIcons[LeagueTab], "Texture/UI/Lobby/LeagueArt"))
         {
-            _tabIcons[3].texture = AssetManager.Instance.LoadResource<Texture2D>("Texture/UI/Lobby/LeagueArt");
+            _tabIcons[LeagueTab].texture = AssetManager.Instance.LoadResource<Texture2D>("Texture/UI/Lobby/LeagueArt");
         }
         BindAtlas(new RawImage[] { _lifeIcon, _goldIcon, _gemIcon }, "LobbyResourceBar");
         BindAtlas(_detailArt, "LobbyCardDetailIcons");
@@ -367,7 +368,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _profileRank.text = LeagueData.LocalRank(profile == null ? null : profile.LeagueRank);
         LeagueData league = ServerProgress.League;
         bool pending = league != null && league.PendingCount > 0;
-        _tabLabels[3].text = LocalizationManager.Text(pending ? "league.notice" : "league.tab");
+        _tabLabels[LeagueTab].text = LocalizationManager.Text(pending ? "league.notice" : "league.tab");
         _gemAmount.text = profile == null ? "—" : profile.TotalDia.ToString("N0", CultureInfo.InvariantCulture);
     }
 
@@ -409,7 +410,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             if (_pages[i] != null)
             {
                 RectTransform page = (RectTransform)_pages[i].transform;
-                page.SetAnchors(0f, i == 3 ? 0f : tabTop - .0075f, 1f, i == 3 ? 1f : pageTop);
+                page.SetAnchors(0f, i == LeagueTab ? 0f : tabTop - .0075f, 1f, i == LeagueTab ? 1f : pageTop);
             }
         }
     }
@@ -621,7 +622,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
         if (_wantsLeague)
         {
-            Select(3);
+            Select(LeagueTab);
         }
     }
 
@@ -703,7 +704,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void Select(int index)
     {
         JoinPending = false;
-        _wantsLeague = index == 3;
+        _wantsLeague = index == LeagueTab;
         if (_wantsLeague && !_leaguePage.ArtReady)
         {
             if (!_loadingLeague)
@@ -762,7 +763,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
         else
         {
-            if (_target == 3)
+            if (_target == LeagueTab)
             {
                 _field.ShowField(true);
             }
@@ -777,7 +778,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _pages[_current].blocksRaycasts = false;
         }
-        Slide(0f);
+        Transition(_motion ? 0f : 1f);
     }
 
     /// <summary><paramref name="tab"/>에 해당하는 인벤토리 목록을 최신 전장 정보로 갱신한다.</summary>
@@ -808,8 +809,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
             return;
         }
         _elapsed += Time.unscaledDeltaTime;
-        float t = _motion ? Mathf.Clamp01(_elapsed / .25f) : 1f;
-        Slide(Mathf.SmoothStep(0, 1, t));
+        float t = _motion ? Mathf.Clamp01(_elapsed / PopupMotion.Duration) : 1f;
+        Transition(Mathf.SmoothStep(0, 1, t));
         if (t < 1f)
         {
             return;
@@ -823,7 +824,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         {
             _pages[_current].blocksRaycasts = true;
         }
-        _field.ShowField(_current == MainPage || _current == 3);
+        _field.ShowField(_current == MainPage || _current == LeagueTab);
         _shield.SetActive(_current != MainPage);
         RefreshBottomBar();
         MarkLobbyChanged();
@@ -833,17 +834,24 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary><paramref name="progress"/>에 맞춰 나가는 패널과 들어오는 패널의 가로 위치만 바꾼다.</summary>
-    private void Slide(float progress)
+    /// <summary>리그 전환은 중앙에서 확대·축소하고 다른 탭끼리는 가로로 이동한다.</summary>
+    private void Transition(float progress)
     {
-        float distance = _root.rect.width * Mathf.Sign(_target - _current);
+        bool popup = _current == LeagueTab || _target == LeagueTab;
+        float distance = popup ? 0f : _root.rect.width * Mathf.Sign(_target - _current);
         if (_current != MainPage)
         {
+            _pages[_current].alpha = popup ? 1f - progress : 1f;
             ((RectTransform)_pages[_current].transform).anchoredPosition = Vector2.left * distance * progress;
         }
         if (_target != MainPage)
         {
+            _pages[_target].alpha = popup ? progress : 1f;
             ((RectTransform)_pages[_target].transform).anchoredPosition = Vector2.right * distance * (1f - progress);
+        }
+        if (popup)
+        {
+            _leaguePage.SetPopupScale(_target == LeagueTab ? progress : 1f - progress);
         }
     }
 }

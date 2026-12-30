@@ -302,11 +302,11 @@
   <Text key="league.claim" en="View reward" ko="보상 확인" />
   <Text key="league.confirm" en="Claim reward" ko="보상 수령" />
   <Text key="league.paid" en="Claimed" ko="수령 완료" />
-  <Text key="league.preview" en="Projected rewards&#10;{0:N0} Gold    -    {1:N0} Diamonds    -    {2:N0} Golden Sand" ko="예상 보상&#10;골드 {0:N0}    ·    다이아 {1:N0}    ·    황금 별의 모래 {2:N0}" />
-  <Text key="league.reward" en="Final rewards&#10;{0:N0} Gold    -    {1:N0} Diamonds    -    {2:N0} Golden Sand" ko="확정 보상&#10;골드 {0:N0}    ·    다이아 {1:N0}    ·    황금 별의 모래 {2:N0}" />
+  <Text key="league.preview" en="Projected reward&#10;{0:N0} Diamonds" ko="예상 보상&#10;다이아 {0:N0}" />
+  <Text key="league.reward" en="Final reward&#10;{0:N0} Diamonds" ko="확정 보상&#10;다이아 {0:N0}" />
   <Text key="league.record" en="Season record   {0} / {1}" ko="역대 시즌 기록   {0} / {1}" />
-  <Text key="league.columns" en="Tier   -   Gold   -   Diamonds   -   Golden Sand" ko="등급   ·   골드   ·   다이아   ·   황금 별의 모래" />
-  <Text key="league.row" en="{0}   -   {1:N0}   -   {2:N0}   -   {3:N0}" ko="{0}   ·   {1:N0}   ·   {2:N0}   ·   {3:N0}" />
+  <Text key="league.columns" en="Tier   -   Diamonds" ko="등급   ·   다이아" />
+  <Text key="league.row" en="{0}   -   {1:N0}" ko="{0}   ·   {1:N0}" />
   <Text key="league.unranked" en="Unranked match - no LP change" ko="연습 경기 · 리그 점수 변동 없음" />
   <Text key="league.no_history" en="No past seasons" ko="지난 시즌 기록 없음" />
   <Text key="league.promoted" en="Promoted!  {0}  {1:+0;-0;0} LP" ko="승급!  {0}  {1:+0;-0;0}점" />

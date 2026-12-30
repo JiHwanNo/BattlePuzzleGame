@@ -59,6 +59,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _traitLabel;
     [SerializeField] private TMP_Text _recoveryTime;
     [SerializeField] private GameObject _treatment;
+    [SerializeField] private RectTransform _treatmentFrame;
     [SerializeField] private TMP_Text _healQuestion;
     [SerializeField] private TMP_Text _healChanges;
     [SerializeField] private Button _cancelTreatment;
@@ -256,7 +257,7 @@ internal sealed partial class LobbyNavigation
         }
         _resourceTip.Hide();
         RefreshPotions();
-        _treatment.SetActive(true);
+        PopupMotion.Open(_treatment, _treatmentFrame);
         _selectedPotion = 0;
         for (int i = 0; i < PotionPowers.Length; i++)
         {
@@ -629,7 +630,7 @@ internal sealed partial class LobbyNavigation
         float endWidth = _detailBounds.rect.width;
         float scale = endWidth > 0f ? sourceWidth / endWidth : 1f;
         _detailBounds.anchoredPosition = Vector2.Lerp(sourceCenter - endCenter, Vector2.zero, amount);
-        _detailBounds.localScale = Vector3.one * Mathf.Lerp(scale, 1f, amount);
+        _detailBounds.localScale = Vector3.one * PopupMotion.Scale(amount, scale);
         _detailShade.color = new Color(.02f, .16f, .19f, .82f * amount);
         _detailControls.alpha = Mathf.InverseLerp(.46f, 1f, amount);
     }

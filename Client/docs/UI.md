@@ -4,14 +4,14 @@
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
 | 카드 뽑기 구매 확인·선택·자동 개봉·보상 표시 | [개봉 화면](../Assets/Resources/Prefab/UI/Lobby/ForestPack.prefab) · [카드](../Assets/Resources/Prefab/UI/Lobby/ForestPackCard.prefab) · [ForestPackView.cs](../Assets/02_Scripts/Lobby/ForestPackView.cs) · [ForestPackView.Motion.cs](../Assets/02_Scripts/Lobby/ForestPackView.Motion.cs) · [ForestPackCard.cs](../Assets/02_Scripts/Lobby/ForestPackCard.cs) · [ForestPackEffect.cs](../Assets/02_Scripts/Lobby/ForestPackEffect.cs) · [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) · [LobbyDefenseBoard.cs](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) | `Open`, `Resume`, `RefreshShop`, `LobbyDefenseBoard.FreeCardSlots`, `LobbyDefenseBoard.CardInventoryLimit`, `Buy`, `ConfirmPurchase`, `CancelPurchase`, `Pick`, `Skip`, `Deal`, `Reveal`, `Turn`, `Spotlight`, `Results`, `ForestPackEffect.Shine`, `ForestPackCard.Show`, `PackState`, `ServerProgress.ApplyReceipt`, `LobbyDefenseBoard.ReceivePackCards` |
-| 로비 상단 재화·프로필, 일반·유료 상점과 구매 확인, 개별 인벤토리 태그 생성·전장 배치 모드 | [ShopPage.cs](../Assets/02_Scripts/Lobby/ShopPage.cs) · [상점 프리팹](../Assets/Resources/Prefab/UI/Lobby/ShopPage.prefab) · [로비 프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [ForestPackView.cs](../Assets/02_Scripts/Lobby/ForestPackView.cs) · [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BindArtwork`, `RefreshProfile`, `RefreshLobbyData`, `CountLives`, `RefreshStock`, `LobbyUnit.TryInitialize`, `FillTags`, `DrawCard`, `PreloadPack`, `OpenPack`, `PrepareBanners`, `PrepareLeague`, `RefreshCardAvailability`, `RefreshCatalog`, `ShopPage.Bind`, `Click`, `RefreshDaily`, `ScheduleReset`, `RefreshState`, `Submit`, `AreaLabel`, `LobbyCard.Grade`, `SelectCard` |
+| 로비 상단 재화·프로필, 일반·유료 상점과 구매 확인, 개별 인벤토리 태그 생성·전장 배치 모드 | [ShopPage.cs](../Assets/02_Scripts/Lobby/ShopPage.cs) · [상점 프리팹](../Assets/Resources/Prefab/UI/Lobby/ShopPage.prefab) · [로비 프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [ForestPackView.cs](../Assets/02_Scripts/Lobby/ForestPackView.cs) · [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [LobbyUnit.cs](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [LobbyDefenseView.cs](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `BindArtwork`, `RefreshProfile`, `RefreshLobbyData`, `CountLives`, `RefreshStock`, `LobbyUnit.TryInitialize`, `FillTags`, `DrawCard`, `PreloadPack`, `OpenPack`, `PrepareBanners`, `PrepareLeague`, `LobbyNavigation.Transition`, `RefreshCardAvailability`, `RefreshCatalog`, `ShopPage.Bind`, `Click`, `RefreshDaily`, `ScheduleReset`, `RefreshState`, `Submit`, `AreaLabel`, `LobbyCard.Grade`, `SelectCard` |
 | 인벤토리 태그 검색·필터와 선택 제한 | [목록](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [태그 생성](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `FilterOwnedCards`, `SelectTag`, `FillTags`, `SelectionRestriction` |
 | 인벤토리 카드·아이템 탭, 회복약과 공용·카드별 모래 수량, 태그 검색·정렬과 배치 목록, 회복 상태, 상세·치료 확인창의 빨간 체력 게이지, 카드 수와 모래 말풍선, 선택 가능 여부와 돋보기의 고유 특성·등급별 별·전신 초상·공격 보너스 보정 내역과 돋보기 공격·범위 시연 | [LobbyNavigation.Inventory.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) · [InventorySortMenu.cs](../Assets/02_Scripts/Lobby/InventorySortMenu.cs) · [InventorySortRow.cs](../Assets/02_Scripts/Lobby/InventorySortRow.cs) · [LobbyCardPortrait.cs](../Assets/02_Scripts/Lobby/LobbyCardPortrait.cs) · [카드](../Assets/02_Scripts/Lobby/InventoryCardView.cs) · [칩](../Assets/02_Scripts/Lobby/InventoryTagView.cs) · [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs) · [고유 특성](../Assets/02_Scripts/PuzzleCore/Module/UnitTraits.cs) | `RefreshInventoryList`, `OpenSortMenu`, `CloseSortMenu`, `OnScroll`, `BindRows`, `OnClickSort`, `SelectInventorySort`, `ReverseSort`, `ShowFirstInventoryRow`, `CompareInventoryCards`, `NewestInventoryRow`, `OpenInventoryCards`, `OpenInventoryItems`, `SelectInventoryPanel`, `RefreshPotions`, `SelectPotion`, `UpdatePotionSelection`, `ShowPotionTip`, `ShowSandTip`, `ShowCardSandTip`, `ShowGoldenSandTip`, `DetailSandAmount`, `OnClickInspect`, `OnClickPlace`, `OnClickTag`, `CreateSlot`, `CreateChip`, `MatchesInventoryTags`, `BindCombatDetails`, `BindRangeGrid`, `LayoutPlacementArea`, `RefreshBottomBar`, `ShowSiegeConfirmation`, `RefreshPlacementCards`, `InspectCard`, `UnitTrait`, `ShowUnitTrait`, `OnClickTrait`, `RefreshStatus`, `DisplayHealth`, `RefreshHealthDetail`, `AnimateHealth`, `RefreshCardHealth`, `OpenTreatment`, `CancelTreatment`, `ConfirmTreatment`, `ApplyDetailZoom`, `ToggleDetailStat`, `BindDetailStat`, `OpenAttackPreview`, `BindDetailState`, `PlayDetailAction`, `PlaySpecial`, `PlayPreviewAttack`, `PlayAttack` |
 | 인벤토리의 분해·강화·합성 선택, 배치 경고, 확정과 결과 | [인벤토리](../Assets/Resources/Prefab/UI/Lobby/InventoryPage.prefab) · [분해·강화](../Assets/Resources/Prefab/UI/Lobby/Growth.prefab) · [합성](../Assets/Resources/Prefab/UI/Lobby/Fusion.prefab) · [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs) · [성장·합성](../Assets/02_Scripts/Lobby/LobbyNavigation.Growth.cs) · [합성 미리보기](../Assets/02_Scripts/Lobby/LobbyUnit.cs) · [비용과 거래](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs) · [저장](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs) | `PlacedMaterials`, `AwaitPlacementWarning`, `DetachMaterial`, `ShowGrowthResult`, `SetGrowthResultVisible`, `OpenSalvage`, `OpenUpgrade`, `OpenFusion`, `BeginSelection`, `PickGrowthCard`, `CancelSelection`, `EndSelection`, `RefreshGrowthPreview`, `RefreshUpgradePreview`, `ConfirmGrowth`, `WaitForGrowth`, `CompleteGrowth`, `ShowFusionResult`, `RefreshFusionPreview`, `PreviewFusion`, `ConfirmFusion`, `UsesAttack`, `SalvageRestriction`, `QuoteUpgrade`, `TrySalvage`, `TryUpgrade`, `TryFuse`, `SalvageCard`, `UpgradeCard`, `FuseCards` |
 | 팝업/탭 스택·뒤로 가기·전체 닫기 | [DomainManager.cs](../Assets/02_Scripts/Manager/DomainManager.cs) | `OpenPopup`, `OpenTab`, `Back`, `CloseAll` |
 | 팝업/탭 공통 계약 | [IDomainNode.cs](../Assets/02_Scripts/Manager/IDomainNode.cs) | `IDomainNode` |
 | 팝업 생성·파괴·씬별 등록 | [PopupController.cs](../Assets/02_Scripts/Manager/PopupController.cs) | `CreatePopup`, `CancelPendingPopups`, `DestroyPopup` |
-| 팝업 열기/닫기 생명주기·애니메이션 | [PopupBase.cs](../Assets/02_Scripts/Manager/PopupBase.cs) | `Open`, `Close`, `OpenRoutine`, `CloseRoutine` |
+| 팝업 열기/닫기 생명주기·애니메이션 | [PopupBase.cs](../Assets/02_Scripts/Manager/PopupBase.cs) | `Open`, `Close`, `OpenRoutine`, `CloseRoutine`, `PopupMotion.Open`, `PopupMotion.Play`, `PopupMotion.Expand`, `PopupMotion.Scale`, `PopupMotion.Fit` |
 | 팝업 버튼 처리용 기반 클래스 | [PopupHandler.cs](../Assets/02_Scripts/Manager/PopupHandler.cs) | `ClosePopup`, `BackPopup` |
 | 탭 검색·활성화·비활성화 | [TabController.cs](../Assets/02_Scripts/Manager/TabController.cs) | `ActivateTab`, `DeactivateTab` |
 | 탭 생명주기·애니메이션 확장 | [TabBase.cs](../Assets/02_Scripts/Manager/TabBase.cs) | `Activate`, `Deactivate`, `ActivateAnimation`, `DeactivateAnimation` |
@@ -20,7 +20,7 @@
 | [재화 아이콘과 수량, 공용 말풍선](../Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md#6-공용-재화-말풍선) | [UIResourceTooltip.cs](../Assets/02_Scripts/UI/UIResourceTooltip.cs) · [말풍선](../Assets/Resources/Prefab/UI/Module/UIResourceTooltip.prefab) · [UIResourceAmount.cs](../Assets/02_Scripts/UI/UIResourceAmount.cs) · [수량 프리팹](../Assets/Resources/Prefab/UI/Module/UIResourceAmount.prefab) · [재화 연결](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) · [보상 배치](../Assets/02_Scripts/Lobby/LobbyNavigation.IdleReward.cs) | `BindResource`, `ArrangeRewards`, `Bind`, `SetBalance`, `SetReward`, `ShowDescription`, `Show`, `ShowText`, `Bounds`, `Measure`, `Place`, `LateUpdate`, `Hide`, `HideWithin` |
 | 공용 버튼 입력·젤리 패널·상태 배지 | [공용 패널](../Assets/Resources/Prefab/UI/Backplate.prefab) · [UIButton.cs](../Assets/02_Scripts/UI/UIButton.cs) | `UIButton.OnClickEvent`, `LagoonUI.Surface`, `LagoonUI.Backplate` |
 | 씬·프리팹 필수 참조 검사 | [UIPrefabValidation.cs](../Assets/02_Scripts/UI/UIPrefabValidation.cs) | `Run`, `CheckFieldSkins`, `CheckPuzzleSkins`, `CheckButtons`, `CheckDetailStars`, `CheckInventoryTabs`, `CheckTreatmentNavigation`, `CheckInventoryActions`, `CheckResourceBalance`, `CheckResourceTooltip` · Tools → UI → 씬과 프리팹 참조 검사 |
-| [리그 탭](LEAGUE.md#로컬-테스트-규칙)·원화 연결·시즌 정산·배치 | [LeaguePage.cs](../Assets/02_Scripts/Lobby/LeaguePage.cs) · [탭 프리팹](../Assets/Resources/Prefab/UI/Lobby/PendingPage.prefab) | `Navigate`, `Current`, `ShowUnplaced`, `RefreshEntry`, `LeagueBadge.SetPoints`, `LeagueBadge.Progress`, `RewardTable`, `History`, `Settlement`, `Collect`, `Placement`, `BindArt` |
+| [리그 탭](LEAGUE.md#로컬-테스트-규칙)·[골든 리그 화면](ART-STYLE.md#화면별-ui-기준)·시즌 정산·배치 | [LeaguePage.cs](../Assets/02_Scripts/Lobby/LeaguePage.cs) · [탭 프리팹](../Assets/Resources/Prefab/UI/Lobby/PendingPage.prefab) | `Awake`, `Navigate`, `Current`, `ShowUnplaced`, `SetPopupScale`, `FitPopup`, `CanReceiveDiamonds`, `RefreshEntry`, `LeagueBadge.SetPoints`, `LeagueBadge.Progress`, `RewardTable`, `History`, `Settlement`, `Collect`, `Placement`, `BindArt` |
 | 로비 하단 탭·페이지 배색·공통 상단 자산 바 | [로비 프리팹](../Assets/Resources/Prefab/UI/Lobby/LobbyNavigation.prefab) · [LobbyNavigation.cs](../Assets/02_Scripts/Lobby/LobbyNavigation.cs) | `OnClickTab`, `ShowSelectedTab`, `UpdateMotionIndicator`, `BindArtwork`, `LayoutResourceBar`, `RefreshResources`, `RefreshLives` |
 | 조작 시범·시계·피벗·점수, 내 전장·상대 퍼즐 | [시범](../Assets/02_Scripts/Battle/TutorialDemoView.cs) · [경기 정보 줄](../Assets/Resources/Prefab/UI/BattleHud.prefab) · [그래픽 연결](../Assets/02_Scripts/Battle/BattleHudView.cs) · [BattleHudLayout.cs](../Assets/02_Scripts/Battle/BattleHudLayout.cs) · [PuzzleGameController.cs](../Assets/02_Scripts/PuzzleCore/Controller/PuzzleGameController.cs) · [BattleSummonFieldView.cs](../Assets/02_Scripts/Battle/BattleSummonFieldView.cs) | `TutorialDemoView.Show`, `Tick`, `Fit`, `Hide`, `RefreshLayout`, `BattleHudView.Bind`, `RefreshSurfaceDensity`, `SetTime`, `PlayScorePulse`, `RefreshEffects`, `BuildHudSurfaces`, `FitField`, `BindRaiders`, `AnimateRaiders`, `ShowRoundResult` |
 | 로비 옵션·일시정지의 스킨 조합 미리보기 | [PuzzleSkinPicker.cs](../Assets/02_Scripts/UI/PuzzleSkinPicker.cs) · [공용 프리팹](../Assets/Resources/Prefab/UI/PuzzleSkinPicker.prefab) | `SetShape`, `OnEnable`, `CycleSkin`, `Refresh`, `LoadExample` (타일 공유, 실패 시 다시 열면 재요청) |
@@ -87,14 +87,14 @@ DomainManager.OpenPopup("ItemDetail")
       → 인스턴스 생성 → 루트의 PopupBase 확인 (누락 시 생성 실패)
         → _domainStack에 추가
           → PopupBase.Open()
-            → dim 페이드인 + content 스케일 (0→1, OutBack, 0.3초)
+            → 딤 페이드인 + PopupMotion.Expand (72% → 100%, 기본 0.3초)
               → OnOpened 이벤트
 ```
 
 ```
 PopupHandler.ClosePopup() 또는 DomainManager.Close(name)
   → PopupBase.Close()
-    → content 스케일 (1→0, InBack) + dim 페이드아웃
+    → 본문 축소 (100% → 0%) + 딤 페이드아웃
       → OnClosed 이벤트
         → PopupController.DestroyPopup() → GameObject 파괴
 ```
@@ -106,7 +106,7 @@ PopupHandler.ClosePopup() 또는 DomainManager.Close(name)
 | `IsAnimating` | 애니메이션 중 여부 (true일 때 조작 차단) |
 | `_dimBackground` (Image) | 딤 배경 (alpha 0→0.5) |
 | `_contentPanel` (RectTransform) | 콘텐츠 패널 (스케일 애니메이션) |
-| `_animationDuration` | 기본 0.3초 |
+| `_animationDuration` | 기본 0.3초. 모션을 끄면 즉시 전환한다. |
 | `Open()` / `Close(callback?)` | 열기/닫기 애니메이션 |
 | `RequestClose()` | `DomainManager.Close(PopupName)` 호출 |
 | `RequestBack()` | `DomainManager.Back()` 호출 |
@@ -181,9 +181,9 @@ OnDeactivateComplete()  // 비활성화 완료 후
 | LobbyTabController | — | Lobby 폴더 (TabBase 상속) |
 
 ## 팝업 추가 방법 (체크리스트)
-
-1. `Assets/Resources/Prefab/UI/Popup/`에 프리팹을 만들고 같은 객체에 PopupBase와 PopupHandler 서브클래스를 붙인다. 핸들러의 `_popup`과 PopupBase의 `_dimBackground`, `_contentPanel`을 연결한다.
-2. UIButton의 `_root`와 `_callbackName`에 핸들러와 메서드명을 지정한다. `DomainManager.Instance.OpenPopup("팝업이름")`으로 연다.
+1. 직접 켜는 팝업은 `PopupMotion.Open`에 배경 루트와 본문을 전달한다. 리그처럼 진행 시간을 직접 관리하면 `PopupMotion.Scale`을 안전 영역 배율에 곱한다.
+2. 스택에 쌓는 팝업은 `Assets/Resources/Prefab/UI/Popup/`에 프리팹을 만들고 같은 객체에 PopupBase와 PopupHandler 서브클래스를 붙인다. 핸들러의 `_popup`과 PopupBase의 `_dimBackground`, `_contentPanel`을 연결한다.
+3. UIButton의 `_root`와 `_callbackName`에 핸들러와 메서드명을 지정한다. `DomainManager.Instance.OpenPopup("팝업이름")`으로 연다.
 
 ## 탭 추가 방법 (체크리스트)
 

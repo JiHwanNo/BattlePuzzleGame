@@ -866,6 +866,7 @@ MonoBehaviour:
   - {fileID: 908518420634993458}
   - {fileID: 3803819268973085533}
   _purchasePrompt: {fileID: 5366131052585174736}
+  _purchasePanel: {fileID: 8631214926826341600}
   _purchaseTitle: {fileID: 1003025025716954089}
   _purchaseMessage: {fileID: 7343542354878138340}
   _purchaseConfirm: {fileID: 7330679907782567768}
@@ -8661,6 +8662,11 @@ MonoBehaviour:
 --- !u!224 &5366131052585174736 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 5790584986609622440, guid: 2261c53bacaf74f70b4a888bace89bdc, type: 3}
+  m_PrefabInstance: {fileID: 1883658716836518776}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &8631214926826341600 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7920747220651171736, guid: 2261c53bacaf74f70b4a888bace89bdc, type: 3}
   m_PrefabInstance: {fileID: 1883658716836518776}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &5826746730701062875 stripped

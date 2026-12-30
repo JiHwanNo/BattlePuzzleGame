@@ -99,7 +99,7 @@ internal sealed class LeaguePage : MonoBehaviour
         public RawImage Icon;
         public GameObject Glow;
         public TMP_Text Name;
-        public TMP_Text[] Amounts;
+        public TMP_Text Diamonds;
     }
 
     /// <summary>시즌 기록 목록의 선택 가능한 한 항목이다.</summary>
@@ -114,6 +114,12 @@ internal sealed class LeaguePage : MonoBehaviour
     }
 
     [SerializeField] private RawImage[] _art;
+    [SerializeField] private Image[] _surfaces;
+    [SerializeField] private GameObject _unplacedHome;
+    [SerializeField] private TMP_Text _unplacedProgress;
+    [SerializeField] private TMP_Text _unplacedGuide;
+    [SerializeField] private GameObject _unplacedPlayer;
+    [SerializeField] private GameObject _unplacedSeason;
     [SerializeField] private RawImage _shade;
     [SerializeField] private RectTransform _layout;
     [SerializeField] private RawImage _rays;
@@ -125,7 +131,7 @@ internal sealed class LeaguePage : MonoBehaviour
     [SerializeField] private TMP_Text _points;
     [SerializeField] private RawImage _fill;
     [SerializeField] private TMP_Text _progress;
-    [SerializeField] private TMP_Text[] _preview;
+    [SerializeField] private TMP_Text _previewDiamonds;
     [SerializeField] private TMP_Text _guide;
     [SerializeField] private TMP_Text _notice;
     [SerializeField] private Button _join;
@@ -138,6 +144,8 @@ internal sealed class LeaguePage : MonoBehaviour
     [SerializeField] private TMP_Text _tableSeason;
     [SerializeField] private TierRow[] _tiers;
     [SerializeField] private TMP_Text _historyTitle;
+    [SerializeField] private GameObject _historyList;
+    [SerializeField] private GameObject _emptyHistory;
     [SerializeField] private HistoryRow[] _rows;
     [SerializeField] private Button _newer;
     [SerializeField] private Button _older;
@@ -152,7 +160,7 @@ internal sealed class LeaguePage : MonoBehaviour
     [SerializeField] private TMP_Text _peak;
     [SerializeField] private TMP_Text _claimSeason;
     [SerializeField] private TMP_Text _prizeTitle;
-    [SerializeField] private TMP_Text[] _payment;
+    [SerializeField] private TMP_Text _paymentDiamonds;
     [SerializeField] private TMP_Text _receipt;
     [SerializeField] private TMP_Text _collectLabel;
     [SerializeField] private Button _collect;
@@ -169,6 +177,7 @@ internal sealed class LeaguePage : MonoBehaviour
     [SerializeField] private LocalizedCaption[] _labels;
 
     private UILayout.Viewport _viewport;
+    private float _popupScale = 1f;
     private LeagueData _shown;
     private Page _page;
     private int _offset;
@@ -178,6 +187,15 @@ internal sealed class LeaguePage : MonoBehaviour
     private bool _hasLives;
     private float _elapsed;
     internal bool ArtReady => _shade.texture != null;
+
+    /// <summary>프리팹에 지정한 금색 테두리와 패널, 버튼에 상점과 같은 모서리와 반사광을 적용한다.</summary>
+    private void Awake()
+    {
+        foreach (Image surface in _surfaces)
+        {
+            LagoonUI.Surface(surface, surface.color);
+        }
+    }
 
     /// <summary>첫 리그 탭 진입 때만 공용 원화 <paramref name="atlas"/>를 프리팹의 지정 이미지에 연결한다.</summary>
     internal void BindArt(Texture2D atlas)
@@ -206,13 +224,28 @@ internal sealed class LeaguePage : MonoBehaviour
         Open(Page.Home);
     }
 
+    /// <summary>배경은 화면을 채운 채 팝업 본문만 안전 영역의 중앙에서 키운다.</summary>
+    internal void SetPopupScale(float visibility)
+    {
+        _popupScale = PopupMotion.Scale(visibility);
+        FitPopup();
+    }
+
+    /// <summary>화면 크기가 바뀌어도 현재 전환 비율을 유지한다.</summary>
+    private void FitPopup()
+    {
+        Rect safe = _viewport.SafeArea;
+        float fit = Mathf.Min(safe.width / _layout.sizeDelta.x, safe.height / _layout.sizeDelta.y);
+        _layout.localScale = Vector3.one * (fit * _popupScale);
+    }
+
     /// <summary>기기의 안전 영역과 서버 응답을 반영하고 정산 연출을 재생한다.</summary>
     private void Update()
     {
         if (UILayout.TryUpdate(ref _viewport, ((RectTransform)transform).rect.size))
         {
             Rect safe = _viewport.SafeArea;
-            _layout.localScale = Vector3.one * Mathf.Min(safe.width / _layout.sizeDelta.x, safe.height / _layout.sizeDelta.y);
+            FitPopup();
             _layout.anchoredPosition = safe.center - _viewport.CanvasSize * 0.5f;
         }
         if (_shown != ServerProgress.League)
@@ -320,7 +353,7 @@ internal sealed class LeaguePage : MonoBehaviour
         {
             Open(Page.Placement);
         }
-        else if (BlockedCurrency(closed.reward) == null)
+        else if (CanReceiveDiamonds(closed.reward.dia))
         {
             ServerProgress.Send("leagueClaim", _selected);
         }
@@ -330,7 +363,7 @@ internal sealed class LeaguePage : MonoBehaviour
         }
     }
 
-    /// <summary>선택한 <paramref name="page"/>와 시안의 배경을 연결한다.</summary>
+    /// <summary>선택한 <paramref name="page"/>를 열고 정산 화면의 연출을 초기화한다.</summary>
     private void Open(Page page)
     {
         if (page != Page.Home)
@@ -342,16 +375,9 @@ internal sealed class LeaguePage : MonoBehaviour
         {
             _panels[i].SetActive(i == (int)page);
         }
-        Rect shade = _shade.uvRect;
-        int theme = page == Page.Claim ? 1 : page == Page.Placement ? 2 : 0;
-        shade.x = (788f + 79f * theme) / 1024f;
-        _shade.uvRect = shade;
         _rays.gameObject.SetActive(page >= Page.Final);
         if (page >= Page.Final)
         {
-            Rect rays = _rays.uvRect;
-            rays.x = (page == Page.Placement ? 392f : 4f) / 1024f;
-            _rays.uvRect = rays;
             _heroes[page - Page.Final].localScale = Vector3.one;
             _elapsed = 0f;
         }
@@ -365,6 +391,9 @@ internal sealed class LeaguePage : MonoBehaviour
         LeagueData.Rules rules = ServerProgress.LeagueRules;
         if (_shown == null || rules == null || rules.step <= 0 || rules.tiers.Length == 0)
         {
+            _unplacedHome.SetActive(false);
+            _rank.gameObject.SetActive(true);
+            _record.gameObject.SetActive(false);
             _rank.text = Text("lobby.league_pending");
             _join.interactable = _collect.interactable = false;
             _hasLives = false;
@@ -408,6 +437,10 @@ internal sealed class LeaguePage : MonoBehaviour
         _notice.text = _shown.PendingCount > 0 ? "!" : string.Empty;
         LocalizationManager.ShowNickname(_playerName, profile.Nickname);
         RefreshEntry(season, rules);
+        _unplacedHome.SetActive(!season.placed);
+        _unplacedPlayer.SetActive(!season.placed);
+        _rank.gameObject.SetActive(season.placed);
+        _record.gameObject.SetActive(season.placed);
         if (!season.placed)
         {
             ShowUnplaced(season);
@@ -423,7 +456,7 @@ internal sealed class LeaguePage : MonoBehaviour
         _points.text = top ? Text("league.lp", season.points) : Text("league.goal", season.points, next);
         LeagueBadge.Progress(_fill, season.points, false);
         _progress.text = top ? Text("league.top") : Text("league.next", rules.Rank(next), next - season.points);
-        Amounts(_preview, rules.tiers[rules.TierIndex(level)]);
+        _previewDiamonds.text = rules.tiers[rules.TierIndex(level)].dia.ToString("N0");
         _playerScore.text = Text("league.score", rank, season.points);
         _stats.text = Text("league.stats", season.games, season.wins, season.draws, season.games - season.wins - season.draws,
             Rate(season), season.best, season.games > 0 ? rules.Rank(season.peak) : "-");
@@ -441,8 +474,8 @@ internal sealed class LeaguePage : MonoBehaviour
     {
         _current.Show(null);
         _player.Show(null);
-        _rank.text = _playerScore.text = _shown.ProgressLabel();
-        _record.text = _stats.text = Text(_shown.InTutorial ? "tutorial.guide" : "league.placement_guide", season.placementTarget);
+        _unplacedProgress.text = _playerScore.text = _shown.ProgressLabel();
+        _unplacedGuide.text = _stats.text = Text(_shown.InTutorial ? "tutorial.guide" : "league.placement_guide", season.placementTarget);
         int played = _shown.InTutorial ? _shown.tutorialGames : season.placementGames;
         int total = _shown.InTutorial ? 3 : season.placementTarget;
         _points.text = Text("league.goal", played, total);
@@ -450,10 +483,7 @@ internal sealed class LeaguePage : MonoBehaviour
         _fill.rectTransform.localScale = new Vector3((float)played / Math.Max(1, total), 1f, 1f);
         _placement.text = _shown.history.Length > 0 ? Text("league.previous", LeagueData.LocalRank(_shown.history[0].rank)) :
             Text("lobby.unranked");
-        foreach (TMP_Text amount in _preview)
-        {
-            amount.text = "-";
-        }
+        _previewDiamonds.text = "-";
     }
 
     /// <summary>참여에 필요한 라이프가 부족하면 <paramref name="season"/>의 <paramref name="rules"/> 안내 자리에 충전 시간을 표시한다.</summary>
@@ -489,11 +519,7 @@ internal sealed class LeaguePage : MonoBehaviour
             LeagueBadge.SetShield(row.Icon, rules.tiers[i].name);
             LeagueData.Tier tier = rules.tiers[i];
             row.Name.text = LeagueData.LocalRank(tier.name);
-            Amounts(row.Amounts, tier);
-            if (tier.sand == 0)
-            {
-                row.Amounts[2].text = "-";
-            }
+            row.Diamonds.text = tier.dia.ToString("N0");
         }
     }
 
@@ -504,7 +530,9 @@ internal sealed class LeaguePage : MonoBehaviour
         _offset = Mathf.Clamp(_offset, 0, Math.Max(0, history.Length - 1) / _rows.Length * _rows.Length);
         _older.gameObject.SetActive(_offset + _rows.Length < history.Length);
         _newer.gameObject.SetActive(_offset > 0);
-        _historyTitle.text = history.Length > 0 ? Text("league.history", _shown.PendingCount) : Text("league.no_history");
+        _historyList.SetActive(history.Length > 0);
+        _emptyHistory.SetActive(history.Length == 0);
+        _historyTitle.text = Text("league.history", _shown.PendingCount);
         for (int i = 0; i < _rows.Length; i++)
         {
             HistoryRow row = _rows[i];
@@ -535,14 +563,13 @@ internal sealed class LeaguePage : MonoBehaviour
         _winrate.text = Text("league.rate", Rate(season));
         _peak.text = Text("league.peak", season.best, LeagueData.LocalRank(closed.peakRank));
         _prizeTitle.text = Text("league.earned", _finalRank.text);
-        Amounts(_payment, closed.reward);
-        string blocked = closed.claimed ? null : BlockedCurrency(closed.reward);
-        _available = blocked == null;
+        _paymentDiamonds.text = closed.reward.dia.ToString("N0");
+        _available = closed.claimed || CanReceiveDiamonds(closed.reward.dia);
         _receipt.text = closed.claimed ? Text("league.paid") : Text("league.basis");
         _collectLabel.text = Text(closed.claimed ? "league.begin" : "league.confirm");
         if (!_available)
         {
-            _receipt.text = Text("league.capacity", blocked);
+            _receipt.text = Text("league.capacity", Text("currency.free_dia"));
             _collectLabel.text = Text("board.card_point_cap");
         }
         _collect.interactable = _available && ServerProgress.CanAct;
@@ -555,6 +582,7 @@ internal sealed class LeaguePage : MonoBehaviour
         _toSeason.text = Text("league.year", season.id / 10, season.id % 10);
         _period.text = Period(season.id);
         _before.Show(last.rank);
+        _unplacedSeason.SetActive(!season.placed);
         if (season.placed)
         {
             _after.SetPoints(season.initial);
@@ -578,34 +606,10 @@ internal sealed class LeaguePage : MonoBehaviour
     /// <summary><paramref name="season"/>의 공식전 승률이다.</summary>
     private static float Rate(LeagueData.Season season) => season.games > 0 ? 100f * season.wins / season.games : 0f;
 
-    /// <summary>세 <paramref name="labels"/>에 <paramref name="tier"/>의 지급량을 순서대로 표시한다.</summary>
-    private static void Amounts(TMP_Text[] labels, LeagueData.Tier tier)
+    /// <summary>무료 다이아 잔액에 시즌 보상 <paramref name="amount"/>를 더할 수 있는지 확인한다.</summary>
+    private static bool CanReceiveDiamonds(int amount)
     {
-        labels[0].text = tier.gold.ToString("N0");
-        labels[1].text = tier.dia.ToString("N0");
-        labels[2].text = tier.sand.ToString("N0");
-    }
-
-    /// <summary>서버의 적립 단위로 <paramref name="reward"/>를 전액 받을 수 없는 첫 재화를 찾는다.</summary>
-    private static string BlockedCurrency(LeagueData.Tier reward)
-    {
-        UserDataManager user = UserDataManager.Instance;
-        if (user == null || user.Profile == null || ServerProgress.Board == null)
-        {
-            return null;
-        }
-        if (user.Profile.TotalGold + reward.gold > int.MaxValue)
-        {
-            return LocalizationManager.Text("common.gold");
-        }
-        if (user.Profile.FreeDia > int.MaxValue - reward.dia)
-        {
-            return LocalizationManager.Text("currency.free_dia");
-        }
-        if (ServerProgress.Board.AllCardPoint > int.MaxValue - reward.sand)
-        {
-            return LocalizationManager.Text("currency.all_card_point");
-        }
-        return null;
+        UserProfile profile = UserDataManager.Instance.Profile;
+        return amount > 0 && profile.FreeDia <= int.MaxValue - amount;
     }
 }

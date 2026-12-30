@@ -47,6 +47,7 @@ public class PuzzleGameController : MonoBehaviour
     /// <summary> 상대 기록이 있는 대전인지 여부입니다. </summary>
     private ReplayData _opponent;
     [SerializeField] private GameObject _resultPanel;
+    [SerializeField] private RectTransform _resultContent;
     [SerializeField] private BattleResultView _battleResult;
     [SerializeField] private PopupPause _pause;
     [SerializeField] private TMP_Text _summaryText;
@@ -709,7 +710,7 @@ public class PuzzleGameController : MonoBehaviour
             new Color32(188, 252, 235, 255), new Vector2(38f, 130f)).rectTransform;
         resultCard.anchoredPosition = Vector2.zero;
         _summaryText.text = message;
-        _resultPanel.SetActive(true);
+        PopupMotion.Open(_resultPanel, _resultContent);
         if (boardView != null)
         {
             boardView.InputEnabled = false;

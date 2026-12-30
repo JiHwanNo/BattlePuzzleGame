@@ -1518,7 +1518,9 @@ class LocalApiTests(unittest.TestCase):
         divisions = ["V", "IV", "III", "II", "I"]
         self.assertEqual(rules["divisions"], divisions)
         self.assertEqual((rules["start"], rules["step"], len(rules["tiers"])), (1100, 100, 7))
+        self.assertEqual([tier["dia"] for tier in rules["tiers"]], [50, 100, 300, 500, 700, 900, 1500])
         for index, tier in enumerate(rules["tiers"]):
+            self.assertEqual(set(tier), {"name", "dia"})
             for offset, division in enumerate(divisions):
                 points = 1100 + index * 500 + offset * 100
                 with self.subTest(points=points):
@@ -1546,7 +1548,7 @@ class LocalApiTests(unittest.TestCase):
         app = self.copy_test_app("updated")
         path = app / "Rules/league.json"
         rules = json.loads(path.read_text(encoding="utf-8-sig"))
-        rules["Tiers"][2]["Gold"] = 12000
+        rules["Tiers"][2]["Dia"] = 350
         rules.update(CarryPercent=50, Step=200)
         path.write_text(json.dumps(rules), encoding="utf-8")
         self.start_server(app / DLL.name)
@@ -1563,9 +1565,35 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(result["leagueRules"]["divisions"], ["V", "IV", "III", "II", "I"])
         self.assertEqual(result["league"]["current"]["points"], 1625)
         previous = result["league"]["history"][0]
-        self.assertEqual((previous["rank"], previous["reward"]["gold"]), ("Gold II", 10000))
+        self.assertEqual((previous["rank"], previous["reward"]["dia"]), ("Gold II", 300))
         paid = self.action("leagueClaim", first=closed)
-        self.assertEqual(paid["user"]["freeGold"], self.player["freeGold"] + 10000)
+        self.assertEqual(paid["user"]["freeDia"], self.player["freeDia"] + 300)
+        self.assertEqual(paid["user"]["freeGold"], self.player["freeGold"])
+
+    def test_legacy_unclaimed_season_pays_only_diamonds(self):
+        """구형 보상표와 미수령분은 다이아만 지급하고 과거 거래의 실제 지급량은 유지한다."""
+        current = self.action("open")["league"]["current"]
+        closed = current["id"] - 10
+        user = self.part("User")
+        user["League"]["Current"].update(Id=closed, Points=2400, Peak=2400, Games=1)
+        user["League"]["Rules"]["Tiers"][2].update(Gold=10000, Sand=15)
+        self.write_part("User", user)
+        self.action("open")
+        user = self.part("User")
+        user["League"]["History"][0]["Reward"].update(Gold=10000, Sand=15, Dia=275)
+        self.write_part("User", user)
+        before = self.get("cards")["inventory"]
+        snapshot = self.action("open")["league"]["history"][0]
+        self.assertEqual(snapshot["reward"], {"name": "Gold", "dia": 275})
+        paid = self.action("leagueClaim", first=closed)
+        self.assertEqual(paid["user"]["freeDia"], self.player["freeDia"] + 275)
+        self.assertEqual(paid["user"]["freeGold"], self.player["freeGold"])
+        self.assertEqual(self.get("cards")["inventory"], before)
+        recent = self.part("Recent")
+        recent[-1]["SeasonReward"].update(Gold=10000, Sand=15)
+        self.write_part("Recent", recent)
+        self.assertEqual(self.get("history")["events"][-1]["seasonReward"],
+                         dict(name="Gold", dia=275, gold=10000, sand=15))
 
     def test_season_rollover_and_claim(self):
         opened = self.action("open")
@@ -1594,9 +1622,9 @@ class LocalApiTests(unittest.TestCase):
         request = dict(first=closed, requestId=uuid.uuid4().hex, revision=revision)
         paid = self.action("leagueClaim", **request)
         self.assertTrue(paid["league"]["history"][0]["claimed"])
-        self.assertEqual(paid["user"]["freeGold"], self.player["freeGold"] + 10000)
+        self.assertEqual(paid["user"]["freeGold"], self.player["freeGold"])
         self.assertEqual(paid["user"]["freeDia"], self.player["freeDia"] + 300)
-        self.assertEqual(paid["allCardPoint"], before["AllCardPoint"] + 15)
+        self.assertEqual(paid["allCardPoint"], before["AllCardPoint"])
         self.stop_server()
         self.start_server()
         self.assertEqual(self.action("leagueClaim", **request)["user"]["revision"], revision + 1)
@@ -1605,7 +1633,7 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(self.get("cards")["inventory"], dict(before, AllCardPoint=paid["allCardPoint"]))
         self.assertEqual(self.get("progress")["defense"], defense)
         self.assertEqual(self.get("identity")["paidDia"], self.player["paidDia"])
-        self.assertEqual(self.get("history")["events"][-1]["seasonReward"]["sand"], 15)
+        self.assertEqual(self.get("history")["events"][-1]["seasonReward"], {"name": "Gold", "dia": 300})
         self.assertEqual(self.action("open")["league"], paid["league"])
 
     def test_season_claim_atomic_and_concurrent(self):
@@ -1629,7 +1657,7 @@ class LocalApiTests(unittest.TestCase):
             results = list(pool.map(lambda _: self.request("/user/actions", "POST", command), range(2)))
         self.assertEqual([status for status, _, _ in results], [200, 200])
         self.assertEqual(self.get("identity")["revision"], revision + 1)
-        self.assertEqual(self.get("identity")["freeGold"], self.player["freeGold"] + 2000)
+        self.assertEqual(self.get("identity")["freeGold"], self.player["freeGold"])
         self.assertEqual(self.get("identity")["freeDia"], 50)
         self.assertEqual(self.get("cards")["inventory"]["AllCardPoint"], 0)
         self.assertEqual([e["kind"] for e in self.get("history")["events"]].count("leagueClaim"), 1)

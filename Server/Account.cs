@@ -98,13 +98,18 @@ internal sealed class StoredGrantConverter : JsonConverter<Grant>
     }
 }
 
+/// <summary>시즌 수령 영수증이다. 과거에 지급한 골드와 모래만 거래 내역에 보존한다.</summary>
+internal sealed record LeagueReceipt(string Name, int Dia,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Gold = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Sand = 0);
+
 /// <summary>한 행동의 거래 내역과 경기 결과를 보관한다.</summary>
 internal sealed record History(long Revision, long Utc, string Kind, int Gold, int Stage,
     int GoldChange, int PaidGold, int FreeDia, int PaidDia, string? UnitKey, int First, int Second,
     int Lives, Grant[] IdleRewards, int PuzzleGold, string? RecordId, int? Score, int? OpponentScore,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? DrawnUnitKeys = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeagueChange? League = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeagueTier? SeasonReward = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeagueReceipt? SeasonReward = null);
 
 /// <summary>로컬 테스트 계정의 진행 상태다. 공개 API는 용도별로 필요한 필드만 반환한다.</summary>
 internal sealed class Account

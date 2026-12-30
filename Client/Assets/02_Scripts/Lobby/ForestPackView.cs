@@ -43,6 +43,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
     private Texture2D _front;
     private UILayout.Viewport _viewport;
     [SerializeField] private RectTransform _purchasePrompt;
+    [SerializeField] private RectTransform _purchasePanel;
     [SerializeField] private TMP_Text _purchaseTitle;
     [SerializeField] private TMP_Text _purchaseMessage;
     [SerializeField] private TMP_Text _purchaseConfirm;
@@ -101,6 +102,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
             Page("", "");
             StoreTitle.text = LocalizationManager.Text("pack.title");
             Shop.SetActive(true);
+            PopupMotion.Play(Shop.transform);
             _gold = -1;
             RefreshShop();
             yield break;
@@ -198,7 +200,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
         _purchaseConfirm.text = LocalizationManager.Text("pack.purchase");
         _purchaseCancel.text = LocalizationManager.Text("common.cancel");
         Controls.interactable = false;
-        _purchasePrompt.gameObject.SetActive(true);
+        PopupMotion.Open(_purchasePrompt.gameObject, _purchasePanel);
         _cancelButton.Select();
     }
 

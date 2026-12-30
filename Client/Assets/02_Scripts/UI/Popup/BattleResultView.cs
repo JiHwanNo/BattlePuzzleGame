@@ -136,6 +136,7 @@ public sealed class BattleResultView : MonoBehaviour
     internal void ShowTutorial(PuzzleType type, int score)
     {
         gameObject.SetActive(true);
+        PopupMotion.Play(_resultContent);
         _tutorial = true;
         _revealed = true;
         _time = EndTime;
@@ -183,6 +184,7 @@ public sealed class BattleResultView : MonoBehaviour
     {
         // 중첩 캔버스가 씬의 픽셀 밀도를 상속한 뒤에 9분할 테두리를 설정한다.
         gameObject.SetActive(true);
+        PopupMotion.Play(_resultContent);
         _mine = mine;
         _theirs = theirs;
         _outcome = mine.CompareTo(theirs);
@@ -442,6 +444,7 @@ public sealed class BattleResultView : MonoBehaviour
         bool show = command == "view";
         _resultContent.gameObject.SetActive(!show);
         _promotion.SetActive(show);
+        PopupMotion.Play(show ? _promotion.transform : _resultContent);
         _promotionButton.SetActive(false);
         _actions.gameObject.SetActive(!show);
         if (!show)
@@ -461,7 +464,7 @@ public sealed class BattleResultView : MonoBehaviour
     /// <summary>세로 화면이 짧을 때도 타이틀과 두 버튼이 안전 영역 안에 들어오게 한다.</summary>
     private void RefreshLayout()
     {
-        if (UILayout.TryUpdate(ref _viewport, _title.canvas.rootCanvas.scaleFactor))
+        if (UILayout.TryUpdate(ref _viewport, ((RectTransform)_title.canvas.rootCanvas.transform).rect.size))
         {
             Rect safe = _viewport.SafeArea;
             float scale = Mathf.Min(1f, safe.width / _layout.sizeDelta.x, safe.height / _layout.sizeDelta.y);

@@ -106,7 +106,7 @@
 |---|---|
 | `user.leagueRank`, `leagueEndsAtUtc` | 프로필 등급과 현 시즌 종료 UTC 초. 등급이 없으면 미배치로 표시한다. |
 | `league` | `open`, `lobby`, `enter`, `finish`, `resume`, `leagueJoin`, `leagueClaim`, `heartbeat`에서 현재 성적과 지난 시즌 정산 내역을 받는다. |
-| `leagueRules` | `league`가 포함될 때마다 해당 시즌에 고정된 등급별 점수와 보상 규칙을 받는다. `divisions`는 낮은 단계부터 나열한 문자열 배열이다. 새 시즌은 V·IV·III·II·I, 구형 시즌은 III·II·I를 쓴다. 앱은 목록 길이로 티어와 진행률을 계산한다. |
+| `leagueRules` | `league`가 포함될 때마다 해당 시즌에 고정된 등급별 점수와 보상 규칙을 받는다. `tiers[]`와 `league.history[].reward`에는 `name`과 무료 다이아 수량 `dia`만 담는다. `divisions`는 낮은 단계부터 나열한 문자열 배열이다. 새 시즌은 V·IV·III·II·I, 구형 시즌은 III·II·I를 쓴다. 앱은 목록 길이로 티어와 진행률을 계산한다. |
 | `league.tutorialGames`, `tutorialMode` | 완료한 연습 수(0~3, 대상이 아닌 구형 계정은 −1)와 다음 연습 모드(시작 전과 완료 후 0). |
 | `league.current` | `joined` 참여 여부, `placementGames` 배치 완료 수, `placementTarget` 필요 횟수, `placed` 등급 확정 여부. `games`는 공식전 수다. |
 | `leagueChange` | 배치전과 공식전 완주 시 시즌, 증감, 등급, 승급 여부와 `placementGames`를 받는다. 배치 1~4판은 등급이 비고 5판에서 확정한다. 공식전의 `placementGames`는 0이다. |

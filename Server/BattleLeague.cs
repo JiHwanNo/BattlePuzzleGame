@@ -4,7 +4,7 @@ using Puzzle.Core;
 namespace PuzzleGame.Server;
 
 /// <summary>시즌 마감 시 확정하는 티어 이름과 무료 재화 지급량이다.</summary>
-internal sealed record LeagueTier(string Name, int Gold, int Dia, int Sand);
+internal sealed record LeagueTier(string Name, int Dia);
 
 /// <summary>서버에서만 사용하는 리그 점수와 티어별 보상표다.</summary>
 internal sealed record LeagueRules(int Start, int Step, int Win, int Loss, int CarryPercent, LeagueTier[] Tiers)
@@ -22,7 +22,7 @@ internal sealed record LeagueRules(int Start, int Step, int Win, int Loss, int C
             rules.CarryPercent is < 0 or > 100 || rules.Tiers is not { Length: > 0 } ||
             rules.Divisions is not { Length: > 0 } || rules.Divisions.Any(string.IsNullOrWhiteSpace) ||
             rules.Divisions.Distinct().Count() != rules.Divisions.Length ||
-            rules.Tiers.Any(t => string.IsNullOrWhiteSpace(t.Name) || t.Gold <= 0 || t.Dia < 0 || t.Sand < 0))
+            rules.Tiers.Any(t => string.IsNullOrWhiteSpace(t.Name) || t.Dia <= 0))
         {
             throw new InvalidDataException("리그 점수 또는 보상표 오류");
         }
@@ -240,11 +240,8 @@ internal sealed record BattleLeague(LeagueSeason Current, LeagueSettlement[] His
         {
             return false;
         }
-        LeagueTier reward = History[index].Reward;
-        // 보유 상한 때문에 일부만 적립될 경우 전체 요청 사본을 폐기한다.
-        if (account.Credit(AssetType.FreeGold, reward.Gold, now) != reward.Gold ||
-            account.Credit(AssetType.FreeDia, reward.Dia, now) != reward.Dia ||
-            account.Credit(AssetType.AllCardPoint, reward.Sand, now) != reward.Sand)
+        int dia = History[index].Reward.Dia;
+        if (dia <= 0 || account.Credit(AssetType.FreeDia, dia, now) != dia)
         {
             return false;
         }
