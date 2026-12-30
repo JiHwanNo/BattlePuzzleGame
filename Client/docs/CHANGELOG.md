@@ -14,7 +14,7 @@
 
 - [플레이 테스트](PLAYTEST.md) 이후 카드 상세의 체력과 회복약 선택, 성장·합성 확인, 팩 개봉과 자동 방어를 보완했다. [라이프](ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)는 초과 보상량을 보존한다.
 - [로컬 매칭](INGAME-BATTLE.md#현재-승패와-기록)에 세 모드 순환과 연습 상대를 적용했다. 퍼즐의 연쇄 연출과 블록·보드 스킨 선택을 갱신했다.
-- [리그 화면 시안](../../Design/BattleLeague/README.md)과 [퍼즐 연출 시안](../../Design/BattleEffects/README.md)을 보관하고 [Blender 검사와 프레임 미리보기](BLENDER-CHARACTERS.md)를 추가했다.
+- [리그 화면 구성](LEAGUE.md)과 퍼즐 연출을 검토하고 [Blender 검사와 프레임 미리보기](BLENDER-CHARACTERS.md)를 추가했다.
 
 ---
 

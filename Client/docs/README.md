@@ -14,7 +14,7 @@
 
 [작업별 개발 규칙](DEVELOPMENT.md) · [Codex 탐색 도구](../../AI/Codex/README.md) · [터미널 진단](../../AI/Codex/README.md#4-터미널에서-문제-진단과-개선-확인)
 
-[저장소 구성](../../README.md) · [AI 작업 문서](../../AI/README.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도) · [퍼즐 연출 시안](../../Design/BattleEffects/README.md)
+[저장소 구성](../../README.md) · [AI 작업 문서](../../AI/README.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도)
 
 ## 문서 목록
 
@@ -38,7 +38,7 @@
 | [로비 테스트 배치와 리뷰 기준](LOBBY-TEST.md) | 고정 배치도, 봉쇄·재배치, 1~20단계 기준표, [30단계까지 확장 실험](../../AI/Skills/balance-test/references/EXTENDED.md)과 [밸런스 테스트 스킬](../../AI/Skills/balance-test/SKILL.md) | 로비 밸런스 변경 전후를 리뷰할 때 |
 | [로비 탭 사양서](LOBBY-TABS.md) | 하단 다섯 탭의 역할, 상단 바·[시즌 대전 이력](LOBBY-TABS.md#시즌-대전-이력)·탭 전환·배치 모드 공통 규칙, 소셜·클랜 탭과 옵션 아이콘 | 탭 화면과 탭 사이 흐름 설계 시 |
 | [인게임 사양서](INGAME-BATTLE.md) | 퍼즐 한 판의 진행·득점·승패, 리플레이 상대, 방어선 연동안 | 인게임 배틀 설계 시 |
-| [배틀 리그와 시즌 정산](LEAGUE.md) | [시즌 운영 기획안](LEAGUE-SEASON.md), [상대 등급 보정과 강등 보호](LEAGUE-RATING.md), [점수 비교](../../Design/BattleLeague/season-pace.html), [챔피언과 월드 순위](LEAGUE.md#챔피언-진입과-월드-순위), [판정 예시](LEAGUE.md#판정-예시), [테스트 규칙](LEAGUE.md#로컬-테스트-규칙), [팝업 시안](../../Design/BattleLeague/index.html), 시즌 전환·승급·내역 확인 흐름과 미정 사항 | 리그 설계를 이어갈 때 |
+| [배틀 리그와 시즌 정산](LEAGUE.md) | [시즌 운영 기획안](LEAGUE-SEASON.md), [상대 등급 보정과 강등 보호](LEAGUE-RATING.md), [점수 비교](../../Design/BattleLeague/season-pace.html), [챔피언과 월드 순위](LEAGUE.md#챔피언-진입과-월드-순위), [판정 예시](LEAGUE.md#판정-예시), [테스트 규칙](LEAGUE.md#로컬-테스트-규칙), 시즌 전환·승급·내역 확인 흐름과 미정 사항 | 리그 설계를 이어갈 때 |
 | [카드 사양서](LOBBY-CARDS.md) · [초기 유닛 후보](LOBBY-CARD-CANDIDATES.md) · [바닥 트랩](LOBBY-TRAPS.md) | 카드 팩 선택과 등급별 공개 연출, 별의 모래 강화, 합성 | 상점 개봉과 카드 수집·성장 설계 시 |
 | [밸런스 기준서](BALANCE.md) | 유닛·스테이지·재화·대전 수치의 기준과 검증 | 수치 조정 시 |
 | [아이템·재화 사양서](ITEMS-AND-CURRENCIES.md) | 재화의 획득·소비, 일반·황금 모래와 [35등급 다이아 보상표](ITEMS-AND-CURRENCIES.md#35등급-다이아-보상표) | 성장 경제와 등급별 보상 설계 시 |

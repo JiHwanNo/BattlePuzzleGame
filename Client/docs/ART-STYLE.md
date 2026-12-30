@@ -45,7 +45,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 인게임 HUD·결과 | 보드 위에 민트 테두리의 시계와 시간 막대, 별 장식 피벗, 금색 테두리 안에 가운데 정렬한 크림색 점수를 한 줄로 맞춘다. 점수에는 재화 아이콘을 붙이지 않는다. 시간과 점수의 바탕은 [로비 재화 캡슐](../Assets/04_Resources/Images/LobbyResourceBar.png)을 쓴다. [대결 결과창](../Assets/Resources/Prefab/UI/Popup/BattleResult.prefab)은 매칭의 양쪽 프로필과 VS, 짙은 청록 패널을 쓴다. 프로필 위에 승리는 금빛, 패배는 푸른빛 그라데이션으로 크게 표시하고 [짙은 남색 외곽선과 그림자](../Assets/Resources/Font/BattleVerdict.mat)로 글자를 전장과 구분한다. 승리할 때만 제목 뒤에서 금빛 광선과 별빛이 퍼지고 양쪽에서 색종이가 터진다. 내 막대는 청록색, 상대 막대는 주황색이며 승자의 최종 점수는 노란색으로 강조한다. 스테이지 결과 카드는 민트색이다. 재도전은 노랑, 로비 복귀는 하늘색이다. | [GameScene](../Assets/01_Scenes/GameScene.unity) · [피벗 게이지](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) |
 | 로비 디펜스 | 배치 모드의 격자는 빈 셀을 잔디, 배치된 셀을 흙으로 그린다. 일반 전투에서는 격자를 숨기고 같은 칸의 흙 발판에 유닛을 표시한다. 현재 경로는 청록색 `#1DA9B9`, 배치 미리보기는 금색 `#FFDC55`으로 구별한다. 적은 [꼬마 해적단](#꼬마-해적단을-추가할-때)의 정찰병·병사·호위병과 부대별 외형으로 구분하며, 왼쪽 출현 세 열에 녹색 띠, 오른쪽 도착 세 열에 보라색 띠를 깔고 안쪽 경계에 방향 화살표를 둔다. 배치 후보 사수의 사거리가 닿는 스폰 칸은 금색으로 표시한다. | [로비 디펜스 기획](LOBBY-DEFENSE.md) |
 
-로비 아이콘은 [라군 젤리 A안](art/LobbyUI-LagoonJelly.png)의 둥근 모서리와 반사광을 따른다. [하단 탭](../Assets/Resources/Prefab/UI/Lobby/BottomNavigation.prefab)은 선택한 아이콘과 받침을 강조한다. [상단 바](../Assets/Resources/Prefab/UI/Lobby/ResourceBar.prefab) 한 줄에 프로필과 세 재화를 놓고 각 메달 아래에 잔량을 표시한다. 자연 충전 중에는 하트 칸 하단에 분홍색 배지를 걸치고 남은 시간을 크림색 숫자로 표시한다. 배지가 보일 때만 잔량을 골드·다이아보다 기준 해상도에서 2px 올려 하트와 배지 사이의 여백을 맞춘다. [재화 바 아틀라스](../Assets/04_Resources/Images/LobbyResourceBar.png)
+로비 아이콘은 [크림 아이콘 시트](../Assets/Resources/Texture/UI/Lobby/CreamIcons.png)의 둥근 모서리와 반사광을 따른다. [하단 탭](../Assets/Resources/Prefab/UI/Lobby/BottomNavigation.prefab)은 선택한 아이콘과 받침을 강조한다. [상단 바](../Assets/Resources/Prefab/UI/Lobby/ResourceBar.prefab) 한 줄에 프로필과 세 재화를 놓고 각 메달 아래에 잔량을 표시한다. 자연 충전 중에는 하트 칸 하단에 분홍색 배지를 걸치고 남은 시간을 크림색 숫자로 표시한다. 배지가 보일 때만 잔량을 골드·다이아보다 기준 해상도에서 2px 올려 하트와 배지 사이의 여백을 맞춘다. [재화 바 아틀라스](../Assets/04_Resources/Images/LobbyResourceBar.png)
 
 ### 전장 스킨 추가
 
@@ -87,7 +87,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 역할 표식 | 토끼는 파란 활과 노란 화살촉, 거북은 초록 등딱지와 금빛 잎 하나를 남긴다. 작은 크기에서는 이 표식과 머리 윤곽이 먼저 읽혀야 한다. |
 | 확인 크기 | 초상은 90픽셀 안팎, 전장에서는 32~40픽셀로 줄여 따뜻한 흙 바닥에서 두 유닛을 나란히 본다. 걷거나 공격해도 귀·활·떡잎이 이웃 칸에 잘리지 않아야 한다. |
 
-**새 유닛을 그릴 때 쓰는 기준 원화**는 위 비교 그림과 아래의 실제 게임용 방향 시트·거북 초상이다. 아래 ‘초기 제작 참고용 방향 시트’는 이전 시안이다. 새로운 역할을 추가할 때는 이름, 대표색, 역할 표식만 바꾸고 얼굴 비율과 광원은 이 기준을 따른다.
+**새 유닛을 그릴 때 쓰는 기준 원화**는 위 비교 그림과 아래의 실제 게임용 방향 시트·거북 초상이다. 새로운 역할을 추가할 때는 이름, 대표색, 역할 표식만 바꾸고 얼굴 비율과 광원은 이 기준을 따른다.
 
 제작 문장 예시 — “파란 퍼즐 블록과 초록 퍼즐 블록 옆에 놓일 작은 동물 유닛. 머리가 큰 둥근 몸, 콩알 같은 발, 살구색 볼. 왼쪽 위에 타원형 흰 반사광 하나, 아래쪽에 한 단계 진한 색. 손에 든 장비는 한눈에 읽히는 덩어리 하나. 한 칸에 들어가는 전신, 투명 배경.” 털 한 올, 가죽 주름, 금속 흠집처럼 실제 재질을 묘사하는 세부는 생략한다.
 
@@ -107,12 +107,6 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 ### 카드 포인트
 
 [별 모래더미](../Assets/04_Resources/Images/LobbyCardPoints.png)는 1983×793 PNG의 네 번째 열을 사용한다. 좌하단 기준으로 카드별 파란 별은 (1181, 404), 공용 금빛 왕관 별은 (1181, 22)에서 각각 380×380 영역이다. [강화와 분해](LOBBY-CARDS.md#별의-모래와-능력치-강화) 및 로비 보상 알림은 같은 원화를 사용한다. [인벤토리](LOBBY-TABS.md#인벤토리)의 [크림 골드 말풍선](../Assets/Resources/Texture/UI/Lobby/GoldenSandTip.png)은 금색 이중 테두리 안에 설명만 가운데 정렬한다. [카드 상세](LOBBY-CARDS.md#화면에-표시할-정보)는 체력바 아래에 카드별 파란 별과 공용 금빛 왕관 별을 나란히 배치한다. 아이콘 오른쪽에 이름과 잔액을 둔다. 아이템 탭에는 황금 모래만 표시한다. [공용 말풍선](../Assets/Resources/Prefab/UI/Module/UIResourceTooltip.prefab)은 같은 PNG에서 분리한 배경과 화살표를 사용한다. `TooltipPanelHalf`는 장식이 없는 오른쪽 끝을 좌우 대칭으로 배치하고 Sliced로 테두리를 유지한다. `TooltipArrow`는 배경과 분리해 [버튼 위치](LOBBY-TABS.md#인벤토리)에 맞춰 이동하고 상하로 뒤집는다.
-
-### 인벤토리 배치 시안
-
-[현재 화면과 시안 5종](art/InventoryLayoutOptions.png) · [아이콘을 눌렀을 때의 말풍선](art/InventoryLayoutTips.png)
-
-① 작은 팝업, ② 재료 먼저, ③ 큰 아이콘, ④ 좌우 분할, ⑤ 하단 고정 순서다. 모두 [후속 검토 대상](LOBBY-VERIFICATION.md#구현-전에-남은-결정)이며 게임에는 적용하지 않았다. 화면별 원본은 시안을 만든 컴퓨터의 `build/Design/Inventory-Layout-v1/index.html`에서 볼 수 있다.
 
 ### 숲속 친구들 카드 팩
 
@@ -135,19 +129,6 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 [신규 프리팹](../Assets/Resources/Prefab/LobbyRoster)은 같은 이름의 [RGBA 방향 시트](../Assets/Resources/Texture/LobbyRoster)와 [공유 Animator](../Assets/Resources/Animation/LobbyRoster/Roster.controller)를 사용한다. 한 장은 2048 × 1024, 한 칸은 256 × 256이다. 열은 S · SE · E · NE · N · NW · W · SW, 행은 위에서 대기 · 걷기 · 공격 · 특수 동작이다. 일반 시트의 서쪽 세 방향은 동쪽 원화의 좌우 반전이다. [방울펭귄](../Assets/Resources/Texture/LobbyRoster/PenguinBubble.png)은 [그림책 시안](BLENDER-CHARACTERS.md#방울펭귄-게임-시트-재출력)의 둥근 머리와 곱슬깃을 살린다. 몸통은 파란색, 실크햇은 짙은 남색, 모자 띠는 산호색이다. 물방울은 민트색 중심에서 바깥쪽으로 갈수록 짙은 청록색이 된다.
 
 Unity에서 프리팹을 Canvas 아래에 두고 Animator에서 `Walk_SE`나 `Special_W`를 재생한다. 대기와 걷기는 제자리에서 반복하고, 공격과 특수 동작은 같은 방향 대기로 돌아온다. 관절형 새싹거북과 달리 신규 19종은 시트의 자세, 발쪽 피벗, 이동·회전·크기 키를 조합한다. 방울펭귄은 모든 사격에 `Attack`을 쓰고 `Special`은 대기 중 점프와 상세 초상 입력에 쓴다. 그 외 신규 공격 유닛은 일반 사격에 표적 방향의 `Attack`, 적을 처치한 탄에 같은 방향의 `Special`을 재생한다. 방어 유닛은 피격 때 `Special`로 몸을 움츠리거나 방패를 내세운다. 등불유령은 이동 경로를 보여 주는 `Walk`와 봉쇄 타격 `Attack`만 쓴다. [전체 이름과 로비 전투 역할](LOBBY-DEFENSE.md#배치-캐릭터와-등불유령)
-
-### 초기 제작 참고용 방향 시트
-
-[방패병 시트](art/lobby-units/Wall-8way.png) · [사수 시트](art/lobby-units/Archer-8way.png). 투명 PNG 한 장은 2048 × 1024이며 한 칸은 256 × 256이다. 열은 왼쪽부터 S · SE · E · NE · N · NW · W · SW, 행은 위부터 Idle · Walk · Attack · Special 순이다. S는 화면 아래를 바라보는 정면이다. 등 뒤 투구와 화살통은 정면 원화를 바탕으로 보완했고, 서쪽 세 방향은 동쪽 포즈를 반전해 장비 손도 함께 바뀐다.
-
-| 동작 | 방패병 | 사수 |
-|---|---|---|
-| Idle | 발을 고정하고 방패를 앞에 세운다. | 활을 내리고 표적을 살핀다. |
-| Walk | 방패를 든 채 짧게 발을 내딛는다. | 활을 몸 옆에 두고 길게 내딛는다. |
-| Attack | 방패를 앞으로 밀어 짧은 충격을 표시한다. | 활시위를 놓아 화살을 쏜다. |
-| Special | 방패에 금빛 보호막이 번진다. | 활 끝에 푸른 빛의 화살이 맺힌다. |
-
-[Unity 샘플 패키지](art/lobby-units/LobbyUnits.unitypackage)를 임포트하면 `Assets/LobbyUnits` 아래에 두 SpriteRenderer 프리팹과 Animator Controller가 생긴다. 상태 이름은 `E_Walk`처럼 방향과 동작을 조합한다. Idle·Walk는 제자리 반복, Attack·Special은 같은 방향의 Idle로 복귀한다. 공격과 스페셜은 캐릭터 동작 샘플이다. 실제 피해·보호막·투사체 방향 판정은 게임 규칙에서 정의한다.
 
 ## 버튼과 닫기 아이콘
 | 요소 | 새 UI에 적용할 때 |
