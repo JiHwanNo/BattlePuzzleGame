@@ -61,7 +61,7 @@
 | 로딩 배경 선택·화면 비율·진행 게이지와 단계 안내 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) · [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | [로딩 사양](GAME-FLOW.md#로딩) |
 | 에셋 로드·씬 전환 후 리소스 소실 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | [SCENE.md](SCENE.md#콘텐츠와-c-매핑) |
 | 풀 생성·반환 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | [SCENE.md](SCENE.md#콘텐츠와-c-매핑) |
-| 서버 API·클라이언트 네트워크 | [로컬 서버](../../Server/README.md#서버-동작) · [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | [SERVER.md](SERVER.md#콘텐츠와-c-매핑) |
+| 서버 API·클라이언트 네트워크 | [로컬 서버](../../Server/README.md#서버-동작) · [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | [SERVER.md](SERVER.md#콘텐츠와-c-매핑) · [서버 개발 계획](../../Server/ROADMAP.md) |
 | 서버 배포·운영비·동시 접속 시험 | [서버 진입점](../../Server/Program.cs) · [접속 환경](../Assets/02_Scripts/Manager/ServiceSettings.cs) | [초기 배포 설계](../../Server/DEPLOYMENT.md) |
 | 서버 JSON 필드·요청과 응답 | [AccountStore.cs](../../Server/AccountStore.cs) · [Account.cs](../../Server/Account.cs) | [HTTPS JSON 예시](../../Server/JSON-API.md) · [저장 필드 사전](../../Server/STORAGE.md) |
 | 대전 판정 엔진·서버의 기록 재계산과 치트 검출 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) | [기록 검증](SERVER.md#대전-기록-검증) · [코드 매핑](INGAME.md#콘텐츠와-c-매핑) |
