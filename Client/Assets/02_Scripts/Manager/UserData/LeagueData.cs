@@ -24,16 +24,28 @@ internal sealed class LeagueData
         public int win;
         public int loss;
         public Tier[] tiers;
+        public string[] divisions;
+
+        private static readonly string[] LegacyDivisions = { "III", "II", "I" };
+        /// <summary>구형 서버가 단계 목록을 보내지 않으면 이전 세 단계를 표시한다.</summary>
+        private string[] Divisions => divisions != null && divisions.Length > 0 ? divisions : LegacyDivisions;
+        /// <summary>마지막 티어의 최고 단계 번호다.</summary>
+        internal int MaxLevel => tiers.Length * Divisions.Length - 1;
+
+        /// <summary>세부 단계 번호 <paramref name="level"/>가 속하는 보상표 행을 반환한다.</summary>
+        internal int TierIndex(int level) => level / Divisions.Length;
+
+        /// <summary>방패와 등급명에 표시할 세부 단계 <paramref name="level"/>의 이름이다.</summary>
+        internal string DivisionName(int level) => Divisions[level % Divisions.Length];
 
         /// <summary>현재 점수 <paramref name="points"/>가 속하는 세부 단계 번호다.</summary>
-        internal int Level(int points) => Math.Min(tiers.Length * 3 - 1, Math.Max(0, points - start) / step);
+        internal int Level(int points) => Math.Min(MaxLevel, Math.Max(0, points - start) / step);
 
         /// <summary>현재 점수 <paramref name="points"/>의 등급을 화면 언어로 변환한다.</summary>
         internal string Rank(int points)
         {
             int level = Level(points);
-            string division = (level % 3) switch { 0 => " III", 1 => " II", _ => " I" };
-            return LocalRank(tiers[level / 3].name) + division;
+            return LocalRank(tiers[TierIndex(level)].name) + " " + DivisionName(level);
         }
     }
 

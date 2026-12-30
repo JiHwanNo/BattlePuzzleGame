@@ -10,7 +10,8 @@ internal sealed record LeagueTier(string Name, int Gold, int Dia, int Sand);
 internal sealed record LeagueRules(int Start, int Step, int Win, int Loss, int CarryPercent, LeagueTier[] Tiers)
 {
     internal static readonly LeagueRules Current = Load();
-    private static readonly string[] Divisions = ["III", "II", "I"];
+    /// <summary>낮은 단계부터 저장한다. 단계 목록이 없는 구형 시즌은 당시 세 단계로 정산한다.</summary>
+    public string[] Divisions { get; init; } = ["III", "II", "I"];
 
     /// <summary>배포본의 리그 표를 읽고 점수 범위와 지급량을 검사한다.</summary>
     private static LeagueRules Load()
@@ -19,6 +20,8 @@ internal sealed record LeagueRules(int Start, int Step, int Win, int Loss, int C
         LeagueRules? rules = JsonSerializer.Deserialize<LeagueRules>(File.ReadAllBytes(path));
         if (rules == null || rules.Start < 0 || rules.Step <= 0 || rules.Win <= 0 || rules.Loss <= 0 ||
             rules.CarryPercent is < 0 or > 100 || rules.Tiers is not { Length: > 0 } ||
+            rules.Divisions is not { Length: > 0 } || rules.Divisions.Any(string.IsNullOrWhiteSpace) ||
+            rules.Divisions.Distinct().Count() != rules.Divisions.Length ||
             rules.Tiers.Any(t => string.IsNullOrWhiteSpace(t.Name) || t.Gold <= 0 || t.Dia < 0 || t.Sand < 0))
         {
             throw new InvalidDataException("리그 점수 또는 보상표 오류");
@@ -27,13 +30,16 @@ internal sealed record LeagueRules(int Start, int Step, int Win, int Loss, int C
     }
 
     /// <summary>점수 <paramref name="points"/>를 최상위 I 단계까지의 순번으로 바꾼다.</summary>
-    internal int Level(int points) => Math.Clamp((points - Start) / Step, 0, Tiers.Length * 3 - 1);
+    internal int Level(int points) => Math.Clamp((points - Start) / Step, 0, Tiers.Length * Divisions.Length - 1);
+
+    /// <summary>해당 시즌의 세부 단계 번호 <paramref name="level"/>에 맞는 티어와 보상을 반환한다.</summary>
+    internal LeagueTier TierAt(int level) => Tiers[level / Divisions.Length];
 
     /// <summary>점수 <paramref name="points"/>에 해당하는 프로필용 등급을 구한다.</summary>
     internal string Rank(int points)
     {
         int level = Level(points);
-        return Tiers[level / 3].Name + " " + Divisions[level % 3];
+        return TierAt(level).Name + " " + Divisions[level % Divisions.Length];
     }
 }
 
@@ -104,7 +110,7 @@ internal sealed record BattleLeague(LeagueSeason Current, LeagueSettlement[] His
             if (last.Games > 0)
             {
                 LeagueRules past = previous.Rules;
-                LeagueTier reward = past.Tiers[past.Level(last.Points) / 3];
+                LeagueTier reward = past.TierAt(past.Level(last.Points));
                 LeagueSettlement closed = new LeagueSettlement(last, past.Rank(last.Points), past.Rank(last.Peak), reward);
                 history = [closed, .. history];
                 points = checked(rules.Start + (int)((long)(last.Points - past.Start) * past.CarryPercent / 100));

@@ -1,5 +1,6 @@
 {
   "Start": 1100, "Step": 100, "Win": 25, "Loss": 10, "CarryPercent": 75,
+  "Divisions": ["V", "IV", "III", "II", "I"],
   "Tiers": [
     { "Name": "Bronze",   "Gold": 2000,  "Dia": 50,   "Sand": 0 },
     { "Name": "Silver",   "Gold": 5000,  "Dia": 100,  "Sand": 5 },

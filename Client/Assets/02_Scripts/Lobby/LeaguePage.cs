@@ -56,8 +56,8 @@ internal sealed class LeagueBadge
     {
         LeagueData.Rules rules = ServerProgress.LeagueRules;
         int level = rules.Level(points);
-        SetShield(Icon, rules.tiers[level / 3].name);
-        Division.text = !Icon.enabled ? string.Empty : (level % 3) switch { 0 => "III", 1 => "II", _ => "I" };
+        SetShield(Icon, rules.tiers[rules.TierIndex(level)].name);
+        Division.text = !Icon.enabled ? string.Empty : rules.DivisionName(level);
     }
 
     /// <summary><paramref name="points"/>의 단계 진행률을 <paramref name="fill"/>에 표시하고 <paramref name="promoted"/>일 때 가득 채운다.</summary>
@@ -65,7 +65,7 @@ internal sealed class LeagueBadge
     {
         LeagueData.Rules rules = ServerProgress.LeagueRules;
         int level = rules.Level(points);
-        bool full = promoted || level == rules.tiers.Length * 3 - 1;
+        bool full = promoted || level == rules.MaxLevel;
         float value = (points - rules.start - level * rules.step) / (float)rules.step;
         fill.rectTransform.localScale = new Vector3(full ? 1f : Mathf.Clamp01(value), 1f, 1f);
         Rect region = fill.uvRect;
@@ -381,7 +381,7 @@ internal sealed class LeaguePage : MonoBehaviour
                 Current(season, rules, level);
                 break;
             case Page.Rewards:
-                RewardTable(rules, season.placed ? level / 3 : -1);
+                RewardTable(rules, season.placed ? rules.TierIndex(level) : -1);
                 break;
             case Page.History:
                 History();
@@ -419,11 +419,11 @@ internal sealed class LeaguePage : MonoBehaviour
         _record.text = Text("league.short", season.games, Rate(season));
         _rank.text = rank;
         int next = rules.start + (level + 1) * rules.step;
-        bool top = level == rules.tiers.Length * 3 - 1;
+        bool top = level == rules.MaxLevel;
         _points.text = top ? Text("league.lp", season.points) : Text("league.goal", season.points, next);
         LeagueBadge.Progress(_fill, season.points, false);
         _progress.text = top ? Text("league.top") : Text("league.next", rules.Rank(next), next - season.points);
-        Amounts(_preview, rules.tiers[level / 3]);
+        Amounts(_preview, rules.tiers[rules.TierIndex(level)]);
         _playerScore.text = Text("league.score", rank, season.points);
         _stats.text = Text("league.stats", season.games, season.wins, season.draws, season.games - season.wins - season.draws,
             Rate(season), season.best, season.games > 0 ? rules.Rank(season.peak) : "-");

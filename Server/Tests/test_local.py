@@ -1511,12 +1511,38 @@ class LocalApiTests(unittest.TestCase):
             self.assertEqual(lobby["user"]["lives"], lives - number)
         self.assertEqual((current["wins"], current["draws"]), (1, 1))
 
+    def test_league_divisions_and_rewards(self):
+        """7개 티어의 다섯 단계와 승급 직전 점수, 최상위 초과 점수의 정산을 확인한다."""
+        opened = self.action("open")
+        rules = opened["leagueRules"]
+        divisions = ["V", "IV", "III", "II", "I"]
+        self.assertEqual(rules["divisions"], divisions)
+        self.assertEqual((rules["start"], rules["step"], len(rules["tiers"])), (1100, 100, 7))
+        for index, tier in enumerate(rules["tiers"]):
+            for offset, division in enumerate(divisions):
+                points = 1100 + index * 500 + offset * 100
+                with self.subTest(points=points):
+                    user = self.part("User")
+                    current = user["League"]["Current"]
+                    current.update(Id=current["Id"] - 10, Joined=True, PlacementGames=5, Games=1,
+                                   Points=points, Peak=points + 99 if points < 4500 else 9999)
+                    user["League"]["History"] = []
+                    self.write_part("User", user)
+                    closed = self.action("open")["league"]["history"][0]
+                    expected = tier["name"] + " " + division
+                    self.assertEqual((closed["rank"], closed["peakRank"]), (expected, expected))
+                    self.assertEqual(closed["reward"], tier)
+
     def test_previous_season_keeps_rules_after_deployment(self):
         """같은 시즌의 등급표와 이월률은 서버를 갱신하고 늦게 복귀해도 유지한다."""
-        opened = self.action("open")
+        self.action("open")
         user = self.part("User")
+        # 단계 목록을 저장하지 않던 버전에서 시작한 시즌을 복원한다.
+        user["League"]["Rules"].pop("Divisions")
         user["League"]["Current"].update(Points=1800, Peak=2400, Games=40, Wins=31)
         self.write_part("User", user)
+        opened = self.action("open")
+        self.assertEqual(opened["leagueRules"]["divisions"], ["III", "II", "I"])
         app = self.copy_test_app("updated")
         path = app / "Rules/league.json"
         rules = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -1534,6 +1560,7 @@ class LocalApiTests(unittest.TestCase):
         result = self.action("heartbeat", allowUnchanged=True)
         self.assertEqual(result["user"]["revision"], same["user"]["revision"] + 1)
         self.assertEqual(result["leagueRules"]["step"], 200)
+        self.assertEqual(result["leagueRules"]["divisions"], ["V", "IV", "III", "II", "I"])
         self.assertEqual(result["league"]["current"]["points"], 1625)
         previous = result["league"]["history"][0]
         self.assertEqual((previous["rank"], previous["reward"]["gold"]), ("Gold II", 10000))
@@ -1549,7 +1576,7 @@ class LocalApiTests(unittest.TestCase):
         user = self.part("User")
         # 접속하지 않은 여러 분기를 건너뛴다. 최고 등급과 마감 등급은 다르다.
         closed = current["id"] - 20
-        user["League"]["Current"].update(Id=closed, Points=1800, Peak=2400, Games=40, Wins=31)
+        user["League"]["Current"].update(Id=closed, Points=2400, Peak=3100, Games=40, Wins=31)
         self.write_part("User", user)
         before = self.get("cards")["inventory"]
         defense = self.get("progress")["defense"]
@@ -1557,10 +1584,11 @@ class LocalApiTests(unittest.TestCase):
         self.assertIsNone(next_season["user"].get("leagueRank"))
         self.assertFalse(next_season["league"]["current"]["joined"])
         league = next_season["league"]
-        self.assertEqual(league["current"]["points"], 1625)
+        self.assertEqual(league["current"]["points"], 2075)
         self.assertEqual(league["current"]["games"], 0)
         self.assertEqual(len(league["history"]), 1)
         self.assertEqual(league["history"][0]["rank"], "Gold II")
+        self.assertEqual(league["history"][0]["peakRank"], "Diamond V")
         self.assertFalse(league["history"][0]["claimed"])
         revision = self.get("identity")["revision"]
         request = dict(first=closed, requestId=uuid.uuid4().hex, revision=revision)
