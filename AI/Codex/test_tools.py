@@ -285,7 +285,8 @@ class AuditTests(unittest.TestCase):
         documents = {p.relative_to(context.ROOT).as_posix() for p in verify_docs.documents()}
         for name in ("README.md", "AI/AGENTS.md", "AI/Agents/AGENT_TEAM.md",
                      "Client/docs/MAP.md", "Client/Assets/06_Markdown/MAP.md", "Server/README.md",
-                     "Design/BattleLeague/README.md", "Design/BattleEffects/README.md"):
+                     "Design/BattleLeague/README.md", "Design/BattleLeague/gameplay-references.md",
+                     "Design/BattleLeague/score-attack-references.md"):
             self.assertIn(name, documents)
 
     def test_all_sources_mapped(self):
