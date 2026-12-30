@@ -143,7 +143,7 @@ public class PopupReady : PopupHandler
         {
             return;
         }
-        if (!StageInjection.Instance.TryRequestPaidEntry())
+        if (!StageInjection.Instance.TryRequestEntry())
         {
             RestoreButtons(LocalizationManager.Text("ready.need_lives"));
             return;

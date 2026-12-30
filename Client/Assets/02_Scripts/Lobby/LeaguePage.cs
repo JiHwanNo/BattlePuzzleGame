@@ -459,7 +459,7 @@ internal sealed class LeaguePage : MonoBehaviour
     /// <summary>참여에 필요한 라이프가 부족하면 <paramref name="season"/>의 <paramref name="rules"/> 안내 자리에 충전 시간을 표시한다.</summary>
     private void RefreshEntry(LeagueData.Season season, LeagueData.Rules rules)
     {
-        int cost = SpendingCosts.Current.PuzzleEntryLives;
+        int cost = SpendingCosts.Current.EntryLives(_shown.InTutorial);
         _hasLives = PlayerLives.GetRemaining(out int seconds) >= cost;
         if (!_hasLives)
         {

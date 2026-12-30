@@ -1,8 +1,8 @@
 {
   "uid": "local-001",
   "nickname": "로컬테스터",
-  "freeGold": 1000,
+  "freeGold": 0,
   "paidGold": 0,
-  "freeDia": 100,
+  "freeDia": 0,
   "paidDia": 0
 }

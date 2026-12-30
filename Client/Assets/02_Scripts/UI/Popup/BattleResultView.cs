@@ -286,13 +286,13 @@ public sealed class BattleResultView : MonoBehaviour
             _actions.interactable = true;
             _actions.gameObject.SetActive(true);
             _status.text = LocalizationManager.Text("league.tutorial", league.tutorialGames);
-            _continueTutorial = league.InTutorial && PlayerLives.GetRemaining(out _) >= SpendingCosts.Current.PuzzleEntryLives;
+            _continueTutorial = league.InTutorial;
             if (_continueTutorial)
             {
                 _retry.text = LocalizationManager.Text("tutorial.next");
-                _retryHint.text = LocalizationManager.Text("tutorial.cost", SpendingCosts.Current.PuzzleEntryLives);
+                _retryHint.text = LocalizationManager.Text("tutorial.cost");
             }
-            else if (!league.InTutorial)
+            else
             {
                 _status.text = LocalizationManager.Text("tutorial.done");
             }

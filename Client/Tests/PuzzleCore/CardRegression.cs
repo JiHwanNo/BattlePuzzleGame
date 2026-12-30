@@ -162,6 +162,8 @@ internal static class CardRegression
         rabbit.RemainingHealth = 1;
         Check(board.TryRecall(rabbit) && rabbit.RecoveryEndUtc == 0 && rabbit.RemainingHealth == 1, "회수한 부상 보존");
         Check(board.Save.TryRestoreLayout(rules) && !board.PlaceCard(cell, rabbit), "저장 복원 후 부상 재배치 차단");
+        Check(board.Save.Potions == 0 && !board.TryHeal(rabbit, 10), "신규 계정은 회복약 없이 시작");
+        board.Save.Potions = 2;
         int stock = board.Save.Potions;
         Check(board.TryHeal(rabbit, 10) && rabbit.RemainingHealth == 11 && board.Save.Potions == stock - 1, "회복약 한 개 차감");
         if (rabbit.NeedsTreatment)
@@ -207,7 +209,7 @@ internal static class CardRegression
         first.Tick();
         Check(first.Cards.All(card => first.ContactAt(card.Cell).Target == null) && first.GhostExitSecond < 0,
             "정비 중 마지막 공격 또는 유령 퇴장 반복");
-        Check(first.Cleared && first.Save.Potions == stock + 1, "첫 클리어 보상 중복");
+        Check(first.Cleared && first.Save.Potions == 1, "첫 클리어 보상 중복");
         CheckIdleCombat(first, rules);
     }
 

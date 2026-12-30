@@ -404,7 +404,7 @@ internal sealed class ProgressActions
                     }
                     account.RoundRule = null;
                     account.TutorialRound = account.League.InTutorial;
-                    int cost = SpendingCosts.Current.PuzzleEntryLives;
+                    int cost = SpendingCosts.Current.EntryLives(account.TutorialRound);
                     if (!account.TrySpendLives(cost, now))
                     {
                         return false;

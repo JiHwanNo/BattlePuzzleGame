@@ -99,6 +99,13 @@ class LocalApiTests(unittest.TestCase):
         profile = json.loads(body)
         self.assertEqual(set(profile), set(self.player) | {"lives", "serverUtc", "revision", "nextLifeAtUtc", "fullAtUtc"})
         self.assertEqual({k: profile[k] for k in self.player}, json.loads(sample))
+        self.assertEqual([profile[k] for k in ("freeGold", "paidGold", "freeDia", "paidDia")], [0] * 4)
+        self.player = json.loads(sample)
+        self.action("open")
+        inventory = self.get("cards")["inventory"]
+        self.assertEqual(len(inventory["Cards"]), 3)
+        self.assertEqual(inventory["CardPoints"], [])
+        self.assertEqual([inventory[k] for k in ("AllCardPoint", "Potions", "Potions30", "Potions50", "Potions100")], [0] * 5)
         self.assertEqual(profile["lives"], 5)
 
     def test_response_and_refresh(self):
@@ -617,7 +624,10 @@ class LocalApiTests(unittest.TestCase):
                  dict(UnitKey="Trap", Cell=90, RemainingHealth=12)]
         legacy = dict(Version=2, Cards=cards, Started=True, Result=2, Spawned=1,
                       HasWaveProgress=True, Monsters=[dict(Ghost=True, Cell=82)])
-        self.assertEqual(self.action("open", legacyBoard=json.dumps(legacy))["potions"], 3)
+        self.assertEqual(self.action("open", legacyBoard=json.dumps(legacy))["potions"], 0)
+        inventory = self.part("Inventory")
+        inventory["Potions"] = 3
+        self.write_part("Inventory", inventory)
         self.action("heartbeat", defenseSeconds=1)
         self.assertEqual(self.get("cards")["inventory"]["Cards"][1]["RemainingHealth"], 12)
         self.action("heal", 422, first=0)
@@ -646,8 +656,8 @@ class LocalApiTests(unittest.TestCase):
         path = self.root / "App_Data/progress.json"
         state = self.legacy_account()
         board = state["Board"]
-        self.assertEqual(board["Potions"], 3)
-        board.update(Potions30=2, Potions50=1, Potions100=1)
+        self.assertEqual(board["Potions"], 0)
+        board.update(Potions=3, Potions30=2, Potions50=1, Potions100=1)
         board["Cards"][0].update(UnitKey="Rabbit", Health=0, RemainingHealth=0, RecoveryEndUtc=0, RecoveryMaxHealth=0)
         path.write_text(json.dumps(state))
         self.action("heal", 422, first=0, second=11)
@@ -1088,10 +1098,35 @@ class LocalApiTests(unittest.TestCase):
         self.action("enter", 422, offerId=match["offerId"], opponent="wrong")
         self.action("heartbeat")
         entered = self.action("enter", offerId=match["offerId"])
-        self.assertEqual(entered["user"]["lives"], 4)
+        self.assertEqual(entered["user"]["fullAtUtc"], before["fullAtUtc"])
+        self.assertEqual(entered["user"]["lives"], 5)
         self.assertEqual(self.part("User")["League"]["TutorialScores"], [])
         self.action("lobby")
         self.action("enter", 422, offerId=match["offerId"])
+
+    def test_free_tutorial_without_lives(self):
+        """라이프가 없어도 연습은 진행하고 배치전부터 충전을 기다린다."""
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        self.player.update(freeGold=0, paidGold=0, freeDia=0, paidDia=0)
+        self.write(self.player)
+        full_at = self.get("identity")["serverUtc"] + 8900
+        self.action("open", legacyFullAt=full_at)
+        for index, mode in enumerate((3, 1, 2), 1):
+            match = self.get("replays?match=1&preview=1")
+            user = self.action("enter", offerId=match["offerId"])["user"]
+            self.assertEqual((user["lives"], user["fullAtUtc"]), (0, full_at))
+            self.shift_clock(RoundStart=90)
+            replay = self.tutorial(f"free-practice-{index}", mode)
+            result = self.action("finish", replay=json.dumps(replay))
+            self.assertEqual(result["league"]["tutorialGames"], index)
+            self.assertEqual(self.action("lobby")["user"]["freeGold"], 15 * index)
+        match = self.get("replays?match=1&preview=1")
+        cpu = json.loads(match["records"][0])
+        mine = dict(cpu, recordId="placement", playerDefense=self.solo("empty")["playerDefense"])
+        opponent = self.duel(mine, cpu)["opponentInputHash"]
+        self.action("enter", 422, offerId=match["offerId"], opponent=opponent)
+        self.assertEqual(self.get("identity")["fullAtUtc"], full_at)
 
     def test_lobby_preview_opponent(self):
         """같은 규칙의 상대도 이전 제안 번호와 다른 입력 해시는 거부하고 최신 제안만 소비한다."""
@@ -1151,14 +1186,15 @@ class LocalApiTests(unittest.TestCase):
                     self.assertIsNone(match.get("opponent"))
                     self.assertEqual(self.get("replays?match=1")["league"], match["league"])
                     replay = self.tutorial(f"round-{n}", mode)
-                    self.action("enter")
+                    self.assertEqual(self.action("enter")["user"]["lives"], 5)
                 else:
                     if n < 8:
                         self.action("enter", 422)
                     cpu = json.loads(match["records"][0])
                     mine = dict(cpu, recordId=f"round-{n}", playerDefense=self.solo("empty")["playerDefense"])
                     replay = self.duel(mine, cpu)
-                    self.action("enter", opponent=replay["opponentInputHash"])
+                    entered = self.action("enter", opponent=replay["opponentInputHash"])
+                    self.assertEqual(entered["user"]["lives"], 4 - attempt)
             self.shift_clock(RoundStart=90)
             if n < 3:
                 for bad in (self.tutorial("wrong-mode", mode % 3 + 1), self.solo("field", mode),

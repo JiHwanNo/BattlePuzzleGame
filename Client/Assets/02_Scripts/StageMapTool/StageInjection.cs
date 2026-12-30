@@ -43,17 +43,17 @@ public class StageInjection
 
     // 같은 판의 준비 실패 후 재시도에는 비용을 유지하고, 다른 사양이나 무료 재도전으로 넘기지 않는다.
     private GameSpec _pendingEntry;
-    /// <summary>이번 유료 입장에만 사용하는 서버 매칭 제안 번호다.</summary>
+    /// <summary>이번 신규 입장에만 사용하는 서버 매칭 제안 번호다.</summary>
     private string _offerId;
     private GameSpec _tutorialSpec;
     /// <summary>서버가 지정한 개인 기록 측정 판과 그 재도전만 허용한다.</summary>
     internal bool IsTutorial => _gameSpec != null && _gameSpec == _tutorialSpec;
 
     /// <summary>로비에서 준비한 판의 입장 비용을 확인하고 보드가 준비될 때 차감하도록 예약한다.</summary>
-    internal bool TryRequestPaidEntry()
+    internal bool TryRequestEntry()
     {
         SpendingCosts costs = SpendingCosts.Current;
-        if (_gameSpec == null || costs == null || PlayerLives.GetRemaining(out _) < costs.PuzzleEntryLives)
+        if (_gameSpec == null || costs == null || PlayerLives.GetRemaining(out _) < costs.EntryLives(IsTutorial))
         {
             return false;
         }
@@ -74,11 +74,12 @@ public class StageInjection
             }
             return true;
         }
-        if (PlayerLives.GetRemaining(out _) < SpendingCosts.Current.PuzzleEntryLives)
+        int cost = SpendingCosts.Current.EntryLives(IsTutorial);
+        if (PlayerLives.GetRemaining(out _) < cost)
         {
             return false;
         }
-        paid = true;
+        paid = cost > 0;
         ServerProgress.Send("enter", opponent: opponent == null ? null : opponent.ComputeInputHash(),
             offerId: _offerId);
         _offerId = null;

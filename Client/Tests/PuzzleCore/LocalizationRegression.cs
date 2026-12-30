@@ -58,19 +58,25 @@ internal static class LocalizationRegression
         // 인벤토리 탭과 아이템 용도를 번역하고 거래 시 보충 버튼은 짧게 유지한다.
         foreach (string language in new[] { "en", "ko" })
         {
+            string dia = table.Get(language, "currency.dia");
+            if (table.Get(language, "currency.gem") != dia || table.Get(language, "league.dia") != dia ||
+                table.Get(language, "shop.gold") != table.Get(language, "common.gold"))
+            {
+                throw new InvalidOperationException($"상점·리그·상단 재화 이름 불일치 {language}");
+            }
             if (table.Get(language, "currency.all_card_point") == "currency.all_card_point" ||
                 table.Get(language, "currency.card_point") == "currency.card_point")
             {
                 throw new InvalidOperationException($"강화 재료 번역 누락 {language}");
             }
             foreach (string key in new[] { "inv.cards", "inv.items", "inv.unit_sand", "inv.no_sand", "inv.potion_use", "inv.sand_use",
-                "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
+                "match.free", "tutorial.cost", "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
                 "inv.paid_gold_tip", "inv.life_tip", "inv.dia_tip", "inv.paid_dia_tip" })
             {
                 string tip = table.Get(language, key);
                 if (string.IsNullOrWhiteSpace(tip) || tip == key || tip.Contains("{"))
                 {
-                    throw new InvalidOperationException($"인벤토리 또는 재화 문구 누락 {language} {key}");
+                    throw new InvalidOperationException($"인벤토리·재화·연습 문구 누락 {language} {key}");
                 }
             }
             string specific = string.Format(table.Get(language, "inv.unit_sand_tip"), "TestCard");

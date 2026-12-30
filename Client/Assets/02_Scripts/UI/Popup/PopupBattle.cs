@@ -175,7 +175,7 @@ public sealed class PopupBattle : PopupHandler
         StageInjection stage = StageInjection.Instance;
         stage.SetPreparedBattle(response.Replay, battle, league.InTutorial ? null : _opponent.Nickname,
             league.InTutorial ? null : _opponent.Rank.text, response.offerId);
-        if (!stage.TryRequestPaidEntry())
+        if (!stage.TryRequestEntry())
         {
             ShowFailure("ready.need_lives");
             yield break;
@@ -201,7 +201,10 @@ public sealed class PopupBattle : PopupHandler
     {
         _status.text = LocalizationManager.Text("match.choosing");
         _duration.text = LocalizationManager.Text("match.duration");
-        _cost.text = LocalizationManager.Text("match.entry", SpendingCosts.Current.PuzzleEntryLives);
+        bool tutorial = Match?.league?.InTutorial == true;
+        _heart.gameObject.SetActive(!tutorial);
+        _cost.text = tutorial ? LocalizationManager.Text("match.free")
+            : LocalizationManager.Text("match.entry", SpendingCosts.Current.PuzzleEntryLives);
         _player.Show(me.Nickname, me.LeagueRank);
         _opponent.Name.text = LocalizationManager.Text("match.searching");
         _opponent.Rank.text = "···";

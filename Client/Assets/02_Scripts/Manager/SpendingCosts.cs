@@ -23,6 +23,9 @@ internal sealed class SpendingCosts
     internal int RetryGold { get; }
     internal ShopOffer[] Shop { get; }
 
+    /// <summary>서버가 지정한 튜토리얼 <paramref name="tutorial"/>에서는 라이프를 사용하지 않는다.</summary>
+    internal int EntryLives(bool tutorial) => tutorial ? 0 : PuzzleEntryLives;
+
     /// <summary>한국 시각 자정을 경계로 <paramref name="utc"/>의 상점 영업일을 계산한다.</summary>
     internal static int ShopDay(long utc) => (int)((utc + 9 * 3600) / 86400);
 
