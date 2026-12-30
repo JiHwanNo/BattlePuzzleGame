@@ -41,6 +41,8 @@ public class Main : MonoBehaviour
 
     /// <summary> 현재 씬 전환이 완료되기를 기다리는 중인지 반환합니다. </summary>
     internal bool IsMovingScene => _isMovingScene;
+    /// <summary>이번 로비 진입에서만 다음 연습을 자동으로 준비한다.</summary>
+    internal bool ContinueTutorial { get; private set; }
 
     internal RuntimePlatform BuildPlatform { get; private set; }
     internal string BuildVersion { get; private set; }
@@ -51,9 +53,9 @@ public class Main : MonoBehaviour
     private bool _quitting;
     private bool IsBackground => _paused || _unfocused || _quitting;
     internal bool IsAppInactive => IsSimulationPaused || ServerProgress.Busy;
-    /// <summary>접속 확인 중에도 경기 시계와 입력은 유지한다. 다른 요청과 화면 전환은 기존처럼 직렬화한다.</summary>
+    /// <summary>로비 방어 저장 중에는 경과 시간을 누적한다. 읽기 전용 접속 확인은 조작과 전환을 막지 않는다.</summary>
     internal bool IsSimulationPaused => IsBackground || _checkingAccount || _resumeCheck ||
-        (ServerProgress.Busy && !ServerProgress.CheckingSession) || ServerProgress.Failed || (InPlayScene && !HasVerifiedAccount);
+        (ServerProgress.Busy && !ServerProgress.SavingDefense) || ServerProgress.Failed || (InPlayScene && !HasVerifiedAccount);
     private static bool HasVerifiedAccount => UserDataManager.Instance != null && UserDataManager.Instance.Identity.IsVerified;
 
     /// <summary>
@@ -270,8 +272,8 @@ public class Main : MonoBehaviour
         }
     }
 
-    /// <summary>공용 로딩 화면을 거쳐 <paramref name="preScene"/>에서 <paramref name="nextScene"/>으로 이동한다.</summary>
-    internal void MoveScene(SceneEnum preScene, SceneEnum nextScene)
+    /// <summary><paramref name="preScene"/>에서 <paramref name="nextScene"/>으로 이동하고 승인된 전환에만 <paramref name="continueTutorial"/>을 전달한다.</summary>
+    internal void MoveScene(SceneEnum preScene, SceneEnum nextScene, bool continueTutorial = false)
     {
         if (_isMovingScene || _checkingAccount || (InPlayScene && IsAppInactive))
         {
@@ -279,12 +281,13 @@ public class Main : MonoBehaviour
         }
 
         _isMovingScene = true;
-        StartCoroutine(CoMoveScene(preScene, nextScene));
+        StartCoroutine(CoMoveScene(preScene, nextScene, continueTutorial));
     }
 
-    /// <summary>이전 씬 <paramref name="pre"/>를 정리하고 다음 씬 <paramref name="next"/>가 활성화될 때까지 작업과 진행률을 표시한다.</summary>
-    private IEnumerator CoMoveScene(SceneEnum pre, SceneEnum next)
+    /// <summary><paramref name="pre"/>를 정리하고 <paramref name="next"/>를 연다. <paramref name="continueTutorial"/>은 로비 초기화 중에만 유효하다.</summary>
+    private IEnumerator CoMoveScene(SceneEnum pre, SceneEnum next, bool continueTutorial = false)
     {
+        ServerProgress.CancelSessionCheck();
         string loadingName = SceneEnum.LoadingScene.ToString();
         string nextName = next.ToString();
         if (!Application.CanStreamedLevelBeLoaded(loadingName) || !Application.CanStreamedLevelBeLoaded(nextName))
@@ -359,6 +362,7 @@ public class Main : MonoBehaviour
 
         loading.SetProgress((totalSteps - 1 + 0.9f) / totalSteps);
         loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.scene_open", destination);
+        ContinueTutorial = next == SceneEnum.LobbyScene && continueTutorial;
         nextOp.allowSceneActivation = true;
         yield return nextOp;
         if (next == SceneEnum.GameScene)
@@ -388,6 +392,7 @@ public class Main : MonoBehaviour
         loading.Close();
         yield return SceneManager.UnloadSceneAsync(loadingName);
         _curScene = next;
+        ContinueTutorial = false;
         _isMovingScene = false;
         ServerProgress.NotifyAvailability();
     }
@@ -454,7 +459,16 @@ public class Main : MonoBehaviour
         if (ServerProgress.CanAct && Time.realtimeSinceStartupAsDouble >= _nextIdentityCheck)
         {
             _nextIdentityCheck = Time.realtimeSinceStartupAsDouble + IdentityCheckSeconds;
-            ServerProgress.Send("heartbeat");
+            if (_curScene == SceneEnum.LobbyScene && ServerProgress.LeagueEndsAtUtc > 0 &&
+                ServerProgress.Now >= ServerProgress.LeagueEndsAtUtc)
+            {
+                // 실제 시즌 변경은 진행 저장으로 확정한다. 대전 중에는 완주 요청에서 처리한다.
+                ServerProgress.Send("heartbeat");
+            }
+            else
+            {
+                ServerProgress.CheckSession();
+            }
         }
     }
 
@@ -469,6 +483,7 @@ public class Main : MonoBehaviour
     /// <summary>기존 씬을 보존하고 <paramref name="failed"/>가 참이면 재시도부터 안내한다.</summary>
     private IEnumerator CheckWithLoadingScreen(bool failed = false)
     {
+        ServerProgress.CancelSessionCheck();
         _checkingAccount = true;
         string loadingName = SceneEnum.LoadingScene.ToString();
         yield return SceneManager.LoadSceneAsync(loadingName, LoadSceneMode.Additive);

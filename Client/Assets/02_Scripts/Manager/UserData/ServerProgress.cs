@@ -116,6 +116,8 @@ internal static class ServerProgress
     /// <summary>요청 및 씬 전환 경계에서 로비 조작 가능 여부를 다시 확인하도록 알린다.</summary>
     internal static void NotifyAvailability() => AvailabilityChanged?.Invoke();
 
+    private static readonly SessionCheck _session = new SessionCheck();
+    private static bool _retrySession;
     private static Command _pending;
     private static bool _paused;
     private static bool _pauseRequested;
@@ -126,7 +128,7 @@ internal static class ServerProgress
     internal static int IdleClaims { get; private set; }
     /// <summary>서버가 한 요청에서 재현할 수 있는 남은 전투 시간이다.</summary>
     internal static int RemainingDefenseSeconds => 60 - (Board.Seconds - _confirmedSeconds);
-    internal static bool CheckingSession => Busy && _pending?.kind == "heartbeat";
+    internal static bool SavingDefense => Busy && _pending?.kind == "heartbeat";
     private static string _uid;
     private static double _receivedAt;
     private static long _serverUtc;
@@ -163,7 +165,6 @@ internal static class ServerProgress
     internal static LeagueData League { get; private set; }
     internal static LeagueData.Rules LeagueRules { get; private set; }
     internal static LeagueData.Change LeagueChange { get; private set; }
-    internal static bool ContinueTutorial { get; set; }
     /// <summary>현재 리그의 종료 시각(UTC 초). 일정이 없는 응답에서는 0이다.</summary>
     internal static long LeagueEndsAtUtc { get; private set; }
     internal static long Now => _serverUtc + (long)(Time.realtimeSinceStartupAsDouble - _receivedAt);
@@ -172,6 +173,8 @@ internal static class ServerProgress
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     internal static void Clear()
     {
+        CancelSessionCheck();
+        _retrySession = false;
         _pending = null;
         _uid = null;
         _version = 0;
@@ -187,7 +190,6 @@ internal static class ServerProgress
         League = null;
         LeagueRules = null;
         LeagueChange = null;
-        ContinueTutorial = false;
         LeagueEndsAtUtc = 0;
         _serverUtc = 0;
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
@@ -199,10 +201,54 @@ internal static class ServerProgress
         LobbyDefenseView.ResetSession();
     }
 
+    /// <summary>정기 조회는 진행 요청 슬롯을 사용하지 않아 조작과 씬 이동을 기다리게 하지 않는다.</summary>
+    internal static void CheckSession()
+    {
+        if (CanAct)
+        {
+            _session.Request(ReceiveSession);
+        }
+    }
+
+    /// <summary>씬 전환이나 진행 저장을 시작할 때 이전 상태의 조회를 취소한다.</summary>
+    internal static void CancelSessionCheck() => _session.Cancel();
+
+    /// <summary>정기 조회 <paramref name="status"/>의 계정과 버전을 대조한다. 로컬에서 예측한 전투와 잔액은 덮어쓰지 않는다.</summary>
+    private static void ReceiveSession(SessionCheck.Status status)
+    {
+        if (status == null || status.uid != _uid || status.serverUtc <= 0 || status.revision < 1 || status.idleWaves < 0)
+        {
+            Failed = true;
+        }
+        else if (status.dataVersion != GameDataManager.Instance.DataVersion)
+        {
+            Failed = DataMismatch = true;
+        }
+        else if (status.revision != _version)
+        {
+            Failed = NeedsReload = true;
+        }
+        else
+        {
+            _retrySession = false;
+            _serverUtc = status.serverUtc;
+            _receivedAt = Time.realtimeSinceStartupAsDouble;
+            if (Board.Seconds == _confirmedSeconds && Board.IdleWaves != status.idleWaves)
+            {
+                Board.IdleWaves = status.idleWaves;
+                NotifyAvailability();
+            }
+            return;
+        }
+        _retrySession = true;
+        NotifyAvailability();
+    }
+
     /// <summary>진행 요청이 끝난 뒤 비활성 시작을 서버에 알린다.</summary>
     internal static void Pause()
     {
-        if (_uid == null || _paused)
+        // 조회 실패 중에는 뒤이어 승인될 저장 요청이 없다. 복구 후 첫 행동에 과거의 일시 정지를 붙이지 않는다.
+        if (_uid == null || _paused || (Failed && _pending == null))
         {
             return;
         }
@@ -222,6 +268,7 @@ internal static class ServerProgress
         {
             throw new InvalidOperationException("이전 진행 요청이 아직 완료되지 않았습니다.");
         }
+        CancelSessionCheck();
         if (kind == "idle")
         {
             IdlePreview = null;
@@ -317,6 +364,7 @@ internal static class ServerProgress
         }
         _pending = null;
         _version = result.user.revision;
+        _retrySession = false;
         _confirmedSeconds += sent.defenseSeconds;
         if (sent.kind == "claim")
         {
@@ -484,6 +532,15 @@ internal static class ServerProgress
         else if (_pending != null)
         {
             Dispatch();
+        }
+        else if (_retrySession)
+        {
+            // 필수 계정 조회에는 판정 버전이 없다. 실패했던 정기 조회까지 성공한 뒤에만 진행한다.
+            _session.Request(ReceiveSession);
+            while (_session.InFlight)
+            {
+                yield return null;
+            }
         }
         while (Busy)
         {

@@ -1,5 +1,60 @@
 ﻿using System;
+using System.Threading;
 using PuzleBattleShared.Models;
+
+/// <summary>필수 계정 조회나 진행 저장과 독립적으로 접속을 확인한다. 새 행동이 시작되면 이전 조회를 폐기한다.</summary>
+internal sealed class SessionCheck
+{
+    /// <summary>계정과 판정 버전을 대조하고 경과 시간 표시만 갱신하는 읽기 전용 응답이다.</summary>
+    [Serializable]
+    internal sealed class Status
+    {
+#pragma warning disable CS0649
+        public string uid;
+        public long revision;
+        public string dataVersion;
+        public long serverUtc;
+        public int idleWaves;
+#pragma warning restore CS0649
+    }
+
+    private CancellationTokenSource _active;
+    internal bool InFlight => _active != null;
+
+    /// <summary>중복 조회를 생략하고 현재 요청의 응답 또는 실패 시 null을 <paramref name="completed"/>에 전달한다.</summary>
+    internal void Request(Action<Status> completed)
+    {
+        if (_active != null)
+        {
+            return;
+        }
+        CancellationTokenSource request = new CancellationTokenSource();
+        _active = request;
+
+        /// <summary>취소되지 않은 요청의 <paramref name="status"/>만 반영한다.</summary>
+        void Finish(Status status)
+        {
+            if (_active != request)
+            {
+                return;
+            }
+            _active = null;
+            request.Dispose();
+            completed(status);
+        }
+
+        NetworkManager.Instance.Get<Status>("user/session", Finish, _ => Finish(null), request.Token);
+    }
+
+    /// <summary>취소 과정에서 도착하는 오류도 무시하도록 먼저 현재 요청을 분리한다.</summary>
+    internal void Cancel()
+    {
+        CancellationTokenSource request = _active;
+        _active = null;
+        request?.Cancel();
+        request?.Dispose();
+    }
+}
 
 /// <summary>카드와 진행도를 제외한 유저 정보 응답이다. 충전 시각은 UTC 초 단위다.</summary>
 [Serializable]

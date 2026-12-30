@@ -657,9 +657,12 @@ public class PuzzleGameController : MonoBehaviour
 
     /// <summary> 결과 확인을 끝내고 로비로 돌아갑니다. </summary>
     [UnityEngine.Scripting.Preserve]
-    public void OnClickLobby()
+    public void OnClickLobby() => ReturnToLobby(false);
+
+    /// <summary>이번 로비 이동에서만 <paramref name="continueTutorial"/>에 따라 다음 연습을 준비한다.</summary>
+    internal void ReturnToLobby(bool continueTutorial)
     {
-        Main.Instance.MoveScene(SceneEnum.GameScene, SceneEnum.LobbyScene);
+        Main.Instance.MoveScene(SceneEnum.GameScene, SceneEnum.LobbyScene, continueTutorial);
     }
 
     /// <summary> 초기화에 실패하면 다시 시도하거나 로비로 돌아갈 수 있도록 안내합니다. </summary>

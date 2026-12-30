@@ -20,7 +20,7 @@ internal static class Program
         S3ReplayStore replays = app.Services.GetRequiredService<S3ReplayStore>();
         app.Logger.LogInformation("리플레이 모드 {Mode}", replays.Enabled ? "S3" : "Local");
         app.MapGet("/health", Health);
-        foreach (string name in new[] { "identity", "cards", "progress", "replays", "snapshot" })
+        foreach (string name in new[] { "identity", "session", "cards", "progress", "replays", "snapshot" })
         {
             app.MapGet("/user/" + name, (AccountStore store, HttpRequest request) => store.Handle(request, name));
         }

@@ -764,12 +764,12 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
             return;
         }
         _controls.RefreshLeagueTime();
-        if (!_session.Started || (!ServerProgress.CanAct && !ServerProgress.CheckingSession))
+        if (!_session.Started || (!ServerProgress.CanAct && !ServerProgress.SavingDefense))
         {
             return;
         }
         _elapsed += Time.deltaTime;
-        if (_elapsed < 1f || ServerProgress.CheckingSession)
+        if (_elapsed < 1f || ServerProgress.SavingDefense)
         {
             if (_stageHeader.gameObject.activeSelf)
             {
@@ -794,8 +794,8 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         {
             CombatChanged?.Invoke();
         }
-        // 평소에는 다음 행동이나 접속 확인에 경과 초를 함께 보낸다. 도전 종료와 카드 파괴는 즉시 확정한다.
-        if (remaining == 0 || finished != _session.Finished || deployed != _session.DeployedVersion)
+        // 다음 행동에 경과 초를 함께 보내고, 행동이 없어도 미저장 전투가 30초 쌓이면 별도로 확정한다.
+        if (remaining <= 30 || finished != _session.Finished || deployed != _session.DeployedVersion)
         {
             ServerProgress.Send("heartbeat");
         }

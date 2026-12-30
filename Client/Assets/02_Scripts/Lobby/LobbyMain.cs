@@ -72,9 +72,8 @@ public class LobbyMain : MonoBehaviour
             _statusText.rectTransform.anchoredPosition = Vector2.zero;
         }
         CanDismissLoadingScreen = true;
-        if (ServerProgress.ContinueTutorial)
+        if (Main.Instance.ContinueTutorial)
         {
-            ServerProgress.ContinueTutorial = false;
             while (_ready && !ServerProgress.Failed && !_matchFailed &&
                 (Main.Instance.IsMovingScene || Main.Instance.IsAppInactive || _match == null))
             {
@@ -173,12 +172,38 @@ public class LobbyMain : MonoBehaviour
         }
     }
 
+    /// <summary>방어 저장 중 누른 참여를 한 번만 처리한다. 탭 이동·비활성화로 취소되면 입장하지 않는다.</summary>
+    private System.Collections.IEnumerator JoinAfterSave()
+    {
+        while (_navigation.JoinPending && ServerProgress.SavingDefense)
+        {
+            yield return null;
+        }
+        if (_navigation.JoinPending)
+        {
+            _navigation.JoinPending = false;
+            OnClickPlay();
+        }
+    }
+
     /// <summary>입장 비용을 확인하고 대전 준비 팝업을 한 번만 연다.</summary>
     [UnityEngine.Scripting.Preserve]
     public void OnClickPlay()
     {
-        if (!_ready || !_navigation.CanOpenMatch || Main.Instance == null || Main.Instance.IsMovingScene || Main.Instance.IsAppInactive)
+        if (!_ready || !_navigation.CanOpenMatch || Main.Instance == null || Main.Instance.IsMovingScene || Main.Instance.IsSimulationPaused)
         {
+            return;
+        }
+        if (ServerProgress.SavingDefense)
+        {
+            if (!_navigation.JoinPending)
+            {
+                _navigation.JoinPending = true;
+                if (!_fetchingMatch)
+                {
+                    StartCoroutine(JoinAfterSave());
+                }
+            }
             return;
         }
         int entryLives = SpendingCosts.Current.EntryLives(ServerProgress.League?.InTutorial == true);

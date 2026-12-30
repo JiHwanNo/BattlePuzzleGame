@@ -201,6 +201,15 @@ internal sealed class AccountStore
         {
             return Results.Conflict();
         }
+        if (name == "session")
+        {
+            // 접속 확인은 이력과 변경 번호, 미확정 전투를 건드리지 않는다.
+            return Results.Ok(new
+            {
+                account.Uid, account.Revision, _rules.DataVersion, serverUtc = now,
+                idleWaves = _actions.IdleBalance(account, now).Waves
+            });
+        }
         if (name == "replays")
         {
             return Results.Ok(new { account.Revision, account.Records });

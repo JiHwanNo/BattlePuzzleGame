@@ -73,6 +73,7 @@ aws_secret_access_key =
 | 요청 | 구현과 결과 |
 | --- | --- |
 | `GET /health` | [Program.Health](Program.cs)가 프로세스 응답 여부를 반환한다. |
+| `GET /user/session` | [진행 저장과 분리한 정기 조회](AccountStore.cs) |
 | `GET /user/identity` | [계정](Program.cs) · [초기값](LocalProfileStore.cs) · [잔액과 라이프](Account.cs) |
 | `GET /user/snapshot` | [카드·진행도·리플레이 통합 조회](AccountStore.cs) |
 | `GET /user/snapshot?replays=0` | [로비 통합 조회](AccountStore.cs)에서 리플레이 원문 생략 |

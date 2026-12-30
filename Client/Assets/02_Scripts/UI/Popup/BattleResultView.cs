@@ -567,8 +567,7 @@ public sealed class BattleResultView : MonoBehaviour
     {
         if (_continueTutorial)
         {
-            ServerProgress.ContinueTutorial = true;
-            _controller.OnClickLobby();
+            _controller.ReturnToLobby(true);
             return;
         }
         _controller.OnClickRetry();

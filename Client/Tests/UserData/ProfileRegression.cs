@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using PuzleBattleShared.Models;
 
 /// <summary>실제 서버에 접속하지 않고 응답 순서와 실패를 제어한다.</summary>
@@ -8,6 +9,8 @@ internal sealed class NetworkManager
     public bool IsInitialized { get; private set; }
     public int Requests { get; private set; }
     public Action<UserIdentity> Respond;
+    public Action<SessionCheck.Status> RespondSession;
+    public CancellationToken SessionToken;
     public Action<string> Fail;
     public Action<AuthLoginResponse> Authorize;
 
@@ -15,8 +18,15 @@ internal sealed class NetworkManager
     public void Initialize() => IsInitialized = true;
 
     /// <summary>기본 정보 요청의 경로를 검증하고 성공·실패 콜백을 보관한다.</summary>
-    public void Get<T>(string endpoint, Action<T> success, Action<string> failure)
+    public void Get<T>(string endpoint, Action<T> success, Action<string> failure, CancellationToken cancellation = default)
     {
+        if (IsInitialized && endpoint == "user/session")
+        {
+            SessionToken = cancellation;
+            RespondSession = data => success((T)(object)data);
+            Fail = failure;
+            return;
+        }
         if (!IsInitialized || endpoint != "user/identity")
         {
             throw new InvalidOperationException("잘못된 기본 정보 요청");
@@ -48,6 +58,32 @@ internal static class ProfileRegression
         {
             throw new InvalidOperationException(message);
         }
+    }
+
+    /// <summary>모의 <paramref name="network"/>에서 진행 저장·씬 이동이 취소한 조회의 늦은 성공과 실패를 검사한다.</summary>
+    private static void CheckSession(NetworkManager network)
+    {
+        SessionCheck session = new SessionCheck();
+        int replies = 0;
+        SessionCheck.Status received = null;
+        session.Request(_ => replies++);
+        CancellationToken old = network.SessionToken;
+        Action<SessionCheck.Status> late = network.RespondSession;
+        Action<string> error = network.Fail;
+        session.Request(_ => replies++);
+        Check(network.SessionToken == old, "진행 중인 접속 확인 중복 방지");
+        session.Cancel();
+        Check(old.IsCancellationRequested, "씬 전환 시 조회 취소");
+        session.Request(status => received = status);
+        SessionCheck.Status current = new SessionCheck.Status { uid = "b", revision = 4, dataVersion = "v", serverUtc = 1 };
+        late(current);
+        error("이전 통신 실패");
+        Check(replies == 0 && received == null, "취소한 접속 확인의 성공·오류 무시");
+        network.RespondSession(current);
+        Check(received == current, "취소 뒤 새 조회의 응답 반영");
+        session.Request(status => received = status);
+        network.Fail("연결 끊김");
+        Check(received == null, "현재 요청의 통신 실패 전달");
     }
 
     /// <summary>기본 정보 조회·재시도와 계정 전환 순서를 검증한다.</summary>
@@ -107,6 +143,7 @@ internal static class ProfileRegression
         network.Respond(data);
         network.Authorize(new AuthLoginResponse { user = new UserData { uid = data.uid } });
         Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
-        Console.WriteLine("서버 기본 정보와 계정 변경 회귀 검사 통과");
+        CheckSession(network);
+        Console.WriteLine("서버 기본 정보와 계정 변경, 접속 확인 취소 회귀 검사 통과");
     }
 }

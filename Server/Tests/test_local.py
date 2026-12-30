@@ -2042,11 +2042,37 @@ class LocalApiTests(unittest.TestCase):
         defense["Board"]["IdleWaveSeconds"] = seconds
         self.write_part("Defense", defense)
 
+    def test_session_read_does_not_commit(self):
+        """대전 중 정기 조회는 진행 번호와 저장 파일, 입장 거래의 재전송 결과를 유지한다."""
+        self.assertEqual(self.request("/user/session")[0], 409)
+        opened = self.action("open")
+        request = dict(revision=opened["user"]["revision"], requestId=uuid.uuid4().hex)
+        entered = self.action("enter", **request)
+        root = self.root / "App_Data"
+        before = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in root.glob("*.json")}
+        for _ in range(2):
+            status, headers, body = self.request("/user/session")
+            self.assertEqual((status, headers["Cache-Control"]), (200, "no-store"))
+            check = json.loads(body)
+            self.assertEqual(set(check), {"uid", "revision", "serverUtc", "dataVersion", "idleWaves"})
+            self.assertEqual((check["uid"], check["revision"], check["dataVersion"]),
+                             (self.player["uid"], entered["user"]["revision"], data_version()))
+            self.assertGreaterEqual(check["serverUtc"], entered["user"]["serverUtc"])
+        self.assertEqual(before, {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in root.glob("*.json")})
+        repeated = self.action("enter", **request)
+        self.assertEqual(repeated["user"]["lives"], entered["user"]["lives"])
+        self.assertEqual(repeated["user"]["revision"], check["revision"])
+        self.write(dict(self.player, uid="other"))
+        self.assertEqual(self.request("/user/session")[0], 503)
+
     def test_heartbeat_and_snapshot_idle_clock(self):
         board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1)], Stage=2, HighestClearedStage=1, HasWaveProgress=True)
         opened = self.action("open", legacyBoard=json.dumps(board))
         self.set_idle_rate(10)
         self.shift_clock(IdleSince=3600, LastSeen=3600)
+        session = self.get("session")
+        self.assertEqual(session["revision"], opened["user"]["revision"])
+        self.assertGreaterEqual(session["idleWaves"], 360)
         check = self.action("heartbeat", allowUnchanged=True)
         self.assertEqual(check["user"]["revision"], opened["user"]["revision"])
         self.assertGreaterEqual(check["idleWaves"], 360)

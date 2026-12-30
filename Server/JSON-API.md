@@ -17,6 +17,7 @@
 | 1 | `GET /user/identity` | 계정과 현재 변경 번호 확인. 진행도 생성 전에는 0 |
 | 2 | `POST /user/actions` | 첫 연결 시 `open`, 그 뒤 한 번에 행동 하나씩 요청 |
 | 3 | `GET /user/snapshot?replays=0` | 최초 연결과 로비 복귀 시 마지막 성공 응답과 변경 번호가 같을 때 적용 |
+| 정기 | `GET /user/session` | 진행도 생성 후 `uid`, `revision`, `dataVersion`, `serverUtc`, `idleWaves`만 조회. 저장과 변경 번호 증가 없음. 생성 전 409 |
 | 필요 시 | `GET /user/history` | 행동·보상·경기 점수 확인. 리그 탭의 시즌별 성적은 행동 응답의 `league`에서 조회 |
 
 ## 서버 상태와 계정
@@ -81,7 +82,7 @@
 | `leagueJoin` | [참여하기](PROGRESS.md#시즌-성적과-보상)를 별도 요청하는 구형 경로다. 로비 선조회는 `enter`에서 함께 처리한다. 신규 계정은 튜토리얼을 이어가고 완료 후 다음 요청에서 자동으로 가입한다. 이 요청으로 라이프를 차감하지 않는다. |
 | `leagueClaim` | `first`에 마감된 시즌 ID를 지정한다. [수령 조건](PROGRESS.md#시즌-성적과-보상)을 확인한 뒤 잔액과 수령 상태를 함께 갱신한다. |
 | `finish`, `lobby` | 정지를 제외한 90초 이상 경과 후 공용 지문을 담은 `replay` 재계산과 완주 누적, 로비 복귀와 골드 정산 |
-| `pause`, `resume`, `heartbeat`, `idle`, `claim` | 비활성 시작, 복귀, 접속 갱신, 방치형 보상 조회, 수령 |
+| `pause`, `resume`, `heartbeat`, `idle`, `claim` | 비활성 시작, 복귀, 로비 전투·시즌 갱신, 방치형 보상 조회, 수령 |
 
 팩 지원 서버는 `supportsPacks`를 반환한다. `open`, `lobby`, 구매·선택·자동 개봉 응답의 `pack`은 진행 중인 묶음의 수량 `Total`, 지급 목록 `Won`, 직전 수동 선택의 후보 `Revealed`와 위치 `Choice`를 담는다. 자동 선택은 빈 후보와 -1을 반환한다. 동일한 팩 요청을 재전송할 때 `first` 또는 `second`를 바꾸면 409를 반환한다.
 

@@ -106,7 +106,7 @@ internal sealed class AccountFiles
     private async Task<Account> RestoreAsync(Manifest saved, string? query)
     {
         DefenseData? defense = null;
-        if (query is null or "progress" or "cards" or "snapshot")
+        if (query is null or "progress" or "cards" or "snapshot" or "session")
         {
             defense = await ReadPartAsync<DefenseData>("defense", saved.Defense, DefenseData.Fields);
             if (defense.Board == null || defense.States == null)
