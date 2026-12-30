@@ -296,12 +296,17 @@ internal sealed partial class LobbyDefenseView
             return end;
         }
         Vector2 start = ActorCenter(monster.PreviousCell, CellWidth);
-        return Vector2.Lerp(start, end, Mathf.Clamp01(_elapsed / 0.85f));
+        return Vector2.Lerp(start, end, Mathf.Clamp01(_elapsed / WalkDuration(monster)));
     }
+
+    /// <summary>적의 걸음과 투사체가 같은 위치를 사용하도록 이동 시간을 공유한다.</summary>
+    private float WalkDuration(LobbyDefenseBoard.Monster monster) =>
+        _lightning.TryGetValue(monster, out LightningReaction reaction) ? reaction.Step : .85f;
 
     /// <summary><paramref name="size"/> 크기의 셀에 생존·처치된 적과 현재 교전의 투사체만 연결한다.</summary>
     private void RefreshCombatActors(float size)
     {
+        BindLightning();
         foreach (LobbyRaiderView actor in _raiderActors)
         {
             actor.Seen = false;
@@ -418,6 +423,7 @@ internal sealed partial class LobbyDefenseView
         {
             AnimateShot(_shots[i], ref effects);
         }
+        AnimateSpirits();
         AnimateTraps(effects);
     }
 
@@ -440,12 +446,18 @@ internal sealed partial class LobbyDefenseView
     private void AnimateTraps(int used)
     {
         float time = _elapsed - 0.3f;
-        int count = time >= 0f && time < BattleHitGraphic.TrapDuration ? Board.TrapHits.Count : 0;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < Board.TrapHits.Count; i++)
         {
-            (TrapEffect effect, int from, int to) = Board.TrapHits[i];
-            BattleHitGraphic flash = TakeFlash(used++);
-            flash.ShowTrap(effect, CellPosition(from), CellPosition(to), time);
+            TrapEffect effect = Board.TrapHits[i].Effect;
+            if (effect == TrapEffect.Lightning)
+            {
+                AnimateLightning(i, ref used);
+            }
+            else if (time >= 0f && time < BattleHitGraphic.TrapDuration)
+            {
+                Vector2 center = CellPosition(Board.TrapHits[i].Cell);
+                TakeFlash(used++).ShowTrap(effect, center, center, time);
+            }
         }
         for (int i = used; i < _trapFlashes.Count; i++)
         {
@@ -457,23 +469,48 @@ internal sealed partial class LobbyDefenseView
     private void AnimateRaider(LobbyRaiderView actor)
     {
         LobbyDefenseBoard.Monster monster = actor.Monster;
-        bool dead = monster.Health <= 0;
-        bool visible = !dead || _elapsed < ImpactEnd;
+        bool hit = monster.HitSecond > 0 && monster.HitSecond == Board.Seconds;
+        int health = hit && _elapsed < ImpactTime ? monster.HealthBeforeHit : Mathf.Max(0, monster.Health);
+        float showHit = ImpactTime;
+        float showEnd = ImpactEnd;
+        if (hit && _elapsed >= ImpactTime && _lightning.TryGetValue(monster, out LightningReaction reaction))
+        {
+            // 방어 보드는 이미 모든 피해를 적용했다. 아직 닿지 않은 연쇄분만 잠시 돌려놓는다.
+            if (_elapsed < ArcTime(1))
+            {
+                health += reaction.SecondDamage;
+            }
+            else if (reaction.SecondDamage > 0)
+            {
+                showHit = ArcTime(1);
+            }
+            if (_elapsed < ArcTime(2))
+            {
+                health += reaction.ThirdDamage;
+            }
+            else if (reaction.ThirdDamage > 0)
+            {
+                showHit = ArcTime(2);
+            }
+            hit = health != monster.HealthBeforeHit;
+            showEnd = Mathf.Min(.99f, showHit + .34f);
+        }
+        bool dead = health <= 0;
+        bool visible = !dead || _elapsed < showEnd;
         actor.Root.gameObject.SetActive(visible);
         if (!visible)
         {
             return;
         }
-        bool hit = monster.HitSecond > 0 && monster.HitSecond == Board.Seconds;
-        float impact = Mathf.InverseLerp(ImpactTime, ImpactEnd, _elapsed);
+        float impact = Mathf.InverseLerp(showHit, showEnd, _elapsed);
         float recoil = hit ? Mathf.Sin(impact * Mathf.PI) : 0f;
         float fade = dead ? 1f - impact : 1f;
-        float walk = _elapsed < 0.85f && monster.Cell != monster.PreviousCell ? Mathf.Sin(_elapsed / 0.85f * 4f * Mathf.PI) : 0f;
+        float step = WalkDuration(monster);
+        float walk = _elapsed < step && monster.Cell != monster.PreviousCell ? Mathf.Sin(_elapsed / step * 4f * Mathf.PI) : 0f;
         float strike = monster.StrikeSecond == Board.Seconds ? Mathf.Sin(Mathf.Clamp01(_elapsed / 0.45f) * Mathf.PI) : 0f;
         actor.SetStatus(monster.SlowSteps > 0, monster.WetUntil > Board.Seconds);
         bool special = monster.SkillSecond == Board.Seconds && _elapsed < .42f;
         actor.Move(RaiderPosition(monster), walk, recoil, fade, strike, special);
-        int health = hit && _elapsed < ImpactTime ? monster.HealthBeforeHit : monster.Health;
         actor.SetHealth(health, monster.MaxHealth, !_placing);
     }
 
@@ -523,7 +560,7 @@ internal sealed partial class LobbyDefenseView
         rect.sizeDelta = Vector2.one * size * (0.65f + 0.95f * f);
     }
 
-    /// <summary>기존 보석과 바닥 문양에 같은 <paramref name="effect"/>별 색을 적용한다.</summary>
+    /// <summary>정령의 투사체와 대전 전장의 문양에 같은 <paramref name="effect"/>별 색을 적용한다.</summary>
     internal static Color TrapTint(TrapEffect effect)
     {
         switch (effect)
@@ -540,6 +577,7 @@ internal sealed partial class LobbyDefenseView
     /// <summary>점유 칸에는 현재 스킨의 지면을 놓는다. 배치 중에는 격자가 지면을 그리고 트랩은 재충전 중에 흐려진다.</summary>
     private void RefreshGround()
     {
+        int previousSoil = _soil.Count;
         int soil = 0;
         int seals = 0;
         int timers = 0;
@@ -555,20 +593,22 @@ internal sealed partial class LobbyDefenseView
             {
                 GroundImage(_soil, soil++, _groundPrefab, center, tile).sprite = _skin.Ground;
             }
-            LobbyDefenseBoard.Piece role = _battle == null ? Board.PieceAt(cell) : _battleUnits[cell].Role;
-            if (role == LobbyDefenseBoard.Piece.Trap)
+            if (_battle != null && _battleUnits[cell].Role == LobbyDefenseBoard.Piece.Trap)
             {
                 Image seal = GroundImage(_seals, seals++, _sealPrefab, center, tile);
-                bool ready = _battle == null ? Board.IsCharged(cell) : _recharge[cell] == 0;
-                LobbyUnit unit = _battle == null ? Board.UnitAt(cell) : _battleUnits[cell];
+                bool ready = _recharge[cell] == 0;
+                LobbyUnit unit = _battleUnits[cell];
                 Color tint = TrapTint(unit.Effect);
                 seal.color = ready ? tint : tint * new Color32(150, 136, 172, 142);
                 if (!ready || unit.Effect != TrapEffect.Stun)
                 {
-                    int seconds = _battle == null ? Board.CardAt(cell).ReadyAt - Board.Seconds : _recharge[cell];
-                    ShowRecharge(timers++, center, seconds, unit.Effect);
+                    ShowRecharge(timers++, center, _recharge[cell], unit.Effect);
                 }
             }
+        }
+        if (_battle == null)
+        {
+            RefreshSpirits(ref timers, previousSoil != _soil.Count);
         }
         for (int i = soil; i < _soil.Count; i++)
         {

@@ -542,7 +542,9 @@ internal sealed class LobbyDefenseBoard : ITraitField
     internal IReadOnlyList<Monster> Defeated => _defeated;
     private int _regularCount;
     private readonly List<int> _trapTargets = new List<int>();
-    internal readonly List<(TrapEffect Effect, int From, int To)> TrapHits = new List<(TrapEffect, int, int)>();
+    // 발동 칸과 순번, 표적, 당시 위치와 실제 체력 감소분을 기록해 이동과 중복 피격을 표시한다.
+    internal readonly List<(TrapEffect Effect, int Origin, int Order, Monster Target, int Cell, int Damage)> TrapHits =
+        new List<(TrapEffect, int, int, Monster, int, int)>();
     private readonly int[] _distance;
     private readonly int[] _preview;
     private readonly int[] _queue;
@@ -1760,6 +1762,11 @@ internal sealed class LobbyDefenseBoard : ITraitField
     /// <summary>소환 순서로 이동하고 막힌 유닛의 체력과 트랩 재충전 시각을 공유한다.</summary>
     private void AdvanceMonsters()
     {
+        // 자기 이동 차례 전에 연쇄로 쓰러진 적도 이번 초의 출발 칸에서 표시한다.
+        foreach (Monster enemy in Save.Monsters)
+        {
+            enemy.PreviousCell = enemy.Cell;
+        }
         for (int i = 0; i < Save.Monsters.Count; i++)
         {
             Monster monster = Save.Monsters[i];
@@ -1769,7 +1776,6 @@ internal sealed class LobbyDefenseBoard : ITraitField
                 i--;
                 continue;
             }
-            monster.PreviousCell = monster.Cell;
             if (monster.AwaitingSpawnAttack)
             {
                 // 전투 시작과 웨이브 전환은 사격 단계 밖에서 소환하므로 첫 사격 판정 뒤부터 이동한다.
@@ -1974,13 +1980,14 @@ internal sealed class LobbyDefenseBoard : ITraitField
         int recharge = Math.Max(1, GetRechargeSeconds(trap) - TraitRules.Repair(this, trap.Cell));
         trap.ReadyAt = (int)Math.Min(int.MaxValue, (long)Seconds + recharge);
         TrapRules.Select(Width, moving, effect, Monsters, _trapTargets);
-        int previous = trap.Cell;
         for (int hit = 0; hit < _trapTargets.Count; hit++)
         {
             Monster target = Monsters[_trapTargets[hit]];
-            TrapHits.Add((effect, effect == TrapEffect.Lightning ? previous : target.Cell, target.Cell));
-            previous = target.Cell;
-            if (Damage(target, damage))
+            int before = target.Health;
+            bool defeated = Damage(target, damage);
+            int lost = Math.Max(0, before - Math.Max(0, target.Health));
+            TrapHits.Add((effect, trap.Cell, hit, target, target.Cell, lost));
+            if (defeated)
             {
                 moving = TrapRules.Removed(_trapTargets, hit, moving);
                 continue;

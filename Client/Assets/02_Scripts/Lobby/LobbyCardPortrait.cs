@@ -11,8 +11,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     private static readonly int _idleState = Animator.StringToHash("Base Layer.Idle_SE");
     private static readonly int _attackState = Animator.StringToHash("Base Layer.Attack_SE");
     private static readonly int _specialState = Animator.StringToHash("Base Layer.Special_SE");
-    private Color _gemShade;
-    private static readonly Color _gemFlash = new Color32(205, 255, 244, 255);
+    private static readonly Color _spiritFlash = new Color32(205, 255, 244, 255);
     private static readonly Vector2 _southeast = new Vector2(1f, -1f).normalized;
 
     private LobbyUnit _unit;
@@ -22,7 +21,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
     private RectTransform _sprite;
     private RawImage _rabbit;
     private Rect _idleRegion;
-    private RawImage _gem;
+    private RawImage _spirit;
     private float _breathTime;
     private bool _still;
     private bool _useFrame;
@@ -45,7 +44,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         _animator = null;
         _sprite = null;
         _rabbit = null;
-        _gem = null;
+        _spirit = null;
         _breathTime = 0f;
         _still = false;
         _specialLeft = 0f;
@@ -80,7 +79,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         ApplyPendingState();
     }
 
-    /// <summary><paramref name="field"/>의 초상 원화로 토끼 시트와 마비 트랩의 젤리 보석을 표시한다.</summary>
+    /// <summary><paramref name="field"/>의 초상 원화로 토끼 시트와 속성별 트랩 정령을 표시한다.</summary>
     private void CreateSprite(LobbyDefenseView field)
     {
         _actor = CreateSquare("Portrait", transform, SpriteSize);
@@ -94,9 +93,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         }
         else if (_unit.Visual == LobbyUnit.VisualStyle.TrapIcon)
         {
-            _gem = icon;
-            _gemShade = LobbyDefenseView.TrapTint(_unit.Effect);
-            _gem.color = _gemShade;
+            _spirit = icon;
         }
     }
 
@@ -109,7 +106,7 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         return rect;
     }
 
-    /// <summary>선택한 유닛의 남동쪽 공격이나 마비 트랩의 발동을 처음부터 한 번 재생한다.</summary>
+    /// <summary>선택한 유닛의 남동쪽 공격이나 트랩 정령의 발동을 처음부터 한 번 재생한다.</summary>
     internal void PlayAttack()
     {
         if (_animator != null)
@@ -130,20 +127,20 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         }
     }
 
-    /// <summary><paramref name="elapsed"/>초의 전장 사격 자세를 시트에 적용하거나 트랩 보석에 발동 섬광을 표시한다.</summary>
+    /// <summary><paramref name="elapsed"/>초의 전장 사격 자세를 시트에 적용하거나 트랩 정령에 발동 섬광을 표시한다.</summary>
     private void ShowSpriteAttack(float elapsed)
     {
         if (_rabbit != null)
         {
             LobbyDefenseView.AnimateRabbit(_rabbit, Vector2.zero, _southeast, SpriteSize, elapsed, 0f);
         }
-        else if (_gem != null)
+        else if (_spirit != null)
         {
             float charge = 1f - elapsed / SpriteAttackDuration;
             float release = Mathf.Sin(charge * Mathf.PI);
             _sprite.anchoredPosition = Vector2.zero;
             _sprite.localScale = new Vector3(1f + charge * 0.15f, 1f - charge * 0.14f + release * 0.17f, 1f);
-            _gem.color = Color.Lerp(_gemShade, _gemFlash, charge);
+            _spirit.color = Color.Lerp(Color.white, _spiritFlash, charge);
         }
     }
 
@@ -293,9 +290,9 @@ internal sealed class LobbyCardPortrait : MonoBehaviour
         }
         _sprite.anchoredPosition = new Vector2(0f, breath * 0.65f + pulse * 3f);
         _sprite.localScale = new Vector3(1f - breath * 0.012f + pulse * 0.07f, 1f + breath * 0.018f + pulse * 0.07f, 1f);
-        if (_gem != null)
+        if (_spirit != null)
         {
-            _gem.color = Color.Lerp(_gemShade, Color.white, (breath + 1f) * 0.09f + pulse * 0.72f);
+            _spirit.color = Color.Lerp(Color.white, _spiritFlash, pulse * 0.45f);
         }
     }
 }

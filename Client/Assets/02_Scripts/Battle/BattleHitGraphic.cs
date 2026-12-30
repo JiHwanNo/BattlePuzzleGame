@@ -38,6 +38,7 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     /// <paramref name="arrow"/>는 화살 여부, <paramref name="effect"/>는 색, <paramref name="previous"/>는 번개 출발점, <paramref name="bubbleDirection"/>은 물방울 방향(-1은 일반 탄)이다.</summary>
     internal void Show(int cardCell, Vector2 source, bool arrow, BattleSummonField.CombatHit hit, float now, TrapEffect effect, Vector2 previous, int bubbleDirection = -1)
     {
+        _drawArc = false;
         _drawTrap = false;
         _bubbleDirection = bubbleDirection;
         _bubbleAge = 0f;
@@ -62,6 +63,7 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     internal void ShowTrap(TrapEffect effect, Vector2 previous, Vector2 target, float elapsed)
     {
         Projectile.enabled = false;
+        _drawArc = false;
         _drawTrap = true;
         _bubbleDirection = -1;
         _source = target;
@@ -98,6 +100,7 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     internal void ShowBubble(Vector2 source, Vector2 target, int direction, float age, float size)
     {
         Projectile.enabled = false;
+        _drawArc = false;
         _drawTrap = false;
         _bubbleDirection = direction;
         _bubbleAge = age;
@@ -176,6 +179,11 @@ internal sealed class BattleHitGraphic : MaskableGraphic
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
+        if (_drawArc)
+        {
+            DrawArc(mesh);
+            return;
+        }
         if (_bubbleDirection >= 0)
         {
             DrawBubble(mesh);
@@ -215,6 +223,81 @@ internal sealed class BattleHitGraphic : MaskableGraphic
             Stroke(mesh, basePoint, bend, 2.4f, mint);
             Stroke(mesh, bend, notch, 2.4f, mint);
             Stroke(mesh, notch, tip, 2.4f, mint);
+        }
+    }
+
+    private bool _drawArc;
+    private float _arcAge;
+    private int _arcOrder;
+    private readonly Vector2[] _arcPath = new Vector2[15];
+
+    /// <summary>지정된 두 몸체 사이의 전격을 타격 전후의 경과 시간에 맞춘다.</summary>
+    internal void ShowArc(Vector2 start, Vector2 end, float age, int order)
+    {
+        _drawArc = true;
+        _previous = start;
+        _source = end;
+        _arcAge = age;
+        _arcOrder = order;
+        Projectile.enabled = false;
+        SetVerticesDirty();
+    }
+
+    /// <summary>첫 대상과 다음 대상 사이의 전류는 중간 칸을 비켜 가도록 바깥으로 휘어진다.</summary>
+    private void TraceArc()
+    {
+        Vector2 span = _source - _previous;
+        Vector2 side = new Vector2(-span.y, span.x).normalized;
+        float bend = _arcOrder > 0 ? Mathf.Min(span.magnitude * .55f, 41f) : 0f;
+        float flicker = Mathf.Floor((_arcAge + .12f) * 21f);
+        for (int n = 0; n < _arcPath.Length; n++)
+        {
+            float u = n / 14f;
+            float arc = Mathf.Sin(u * Mathf.PI);
+            float zig = Mathf.Sin((_arcOrder == 0 ? 1.14f : 2.58f) * n + flicker * .83f) * 3.3f;
+            float offset = arc * zig + Mathf.Pow(Mathf.Max(0f, arc), .67f) * bend;
+            _arcPath[n] = _previous + u * span + side * offset;
+        }
+    }
+
+    /// <summary>분절된 한 줄의 전류를 그리며 양끝을 조금 겹쳐 이음새를 메운다.</summary>
+    private void ArcLayer(VertexHelper mesh, float reach, float width, Color color)
+    {
+        for (int n = 0; n < 14 && n < reach; n++)
+        {
+            Vector2 a = _arcPath[n];
+            Vector2 b = Vector2.Lerp(a, _arcPath[n + 1], reach - n);
+            Vector2 overlap = (b - a).normalized * width * .23f;
+            Stroke(mesh, a - overlap, b + overlap, width, color);
+        }
+    }
+
+    /// <summary>실제 도달한 순간에만 표적에 작은 전기 불꽃을 튀긴다.</summary>
+    private void DrawArc(VertexHelper mesh)
+    {
+        TraceArc();
+        float fade = 1f - Mathf.SmoothStep(0f, 1f, (_arcAge - .028f) / .145f);
+        float reach = 14f * Mathf.Clamp01(1f + _arcAge / .12f);
+        if (fade > .01f)
+        {
+            ArcLayer(mesh, reach, 6.3f, new Color(.36f, .12f, .77f, .5f * fade));
+            ArcLayer(mesh, reach, 4.25f, new Color(1f, .67f, .015f, fade));
+            ArcLayer(mesh, reach, 2.45f, new Color(1f, .96f, .16f, fade));
+            ArcLayer(mesh, reach, 1.27f, new Color(1f, 1f, 1f, fade));
+        }
+        if (_arcAge < 0f)
+        {
+            return;
+        }
+        float progress = Mathf.Clamp01(_arcAge / .235f);
+        for (int n = 0; n < 8; n++)
+        {
+            float angle = (n + .35f) * Mathf.PI * .25f;
+            Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            Vector2 a = _source + direction * (3f + progress * 17f);
+            Vector2 b = a + direction * ((n % 2 == 0 ? 12f : 7f) * (1f - progress));
+            Stroke(mesh, a, b, 2.7f, new Color(1f, .67f, 0f, 1f - progress));
+            Stroke(mesh, a, b, 1.25f, new Color(1f, 1f, .85f, 1f - progress));
         }
     }
 

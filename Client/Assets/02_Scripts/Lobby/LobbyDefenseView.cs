@@ -158,6 +158,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
 
         _canvasRect = (RectTransform)status.canvas.rootCanvas.transform;
         BindFieldArt();
+        BindSpiritArt();
         FitTab();
         _stageHeader = controls.Header;
         controls.Bind(_world.transform, this);
@@ -325,7 +326,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         Refresh();
     }
 
-    /// <summary><paramref name="icon"/>에 <paramref name="unit"/>의 남동쪽 캐릭터 초상 또는 마비 트랩 보석을 표시한다.</summary>
+    /// <summary><paramref name="icon"/>에 <paramref name="unit"/>의 남동쪽 캐릭터 초상 또는 속성별 트랩 정령을 표시한다.</summary>
     internal void SetPortrait(RawImage icon, LobbyUnit unit)
     {
         icon.texture = null;
@@ -337,9 +338,7 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         }
         else if (unit.Visual == LobbyUnit.VisualStyle.TrapIcon)
         {
-            icon.texture = CardIcons;
-            icon.uvRect = CardIconRegion(3);
-            icon.color = TrapTint(unit.Effect);
+            SetSpiritArt(icon, _spiritPortrait, unit.Effect);
         }
         else if (unit.PrefabPath != null)
         {

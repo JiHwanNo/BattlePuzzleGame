@@ -51,7 +51,7 @@
 | 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
 |---|---|---|
 | 카드 개별 능력치·별 | 구현 | [카드](../Assets/02_Scripts/Lobby/LobbyUnit.cs)는 저장한 ID로 기본값을 찾고 보너스 합으로 은별 1~3성·금별 4성을 표시한다. [공격 간격](LOBBY-CARDS.md#뽑기-보너스와-별-등급)에 따라 뽑기 공격력만 보정하며 상세·전투·배틀 배치에 같은 합계를 쓴다. |
-| 유닛·시설 분류와 카드별 전투 | 부분 구현 | 로비·배틀이 [특성 19종](LOBBY-CARDS.md#특성-발동과-수치)과 공격 셀·간격·대상 선정을 공유한다. 방벽은 길만 막고 [트랩 6종](LOBBY-TRAPS.md)은 밟으면 발동한다. 근접 반사는 0%다. 로비는 초당 마지막 공격만 연출하고 `RecordContact`는 봉쇄 피격을 우선한다. [출시 후보](LOBBY-CARD-CANDIDATES.md)는 미확정이다. |
+| 유닛·시설 분류와 카드별 전투 | 부분 구현 | 로비·배틀이 [특성 19종](LOBBY-CARDS.md#특성-발동과-수치)과 공격 셀·간격·대상 선정을 공유한다. 방벽은 길만 막고 [트랩 6종](LOBBY-TRAPS.md)은 밟으면 발동한다. 로비의 [정령](../Assets/02_Scripts/Lobby/LobbyDefenseView.Traps.cs)은 압력 발판에서 뛰어올라 공격한다. 번개는 판정 순서대로 적을 잇고, 재충전 중에는 잠든다. 근접 반사는 0%다. 로비는 초당 마지막 공격만 연출하고 `RecordContact`는 봉쇄 피격을 우선한다. [출시 후보](LOBBY-CARD-CANDIDATES.md)는 미확정이다. |
 | [일반·유료 상점](LOBBY-TABS.md#상점) | 부분 구현 | [ShopPage](../Assets/02_Scripts/Lobby/ShopPage.cs)가 두 탭과 할인·구매 확인을 표시하고 [Purchase](../../Server/ProgressActions.cs)가 무료 수령·일일 한도와 골드·다이아 구매를 검증한다. 광고와 인앱결제는 전시·안내까지 구현했다. |
 | 인벤토리·카드 상세 | 구현 | [인벤토리](LOBBY-TABS.md#인벤토리)는 낱장별 합산값을 표시한다. 저장 중에는 성장 버튼의 문구를 유지하고 입력만 막는다. [태그·정렬](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) 상태를 탭 간 유지한다. [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs)에서 모래 잔액·특성·시연·치료를 확인한다. |
 | 상점 1·5·10팩 개봉 | 구현 | 보유 한도와 빈칸 검사 후 [서버](../../Server/CardPack.cs)가 일괄 결제한다. [팩 개봉](LOBBY-CARDS.md#상점-카드-팩-개봉)은 다섯 장 중 한 장 선택, 자동 선택·등급 연출과 재접속을 지원한다. |

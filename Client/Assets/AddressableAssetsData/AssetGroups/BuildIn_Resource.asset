@@ -45,6 +45,36 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 45a77d381ff83b6876be39f55289ab33
+    m_Address: LobbyTrapSpirits
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1ee61faf8a36c39e4669513c3d4497c3
+    m_Address: LobbyTrapPlate
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1b3de23570fc8ae6127dac5772d800f9
+    m_Address: LobbyTrapAmbush
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 63c32d4f2df6a40858e31b9fc02870b2
+    m_Address: LobbyTrapReady
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c4198704188466d3844617ac7f63de9c
+    m_Address: LobbyTrapCast
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f9a188a0c20e08d5ed5523b4159588d9
+    m_Address: LobbyTrapRest
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: bc1bf90d21f54e7bbc6cee7acc54b7d2
     m_Address: LobbyRaiders
     m_ReadOnly: 0

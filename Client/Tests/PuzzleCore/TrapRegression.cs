@@ -147,9 +147,38 @@ internal static partial class DefenseRouteRegression
         }
     }
 
+    /// <summary>같은 초의 교차 연쇄와 이동 차례 전 처치가 남기는 연출 정보를 확인한다.</summary>
+    private static void CheckLightningContacts(LobbyStageRules rules)
+    {
+        Board board = new Board(rules, 11, null);
+        board.Save.Stage = 5;
+        Place(board, 4, 5, "TrapLightning");
+        Place(board, 4, 6, "TrapLightning");
+        Until(board, 4);
+        Require(board.TrapHits.Count == 4, "두 발판의 교차 번개");
+        Board.Monster[] struck = board.TrapHits.Select(hit => hit.Target).Distinct().ToArray();
+        Require(struck.Length == 2, "교차 번개의 두 대상");
+        foreach (Board.Monster target in struck)
+        {
+            Require(board.TrapHits.Count(hit => hit.Target == target && hit.Order == 0 && hit.Damage == 14) == 1 &&
+                board.TrapHits.Count(hit => hit.Target == target && hit.Order == 1 && hit.Damage == 14) == 1 &&
+                target.Health == target.HealthBeforeHit - 28, "같은 적의 첫 타격과 후속 번개 피해 분리");
+        }
+        board.Tick();
+        Require(board.TrapHits.Count == 0, "다음 초로 넘어간 연쇄 기록");
+
+        board = new Board(rules, 11, null);
+        Place(board, 4, 5, "Trap");
+        Place(board, 5, 5, "TrapLightning");
+        Until(board, 7);
+        Require(board.TrapHits.Count == 2 && board.TrapHits[1].Target.Health <= 0 &&
+            board.TrapHits[1].Target.PreviousCell == board.TrapHits[1].Cell, "이동 전 연쇄 처치된 적의 출발 칸");
+    }
+
     /// <summary><paramref name="rules"/>의 유령 제외, 연쇄 거리와 <paramref name="battle"/>의 동시 진입 순서·범위를 확인한다.</summary>
     private static void CheckGroups(LobbyStageRules rules, BattleDefenseRules battle)
     {
+        CheckLightningContacts(rules);
         foreach (bool lightning in new[] { true, false })
         {
             Board board = new Board(rules, 11, null);
@@ -167,7 +196,12 @@ internal static partial class DefenseRouteRegression
             if (lightning)
             {
                 Require(board.Gold == gold + 3 * rules.KillGold && board.Defeated.Count == 3 && enemies.All(enemy => enemy.Health <= 0) &&
-                    board.TrapHits[2] == (TrapEffect.Lightning, enemies[1].Cell, enemies[2].Cell), "이전 대상 기준 두 칸씩 번개 연쇄 처치");
+                    board.TrapHits.Count == 3, "이전 대상 기준 두 칸씩 번개 연쇄 처치");
+                for (int order = 0; order < enemies.Length; order++)
+                {
+                    Require(board.TrapHits[order] == (TrapEffect.Lightning, trap.Cell, order, enemies[order], enemies[order].Cell, enemies[order].HealthBeforeHit),
+                        "번개 연출의 발동 칸, 표적 순서와 피격 위치");
+                }
             }
             else
             {

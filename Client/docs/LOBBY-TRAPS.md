@@ -26,10 +26,11 @@
 
 기본 방어력은 0, 체력은 12다. 공격 보너스는 피해에 더한다. 뽑기와 강화의 방어 보너스 5점마다 마비·진흙·물은 1초, 얼음은 한 걸음, 불·번개는 대상별 피해 1이 늘어난다. 체력 보너스 5점마다 재충전이 1초 줄어들며 최소 1초다.
 
-카드 상세에 현재 피해·효과·재충전을 표시한다. 전장의 문양은 색과 약자로 구분하고 재충전 중에는 우측 아래에 남은 초를 표시한다. 배치 안내의 통과 경로 수는 해당 칸을 지나는 서로 다른 출현점 수다. 실제 발동 횟수는 처치 시점과 재충전에 따라 달라진다.
+카드 상세에 현재 피해·효과·재충전을 표시한다. 카드 초상은 속성별 정령을 보여준다. 로비에 놓으면 정령이 압력 발판 위에서 기다린다. 적이 밟으면 정령이 튀어 올라 공격하고, 돌아온 뒤에는 발판에 잠든 모습과 남은 재충전 시간을 표시한다. 번개는 정령에서 밟은 적으로, 이어서 직전 적에서 다음 적으로 튄다. 전류가 닿을 때 각 적의 체력과 반동을 표시한다. 대전 방어선의 트랩은 기존 문양과 약자를 쓴다. 배치 안내의 통과 경로 수는 해당 칸을 지나는 서로 다른 출현점 수다. 실제 발동 횟수는 처치 시점과 재충전에 따라 달라진다.
 
 ## 구현과 검증
 
-- [로비 전투](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)의 `TraceApproaches`는 배치 미리보기를 집계하고 `TrapPower`와 `TrapDamage`는 강화량을 반영한다. `TriggerTrap`은 발동 뒤 연출용 `TrapHits`를 남긴다.
+- [로비 전투](../Assets/02_Scripts/Lobby/LobbyDefenseBoard.cs)의 `TraceApproaches`는 배치 미리보기를 집계하고 `TrapPower`와 `TrapDamage`는 강화량을 반영한다. `TriggerTrap`은 발동 칸, 순번, 대상 개체, 피격 당시 칸과 실제로 잃은 체력을 `TrapHits`에 기록한다. 이 목록은 다음 전투 초에 비운다.
+- [정령 표시](../Assets/02_Scripts/Lobby/LobbyDefenseView.Traps.cs)의 `RefreshSpirits`와 `AnimateSpirits`는 발판과 정령을 재사용한다. `AnimateLightning`과 [타격 메시](../Assets/02_Scripts/Battle/BattleHitGraphic.cs)의 `ShowArc`는 이동 중인 대상의 표시 위치를 연결한다. 같은 초에 여러 번개가 한 적에게 닿으면 순번별로 체력 변화를 표시한다. 화살과 물방울도 적과 같은 이동 시간을 쓴다. 표시 시차는 피해 계산이나 처치 보상에 영향을 주지 않는다.
 - [공통 판정과 배틀](../Assets/02_Scripts/Battle/BattleSummonField.cs)의 `TrapRules.Select`가 대상을 정하고 `Damage`가 젖음 배율을 적용한다. [배치 기록](DATA.md)의 효과 필드로 대전 시작 시점의 값을 복원한다.
-- [배치와 속성 회귀 검사](LOBBY-VERIFICATION.md)에서 경로, 동시 진입, 재충전, 연계 피해와 복원을 확인한다.
+- [배치와 속성 회귀 검사](LOBBY-VERIFICATION.md)에서 경로, 동시 진입, 교차 번개, 이동 전 연쇄 처치, 재충전, 연계 피해와 복원을 확인한다.
