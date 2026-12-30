@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시즌 보상 · 등급 판정 예시</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;background:#f4f6fa;color:#182843;font:16px/1.55 "Malgun Gothic",sans-serif;max-width:1140px;padding:36px 24px;font-variant-numeric:tabular-nums;word-break:keep-all}
+header,article,section{margin-bottom:22px}
+small,p{color:#495d77}small{font-size:14px}h1,h2,p{margin:4px 0 10px}h1{font-size:30px;letter-spacing:-1px}h2{font-size:19px}
+main{display:grid;grid-template-columns:minmax(320px, 39%) 1fr;gap:24px;align-items:start}
+article{position:sticky;top:18px}section{border:1px solid #dbe1ec;background:white;border-radius:18px;padding:20px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+label{font-weight:600;font-size:14px}input[type=number]{width:100%;margin-top:5px;font-weight:600;font-family:inherit;font-size:19px;color:inherit;padding:9px;border:1px solid #a7b6cf;border-radius:8px}
+input[type=checkbox]{accent-color:#007766;width:16px;height:16px;vertical-align:middle;margin:0 4px 2px 0}
+.wrap{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button{cursor:pointer;color:#19517a;background:#eef5fc;border:1px solid #d5e1ed;font:inherit;font-size:13px;border-radius:7px;padding:6px 9px}
+button:hover{background:#d6e8ff}button:focus-visible,input:focus-visible{outline:3px solid #479fc4}
+output{display:block;background:#132b4d;color:white;border-radius:14px;padding:18px;margin:17px 0}
+output strong{display:block;font-size:25px}output b{color:#88f3d9;font-size:21px}output div{font-size:14px;margin-top:6px;color:#e0ebff}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;white-space:nowrap}
+td,th{padding:9px 5px;border-bottom:1px solid #e1e6ee}th:first-child,td:first-child{text-align:left}
+thead{background:#f4f7fc;color:#415673}tr.split{border-top:2px solid #a2b4c8}tr.active{background:#cef8ec;color:#065446;font-weight:700}
+td button{font-weight:bold;color:inherit;background:none;border:0;padding:2px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#9cbac5}
+@media(max-width:900px),(max-height:710px){article{position:static}}
+@media(max-width:900px){main{display:block}body{padding:20px 12px}section{padding:16px}h1{font-size:26px}}
+@media(max-width:530px){section{padding:12px}table{font-size:12px}td,th{padding:8px 2px}td button{font-size:12px}td:last-child,th:last-child{display:none}}
+</style>
+<header><small>배틀 리그　/　기획 검토용</small><h1>시즌 등급과 다이아 보상</h1>
+<p>챔피언 진입에는 4,100점 이상과 월드 1,000위 이내가 모두 필요합니다. 챔피언의 세부 등급은 순위로 결정합니다.</p></header>
+<main>
+<article><section>
+<h2>마감 시점의 성적</h2>
+<label><input id="eligible" type="checkbox" checked>배치 완료 후 공식전 1판 이상 완주</label>
+<div class="fields"><label>리그 점수<input id="score" type="number" min="1100" step="1" value="4100" inputmode="numeric" required></label>
+<label>월드 순위<input id="rank" type="number" min="1" step="1" value="1000" placeholder="집계 중" inputmode="numeric"></label></div>
+<small>순위를 비우면 집계 중인 상황으로 계산합니다.</small>
+<output aria-live="polite"><strong id="grade"></strong><b id="amount"></b><div id="reason"></div></output>
+<h2>경계값 비교</h2><div class="wrap" id="samples"></div>
+</section>
+<small>기획서의 예시 계산입니다. 계정 조회나 보상 지급은 실행하지 않습니다. 순위는 동점 처리를 마친 해당 시즌의 월드 순위를 입력하세요.</small></article>
+<section><h2>35개 세부 등급</h2><p>등급 이름을 누르면 해당 등급의 예시가 열립니다.</p>
+<table><thead><tr><th>등급</th><th>점수</th><th>월드 순위</th><th>다이아</th><th>지급 가치</th></tr></thead><tbody id="rows"></tbody></table>
+<p><small>마스터 I은 4,000점 이상에서 챔피언 조건에 들지 못한 경우입니다. 다이아 1개는 1,300원입니다. 등급별로 정해진 다이아 수량에 1,300원을 곱해 지급 가치를 표시합니다. 최종 등급 보상 한 건만 받습니다.</small></p></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const format = n => n.toLocaleString("ko-KR");
+const tiers = ["브론즈","실버","골드","플래티넘","다이아","마스터","챔피언"];
+const divisions = ["V","IV","III","II","I"];
+// 브론즈부터 챔피언까지 각 행은 V, IV, III, II, I 순서다.
+const payouts = [
+  8, 9, 10, 11, 12, // 브론즈
+  14, 16, 18, 20, 22, // 실버
+  24, 26, 28, 30, 32, // 골드
+  35, 40, 45, 50, 55, // 플래티넘
+  60, 70, 80, 90, 100, // 다이아
+  120, 140, 160, 180, 200, // 마스터
+  250, 300, 400, 600, 800, // 챔피언
+];
+const limits = [1000,800,600,300,100,0];
+const label = i => tiers[Math.floor(i/5)]+" "+divisions[i%5];
+const unitPrice = 1300;
+const diamonds = i => payouts[i];
+function example(points,place) {
+  $("eligible").checked=true;
+  $("score").value=points;
+  $("rank").value=place;
+  update();
+  if (window.innerWidth<=900 || window.innerHeight<=710) $("eligible").scrollIntoView({block:"center"});
+}
+function update() {
+  const points=$("score").valueAsNumber, place=$("rank").valueAsNumber;
+  let result=-1, status="", reason="";
+  if (!$("eligible").checked) {
+    status="정산 제외"; reason="배치전과 CPU전, 무료 재도전은 공식전 횟수에 포함되지 않습니다.";
+  } else if (!$("score").validity.valid || !$("rank").validity.valid || !Number.isSafeInteger(points) ||
+             ($("rank").value && !Number.isSafeInteger(place))) {
+    status="입력값 확인"; reason="점수는 1,100 이상의 정수로, 순위는 1 이상의 정수 또는 빈칸으로 입력하세요.";
+  } else if (points<4100) {
+    result=Math.floor((points-1100)/100);
+    reason="챔피언 기준까지 "+format(4100-points)+"점 남았습니다. 현재 등급은 점수로 결정합니다.";
+  } else if (!$("rank").value) {
+    status="순위 집계 중"; reason="순위가 확정될 때까지 등급 확정과 지급을 보류합니다.";
+  } else if (place>1000) {
+    result=29; reason="점수 조건을 충족했지만 월드 1,000위 밖입니다.";
+  } else {
+    result=30+limits.findIndex((end,j)=>place<=end && place>limits[j+1]);
+    reason="두 조건을 모두 충족했습니다. 월드 "+format(place)+"위에 해당하는 보상입니다.";
+  }
+  $("grade").textContent=result<0?status:label(result);
+  $("amount").textContent=result<0?"":format(diamonds(result))+" 다이아";
+  $("reason").textContent=result<0?reason:"지급 가치 "+format(diamonds(result)*unitPrice)+"원 · "+reason;
+  for(const row of $("rows").rows) row.classList.toggle("active",+row.dataset.index===result);
+}
+for(let i=34;i>=0;i--) {
+  const line=$("rows").insertRow(), min=Math.min(4100,1100+i*100);
+  line.dataset.index=i;
+  if(i%5===4 && i<34) line.className="split";
+  const button=document.createElement("button");
+  button.textContent=label(i);
+  button.onclick=()=>example(min,i>=30?limits[i-30]:1001);
+  line.insertCell().append(button);
+  line.insertCell().textContent=format(min)+(i<29?"~"+format(min+99):" 이상");
+  line.insertCell().textContent=i>=30?format(limits[i-29]+1)+"~"+format(limits[i-30])+"위":"—";
+  line.insertCell().textContent=format(diamonds(i));
+  line.insertCell().textContent=format(diamonds(i)*unitPrice)+"원";
+}
+for(const [p,r] of [[4099,1],[4100,100],[4100,101],[4100,1000],[5000,1001],[4200,""]]) {
+  const b=document.createElement("button");
+  b.textContent=format(p)+"점 · "+(r?format(r)+"위":"집계 중");
+  b.onclick=()=>example(p,r);
+  $("samples").append(b);
+}
+for(const id of ["score","rank","eligible"]) $(id).addEventListener("input",update);
+update();
+</script>
+</html>
