@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>로비의 적 한 기에 필요한 초상과 기절 표시, 체력 막대를 보관한다.</summary>
+/// <summary>로비 해적과 배틀 정찰병의 초상, 기절 표시와 체력 막대를 관리한다.</summary>
 internal sealed class LobbyRaiderView : MonoBehaviour
 {
     [SerializeField] internal RawImage Body;
@@ -18,6 +18,8 @@ internal sealed class LobbyRaiderView : MonoBehaviour
     private Vector2 _aim = Vector2.right;
     private LobbyDefenseBoard.EnemyKind _kind;
     private Texture2D _sheet;
+    private float _fullHealthWidth;
+    private float _healthSurfaceScale;
 
     /// <summary>옆으로 걸을 때 <paramref name="direction"/>을 화면 쪽으로 한 단계 돌려 해골의 눈과 장비가 함께 보이게 한다.</summary>
     internal static int WalkingDirection(int direction)
@@ -45,6 +47,26 @@ internal sealed class LobbyRaiderView : MonoBehaviour
     {
         LagoonUI.Surface(Track, Track.color);
         LagoonUI.Surface(Health, Health.color);
+        _fullHealthWidth = Bar.rect.width - 2f * Fill.anchoredPosition.x;
+        // 비활성 전장에서도 Surface가 찾아둔 캔버스 배율을 보존해, 체력이 바뀔 때마다 배율이 누적되지 않게 한다.
+        _healthSurfaceScale = Health.pixelsPerUnitMultiplier;
+        FitHealthSurface(Track, Track.pixelsPerUnitMultiplier);
+        FitHealthSurface(Health, _healthSurfaceScale);
+    }
+
+    /// <summary>캔버스 기준 배율 <paramref name="surfaceScale"/>에 <paramref name="image"/>의 높이를 반영한다.
+    /// 폭이 양 끝 테두리보다 짧으면 가로와 세로를 같은 비율로 줄인다.</summary>
+    private static void FitHealthSurface(Image image, float surfaceScale)
+    {
+        Rect rect = image.rectTransform.rect;
+        if (rect.width <= 0f || rect.height <= 0f)
+        {
+            return;
+        }
+        Sprite sprite = image.sprite;
+        Vector4 border = sprite.border;
+        float density = Mathf.Max(sprite.rect.height / rect.height, (border.x + border.z) / rect.width);
+        image.pixelsPerUnitMultiplier = surfaceScale * density;
     }
 
     /// <summary>이동 또는 타격의 화면상 방향 <paramref name="aim"/>을 기억한다. 제자리에서는 마지막 방향을 유지한다.</summary>
@@ -125,7 +147,18 @@ internal sealed class LobbyRaiderView : MonoBehaviour
     /// <summary><paramref name="health"/>와 <paramref name="maximum"/>의 비율을 표시하고 <paramref name="showFull"/>이면 최대 체력도 표시한다.</summary>
     internal void SetHealth(int health, int maximum, bool showFull)
     {
-        Bar.gameObject.SetActive(health > 0 && (showFull || health < maximum));
-        Fill.sizeDelta = new Vector2(36f * Mathf.Clamp01((float)health / maximum), 5f);
+        bool visible = maximum > 0 && health > 0 && (showFull || health < maximum);
+        Bar.gameObject.SetActive(visible);
+        if (!visible)
+        {
+            return;
+        }
+        Vector2 size = Fill.sizeDelta;
+        float width = _fullHealthWidth * Mathf.Clamp01((float)health / maximum);
+        if (size.x != width)
+        {
+            Fill.sizeDelta = new Vector2(width, size.y);
+            FitHealthSurface(Health, _healthSurfaceScale);
+        }
     }
 }
