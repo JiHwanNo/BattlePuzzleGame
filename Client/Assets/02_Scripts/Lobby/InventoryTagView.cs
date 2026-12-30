@@ -28,8 +28,8 @@ internal sealed class InventoryTagView : MonoBehaviour
     {
         _tag = tag;
         gameObject.SetActive(true);
-        LagoonUI.Surface(Surface, selected ? new Color32(6, 105, 117, 255) : new Color32(159, 245, 222, 255));
-        Text.color = selected ? new Color32(253, 255, 240, 255) : new Color32(13, 67, 79, 255);
+        Surface.color = selected ? new Color32(255, 219, 124, 255) : Color.white;
+        Text.color = selected ? new Color32(100, 53, 9, 255) : new Color32(136, 80, 29, 255);
         Text.text = selected ? LocalizationManager.Text("inv.tag_selected", tag) : $"#{tag}";
     }
 }

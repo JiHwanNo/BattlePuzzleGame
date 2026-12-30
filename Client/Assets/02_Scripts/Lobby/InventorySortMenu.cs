@@ -32,7 +32,7 @@ internal sealed class InventorySortMenu : MonoBehaviour
         _onChanged = onChanged;
         foreach (Image surface in _surfaces)
         {
-            LagoonUI.Surface(surface, surface.color);
+            LagoonUI.PrepareSurface(surface);
         }
         _triggerIcon.texture = AssetManager.Instance.LoadAsset<Texture2D>("InventorySort");
         _triggerIcon.enabled = _triggerIcon.texture != null;
@@ -100,7 +100,7 @@ internal sealed class InventorySortMenu : MonoBehaviour
         {
             direction = Descending ? "inv.newest" : "inv.oldest";
         }
-        _triggerLabel.text = LocalizationManager.Text(_options[_selected].Label) + " <color=#FFE36A>" + arrow + "</color>";
+        _triggerLabel.text = LocalizationManager.Text(_options[_selected].Label) + " <color=#92531C>" + arrow + "</color>";
         _directionLabel.text = arrow + "  " + LocalizationManager.Text(direction);
     }
 

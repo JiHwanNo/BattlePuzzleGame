@@ -257,6 +257,8 @@ internal sealed partial class LobbyNavigation
         }
         _resourceTip.Hide();
         RefreshPotions();
+        // 치료 확인 중에는 하단 탭까지 가리고 입력을 차단한다.
+        _treatment.transform.SetParent(transform, false);
         PopupMotion.Open(_treatment, _treatmentFrame);
         _selectedPotion = 0;
         for (int i = 0; i < PotionPowers.Length; i++)
@@ -297,7 +299,12 @@ internal sealed partial class LobbyNavigation
     [UnityEngine.Scripting.Preserve]
     public void CancelTreatment()
     {
+        if (!_treatment.activeSelf)
+        {
+            return;
+        }
         _treatment.SetActive(false);
+        _treatment.transform.SetParent(_detailPanel.transform, false);
         _detailClose.Select();
     }
 
@@ -649,7 +656,7 @@ internal sealed partial class LobbyNavigation
             _traitLabel.text = LocalizationManager.Text("trait.caption", LocalizationManager.Text(unit.Name + ".trait")) + "\n" + LocalizationManager.Text(unit.Name + ".hint");
         }
         _detailGrade.text = LocalizationManager.Text(_detailCard.Grade);
-        _detailGrade.color = _detailCard.HasGoldStars ? Lemon : Pearl;
+        _detailGrade.color = _detailCard.HasGoldStars ? new Color32(168, 76, 8, 255) : new Color32(92, 54, 30, 255);
         InventoryCardView.BindGradeStars(_detailStars, _detailCard);
         _detailStatus.text = _detailCell < 0 ? LocalizationManager.Text("tag.unplaced") : LocalizationManager.Text("inv.placed");
         if (_attackPreview.gameObject.activeSelf)
@@ -688,7 +695,7 @@ internal sealed partial class LobbyNavigation
     private void HideCardDetail()
     {
         _resourceTip.Hide();
-        _treatment.SetActive(false);
+        CancelTreatment();
         _detailPanel.SetActive(false);
         _detailCard = null;
         MarkLobbyChanged();

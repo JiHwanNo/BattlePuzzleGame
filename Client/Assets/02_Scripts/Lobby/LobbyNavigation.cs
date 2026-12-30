@@ -1,7 +1,6 @@
 ﻿using TMPro;
 using Puzzle.Core;
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
@@ -62,11 +61,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [SerializeField] private Image _lifeTimerBadge;
     [SerializeField] private TMP_Text _lifeTimer;
     [SerializeField] private TMP_Text _goldAmount;
-    [SerializeField] private RectTransform _returnReward;
     private Sprite _cardPointSprite;
     private Sprite _allCardPointSprite;
     [SerializeField] private UIResourceAmount _rewardPrefab;
-    private readonly List<UIResourceAmount> _returnItems = new List<UIResourceAmount>();
     private Coroutine _lifeTimerRoutine;
     private int _healthVersion = -1;
     private int _healthRoster = -1;
@@ -75,7 +72,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     internal bool JoinPending { get; set; }
     internal bool CanOpenMatch => _current == _target && !_field.IsPlacing && !_idlePopup.activeSelf &&
         !_detailPanel.activeSelf && (_current == MainPage || (_current == LeagueTab && _leaguePage.AtHome));
-    private readonly Queue<ServerProgress.Grant> _rewardMessages = new Queue<ServerProgress.Grant>();
     [SerializeField] private TMP_Text _gemAmount;
     [SerializeField] private TMP_Text _profileName;
     [SerializeField] private TMP_Text _profileRank;
@@ -111,6 +107,8 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         BindArtwork();
         PuzzleSkins.ResetRound();
         _skinShelf.Bind(SelectInventoryPanel, _gemIcon);
+        LagoonUI.SetTab(_cardsTab.image, _cardsLabel, _cardsPanel.activeSelf);
+        LagoonUI.SetTab(_itemsTab.image, _itemsLabel, _itemsPanel.activeSelf);
         _shop.Bind(DrawCard);
         _sortMenu.Bind(_field.CardIcons, ShowFirstInventoryRow);
         _placementScroll.onValueChanged.AddListener(position => BindPlacementSlots(false));
@@ -126,12 +124,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         ShowSelectedTab(MainPage);
         RefreshCardAvailability();
         LayoutResourceBar();
-        field.ReturnRewardsReceived += ShowReturnReward;
         field.PlacementChanged += RefreshBottomBar;
         field.CombatChanged += MarkLobbyChanged;
         ServerProgress.Approved += MarkLobbyChanged;
         ServerProgress.AvailabilityChanged += MarkAvailabilityChanged;
-        field.ShowReturnRewards();
         RefreshBottomBar();
         gameObject.SetActive(true);
         RefreshLobbyData();
@@ -146,23 +142,20 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     {
         foreach (Image panel in _surfaces)
         {
-            LagoonUI.Surface(panel, panel.color);
+            LagoonUI.PrepareSurface(panel);
         }
         foreach (Caption caption in _captions)
         {
             caption.Label.text = LocalizationManager.Text(caption.Key);
         }
+        PrepareIdleArtwork();
         LagoonUI.Surface(_lifeTimerBadge, _lifeTimerBadge.color);
         LagoonUI.Surface(_healthTrack, _healthTrack.color);
         LagoonUI.Surface(_healthFill, _healthFill.color);
-        BindAtlas(_navigationArt, "LobbyNavigation");
-        LobbyFrames tab = AssetManager.Instance.LoadResource<LobbyFrames>("Texture/UI/Lobby/LeagueTab");
-        if (tab == null || !tab.Bind(_tabIcons[LeagueTab], "Texture/UI/Lobby/LeagueArt"))
-        {
-            _tabIcons[LeagueTab].texture = AssetManager.Instance.LoadResource<Texture2D>("Texture/UI/Lobby/LeagueArt");
-        }
-        BindAtlas(new RawImage[] { _lifeIcon, _goldIcon, _gemIcon }, "LobbyResourceBar");
-        BindAtlas(_detailArt, "LobbyCardDetailIcons");
+        Texture2D icons = AssetManager.Instance.LoadResource<Texture2D>("Texture/UI/Lobby/CreamIcons");
+        BindAtlas(_navigationArt, icons);
+        BindAtlas(new RawImage[] { _lifeIcon, _goldIcon, _gemIcon }, AssetManager.Instance.LoadAsset<Texture2D>("LobbyResourceBar"));
+        BindAtlas(_detailArt, AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardDetailIcons"));
         _cardFrame = AssetManager.Instance.LoadAsset<Texture2D>("LobbyInventoryCard");
         _forest.texture = _cardFrame;
         _backIcon.sprite = AssetManager.Instance.LoadAsset<Sprite>("LobbyCardBack");
@@ -227,10 +220,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         view.Bind(_resourceTip, source.texture, source.uvRect, tint, key);
     }
 
-    /// <summary>프리팹에 저장한 <paramref name="images"/>의 각 영역에 <paramref name="address"/> 원화를 공통으로 사용한다.</summary>
-    private static void BindAtlas(RawImage[] images, string address)
+    /// <summary>프리팹에 저장한 <paramref name="images"/>의 각 영역에 <paramref name="atlas"/> 원화를 공통으로 사용한다.</summary>
+    private static void BindAtlas(RawImage[] images, Texture2D atlas)
     {
-        Texture2D atlas = AssetManager.Instance.LoadAsset<Texture2D>(address);
         foreach (RawImage image in images)
         {
             image.texture = atlas;
@@ -260,10 +252,15 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [UnityEngine.Scripting.Preserve]
     public void ConfirmSiege() => _field.ResolveSiegePlacement(true);
 
-    /// <summary>로비 UI가 닫히면 계정·배치·정산 알림 구독을 해제한다.</summary>
+    /// <summary>로비 UI가 닫히면 계정·배치·전투 알림 구독을 해제한다.</summary>
     private void OnDestroy()
     {
-        // 원본 텍스처는 AssetManager가 관리하고 로비에서 만든 두 영역만 해제한다.
+        // 공용 원화는 유지하고 로비에서 만든 스프라이트만 해제한다.
+        if (_idleCloseSprite != null)
+        {
+            Destroy(_idleCloseSprite);
+            Destroy(_idleClaimSprite);
+        }
         if (_cardPointSprite != null)
         {
             Destroy(_cardPointSprite);
@@ -280,56 +277,9 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
         if (_field != null)
         {
-            _field.ReturnRewardsReceived -= ShowReturnReward;
             _field.PlacementChanged -= RefreshBottomBar;
             _field.CombatChanged -= MarkLobbyChanged;
         }
-    }
-
-    /// <summary>수령한 방치형 보상 <paramref name="rewards"/>를 전장 아래에 잠시 표시한다.</summary>
-    private void ShowReturnReward(ServerProgress.Grant[] rewards)
-    {
-        foreach (ServerProgress.Grant grant in rewards)
-        {
-            _rewardMessages.Enqueue(grant);
-        }
-        if (!_returnReward.gameObject.activeSelf)
-        {
-            ShowRewardPage();
-        }
-        RefreshResources();
-        if (_growthOverlay.gameObject.activeSelf)
-        {
-            RefreshGrowthPreview();
-        }
-    }
-
-    /// <summary>서로 다른 재화가 한 줄에 겹치지 않도록 한 번에 두 항목까지 순서대로 표시한다.</summary>
-    private void ShowRewardPage()
-    {
-        _resourceTip.HideWithin(_returnReward);
-        if (_rewardMessages.Count == 0)
-        {
-            _returnReward.gameObject.SetActive(false);
-            return;
-        }
-        int count = Math.Min(_rewardMessages.Count, 2);
-        ArrangeRewards(_returnItems, _returnReward, count, 2);
-        for (int i = 0; i < count; i++)
-        {
-            ServerProgress.Grant grant = _rewardMessages.Dequeue();
-            BindResource(_returnItems[i], grant.currency.ToAssetType(), grant.unitKey);
-            _returnItems[i].SetReward(grant.amount);
-        }
-        _returnReward.gameObject.SetActive(true);
-        StartCoroutine(WaitForRewardPage(_rewardMessages.Count == 0 ? 8f : 4f));
-    }
-
-    /// <summary>알림이 떠 있는 <paramref name="seconds"/>초 뒤 다음 보상 묶음을 표시한다.</summary>
-    private System.Collections.IEnumerator WaitForRewardPage(float seconds)
-    {
-        yield return new WaitForSecondsRealtime(seconds);
-        ShowRewardPage();
     }
 
     /// <summary>원본 <paramref name="atlas"/>의 네 번째 열에서 파란 별과 금빛 왕관 별을 한 번씩 만든다.</summary>
@@ -389,8 +339,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         float height = width * .2f;
         _resourceBar.anchorMin = _resourceBar.anchorMax = new Vector2(anchors.center.x, anchors.yMax);
         _resourceBar.SetFrame(Vector2.zero, new Vector2(width, height));
-        float fieldScale = LobbyMainControls.FieldScale(canvas);
-        _returnReward.SetFrame(Vector2.down * (231f * fieldScale), new Vector2(Mathf.Min(safe.width, 340f * fieldScale), 132f * fieldScale));
 
         float pageTop = anchors.yMax - height / canvas.y;
         float tabTop = anchors.yMin + anchors.height * .1125f;
@@ -399,14 +347,12 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _layout.FitBottom(_tabs);
         RectTransform detail = (RectTransform)_detailPanel.transform;
         detail.SetAnchors(0, tabTop, 1, pageTop);
-        float detailHeight = Mathf.Max(.01f, pageTop - tabTop);
-        ((RectTransform)_treatment.transform).SetAnchors(0f, -tabTop / detailHeight, 1f, (1f - tabTop) / detailHeight);
         _resourceTip.Area.SetAnchors(anchors.xMin, tabTop, anchors.xMax, pageTop);
         LayoutPlacementArea(pageTop * canvas.y);
         // 긴 화면에서도 선물함을 스테이지 바로 아래에 두어 입구를 가리지 않는다.
         RectTransform gift = (RectTransform)_idleButton.transform;
-        gift.sizeDelta = width * new Vector2(120f / 720f, 132f / 720f);
-        gift.anchoredPosition = new Vector2(safe.xMin, pageTop * canvas.y - width * .205f);
+        gift.sizeDelta = width * new Vector2(106f / 720f, 122f / 720f);
+        gift.anchoredPosition = new Vector2(safe.xMin + width * .021f, pageTop * canvas.y - width * .215f);
         for (int i = 0; i < _pages.Length; i++)
         {
             if (_pages[i] != null)
@@ -519,7 +465,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
                 return;
             }
         }
-        _field.ShowReturnRewards();
         RefreshResources();
         RefreshLives();
         if (_barSecondsToNextLife > 0 && _lifeTimerRoutine == null && isActiveAndEnabled)
@@ -738,14 +683,14 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         }
     }
 
-    /// <summary><paramref name="index"/>에 해당하는 탭은 민트 받침과 짙은 글자로 표시한다.</summary>
+    /// <summary><paramref name="index"/>에 해당하는 탭은 금색 받침과 짙은 갈색 글자로 표시한다.</summary>
     private void ShowSelectedTab(int index)
     {
         for (int i = 0; i < _marks.Length; i++)
         {
             bool selected = i == index;
             _marks[i].enabled = selected;
-            _tabLabels[i].color = selected ? Ink : Pearl;
+            _tabLabels[i].color = selected ? new Color32(103, 54, 6, 255) : new Color32(92, 54, 30, 255);
             RectTransform bounds = (RectTransform)_tabIcons[i].transform.parent;
             bounds.SetAnchors(.03f, .34f, .97f, selected ? 1.025f : .90f);
         }

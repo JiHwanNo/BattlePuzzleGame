@@ -13,7 +13,18 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private RectTransform _idleCard;
     [SerializeField] private TMP_Text _idleRewardText;
     [SerializeField] private TMP_Text _idleFeedbackText;
+    [SerializeField] private TMP_Text _idleWavesText;
+    [SerializeField] private TMP_Text _idleNextText;
+    [SerializeField] private TMP_Text _idleProgressText;
+    [SerializeField] private Image _idleFill;
+    [SerializeField] private Image[] _idlePanels;
+    [SerializeField] private Image _idleCloseFace;
+    [SerializeField] private Image _idleDisabledFace;
+    [SerializeField] private UIResourceAmount _idleSand;
+    [SerializeField] private TMP_Text _idleSandName;
     [SerializeField] private Button _idleClaim;
+    private Sprite _idleCloseSprite;
+    private Sprite _idleClaimSprite;
     private readonly List<UIResourceAmount> _idleItems = new List<UIResourceAmount>();
     private bool _idleClaiming;
     private bool _requestPreview;
@@ -24,6 +35,29 @@ internal sealed partial class LobbyNavigation
     private int _shownIdleSeconds;
     private string _shownIdleLanguage;
 
+    /// <summary>팝업 모서리와 두 공용 버튼의 9분할을 준비한다. 다른 화면의 원본 테두리 설정은 유지한다.</summary>
+    private void PrepareIdleArtwork()
+    {
+        float reference = GetComponentInParent<Canvas>(true).referencePixelsPerUnit;
+        foreach (Image panel in _idlePanels)
+        {
+            ForestPackEffect.Round(panel, reference * panel.pixelsPerUnitMultiplier);
+        }
+        _idleCloseSprite = SliceIdleButton(_idleCloseFace);
+        _idleClaimSprite = SliceIdleButton(_idleClaim.image);
+    }
+
+    /// <summary>공용 220×96 원화의 반사광과 밑면을 보존하는 둥근 사각형을 <paramref name="face"/>에 연결한다.</summary>
+    private static Sprite SliceIdleButton(Image face)
+    {
+        Sprite source = face.sprite;
+        Vector4 border = new Vector4(68f, 48f, 54f, 42f);
+        Sprite sliced = Sprite.Create(source.texture, source.rect, Vector2.one * .5f,
+            source.pixelsPerUnit, 0, SpriteMeshType.FullRect, border);
+        face.sprite = sliced;
+        return sliced;
+    }
+
     /// <summary>첫 웨이브 적립 또는 첫 클리어 후 아이콘을 표시하고 서버 조회 결과로 팝업과 수령 버튼을 갱신한다.</summary>
     private void RefreshIdleReward()
     {
@@ -33,7 +67,10 @@ internal sealed partial class LobbyNavigation
             _idleClaiming = false;
             if (_claimNumber != ServerProgress.IdleClaims)
             {
-                _field.ShowReturnRewards();
+                if (_growthOverlay.gameObject.activeSelf)
+                {
+                    RefreshGrowthPreview();
+                }
                 CloseIdleReward();
             }
         }
@@ -57,11 +94,12 @@ internal sealed partial class LobbyNavigation
         ServerProgress.Grant[] preview = _requestPreview ? null : ServerProgress.IdlePreview;
         if (open)
         {
-            _idleClaim.interactable = preview != null && preview.Length > 0 && !_idleClaiming && ServerProgress.CanAct;
+            SetIdleClaimAvailable(preview != null && preview.Length > 0 && !_idleClaiming && ServerProgress.CanAct);
         }
         string language = LocalizationManager.Instance == null ? null : LocalizationManager.Instance.DisplayCode;
-        if (_shownPreview == preview && _shownIdleWaves == board.IdleWaves && _shownIdleStage == board.IdleStage &&
-            _shownIdleSeconds == board.IdleWaveSeconds && _shownIdleLanguage == language)
+        bool rewardsChanged = _shownPreview != preview || _shownIdleLanguage != language || _shownIdleWaves < 0;
+        if (!rewardsChanged && _shownIdleWaves == board.IdleWaves && _shownIdleStage == board.IdleStage &&
+            _shownIdleSeconds == board.IdleWaveSeconds)
         {
             return;
         }
@@ -76,8 +114,48 @@ internal sealed partial class LobbyNavigation
         {
             return;
         }
+        if (rewardsChanged)
+        {
+            DisplayIdleRewards(preview);
+        }
+        int required = board.IdleWavesPerPayout;
+        int progress = board.IdleWaves % required;
+        _idleWavesText.text = LocalizationManager.Text("idle.waves", board.IdleWaves);
+        _idleNextText.text = LocalizationManager.Text("idle.next");
+        _idleProgressText.text = $"{progress:N0} / {required:N0}";
+        _idleFill.rectTransform.SetAnchors(0f, 0f, (float)progress / required, 1f);
+        _idleFeedbackText.text = LocalizationManager.Text("idle.rate", board.IdleStage, board.IdleWaveSeconds, board.IdleMaxHours);
+    }
+
+    /// <summary>수령 가능 여부 <paramref name="available"/>에 맞춰 입력과 비활성 표면을 함께 전환한다.</summary>
+    private void SetIdleClaimAvailable(bool available)
+    {
+        _idleClaim.interactable = available;
+        _idleDisabledFace.enabled = !available;
+    }
+
+    /// <summary>서버 예상 지급량 <paramref name="preview"/>이 황금 모래 하나면 이름과 수량을 나란히, 그 외에는 공용 목록으로 표시한다.</summary>
+    private void DisplayIdleRewards(ServerProgress.Grant[] preview)
+    {
         int count = preview == null ? 0 : preview.Length;
-        _idleRewardText.text = count == 0 ? LocalizationManager.Text(preview == null ? "idle.checking" : "idle.none") : string.Empty;
+        bool sand = count == 1 && preview[0].currency == RewardType.AllCardPoint;
+        if (!sand && _idleSand.gameObject.activeSelf)
+        {
+            _resourceTip.HideWithin(_idleSand.transform);
+        }
+        _idleSand.gameObject.SetActive(sand);
+        _idleRewardText.text = string.Empty;
+        if (count == 0)
+        {
+            _idleRewardText.text = LocalizationManager.Text(preview == null ? "idle.checking" : "idle.none");
+        }
+        if (sand)
+        {
+            BindResource(_idleSand, AssetType.AllCardPoint);
+            _idleSand.SetInlineReward(preview[0].amount);
+            _idleSandName.text = LocalizationManager.Text("currency.all_card_point");
+            count = 0;
+        }
         ArrangeRewards(_idleItems, _idleRewardText.rectTransform, count, 3);
         for (int index = 0; index < count; index++)
         {
@@ -85,8 +163,6 @@ internal sealed partial class LobbyNavigation
             BindResource(_idleItems[index], item.currency.ToAssetType(), item.unitKey);
             _idleItems[index].SetReward(item.amount);
         }
-        _idleFeedbackText.text = LocalizationManager.Text("idle.progress", board.IdleWaves, board.IdleWaves % board.IdleWavesPerPayout, board.IdleWavesPerPayout) +
-            "\n" + LocalizationManager.Text("idle.rate", board.IdleStage, board.IdleWaveSeconds, board.IdleMaxHours);
     }
 
     /// <summary><paramref name="parent"/> 안에 <paramref name="pool"/>의 항목 <paramref name="count"/>개를 재사용하고
@@ -145,7 +221,7 @@ internal sealed partial class LobbyNavigation
         {
             _claimNumber = ServerProgress.IdleClaims;
             _idleClaiming = true;
-            _idleClaim.interactable = false;
+            SetIdleClaimAvailable(false);
         }
     }
 }

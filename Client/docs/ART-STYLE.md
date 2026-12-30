@@ -14,7 +14,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 | 그룹 | 원본 PNG |
 |---|---|
-| 하단 탭·상단 재화 | [다섯 탭](../Assets/04_Resources/Images/LobbyNavigation.png) · [라이프·골드·다이아 캡슐과 메달](../Assets/04_Resources/Images/LobbyResourceBar.png) |
+| 하단 탭·상단 재화 | [다섯 탭](../Assets/Resources/Texture/UI/Lobby/CreamIcons.png) · [라이프·골드·다이아 캡슐과 메달](../Assets/04_Resources/Images/LobbyResourceBar.png) |
 | 인벤토리 정렬 | [정렬 버튼 아이콘](../Assets/04_Resources/Images/InventorySort.png) · [획득순 시계](../Assets/04_Resources/Images/InventoryClock.png) · [능력치](../Assets/04_Resources/Images/LobbyCardDetailIcons.png) |
 | 숲의 회복약 | [크리스털 4종 모음](art/ForestPotions.png) · [게임 원본](../Assets/Resources/Texture/UI/Lobby/ForestPotions.png) · [카드 치료](LOBBY-DEFENSE.md#카드-체력과-치료) |
 | 카드 포인트 | [별 모래더미 원화](../Assets/04_Resources/Images/LobbyCardPoints.png) · [카드 등급·재화 PNG 색인](art/LobbyIconIndex.png) |
@@ -38,7 +38,8 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 | 작업할 화면 | 색과 글자 위계 | 기준 리소스 |
 |---|---|---|
 | 타이틀·로딩 | 타이틀은 검정에서 짙은 초록색(`#1A5C2D`)으로 밝아지고 중앙의 크림색·연두색 72pt 영문 로고가 넓은 자간에서 제자리로 모인다. 로딩은 장면마다 3072×3072 원화 한 장을 사용한다. 토끼·새싹거북·병아리를 중앙에 모아 긴 화면까지 얼굴이 보이도록 하고, 하단의 어두운 받침에 연두색 게이지와 [영문 안내](GAME-FLOW.md#스플래시)를 겹친다. | [TitleScene](../Assets/01_Scenes/TitleScene.unity) · [LoadingScene](../Assets/01_Scenes/LoadingScene.unity) · [빌드 내장 원화](../Assets/Resources/Texture/Loading) |
-| 로비 | 하단 탭은 청록 바탕과 크림색 글자, 선택한 탭은 민트 받침과 짙은 글자를 쓴다. 전장 아래에는 만다린색 참여하기 버튼과 배치 방패를 나란히 놓고 상점·인벤토리·옵션에서는 연한 민트 바탕으로 전환한다. | [LobbyScene](../Assets/01_Scenes/LobbyScene.unity) · [다섯 탭 아이콘](../Assets/04_Resources/Images/LobbyNavigation.png) |
+| 로비 | 하단 다섯 탭과 페이지 제목은 같은 아이콘 시트를 쓴다. 선택한 탭은 버터 골드 받침과 짙은 갈색 글자로 표시한다. 상점·인벤토리·옵션은 [크림 패널](../Assets/Resources/Texture/UI/Lobby/CreamPanel.png)과 [흰 카드](../Assets/Resources/Texture/UI/Lobby/CreamCard.png)를 9분할해 공유한다. 페이지 배경만 하단 메뉴 뒤로 50만큼 연장해 아래쪽 경계를 수평으로 맞춘다. 옵션 스위치는 켜짐을 초록색, 꺼짐을 회청색으로 구분한다. | [LobbyScene](../Assets/01_Scenes/LobbyScene.unity) · [다섯 탭 아이콘](../Assets/Resources/Texture/UI/Lobby/CreamIcons.png) |
+| 방치형 보상 | 금색 테두리의 크림색 패널에 모래시계와 다음 보상 진행도를 나란히 둔다. 닫기와 수령은 상점·스킨 구매 확인과 같은 하늘색·노란색 둥근 사각형 버튼을 쓴다. | [보상 팝업](../Assets/Resources/Prefab/UI/Lobby/IdleRewardPopup.prefab) · [별 모래시계](../Assets/Resources/Texture/UI/Lobby/IdleHourglass.png) · [공용 버튼](#버튼과-닫기-아이콘) |
 | 배틀 리그 | 골든 리그는 왕관과 금색 테두리, 크림색 패널, 짙은 갈색 제목(52)을 쓴다. 메인부터 새 시즌까지 모서리가 둥근 직사각형 버튼을 사용한다. 주요 행동은 만다린색, 보조 행동은 버터색, 닫기는 산호색으로 구분한다. | [리그 프리팹](../Assets/Resources/Prefab/UI/Lobby/PendingPage.prefab) · [휘장과 왕관](../Assets/Resources/Texture/UI/Lobby/LeagueArt.png) · [공용 버튼 표면](../Assets/02_Scripts/UI/UIButton.cs) |
 | 준비 팝업 | 버터색 패널 안에서 진청록 제목(52), 안내(29), 민트 라이프 배지(26)를 읽는다. START는 하늘색, 닫기는 산호색이다. | [PopupReady](../Assets/Resources/Prefab/UI/Popup/PopupReady.prefab) · [한글 TMP 폰트](../Assets/04_Resources/Font/font_Ko.asset) |
 | 인게임 HUD·결과 | 보드 위에 민트 테두리의 시계와 시간 막대, 별 장식 피벗, 금색 테두리 안에 가운데 정렬한 크림색 점수를 한 줄로 맞춘다. 점수에는 재화 아이콘을 붙이지 않는다. 시간과 점수의 바탕은 [로비 재화 캡슐](../Assets/04_Resources/Images/LobbyResourceBar.png)을 쓴다. [대결 결과창](../Assets/Resources/Prefab/UI/Popup/BattleResult.prefab)은 매칭의 양쪽 프로필과 VS, 짙은 청록 패널을 쓴다. 프로필 위에 승리는 금빛, 패배는 푸른빛 그라데이션으로 크게 표시하고 [짙은 남색 외곽선과 그림자](../Assets/Resources/Font/BattleVerdict.mat)로 글자를 전장과 구분한다. 승리할 때만 제목 뒤에서 금빛 광선과 별빛이 퍼지고 양쪽에서 색종이가 터진다. 내 막대는 청록색, 상대 막대는 주황색이며 승자의 최종 점수는 노란색으로 강조한다. 스테이지 결과 카드는 민트색이다. 재도전은 노랑, 로비 복귀는 하늘색이다. | [GameScene](../Assets/01_Scenes/GameScene.unity) · [피벗 게이지](../Assets/02_Scripts/Battle/Pivot/PivotGaugeView.cs) |
@@ -60,7 +61,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 [전장 배경](../Assets/02_Scripts/Lobby/LobbyMeadowImage.cs)은 1536×1024 원화의 왼쪽 위에서 잰 (174, 230)~(1316, 788)을 잔디 영역으로 쓴다. 위아래는 모서리를 보존하고 울타리 기둥 사이를 반복한다. 양쪽은 물길과 돌길을 위아래로 뒤집지 않고 같은 방향으로 반복한다. 꽃과 징검돌의 그림자가 잘리지 않도록 물과 잔디에서 경계를 잇는다. 원화의 위에서 532픽셀에 있는 다리와 성문 중심을 입구·출구 행에 맞춘다. [습격대와 투사체 아틀라스](../Assets/04_Resources/Images/LobbyRaiders.png)는 위쪽에 정찰·병사·호위 세 캐릭터를, 아래쪽에 화살·마법탄·착탄 빛을 둔다. 유닛은 발밑의 행을 기준으로 겹치고 미리보기보다 크게 표시한다.
 
-새 전장 배경 시안은 세로 **800 × 1422**에서 비교한다. [하단 탭](../Assets/04_Resources/Images/LobbyNavigation.png)과 [배치 방패](../Assets/04_Resources/Images/LobbyPlaceIcon.png)의 둥근 덩어리와 왼쪽 위 광원을 수관·돌에 반영한다. 지면은 명암 차를 줄여 [토끼 사수와 새싹거북](art/lobby-units/Puzzle-unit-scale.png)이 전장 크기에서도 읽히게 한다. 기본 20×10과 확장 30×15에서 모서리·울타리의 연결과 최대 확대 시 흙 칸과 캐릭터의 정렬을 확인한다.
+새 전장 배경 시안은 세로 **800 × 1422**에서 비교한다. [하단 탭](../Assets/Resources/Texture/UI/Lobby/CreamIcons.png)과 [배치 방패](../Assets/04_Resources/Images/LobbyPlaceIcon.png)의 둥근 덩어리와 왼쪽 위 광원을 수관·돌에 반영한다. 지면은 명암 차를 줄여 [토끼 사수와 새싹거북](art/lobby-units/Puzzle-unit-scale.png)이 전장 크기에서도 읽히게 한다. 기본 20×10과 확장 30×15에서 모서리·울타리의 연결과 최대 확대 시 흙 칸과 캐릭터의 정렬을 확인한다.
 
 <details>
 <summary>초기 로비 숲·지면·배치 아이콘 제작 프롬프트</summary>
@@ -90,7 +91,7 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 제작 문장 예시 — “파란 퍼즐 블록과 초록 퍼즐 블록 옆에 놓일 작은 동물 유닛. 머리가 큰 둥근 몸, 콩알 같은 발, 살구색 볼. 왼쪽 위에 타원형 흰 반사광 하나, 아래쪽에 한 단계 진한 색. 손에 든 장비는 한눈에 읽히는 덩어리 하나. 한 칸에 들어가는 전신, 투명 배경.” 털 한 올, 가죽 주름, 금속 흠집처럼 실제 재질을 묘사하는 세부는 생략한다.
 
-배치 모드에서는 화면 하단의 가로 카드 목록에서 선택한 카드 가장자리에 금색 테두리와 빛 번짐을 표시한다. 전장 위 스테이지명 옆에는 진행 버튼을, 전장 아래에는 만다린색 참여하기 버튼과 하늘색 방패를 둔다. [로비 배치와 조작](LOBBY-DEFENSE.md)
+배치 모드에서는 화면 하단의 가로 카드 목록에서 선택한 카드 가장자리에 금색 테두리와 빛 번짐을 표시한다. 전장 위 스테이지명 옆에는 진행 버튼을, 전장 아래에는 노란 참여하기 버튼과 하늘색 방패를 둔다. [로비 배치와 조작](LOBBY-DEFENSE.md)
 
 - [토끼 사수 방향 시트](../Assets/04_Resources/Images/LobbyArcher8Way.png)는 S · SE · E · NE · N · NW · W · SW 순서로 대기·걷기·사격·특수 포즈를 담는다. 전장에서는 입구를 바라보고, 사격할 때 표적 방향으로 활을 내민다.
 - [새싹거북 프리팹](../Assets/Resources/Prefab/LobbyTurtle.prefab)은 [파츠 아틀라스](../Assets/Resources/Texture/LobbyTurtle/LobbyTurtleAtlas.png)의 몸통 5방향·발·움츠린 등딱지를 조합한다. 피격 시 적 쪽으로 몸을 숨겨도 떡잎과 금빛 잎 표식은 보인다. [남동쪽 초상](art/lobby-units/SproutTurtle-portrait.png)
@@ -119,9 +120,9 @@ ZIP과 색인은 문서 정리 당시의 스냅샷이다. 새 원화를 제작�
 
 ### 인벤토리 보유 카드
 
-[공용 카드 프레임](../Assets/04_Resources/Images/LobbyInventoryCard.png)은 세로 3:4 비율이다. 민트색 젤리 테두리 안쪽 숲 배경에 캐릭터를 올리고, 청록색 명판에 이름과 합산 공격·방어, 레몬색 보너스 합계를 표시한다. 왼쪽 위에는 별 아이콘과 숫자 등급을 나란히 둔다. 상세는 상단 절반의 숲 배경에 전신을 놓고 이름·등급·배치 상태는 발밑 명판에 둔다. 800×1422 기준으로 초상은 한 변 약 380px에 맞춘다. 돋보기에서도 크기를 유지하고, 공격할 때 발을 내딛을 공간만큼 위로 옮긴다. 날개 시안처럼 공격력과 방어력을 나란히 두고 아래에 긴 분홍 체력바를 둔다. 아이템과 성장 창은 숲 열매 시안의 연두·크림색 바탕과 짙은 초록 제목을 쓴다. 크리스털 회복약은 왼쪽부터 +10·+30·+50·+100을 같은 폭으로 잘라 2열로 표시한다. [능력치·성장 아이콘 원화](../Assets/04_Resources/Images/LobbyCardDetailIcons.png). 표시 항목과 등급 산정은 [카드 사양서](LOBBY-CARDS.md)를 따른다.
+[공용 카드 프레임](../Assets/04_Resources/Images/LobbyInventoryCard.png)은 세로 3:4 비율이다. 숲 배경에 캐릭터를 올리고 크림색 명판에 이름과 합산 공격·방어, 보너스 합계를 표시한다. 왼쪽 위에는 별 아이콘과 숫자 등급을 나란히 둔다. 상세는 상단 절반의 숲 배경에 전신을 놓고 이름·등급·배치 상태는 발밑 명판에 둔다. 800×1422 기준으로 초상은 한 변 약 380px에 맞춘다. 돋보기에서도 크기를 유지하고, 공격할 때 발을 내딛을 공간만큼 위로 옮긴다. 날개 시안처럼 공격력과 방어력을 나란히 두고 아래에 긴 분홍 체력바를 둔다. 아이템과 성장 창은 크림색 바탕과 짙은 갈색 제목을 쓴다. 크리스털 회복약은 왼쪽부터 +10·+30·+50·+100을 같은 폭으로 잘라 2열로 표시한다. [능력치·성장 아이콘 원화](../Assets/04_Resources/Images/LobbyCardDetailIcons.png). 표시 항목과 등급 산정은 [카드 사양서](LOBBY-CARDS.md)를 따른다.
 
-인벤토리 제목 옆에 카드와 아이템 탭을 두고 선택한 탭을 짙은 청록색으로 표시한다. 카드 탭의 검색창 왼쪽에는 [카드 포인트 원화](../Assets/04_Resources/Images/LobbyCardPoints.png) 위쪽 다섯 번째 칸의 파란 별 카드와 현재 목록의 카드 수를 표시한다. 오른쪽에는 짙은 청록색 [정렬 버튼](LOBBY-TABS.md#인벤토리)에 밝은 글자와 노란 방향 표시를 넣는다. 크림색 메뉴의 각 행에는 아이콘과 기준을 배치하고 선택한 행은 민트색 배경과 체크로 표시한다. 하단 방향 버튼은 구분선 아래에 둔다. 정렬한 카드는 한 줄에 세 장씩 표시한다. 스크롤하면 보이는 캐릭터가 대기 동작을 반복한다. 768 × 192 [카드 아이콘 원화](../Assets/04_Resources/Images/LobbyCardIcons.png)는 왼쪽부터 은별, 금별, 돋보기, 번개가 박힌 보라색 마비 트랩이다. 등급별 별은 카드 왼쪽 위, 돋보기는 오른쪽 위에 놓는다. 트랩은 [속성별 정령 초상](../Assets/04_Resources/Images/LobbyTrapSpirits.png)을 원색으로 표시한다.
+인벤토리 제목 옆에 카드·아이템·스킨 탭을 둔다. 스킨 미리보기 아래에는 블록·보드·디펜스 배경과 전체 분류를 둔다. 선택한 탭은 상점과 같은 금색 받침으로 표시한다. 카드 탭의 검색창 왼쪽에는 [카드 포인트 원화](../Assets/04_Resources/Images/LobbyCardPoints.png) 위쪽 다섯 번째 칸의 파란 별 카드와 현재 목록의 카드 수를 표시한다. 오른쪽에는 연한 금색 [정렬 버튼](LOBBY-TABS.md#인벤토리)에 갈색 글자와 방향 표시를 넣는다. 크림색 메뉴의 각 행에는 아이콘과 기준을 배치하고 선택한 행은 연한 금색 배경과 체크로 표시한다. 하단 방향 버튼은 구분선 아래에 둔다. 정렬한 카드는 한 줄에 세 장씩 표시한다. 스크롤하면 보이는 캐릭터가 대기 동작을 반복한다. 768 × 192 [카드 아이콘 원화](../Assets/04_Resources/Images/LobbyCardIcons.png)는 왼쪽부터 은별, 금별, 돋보기, 번개가 박힌 보라색 마비 트랩이다. 등급별 별은 카드 왼쪽 위, 돋보기는 오른쪽 위에 놓는다. 트랩은 [속성별 정령 초상](../Assets/04_Resources/Images/LobbyTrapSpirits.png)을 원색으로 표시한다.
 
 카드 전체를 누르면 그 자리에서 중앙으로 커지고 뒤의 목록이 어두워진다. 확대가 끝나면 특수 동작을 한 번 재생하고 대기로 돌아온다. 방울펭귄은 [상세 초상을 눌렀을 때](LOBBY-CARDS.md#화면에-표시할-정보) 웃으며 뛴다. 오른쪽 위 돋보기는 같은 초상의 고유 특성명·효과와 공격 동작·격자를 함께 보여준다. 배치 칸은 레몬색, 사격 가능한 칸은 청록색이다. 토끼는 시트의 사격 자세, 새싹거북과 다른 동물은 프리팹의 공격 동작, 트랩은 발동 섬광을 재생한다. **다시 재생**은 동작을 처음부터 보여준다. 왼쪽 위의 [뒤로 가기 화살표](../Assets/04_Resources/Images/LobbyCardBack.png)는 미리보기에서 카드 상세로, 상세에서 원래 목록 위치로 돌아간다. 화면 전환 애니메이션을 끄면 팝업이 즉시 열리고 닫힌다.
 
@@ -149,14 +150,13 @@ Unity에서 프리팹을 Canvas 아래에 두고 Animator에서 `Walk_SE`나 `Sp
 [Unity 샘플 패키지](art/lobby-units/LobbyUnits.unitypackage)를 임포트하면 `Assets/LobbyUnits` 아래에 두 SpriteRenderer 프리팹과 Animator Controller가 생긴다. 상태 이름은 `E_Walk`처럼 방향과 동작을 조합한다. Idle·Walk는 제자리 반복, Attack·Special은 같은 방향의 Idle로 복귀한다. 공격과 스페셜은 캐릭터 동작 샘플이다. 실제 피해·보호막·투사체 방향 판정은 게임 규칙에서 정의한다.
 
 ## 버튼과 닫기 아이콘
-
 | 요소 | 새 UI에 적용할 때 |
 |---|---|
 | 공용 버튼 | 레몬색 상판의 왼쪽 위에 흰 반사광을 두고, 아래를 진한 노랑으로 마무리한다. 기본 프리팹의 라벨은 30pt 고동색(#5B3816)이며 실제 화면에서 크기를 조정한다. [Button 프리팹](../Assets/Resources/Prefab/UI/Module/Button.prefab) · [노란 버튼](../Assets/04_Resources/Images/Btn_MainButton_Yellow.Png) |
 | 퍼즐 일시정지 | 대전의 정찰병 수 아래에 일시정지 버튼을 둔다. 창을 열면 전장과 퍼즐 위에 검정색(알파 0.9)을 한 겹 깐다. [책을 펼친 토끼](../Assets/Resources/Texture/UI/PauseGuide.png)는 [민트색 패널](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab) 왼쪽 위에 둔다. 흰색 카드에는 제목과 상세 설명용 책 아이콘, 실제 블록 또는 수치 예시, 두 줄 요약, 좌우 화살표와 쪽수를 둔다. 일시정지와 도움말 상세의 닫기 버튼은 준비·대전 팝업과 같은 [공용 원형 아이콘](../Assets/04_Resources/Images/Icon_PictoIcon_Close01.png)을 쓴다. 나가기는 흰색, 계속하기는 청록색 직사각형으로 만들고 모서리만 살짝 둥글린다. |
 | 준비 팝업 조작 | START에는 하늘색 젤리 버튼을 쓰고, 닫기는 산호색 원 안에 흰색 ×를 표시한다. [하늘색 버튼](../Assets/04_Resources/Images/Btn_MainButton_Sky.Png) · [닫기 아이콘](../Assets/04_Resources/Images/Icon_PictoIcon_Close01.png) |
 
-[로비 씬](../Assets/01_Scenes/LobbyScene.unity)은 800 × 1422 기준으로 [참여하기](../Assets/Resources/Texture/UI/button_Image/LobbyJoinMandarin.png)를 520 × 175로 놓고 크림색 띠에 리그 일정을 표시한다. [배치 버튼](../Assets/Resources/Prefab/UI/Lobby/PlacementButton.prefab)은 128 × 167이며 화면 오른쪽에 맞춘다.
+[로비 씬](../Assets/01_Scenes/LobbyScene.unity)은 800 × 1422 기준으로 520 × 175 크림 패널 안에 [참여하기](../Assets/04_Resources/Images/Btn_MainButton_Yellow.Png)를 500 × 107로 놓고 아래 띠에 시계와 리그 일정을 나란히 표시한다. [배치 버튼](../Assets/Resources/Prefab/UI/Lobby/PlacementButton.prefab)은 128 × 167이며 화면 오른쪽에 맞춘다.
 
 버튼 원화를 교체할 때는 Sprite Editor의 Border를 원본과 대조한다. 왼쪽·아래·오른쪽·위 순서로 노란 버튼은 `20 / 40 / 20 / 20`, 하늘색 버튼은 `27 / 0 / 27 / 0`이다. 임포트 값은 파일마다 다르므로 같은 역할의 원본을 기준으로 삼는다.
 

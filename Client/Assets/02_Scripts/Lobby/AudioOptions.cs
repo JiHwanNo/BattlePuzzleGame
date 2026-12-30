@@ -19,7 +19,7 @@ internal sealed class AudioOptions : MonoBehaviour
     {
         foreach (Image image in _surfaces)
         {
-            LagoonUI.Surface(image, image.color);
+            LagoonUI.PrepareSurface(image);
         }
         foreach (TMP_Text label in _captions)
         {
@@ -36,6 +36,7 @@ internal sealed class AudioOptions : MonoBehaviour
         _sliders[index].SetValueWithoutNotify(SoundManager.Level(index));
         _sliders[index].interactable = on;
         _states[index].text = LocalizationManager.Text(on ? "options.on" : "options.off");
+        _states[index].color = on ? Color.white : new Color32(30, 64, 67, 255);
         _states[index].rectTransform.SetAnchors(on ? .04f : .46f, .06f, on ? .54f : .96f, .94f);
         _knobs[index].SetAnchors(on ? .57f : .05f, .1f, on ? .95f : .43f, .9f);
         LagoonUI.Surface(_switches[index], on ? new Color32(9,177,138,255) : new Color32(137,173,175,255));

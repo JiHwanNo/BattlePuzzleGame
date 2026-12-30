@@ -49,7 +49,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
     internal LobbyCard SelectedCard => _selectedCard;
     internal event System.Action PlacementChanged;
     internal event System.Action CombatChanged;
-    internal event System.Action<ServerProgress.Grant[]> ReturnRewardsReceived;
     [SerializeField] private RectTransform _actorsRoot;
     private int _selected = -1;
     private int _moving = -1;
@@ -165,15 +164,6 @@ internal sealed partial class LobbyDefenseView : MaskableGraphic, IPointerClickH
         Refresh();
         _world.gameObject.SetActive(true);
         return true;
-    }
-
-    /// <summary>서버에서 정산을 마친 방치형 보상을 로비에 한 번 표시한다.</summary>
-    internal void ShowReturnRewards()
-    {
-        if (ReturnRewardsReceived != null && ServerProgress.TakeRewards(out ServerProgress.Grant[] grants))
-        {
-            ReturnRewardsReceived(grants);
-        }
     }
 
     /// <summary>정비 중 <paramref name="card"/>를 회수하면 빈 전장 칸과 보유 상태를 저장하고 표시한다.</summary>

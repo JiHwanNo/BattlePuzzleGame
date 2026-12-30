@@ -16,7 +16,7 @@ internal sealed class InventorySortRow : MonoBehaviour
     internal void Initialize(InventorySortMenu menu)
     {
         _menu = menu;
-        LagoonUI.Surface(_selection, _selection.color);
+        LagoonUI.PrepareSurface(_selection);
     }
 
     /// <summary><paramref name="index"/>의 <paramref name="label"/>과 <paramref name="icon"/>의 <paramref name="region"/>을 표시하고

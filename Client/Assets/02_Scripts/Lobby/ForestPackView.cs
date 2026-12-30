@@ -83,7 +83,10 @@ internal sealed partial class ForestPackView : MonoBehaviour
             }
             foreach (Image panel in Panels)
             {
-                ForestPackEffect.Round(panel, Grove.canvas.referencePixelsPerUnit);
+                if (panel.sprite == null)
+                {
+                    ForestPackEffect.Round(panel, Grove.canvas.referencePixelsPerUnit);
+                }
             }
             foreach (RawImage star in Sparks)
             {

@@ -43,6 +43,14 @@ internal sealed class UIResourceAmount : MonoBehaviour
         _amount.text = $"+{amount:N0}";
     }
 
+    /// <summary>팝업의 보상 칸 안에서는 아이콘 터치 영역을 유지하고 <paramref name="amount"/>를 이름 옆에 표시한다.</summary>
+    internal void SetInlineReward(long amount)
+    {
+        _surface.color = Color.clear;
+        _delta.gameObject.SetActive(false);
+        _amount.text = $"× {amount:N0}";
+    }
+
     /// <summary>보유량 <paramref name="balance"/>과 증감량 <paramref name="delta"/>로 거래 전후를 표시한다. 부족하면 보유량과 필요량을 나란히 둔다.</summary>
     internal void SetBalance(int balance, int delta = 0)
     {

@@ -49,7 +49,7 @@ internal sealed class LobbyMainControls : MonoBehaviour
         Header.gameObject.SetActive(true);
         foreach (Image panel in Surfaces)
         {
-            LagoonUI.Surface(panel, panel.color);
+            LagoonUI.PrepareSurface(panel);
         }
         Title.text = LocalizationManager.Text("lobby.join");
         Title.outlineColor = Title.color;

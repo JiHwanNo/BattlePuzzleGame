@@ -157,6 +157,22 @@ internal static class LagoonUI
     private static readonly System.Collections.Generic.Dictionary<Color32, Sprite> _surfaces =
         new System.Collections.Generic.Dictionary<Color32, Sprite>();
 
+    /// <summary>프리팹에 원화가 없는 <paramref name="panel"/>만 기본 표면으로 초기화한다.</summary>
+    internal static void PrepareSurface(Image panel)
+    {
+        if (panel.sprite == null)
+        {
+            Surface(panel, panel.color);
+        }
+    }
+
+    /// <summary>선택한 <paramref name="face"/>의 금색 받침만 표시하고 <paramref name="label"/>은 선택에 맞춰 대비를 바꾼다.</summary>
+    internal static void SetTab(Image face, TMPro.TMP_Text label, bool selected)
+    {
+        face.color = selected ? Color.white : Color.clear;
+        label.color = selected ? new Color32(101, 51, 14, 255) : new Color32(137, 83, 37, 255);
+    }
+
     /// <summary><paramref name="image"/>에 모서리가 늘어나지 않는 젤리 표면과 <paramref name="tint"/> 색을 적용한다.</summary>
     internal static void Surface(Image image, Color tint)
     {

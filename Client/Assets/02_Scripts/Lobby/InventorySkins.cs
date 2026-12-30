@@ -40,9 +40,6 @@ internal sealed class InventorySkins : MonoBehaviour
     [SerializeField] private TMP_Text _summary;
     [SerializeField] private Button _accept;
     [SerializeField] private TMP_Text _balance;
-    private static readonly Color Active = new Color32(6, 105, 117, 255);
-    private static readonly Color Mint = new Color32(159, 245, 222, 255);
-    private static readonly Color Ink = new Color32(13, 67, 79, 255);
     private static readonly string[] FieldNames = { "skin.brook", "skin.willow", "skin.meadow" };
     private static readonly string[] FieldArt = { "LobbyBrookMeadow", "LobbyWillowMeadow", "LobbyBattleMeadow" };
     private readonly Sprite[] _colors = new Sprite[5];
@@ -67,7 +64,7 @@ internal sealed class InventorySkins : MonoBehaviour
         _select = select;
         foreach (Image surface in _surfaces)
         {
-            LagoonUI.Surface(surface, surface.color);
+            LagoonUI.PrepareSurface(surface);
         }
         foreach (TMP_Text caption in _captions)
         {
@@ -89,8 +86,7 @@ internal sealed class InventorySkins : MonoBehaviour
     internal void Show(bool visible)
     {
         Panel.SetActive(visible);
-        LagoonUI.Surface(Tab.image, visible ? Active : Mint);
-        _tabLabel.color = visible ? Color.white : Ink;
+        LagoonUI.SetTab(Tab.image, _tabLabel, visible);
         CloseDialog();
         if (visible)
         {
@@ -432,8 +428,7 @@ internal sealed class InventorySkins : MonoBehaviour
         bool field = _category == 2;
         for (int i = 0; i < _tabs.Length; i++)
         {
-            LagoonUI.Surface(_tabs[i], _category == i ? Active : Mint);
-            _tabLabels[i].color = _category == i ? Color.white : Ink;
+            LagoonUI.SetTab(_tabs[i], _tabLabels[i], _category == i);
         }
         _grid.SetActive(!field);
         _fields[0].gameObject.SetActive(field);
@@ -485,6 +480,6 @@ internal sealed class InventorySkins : MonoBehaviour
             }
         }
         _applyLabel.text = LocalizationManager.Text(action, price);
-        LagoonUI.Surface(_apply.image, allowed ? new Color32(255, 222, 98, 255) : new Color32(221, 237, 228, 255));
+        _apply.image.color = allowed ? Color.white : new Color32(218, 213, 203, 255);
     }
 }

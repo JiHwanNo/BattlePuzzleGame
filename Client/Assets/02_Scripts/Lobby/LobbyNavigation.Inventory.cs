@@ -239,10 +239,8 @@ internal sealed partial class LobbyNavigation
         {
             RefreshPotions();
         }
-        LagoonUI.Surface(_cardsTab.image, cards ? Lagoon : Mint);
-        LagoonUI.Surface(_itemsTab.image, items ? Lagoon : Mint);
-        _cardsLabel.color = cards ? Pearl : Ink;
-        _itemsLabel.color = items ? Pearl : Ink;
+        LagoonUI.SetTab(_cardsTab.image, _cardsLabel, cards);
+        LagoonUI.SetTab(_itemsTab.image, _itemsLabel, items);
         if (_pages[1].gameObject.activeInHierarchy)
         {
             RefreshCatalog(1);

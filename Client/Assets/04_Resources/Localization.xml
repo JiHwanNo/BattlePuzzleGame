@@ -205,7 +205,8 @@
   <Text key="idle.badge_progress" en="{0}/{1}" ko="{0}/{1}" />
   <Text key="idle.checking" en="Checking rewards..." ko="보상 확인 중…" />
   <Text key="idle.none" en="No rewards available yet." ko="지금 받을 수 있는 보상이 없습니다." />
-  <Text key="idle.progress" en="Waves {0} - Next reward {1}/{2}" ko="웨이브 {0}회 · 다음 보상 {1}/{2}" />
+  <Text key="idle.waves" en="Total waves  {0:N0}" ko="누적 웨이브  {0:N0}회" />
+  <Text key="idle.next" en="Next reward" ko="다음 보상" />
   <Text key="idle.rate" en="Stage {0} - 1 wave per {1}s, up to {2}h" ko="{0}단계 기준 {1}초마다 1회 · 최대 {2}시간" />
   <Text key="idle.claim" en="Claim" ko="수령" />
   <Text key="idle.close" en="Close" ko="닫기" />

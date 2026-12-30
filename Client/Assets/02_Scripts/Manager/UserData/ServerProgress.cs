@@ -142,8 +142,7 @@ internal static class ServerProgress
     private static string _uid;
     private static double _receivedAt;
     private static long _serverUtc;
-    private static readonly List<Grant> _awards = new List<Grant>();
-    private static int _verifiedAwards;
+    private static readonly List<Grant> _pendingAwardChecks = new List<Grant>();
     internal static LobbyDefenseBoard.Progress Board { get; private set; }
     internal static LobbyDefenseBoard Defense { get; private set; }
 
@@ -230,11 +229,10 @@ internal static class ServerProgress
         LeagueEndsAtUtc = 0;
         _serverUtc = 0;
         _paused = _pauseRequested = Busy = Failed = NeedsReload = DataMismatch = RoundActive = CanRetry = false;
-        _verifiedAwards = 0;
         Board = null;
         IsRetry = false;
         RoundGold = PendingPuzzleGold = 0;
-        _awards.Clear();
+        _pendingAwardChecks.Clear();
         Defense = null;
     }
 
@@ -532,7 +530,7 @@ internal static class ServerProgress
                 {
                     Board.Credit(asset, grant.amount, grant.unitKey);
                 }
-                _awards.Add(grant);
+                _pendingAwardChecks.Add(grant);
             }
         }
         switch (sent.kind)
@@ -697,9 +695,8 @@ internal static class ServerProgress
         {
             return;
         }
-        for (; _verifiedAwards < _awards.Count; _verifiedAwards++)
+        foreach (Grant grant in _pendingAwardChecks)
         {
-            Grant grant = _awards[_verifiedAwards];
             AssetType asset = grant.currency.ToAssetType();
             // 무료·유료 골드는 합계에 한도를 적용한다.
             bool capped = asset switch
@@ -713,19 +710,6 @@ internal static class ServerProgress
                 Failed = DataMismatch = true;
             }
         }
-    }
-
-    /// <summary>로비에 수령 알림을 띄울 방치형 보상 <paramref name="grants"/>를 한 번만 전달한다.</summary>
-    internal static bool TakeRewards(out Grant[] grants)
-    {
-        if (_awards.Count == 0)
-        {
-            grants = Array.Empty<Grant>();
-            return false;
-        }
-        grants = _awards.ToArray();
-        _awards.Clear();
-        _verifiedAwards = 0;
-        return true;
+        _pendingAwardChecks.Clear();
     }
 }

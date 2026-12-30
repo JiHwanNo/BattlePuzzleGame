@@ -93,13 +93,13 @@ internal sealed class ShopPage : MonoBehaviour
         _draw = draw;
         foreach (Image panel in _surfaces)
         {
-            LagoonUI.Surface(panel, panel.color);
+            LagoonUI.PrepareSurface(panel);
         }
         foreach (Caption caption in _captions)
         {
             caption.Label.text = LocalizationManager.Text(caption.Key);
         }
-        _shopIcon.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyNavigation");
+        _shopIcon.texture = AssetManager.Instance.LoadResource<Texture2D>("Texture/UI/Lobby/CreamIcons");
         Texture2D currency = AssetManager.Instance.LoadAsset<Texture2D>("LobbyResourceBar");
         Texture2D points = AssetManager.Instance.LoadAsset<Texture2D>("LobbyCardPoints");
         foreach (RawImage icon in _currencies)
@@ -181,9 +181,7 @@ internal sealed class ShopPage : MonoBehaviour
         {
             bool selected = i == tab;
             _lists[i].gameObject.SetActive(selected);
-            Color active = i == 0 ? new Color32(0, 148, 144, 255) : new Color32(137, 80, 229, 255);
-            LagoonUI.Surface(_tabs[i], selected ? active : new Color32(203, 226, 222, 255));
-            _tabNames[i].color = selected ? Color.white : new Color32(53, 101, 110, 255);
+            LagoonUI.SetTab(_tabs[i], _tabNames[i], selected);
         }
         _lists[tab].StopMovement();
         _lists[tab].verticalNormalizedPosition = 1f;
@@ -195,9 +193,9 @@ internal sealed class ShopPage : MonoBehaviour
         _mask = ServerProgress.ShopMask;
         bool claimed = (_mask & 1) != 0;
         _giftLabel.text = LocalizationManager.Text(claimed ? "shop.ad" : "shop.free");
-        _giftLabel.color = claimed ? Color.white : new Color32(32, 79, 34, 255);
+        _giftLabel.color = claimed ? new Color32(10, 70, 96, 255) : new Color32(92, 54, 30, 255);
         _giftNote.text = LocalizationManager.Text(claimed ? "shop.ad_note" : "shop.free_note", SpendingCosts.Current.Shop[0].Coins);
-        LagoonUI.Surface(_giftButton, claimed ? new Color32(44, 151, 239, 255) : new Color32(175, 244, 97, 255));
+        _giftButton.color = claimed ? new Color32(180, 244, 255, 255) : Color.white;
         for (int i = 0; i < _deals.Length; i++)
         {
             Offer item = SpendingCosts.Current.Shop[i + 1];
