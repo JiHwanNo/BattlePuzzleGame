@@ -194,6 +194,7 @@ internal static class ProfileRegression
         CheckTestUid(network);
         CheckReceiptRevision();
         SessionRegression.Verify();
-        Console.WriteLine("프로필, 계정 전환, 게스트 복구·갱신 및 로그아웃 회귀 검사 통과");
+        PendingActionRegression.Verify();
+        Console.WriteLine("프로필, 계정 전환, 게스트 복구·갱신, 로그아웃 및 대기 요청 복구 검사 통과");
     }
 }

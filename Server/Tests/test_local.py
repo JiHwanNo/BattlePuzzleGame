@@ -1861,6 +1861,11 @@ class LocalApiTests(unittest.TestCase):
         self.assertFalse(saved["InRound"])
         self.stop_server()
         self.start_server()
+        # 여전히 게시가 막힌 상태에서도 앱은 이미 승인된 완주를 확인할 수 있어야 한다.
+        recovered = self.action("finish", **request)
+        self.assertEqual(recovered["lastRequest"], request["requestId"])
+        self.assertEqual(self.part("User"), saved)
+        self.assertEqual(bucket.objects[key], original)
         bucket.deny = False
         self.action("finish", **request)
         self.action("finish", **request)

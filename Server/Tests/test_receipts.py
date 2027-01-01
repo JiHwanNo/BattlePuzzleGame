@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from threading import Barrier
+import time
 import unittest
 import uuid
 
@@ -87,6 +88,44 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(self.api.get("identity")["freeGold"], paid["user"]["freeGold"])
         self.assertIsNone(self.post(self.command("lobby", 4))["pack"])
         self.replay(purchase, paid, 5)
+
+    def test_finish_recovery_before_open(self):
+        """완주 응답을 받기 전 앱이 종료돼도 같은 요청부터 복구하고 다음 접속에서 한 번만 정산한다."""
+        self.post(self.command("open", 0))
+        entered = self.post(self.command("enter", 1))
+        gold = entered["user"]["freeGold"]
+        record = self.api.played("recover-" + uuid.uuid4().hex)
+        if os.environ.get("PUZZLE_TEST_POSTGRES"):
+            # DB는 HTTP로만 접근하므로 실제 경기 시간을 기다린다.
+            time.sleep(record["timeLimit"])
+        else:
+            self.api.shift_clock(RoundStart=record["timeLimit"])
+
+        saved = json.dumps(self.command("finish", 2, replay=json.dumps(record)))
+        # 서버 승인까지 확인하되 첫 응답 본문은 복구에 사용하지 않는다.
+        self.assertEqual(self.api.request("/user/actions", "POST", json.loads(saved))[0], 200)
+        self.api.stop_server()
+        self.api.start_server()
+        identity = self.api.get("identity")
+        self.assertEqual(identity.get("localStore"), "db" if os.environ.get("PUZZLE_TEST_POSTGRES") else None)
+        self.assertEqual((identity["uid"], identity["revision"], identity["freeGold"]), (self.uid, 3, gold))
+        finish = json.loads(saved)
+        recovered = self.post(finish)
+        self.assertEqual(recovered["lastRequest"], finish["requestId"])
+        self.assertEqual(recovered["user"]["revision"], 3)
+        self.assertEqual((recovered["pendingPuzzleGold"], recovered["puzzleGold"]), (test_local.FIRST_GOLD, 0))
+
+        reconnect = self.command("open", recovered["user"]["revision"])
+        settled = self.post(reconnect)
+        self.assertEqual((settled["pendingPuzzleGold"], settled["puzzleGold"]), (0, test_local.FIRST_GOLD))
+        self.replay(finish, recovered, 4)
+        self.replay(reconnect, settled, 4)
+        again = self.post(self.command("open", 4))
+        self.assertEqual((again["pendingPuzzleGold"], again["puzzleGold"]), (0, 0))
+        self.assertEqual(again["user"]["freeGold"], gold + test_local.FIRST_GOLD)
+        events = self.api.get("history")["events"]
+        self.assertEqual([e["kind"] for e in events], ["open", "enter", "finish", "open", "open"])
+        self.assertEqual(events[2]["recordId"], record["recordId"])
 
     def test_same_id_independent_accounts(self):
         """다른 UID의 같은 요청 ID는 별개다. 골드 지급과 차감은 각 계정에 한 번씩만 적용한다."""

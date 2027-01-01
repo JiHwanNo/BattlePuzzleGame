@@ -129,6 +129,9 @@ internal static class ServerProgress
     private static readonly SessionCheck _session = new SessionCheck();
     private static bool _retrySession;
     private static Command _pending;
+    private static PendingActionStore _store;
+    private static bool _recovering;
+    private static string _server;
     private static bool _paused;
     private static bool _pauseRequested;
     private static bool _supportsSnapshot;
@@ -210,13 +213,16 @@ internal static class ServerProgress
     internal static long LeagueEndsAtUtc { get; private set; }
     internal static long Now => _serverUtc + (long)(Time.realtimeSinceStartupAsDouble - _receivedAt);
 
-    /// <summary>계정이 바뀌면 이전 계정의 메모리 사본과 미확인 요청을 비운다.</summary>
+    /// <summary>계정이 바뀌면 메모리만 비우고 미확정 요청 파일은 해당 계정의 재접속까지 유지한다.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     internal static void Clear()
     {
         CancelSessionCheck();
         _retrySession = false;
         _pending = null;
+        _store = null;
+        _recovering = false;
+        _server = null;
         _uid = null;
         SupportsSkins = false;
         OwnedSkins = BlockSkin = BoardSkin = 0;
@@ -319,6 +325,7 @@ internal static class ServerProgress
         _pending = new Command
         {
             uid = _uid, revision = _version, requestId = Guid.NewGuid().ToString("N"), kind = kind,
+            data = GameDataManager.Instance.DataVersion,
             defenseSeconds = Board == null ? 0 : Board.Seconds - _confirmedSeconds,
             first = first, second = second, option = option, replay = replay, opponent = opponent, offerId = offerId,
             skinPrice = skinPrice
@@ -345,14 +352,91 @@ internal static class ServerProgress
         Dispatch();
     }
 
-    /// <summary>응답을 잃었을 때 동일한 요청 번호로 다시 보낸다.</summary>
+    /// <summary>기기 파일 오류와 역직렬화 오류만 저장 실패로 처리한다.</summary>
+    private static bool IsStorageError(Exception error) =>
+        error is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException or
+            ArgumentException or InvalidOperationException or NotSupportedException or System.Security.SecurityException;
+
+    /// <summary>인증한 서버와 계정의 요청 한 건을 복구한다. 다른 계정의 파일은 열지 않는다.</summary>
+    private static bool RestorePending()
+    {
+        try
+        {
+            _server = NetworkManager.Instance.BaseUrl.TrimEnd('/');
+            string mode = GameSession.Enabled ? "session" : NetworkManager.Instance.TestUid.Length > 0 ? "test" : "local";
+            _store = new PendingActionStore(Application.persistentDataPath, _server, _uid, mode + ":" + _identity.Profile.LocalStore);
+            string json = _store.Read();
+            if (json == null)
+            {
+                return true;
+            }
+            Command saved = JsonUtility.FromJson<Command>(json);
+            if (saved == null || saved.uid != _uid || saved.revision < 0 || saved.revision == long.MaxValue ||
+                !Guid.TryParseExact(saved.requestId, "N", out _) || string.IsNullOrWhiteSpace(saved.kind) ||
+                string.IsNullOrWhiteSpace(saved.data) || JsonUtility.ToJson(saved) != json)
+            {
+                throw new System.IO.InvalidDataException();
+            }
+            if (saved.kind is "enter" or "retry")
+            {
+                // 재실행 시 경기를 이어갈 수 없다. 이미 승인한 비용은 조회한 프로필에 반영되어 있다.
+                _store.Resolve(json);
+                return true;
+            }
+            _pending = saved;
+            // 과거 open의 영수증도 당시 게임 데이터와 시즌을 담고 있으므로 새 open으로 현재 상태를 읽는다.
+            _recovering = true;
+            return true;
+        }
+        catch (Exception error) when (IsStorageError(error))
+        {
+            Debug.LogError("대기 중인 진행 요청을 확인할 수 없어 새 접속을 보류합니다.");
+            Clear();
+            Failed = true;
+            return false;
+        }
+    }
+
+    /// <summary>전송할 때는 <paramref name="sent"/>를 먼저 기록하고, 승인·거절이 확정된 경우에만 <paramref name="resolved"/>로 지운다.</summary>
+    private static bool UpdatePending(Command sent, bool resolved)
+    {
+        try
+        {
+            if (_store == null || _server != NetworkManager.Instance.BaseUrl.TrimEnd('/') || sent.uid != _uid)
+            {
+                throw new InvalidOperationException();
+            }
+            string json = JsonUtility.ToJson(sent);
+            if (resolved)
+            {
+                _store.Resolve(json);
+            }
+            else
+            {
+                _store.Save(json);
+            }
+            return true;
+        }
+        catch (Exception error) when (IsStorageError(error))
+        {
+            Debug.LogError("진행 요청 파일을 갱신할 수 없습니다. 기기 저장 공간과 다른 실행 창을 확인하세요.");
+            Busy = false;
+            Failed = true;
+            return false;
+        }
+    }
+
+    /// <summary>응답을 잃었을 때 최초 요청 번호와 입력을 그대로 다시 보낸다.</summary>
     private static void Dispatch()
     {
         Busy = true;
         NotifyAvailability();
         Command sent = _pending;
-        // 다시 보낼 때도 지금 읽은 게임 데이터 버전을 실어 서버가 자기 데이터와 대조하게 한다.
-        sent.data = GameDataManager.Instance.DataVersion;
+        if (!UpdatePending(sent, false))
+        {
+            NotifyAvailability();
+            return;
+        }
         NetworkManager.Instance.Post<Command, Receipt>("user/actions", sent,
             result => Complete(sent, result), error => Reject(sent, error));
     }
@@ -360,24 +444,34 @@ internal static class ServerProgress
     /// <summary>요청 <paramref name="sent"/>의 오류 <paramref name="error"/>가 서버의 명시적 거절이면 잘못된 예측을 다시 제출하지 않는다.</summary>
     private static void Reject(Command sent, string error)
     {
-        if (sent == _pending && error != null && error.StartsWith("HTTP 412 ", StringComparison.Ordinal))
+        if (sent != _pending)
         {
-            // 서버와 다른 게임 데이터로 보낸 요청이다. 진행 기록은 그대로 두고 데이터부터 맞추게 한다.
-            DataMismatch = true;
+            return;
         }
-        if (sent == _pending && error != null &&
-            (error.StartsWith("HTTP 409 ", StringComparison.Ordinal) || error.StartsWith("HTTP 422 ", StringComparison.Ordinal)))
+        bool mismatch = error != null && error.StartsWith("HTTP 412 ", StringComparison.Ordinal);
+        if (error == null || !(mismatch || error.StartsWith("HTTP 409 ", StringComparison.Ordinal) ||
+            error.StartsWith("HTTP 422 ", StringComparison.Ordinal) || error.StartsWith("HTTP 400 ", StringComparison.Ordinal) ||
+            error.StartsWith("HTTP 413 ", StringComparison.Ordinal)))
+        {
+            Complete(sent, null);
+            return;
+        }
+        if (UpdatePending(sent, true))
         {
             if (Board == null)
             {
-                // 서버가 거부한 첫 이관은 수정된 기기 원본과 최신 변경 번호로 다시 준비한다.
                 Clear();
-                Failed = true;
-                return;
             }
-            NeedsReload = true;
+            else
+            {
+                _pending = null;
+                Busy = false;
+                NeedsReload = true;
+            }
+            DataMismatch = mismatch;
+            Failed = true;
         }
-        Complete(sent, null);
+        NotifyAvailability();
     }
 
     /// <summary><paramref name="sent"/>와 대응되는 <paramref name="result"/>만 반영한다.</summary>
@@ -391,7 +485,7 @@ internal static class ServerProgress
         try
         {
             ApplyReceipt(sent, result);
-            if (!Failed)
+            if (!Failed && !_recovering)
             {
                 Approved?.Invoke();
             }
@@ -412,7 +506,17 @@ internal static class ServerProgress
             Failed = true;
             return;
         }
+        if (!UpdatePending(sent, true))
+        {
+            return;
+        }
         _pending = null;
+        if (_recovering)
+        {
+            // 재실행 시에는 복구 전 보드와 팩이 없다. 예전 보상이나 연출을 재적용하지 않고 open에서 다시 읽는다.
+            _version = Math.Max(_version, Math.Max(result.user.revision, result.latestRevision));
+            return;
+        }
         // 요청은 이미 승인됐다. 이전 잔액·보상을 적용하거나 같은 행동을 재전송하지 않고 최신 확정본을 다시 읽는다.
         if (result.user.IsOutdated(result.latestRevision, _identity.Profile))
         {
@@ -582,9 +686,21 @@ internal static class ServerProgress
             _identity = identity;
             _uid = user.Uid;
             _version = user.Revision;
-            Send("open");
+            if (!RestorePending())
+            {
+                yield break;
+            }
+            if (_pending == null)
+            {
+                Send("open");
+            }
+            else
+            {
+                Dispatch();
+            }
         }
-        else if (_identity != identity || _uid != user.Uid || (_pending == null && user.Revision != _version))
+        else if (_identity != identity || _uid != user.Uid || _server != NetworkManager.Instance.BaseUrl.TrimEnd('/') ||
+            (_pending == null && user.Revision != _version))
         {
             if (Board == null)
             {
@@ -613,6 +729,16 @@ internal static class ServerProgress
         while (Busy)
         {
             yield return null;
+        }
+        if (!Failed && _recovering)
+        {
+            // open은 진행 중 경기를 정리하므로 미확정 완주부터 승인 여부를 확인한다.
+            _recovering = false;
+            Send("open");
+            while (Busy)
+            {
+                yield return null;
+            }
         }
         if (!Failed && _paused)
         {

@@ -63,6 +63,7 @@ public sealed class UserIdentity
     public string uid;
     public string nickname;
     public string leagueRank;
+    public string localStore;
     public ulong freeGold;
     public ulong paidGold;
     public ulong freeDia;
@@ -94,6 +95,7 @@ public sealed class UserProfile
     public string Uid { get; }
     public string Nickname { get; }
     public string LeagueRank { get; }
+    internal string LocalStore { get; }
     public ulong FreeGold { get; }
     public ulong PaidGold { get; }
     public ulong FreeDia { get; }
@@ -112,6 +114,7 @@ public sealed class UserProfile
         Uid = data.uid;
         Nickname = data.nickname;
         LeagueRank = data.leagueRank;
+        LocalStore = data.localStore;
         FreeGold = data.freeGold;
         PaidGold = data.paidGold;
         FreeDia = data.freeDia;

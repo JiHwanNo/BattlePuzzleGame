@@ -73,7 +73,7 @@ internal sealed class AccountStore
                     List<History> events = await files.ReadHistoryAsync(offset.GetValueOrDefault(), limit.GetValueOrDefault(int.MaxValue));
                     return Results.Ok(new { account.Revision, events });
                 }
-                return Read(name, account, profile, now, request.Query);
+                return Read(name, account, profile, now, request);
             }
             return await Commit(command, profile, files, now);
         }
@@ -184,17 +184,21 @@ internal sealed class AccountStore
     }
 
     /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="name"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.
-    /// <paramref name="query"/>로 매칭 프로필 포함과 로비의 기록 제외를 선택한다.</summary>
-    private IResult Read(string name, Account? account, PlayerProfile profile, long now, IQueryCollection query)
+    /// <paramref name="request"/>의 조회 조건과 개발 계정의 저장소 구분을 확인한다.</summary>
+    private IResult Read(string name, Account? account, PlayerProfile profile, long now, HttpRequest request)
     {
+        IQueryCollection query = request.Query;
         if (name == "identity")
         {
-            if (account == null)
+            IdentityResponse identity = account?.Identity(profile, now) ??
+                new IdentityResponse(profile.Uid, profile.Nickname, profile.FreeGold, profile.PaidGold,
+                    profile.FreeDia, profile.PaidDia, PlayerLives.Capacity, 0, 0, now, 0, profile.LeagueRank);
+            // 같은 로컬 주소로 번갈아 실행하는 파일 서버와 개발 DB의 대기 요청을 구분한다.
+            if (_storage.Database != null && !request.Headers.ContainsKey("Authorization"))
             {
-                return Results.Ok(new IdentityResponse(profile.Uid, profile.Nickname, profile.FreeGold, profile.PaidGold,
-                    profile.FreeDia, profile.PaidDia, PlayerLives.Capacity, 0, 0, now, 0, profile.LeagueRank));
+                identity = identity with { LocalStore = "db" };
             }
-            return Results.Ok(account.Identity(profile, now));
+            return Results.Ok(identity);
         }
         if (account == null)
         {
@@ -270,7 +274,7 @@ internal sealed class AccountStore
             }
             if (previous.Revision == account.Revision)
             {
-                await PublishPendingAsync(files, account);
+                await PublishPendingAsync(files, account, replaying: true);
             }
             return previous.Replay(account.Revision);
         }
@@ -293,7 +297,7 @@ internal sealed class AccountStore
             {
                 return Results.Conflict();
             }
-            await PublishPendingAsync(files, account);
+            await PublishPendingAsync(files, account, replaying: true);
             return Results.Ok(Receipt(account, profile, now));
         }
         // 클라이언트가 다른 게임 데이터로 예측한 행동은 판정하지 않고 데이터부터 맞추게 한다. 이미 확정한 요청의 재전송은 위에서 그대로 답한다.
@@ -415,8 +419,9 @@ internal sealed class AccountStore
         return Results.Ok(response);
     }
 
-    /// <summary><paramref name="files"/>에 확정된 <paramref name="account"/>의 이번 완주를 게시하고 재접속 때 남은 모드도 재시도한다.</summary>
-    private async Task PublishPendingAsync(IProgressSession files, Account account)
+    /// <summary><paramref name="files"/>에 확정된 <paramref name="account"/>의 이번 완주를 게시하고 재접속 때 남은 모드도 재시도한다.
+    /// <paramref name="replaying"/>이면 게시 장애 중에도 기존 영수증을 반환한다.</summary>
+    private async Task PublishPendingAsync(IProgressSession files, Account account, bool replaying = false)
     {
         bool reconnect = account.LastKind == "open";
         if (files.PendingReplays.Length == 0 || !_replays.Enabled ||
@@ -438,13 +443,13 @@ internal sealed class AccountStore
             try
             {
                 await _replays.UploadAsync(account.Uid, replay.RecordedPuzzleType, record, publication);
-                await files.MarkPublishedAsync(publication);
             }
-            catch (Exception error) when (reconnect && error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
+            catch (Exception error) when ((reconnect || replaying) && error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
             {
                 _log.LogWarning("S3 게시 재시도 보류 {Type}", error.GetType().Name);
                 break;
             }
+            await files.MarkPublishedAsync(publication);
         }
     }
 
