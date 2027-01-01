@@ -17,6 +17,7 @@ internal static class AdminAccounts
         GameSessions sessions, string environment)
     {
         string query = request.Query["query"].ToString().Trim();
+        bool compact = request.Query["compact"] == "1";
         if (query.Length > 100 || query.Any(char.IsControl) ||
             !int.TryParse(request.Query["offset"].FirstOrDefault() ?? "0", out int offset) || offset < 0 ||
             !int.TryParse(request.Query["limit"].FirstOrDefault() ?? "30", out int limit) || limit is < 1 or > 100)
@@ -36,11 +37,12 @@ internal static class AdminAccounts
                    coalesce(p.revision,0), coalesce(p.gold,0)::text, coalesce(p.free_dia+p.paid_dia,0)::text,
                    coalesce((p.state->>'LastSeen')::bigint,0), coalesce((p.state#>>'{Defense,Board,Stage}')::integer,0)
             FROM (SELECT count(*) AS n FROM matches) totals LEFT JOIN page a ON true
-            LEFT JOIN puzzle_game.progress p ON a.uid=p.uid ORDER BY a.created_at DESC, a.uid
+            LEFT JOIN puzzle_game.progress p ON NOT $4 AND a.uid=p.uid ORDER BY a.created_at DESC, a.uid
             """);
         command.Parameters.AddWithValue(query);
         command.Parameters.AddWithValue(limit);
         command.Parameters.AddWithValue(offset);
+        command.Parameters.AddWithValue(compact);
         List<object> items = [];
         long total = 0;
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(request.HttpContext.RequestAborted);
@@ -52,6 +54,15 @@ internal static class AdminAccounts
                 break;
             }
             string uid = reader.GetString(1);
+            if (compact)
+            {
+                // 검색 목록에는 상태만 표시하고 잔액과 진행은 선택한 계정에서 읽는다.
+                items.Add(new
+                {
+                    uid, nickname = reader.GetString(2), deleting = reader.GetBoolean(6), active = sessions.IsBusy(uid)
+                });
+                continue;
+            }
             bool google = reader.GetBoolean(4);
             bool apple = reader.GetBoolean(5);
             items.Add(new
@@ -63,6 +74,81 @@ internal static class AdminAccounts
             });
         }
         return Results.Ok(new { items, total, environment });
+    }
+
+    /// <summary><paramref name="database"/>에서 <paramref name="uid"/>의 계정과 진행을 한 번에 읽고 <paramref name="sessions"/>에서 요청 여부를 확인한다.
+    /// 화면을 전환하면 <paramref name="cancellation"/>으로 조회를 중단한다.</summary>
+    internal static async Task<IResult> SummaryAsync(NpgsqlDataSource database, string uid,
+        GameSessions sessions, CancellationToken cancellation)
+    {
+        if (uid.Length is < 1 or > 64 || uid.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.')))
+        {
+            return Results.BadRequest();
+        }
+        await using NpgsqlCommand command = database.CreateCommand("""
+            SELECT a.nickname, a.is_dev, a.google_subject IS NOT NULL, a.apple_subject IS NOT NULL,
+                   a.deleting, a.version, coalesce(p.revision,0), a.has_progress,
+                   p.gold, p.paid_gold, p.free_dia, p.paid_dia,
+                   (p.state#>>'{User,FullAt}')::bigint, coalesce(p.state#>>'{User,ExtraLives}','0'),
+                   coalesce(p.state#>>'{User,PendingPuzzleGold}','0'),
+                   (p.state#>>'{Defense,Board,Stage}')::integer, p.state->>'LastKind',
+                   (p.state->>'LastSeen')::bigint, coalesce(p.state#>>'{Defense,Board,PendingPuzzleFrames}','0')
+            FROM puzzle_game.accounts a LEFT JOIN puzzle_game.progress p USING (uid)
+            WHERE a.uid = $1
+            """);
+        command.Parameters.AddWithValue(uid);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellation);
+        if (!await reader.ReadAsync(cancellation))
+        {
+            return Results.NotFound();
+        }
+        bool google = reader.GetBoolean(2);
+        bool apple = reader.GetBoolean(3);
+        string kind = google || apple ? "linked" : "guest";
+        bool deleting = reader.GetBoolean(4);
+        long revision = reader.GetInt64(6);
+        if (!deleting && reader.GetBoolean(7) != (revision > 0))
+        {
+            return Results.StatusCode(503);
+        }
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        return Results.Ok(new
+        {
+            uid, nickname = reader.GetString(0), kind = reader.GetBoolean(1) ? "dev" : kind, google, apple,
+            deleting, version = reader.GetInt64(5), revision, active = sessions.IsBusy(uid), serverUtc = now,
+            progress = deleting || revision == 0 ? null : ReadProgress(reader, now)
+        });
+    }
+
+    /// <summary><paramref name="reader"/>의 저장값을 게임과 같은 <paramref name="now"/> 기준으로 계산하고 재화는 십진 문자열로 전달한다.</summary>
+    private static object ReadProgress(NpgsqlDataReader reader, long now)
+    {
+        if (reader.IsDBNull(12) || reader.IsDBNull(15) || reader.IsDBNull(16) || reader.IsDBNull(17) ||
+            !ulong.TryParse(reader.GetString(13), out ulong extra) || extra > ulong.MaxValue - PlayerLives.Capacity ||
+            !ulong.TryParse(reader.GetString(14), out ulong pending) ||
+            !long.TryParse(reader.GetString(18), out long legacyFrames) || legacyFrames < 0)
+        {
+            throw new InvalidDataException("계정 진행 정보를 확인할 수 없습니다.");
+        }
+        // 진행 테이블의 제약으로 유료 골드는 총액 이하이며 다이아 합계는 ulong 범위다.
+        ulong gold = (ulong)reader.GetDecimal(8);
+        ulong paidGold = (ulong)reader.GetDecimal(9);
+        ulong freeDia = (ulong)reader.GetDecimal(10);
+        ulong paidDia = (ulong)reader.GetDecimal(11);
+        // ProgressActions.Settle과 같이 구형 완주 틱도 합산하되 잔액 한도 안에서만 표시한다.
+        ulong room = ulong.MaxValue - gold;
+        ulong legacyGold = (ulong)(legacyFrames / Puzzle.Core.ReturnReward.PuzzleFramesPerGold);
+        pending = Math.Min(pending, room);
+        pending += Math.Min(legacyGold, room - pending);
+        ulong lives = PlayerLives.Remaining(reader.GetInt64(12), now, extra, out int next);
+        return new
+        {
+            gold = gold.ToString(), freeGold = (gold - paidGold).ToString(), paidGold = paidGold.ToString(),
+            dia = (freeDia + paidDia).ToString(), freeDia = freeDia.ToString(), paidDia = paidDia.ToString(),
+            lives = lives.ToString(), capacity = PlayerLives.Capacity, nextLifeAtUtc = next == 0 ? 0 : now + next,
+            pendingPuzzleGold = pending.ToString(),
+            stage = reader.GetInt32(15), lastKind = reader.GetString(16), lastSeen = reader.GetInt64(17)
+        };
     }
 
     /// <summary>최근 관리자 삭제 이력 50건만 <paramref name="database"/>에서 조회한다.</summary>

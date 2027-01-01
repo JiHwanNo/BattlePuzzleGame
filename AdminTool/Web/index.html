@@ -41,6 +41,7 @@
       <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14m-9 4v7m4-7v7"/>
     </symbol>
     <symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 7 0 12 6 17 0 26 5 21 12Z"/></symbol>
     <symbol id="gem" viewBox="0 0 24 24"><path d="M2 9l5-6h10l5 6-10 12L2 9zm0 0h20m-10-6L8 9l4 12 4-12-4-6"/></symbol>
   </svg>
   <header>
@@ -91,8 +92,7 @@
             </div>
             <button type="submit" class="primary">검색</button>
           </form>
-          <div class="rows-header"><span id="count" aria-live="polite"></span><button id="resetQuery" hidden>검색 초기화</button></div>
-          <div class="grid labels" aria-hidden="true"><span>닉네임 / UID</span><span>계정 유형</span><span>상태</span><span>최근 접속</span></div>
+          <div class="rows-header"><span id="count" aria-live="polite"></span><span id="sort" class="hint">최근 생성순</span><button id="resetQuery" hidden>검색 초기화</button></div>
           <div id="rows"></div>
           <p id="empty" class="empty" role="status"></p>
           <div class="pagination">
@@ -102,29 +102,53 @@
             <button id="next" aria-label="다음 페이지"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
           </div>
         </section>
-        <section class="panel detail" id="detail" aria-labelledby="detailTitle">
-          <div class="section-title">
-            <h2 id="detailTitle" tabindex="-1">계정 상세</h2>
-            <button id="back" hidden>목록으로</button>
-          </div>
-          <p id="detailEmpty" class="empty">목록에서 계정을 선택하세요.</p>
+        <section class="detail" id="detail" aria-label="계정 요약" tabindex="-1">
+          <button id="back" hidden>목록으로</button>
+          <p id="detailEmpty" class="panel empty" role="status">목록에서 계정을 선택하세요.</p>
           <div id="profile" hidden>
-            <div id="profileHead"></div>
-            <div class="uid">
-              <code id="uid"></code>
-              <button id="copyUid" aria-label="UID 복사" title="UID 복사"><svg aria-hidden="true"><use href="#copy"/></svg></button>
+            <div class="panel summary">
+              <div class="identity">
+                <div id="portrait"></div>
+                <div>
+                  <div id="profileHead"></div>
+                  <div class="uid">
+                    <code id="uid"></code>
+                    <button id="copyUid" aria-label="UID 복사" title="UID 복사"><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                  </div>
+                </div>
+                <span class="hint">진행 변경 번호　<b id="revision"></b></span>
+              </div>
+              <div class="metadata"><span><span id="kind"></span>　<b id="providers"></b></span><span>스테이지　<b id="stage"></b></span></div>
             </div>
-            <dl class="metadata">
-              <div><dt>계정 유형</dt><dd id="kind"></dd></div>
-              <div><dt>연동 서비스</dt><dd id="providers"></dd></div>
-              <div><dt>최근 접속</dt><dd id="lastSeen"></dd></div>
-              <div><dt>스테이지</dt><dd id="stage"></dd></div>
-              <div><dt>진행 변경 번호</dt><dd id="revision"></dd></div>
-            </dl>
-            <dl class="balances">
-              <div><dt><svg class="coin" aria-hidden="true"><use href="#coin"/></svg>골드</dt><dd id="gold"></dd></div>
-              <div><dt><svg class="gem" aria-hidden="true"><use href="#gem"/></svg>다이아</dt><dd id="dia"></dd></div>
-            </dl>
+            <p class="panel empty" id="noProgress" hidden></p>
+            <section class="panel" id="resources">
+              <h2>보유 재화</h2>
+              <dl class="balances">
+                <div>
+                  <dt><svg class="coin" aria-hidden="true"><use href="#coin"/></svg>골드</dt>
+                  <dd><strong id="gold"></strong><span>무료 <b id="freeGold"></b></span> <span>유료 <b id="paidGold"></b></span></dd>
+                </div>
+                <div>
+                  <dt><svg class="gem" aria-hidden="true"><use href="#gem"/></svg>다이아</dt>
+                  <dd><strong id="dia"></strong><span>무료 <b id="freeDia"></b></span> <span>유료 <b id="paidDia"></b></span></dd>
+                </div>
+                <div>
+                  <dt><svg class="heart" aria-hidden="true"><use href="#heart"/></svg>라이프</dt>
+                  <dd><strong><span id="lives"></span> <small id="capacity"></small></strong><span id="recharge"></span></dd>
+                </div>
+              </dl>
+              <div class="settlement">
+                <b><svg aria-hidden="true"><use href="#history"/></svg>미정산 골드</b>
+                <span>로비 복귀 시 지급　<strong id="pending"></strong></span>
+              </div>
+            </section>
+            <section class="panel" id="lastAction">
+              <h2>마지막 저장 행동</h2>
+              <div class="action-info">
+                <svg aria-hidden="true"><use href="#history"/></svg><b id="actionName"></b><code id="actionCode"></code>
+                <span id="lastSeen" class="hint"></span>
+              </div>
+            </section>
             <div class="danger-area">
               <p class="hint" id="state"></p>
               <button id="remove" class="danger-outline"><svg aria-hidden="true"><use href="#trash"/></svg><span>계정 삭제</span></button>

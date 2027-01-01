@@ -76,6 +76,57 @@ class AdminTests(unittest.TestCase):
         self.management("/admin/delete", 401, {}, auth=False)
         self.management("/admin/accounts?limit=2000", 400)
         self.assertEqual(self.management("/admin/accounts?query=%25")["items"], [])
+        path = "/admin/accounts/" + self.uid
+        self.assertEqual(self.api.request(path)[0], 404)
+        self.management(path, 401, auth=False)
+        self.management(path, 404)
+        self.management(path + "/other", 400)
+
+    def test_summary(self):
+        self.api.player.update(freeGold=0, paidGold=0, freeDia=2**64-10, paidDia=9)
+        self.api.write(self.api.player)
+        self.api.action("open", dev_uid=self.uid)
+        path = "/admin/accounts/" + self.uid
+        try:
+            self.check_summary(path)
+        finally:
+            self.management("/admin/delete", 202, self.deletion(self.row(self.uid)))
+        self.management(path, 404)
+
+    def check_summary(self, path):
+        self.management(path[:-1], 404)
+        before = self.row(self.uid)
+        compact = self.management("/admin/accounts?compact=1&query=" + self.uid)
+        self.assertEqual(compact["items"], [{key: before[key] for key in ("uid", "nickname", "deleting", "active")}])
+        result = self.management(path)
+        self.assertEqual(set(result), {"uid", "nickname", "kind", "version", "revision", "active",
+                                      "deleting", "apple", "google", "serverUtc", "progress"})
+        for field in set(result) & set(before):
+            self.assertEqual(result[field], before[field])
+        progress = result["progress"]
+        self.assertEqual(progress, dict(gold="0", freeGold="0", paidGold="0", dia=str(2**64-1),
+                                        freeDia=str(2**64-10), paidDia="9", lives="5", capacity=5,
+                                        nextLifeAtUtc=0, pendingPuzzleGold="0", stage=before["stage"],
+                                        lastKind="open", lastSeen=before["lastSeen"]))
+        self.assertGreaterEqual(result["serverUtc"], progress["lastSeen"])
+        self.assertEqual(self.management(path)["progress"], progress)
+        self.assertEqual(self.row(self.uid), before)
+        self.assertEqual(len(self.api.get("history", self.uid)["events"]), 1)
+
+    def test_summary_recharge(self):
+        self.api.player["uid"] = self.uid
+        self.api.write(self.api.player)
+        now = self.api.get("identity")["serverUtc"]
+        self.api.action("open", legacyFullAt=now + 2400)
+        row = self.row(self.uid)
+        try:
+            progress = self.management("/admin/accounts/" + self.uid)["progress"]
+            identity = self.api.get("identity")
+            self.assertEqual(progress["lives"], str(identity["lives"]))
+            self.assertEqual(progress["nextLifeAtUtc"], identity["nextLifeAtUtc"])
+            self.assertEqual(progress["nextLifeAtUtc"], now + 600)
+        finally:
+            self.management("/admin/delete", 202, self.deletion(row))
 
     def test_delete_guest(self):
         status, _, data = self.api.request("/auth/guest", "POST", {})
@@ -85,6 +136,7 @@ class AdminTests(unittest.TestCase):
         row = self.row(uid)
         self.assertEqual(row["kind"], "guest")
         self.assertEqual(row["revision"], 0)
+        self.assertIsNone(self.management("/admin/accounts/" + uid)["progress"])
         incomplete = self.deletion(row)
         del incomplete["revision"]
         self.management("/admin/delete", 400, incomplete)
@@ -120,6 +172,9 @@ class AdminTests(unittest.TestCase):
         self.api.action("open", dev_uid=self.uid)
         row = self.row(self.uid)
         self.assertEqual(row["gold"], str(2**64-1))
+        progress = self.management("/admin/accounts/" + self.uid)["progress"]
+        self.assertEqual((progress["gold"], progress["freeGold"], progress["paidGold"]),
+                         (str(2**64-1), str(2**64-5), "4"))
         self.assertEqual(row["kind"], "dev")
         body = self.deletion(row)
         self.management("/admin/delete", 202, body)

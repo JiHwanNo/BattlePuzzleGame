@@ -107,6 +107,12 @@ internal sealed class AdminHost
         GameSessions sessions = services.GetRequiredService<GameSessions>();
         if (HttpMethods.IsGet(request.Method))
         {
+            const string accountPrefix = "/admin/accounts/";
+            if (path != null && path.StartsWith(accountPrefix, StringComparison.Ordinal))
+            {
+                return await AdminAccounts.SummaryAsync(database, path[accountPrefix.Length..], sessions,
+                    request.HttpContext.RequestAborted);
+            }
             return path switch
             {
                 "/admin/accounts" => await AdminAccounts.ListAsync(database, request, sessions, _environment),

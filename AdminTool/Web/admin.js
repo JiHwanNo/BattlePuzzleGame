@@ -5,6 +5,15 @@ const nav = document.querySelector("nav");
 const pageSize = 30;
 const smallScreen = matchMedia("(max-width: 930px)");
 const kinds = { guest: "게스트", linked: "연동 계정", dev: "개발 계정" };
+const actions = {
+  open: "게임 접속", lobby: "로비 복귀", pause: "일시정지", resume: "게임 재개", heartbeat: "진행 저장",
+  place: "카드 배치", move: "카드 이동", recall: "카드 회수", next: "다음 도전", draw: "카드 뽑기",
+  salvage: "카드 분해", upgrade: "카드 강화", fuse: "카드 합성", heal: "카드 치료",
+  idle: "방치 보상 확인", claim: "방치 보상 수령", shop: "상점 이용", skin: "스킨 변경",
+  packBuy: "팩 구매", packPick: "카드 선택", packSkip: "팩 자동 개봉", packDone: "개봉 결과 확인",
+  enter: "대전 입장", finish: "대전 완주", retry: "무료 재도전", leagueJoin: "리그 참여",
+  leagueClaim: "시즌 보상 수령", motion: "화면 전환 설정"
+};
 const numbers = new Intl.NumberFormat("ko-KR");
 const dateTime = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
@@ -17,6 +26,8 @@ let query = "";
 let offset = 0;
 let selected = null;
 let activeRead = null;
+let detailRead = null;
+let selectedUid = null;
 let draft = null;
 let sending = false;
 
@@ -68,7 +79,7 @@ async function request(path, body, signal) {
     });
     if (!response.ok) throw new Error("request", { cause: response.status });
     const data = await response.json();
-    if (body ? response.status !== 202 || data?.ok !== true : !Array.isArray(data?.items)) {
+    if (body && (response.status !== 202 || data?.ok !== true)) {
       throw new Error("response");
     }
     return data;
@@ -131,29 +142,90 @@ function badge(account) {
   return element("span", "badge", "정상");
 }
 
-function select(account, explicit = false) {
-  selected = account;
+async function select(uid, explicit = false) {
+  detailRead?.abort();
+  detailRead = null;
+  selectedUid = uid;
+  selected = null;
   for (const row of $("rows").children) {
-    row.setAttribute("aria-pressed", row.dataset.uid === account?.uid);
+    row.setAttribute("aria-pressed", row.dataset.uid === uid);
   }
-  $("profile").hidden = !account;
-  $("detailEmpty").hidden = !!account;
-  $("back").hidden = !account || !smallScreen.matches;
+  $("profile").hidden = true;
+  $("remove").disabled = true;
+  $("back").hidden = !uid || !smallScreen.matches;
+  $("portrait").replaceChildren();
   $("profileHead").replaceChildren();
-  if (!account) {
-    for (const field of $("profile").querySelectorAll("code, dd, p")) field.textContent = "";
-    $("remove").disabled = true;
-    return;
+  for (const field of $("profile").querySelectorAll("code, b[id], strong[id], span[id], small[id], p")) {
+    field.textContent = "";
   }
-  $("profileHead").append(avatar(account), element("strong", "", account.nickname || "이름 없음"), badge(account));
+  message("detailEmpty", uid ? "계정 요약을 불러오는 중…" : "목록에서 계정을 선택하세요.");
+  if (!uid) return;
+  $("updated").textContent = "";
+  if (explicit && smallScreen.matches) {
+    $("detail").focus({ preventScroll: true });
+  }
+  const current = new AbortController();
+  detailRead = current;
+  try {
+    const account = await request("/admin/accounts/" + encodeURIComponent(uid), null, current.signal);
+    if (detailRead !== current) return;
+    if (account?.uid !== uid || !Number.isSafeInteger(account.serverUtc) ||
+        (!account.deleting && (account.revision > 0) !== !!account.progress)) {
+      throw new Error("summary");
+    }
+    renderSummary(account);
+    selected = account;
+    $("updated").textContent = "조회 " + when(account.serverUtc).slice(-8) + " KST";
+    $("detailEmpty").hidden = true;
+    $("profile").hidden = false;
+  } catch (error) {
+    if (detailRead !== current) return;
+    if ([401, 403].includes(error.cause)) disconnect(errorText(error.cause));
+    else message("detailEmpty", errorText(error.cause));
+  } finally {
+    if (detailRead === current) {
+      detailRead = null;
+      if (explicit && smallScreen.matches && document.activeElement === $("detail")) {
+        $("detail").scrollIntoView({ block: "start" });
+      }
+    }
+  }
+}
+
+function renderSummary(account) {
+  const progress = account.progress;
+  $("portrait").append(avatar(account));
+  $("profileHead").append(element("strong", "", account.nickname || "이름 없음"), badge(account));
+  $("rows").querySelector('[aria-pressed="true"] .badge')?.replaceWith(badge(account));
   $("uid").textContent = account.uid;
   $("kind").textContent = kinds[account.kind] || "알 수 없음";
-  $("providers").textContent = [account.google && "Google", account.apple && "Apple"].filter(Boolean).join(" · ") || "없음";
-  $("stage").textContent = account.stage > 0 ? numbers.format(account.stage) : "기록 없음";
-  $("lastSeen").textContent = when(account.lastSeen);
+  $("providers").textContent = [account.google && "Google", account.apple && "Apple"].filter(Boolean).join(" · ");
+  $("stage").textContent = progress?.stage > 0 ? numbers.format(progress.stage) : "기록 없음";
   $("revision").textContent = Number.isSafeInteger(account.revision) ? numbers.format(account.revision) : "확인 필요";
-  $("gold").textContent = balance(account.gold);
-  $("dia").textContent = balance(account.dia);
+  $("resources").hidden = $("lastAction").hidden = !progress;
+  if (progress) {
+    message("noProgress");
+    for (const field of ["gold", "freeGold", "paidGold", "dia", "freeDia", "paidDia", "lives"]) {
+      const value = balance(progress[field]);
+      $(field).textContent = value;
+      $(field).classList.toggle("long-value", value.length > 11);
+    }
+    $("capacity").textContent = "/ " + progress.capacity;
+    const next = when(progress.nextLifeAtUtc);
+    const sameDay = next.slice(0, 10) === when(account.serverUtc).slice(0, 10);
+    $("recharge").textContent = progress.nextLifeAtUtc
+      ? "다음 충전 " + (sameDay ? next.slice(-8) : next.slice(5)) : "충전 완료";
+    $("pending").textContent = (progress.pendingPuzzleGold === "0" ? "" : "+") + balance(progress.pendingPuzzleGold);
+    $("actionName").textContent = Object.hasOwn(actions, progress.lastKind) ? actions[progress.lastKind] : "기타 행동";
+    $("actionCode").textContent = progress.lastKind;
+    $("lastSeen").textContent = when(progress.lastSeen) + " KST";
+  } else {
+    message("noProgress", account.deleting ? "삭제 대기 중인 계정입니다." : "아직 저장된 게임 진행 정보가 없습니다.");
+  }
+  updateRemoval(account);
+}
+
+function updateRemoval(account) {
   const dev = account.kind === "dev";
   const verified = Number.isSafeInteger(account.revision) && account.revision >= 0
     && Number.isSafeInteger(account.version) && account.version > 0
@@ -167,10 +239,6 @@ function select(account, explicit = false) {
   $("state").textContent = state;
   $("remove").disabled = account.active || account.deleting || account.needsRefresh || !verified;
   $("remove").querySelector("span").textContent = dev ? "개발 계정 초기화" : "계정 삭제";
-  if (explicit && smallScreen.matches) {
-    $("detailTitle").focus({ preventScroll: true });
-    $("detail").scrollIntoView({ block: "start" });
-  }
 }
 
 function renderAccounts(data, previous) {
@@ -178,6 +246,7 @@ function renderAccounts(data, previous) {
   const total = data.total;
   $("count").textContent = (query ? "검색 결과 " : "전체 계정 ") + numbers.format(total) + "개";
   $("resetQuery").hidden = !query;
+  $("sort").hidden = !!query;
   $("range").textContent = items.length ? [offset + 1, offset + items.length].map(n => numbers.format(n)).join(" – ") + "개" : "";
   $("pageNumber").textContent = (Math.floor(offset / pageSize) + 1) + " / " + Math.max(1, Math.ceil(total / pageSize));
   $("prev").disabled = offset === 0;
@@ -190,17 +259,16 @@ function renderAccounts(data, previous) {
     const text = element("span");
     text.append(element("strong", "", account.nickname || "이름 없음"), element("code", "", account.uid));
     person.append(avatar(account), text);
-    const seen = when(account.lastSeen);
+    text.title = account.uid;
     const arrow = $("next").firstElementChild.cloneNode(true);
-    const type = kinds[account.kind] || "알 수 없음";
-    const status = badge(account);
-    row.append(person, element("span", "", type), status, element("span", "", seen.slice(0, 10)), arrow);
-    row.setAttribute("aria-label", [account.nickname, account.uid, type, status.textContent, "최근 접속 " + seen].join(", "));
-    row.addEventListener("click", () => select(account, true));
+    row.append(person, badge(account), arrow);
+    row.addEventListener("click", () => select(account.uid, true));
     $("rows").append(row);
   }
-  select(items.find(item => item.uid === previous) || items[0] || null);
-  $("rows").scrollTop = 0;
+  const retained = items.find(item => item.uid === previous);
+  select((retained || items[0])?.uid || null);
+  if (retained) $("rows").querySelector('[aria-pressed="true"]').scrollIntoView({ block: "nearest" });
+  else $("rows").scrollTop = 0;
 }
 
 function renderAudit(items) {
@@ -218,7 +286,7 @@ function renderAudit(items) {
 }
 
 async function load({ feedback = "", keepSelection = false, focusTitle = false } = {}) {
-  const previous = keepSelection ? selected?.uid : null;
+  const previous = keepSelection ? selectedUid : null;
   activeRead?.abort();
   const current = new AbortController();
   activeRead = current;
@@ -234,14 +302,15 @@ async function load({ feedback = "", keepSelection = false, focusTitle = false }
   $("accounts").hidden = audit;
   $("audit").hidden = !audit;
   $("title").textContent = audit ? "감사 이력" : "계정 관리";
-  $("subtitle").textContent = audit ? "최근 삭제 요청 50건 · 처리 시각은 한국 시간 기준입니다." : "UID 또는 닉네임으로 계정을 찾아 진행 상태를 확인하세요.";
+  message("subtitle", audit ? "최근 삭제 요청 50건 · 처리 시각은 한국 시간 기준입니다." : "");
   $("resetQuery").hidden = !query;
   $(audit ? "accountsTab" : "auditTab").removeAttribute("aria-current");
   $(audit ? "auditTab" : "accountsTab").setAttribute("aria-current", "page");
   try {
-    const options = new URLSearchParams({ query, offset, limit: pageSize });
+    const options = new URLSearchParams({ query, offset, limit: pageSize, compact: 1 });
     const data = await request(audit ? "/admin/audit" : "/admin/accounts?" + options, null, current.signal);
     if (activeRead !== current) return;
+    if (!Array.isArray(data?.items)) throw new Error("response");
     if (audit) {
       renderAudit(data.items);
     } else {
@@ -255,7 +324,7 @@ async function load({ feedback = "", keepSelection = false, focusTitle = false }
     $("login").hidden = true;
     $("workspace").hidden = nav.hidden = $("logoutButton").hidden = false;
     document.title = $("title").textContent + " · Battle Puzzle";
-    $("updated").textContent = "조회 " + when(Date.now() / 1000).slice(-8) + " KST";
+    if (audit) $("updated").textContent = "조회 " + when(Date.now() / 1000).slice(-8) + " KST";
     if (focusTitle) $("title").focus();
   } catch (error) {
     if (activeRead !== current) return;
@@ -340,7 +409,7 @@ async function submitDelete(event) {
     $("cancel").textContent = "닫기";
     $("confirm").textContent = "요청 종료";
     target.needsRefresh = true;
-    select(target);
+    updateRemoval(target);
     message("deleteError", [400, 404, 409].includes(error.cause) ? errorText(error.cause)
       : "처리 여부를 확인할 수 없습니다. 목록을 새로고침하고 감사 이력을 확인하세요.");
     $("cancel").focus();
@@ -397,7 +466,7 @@ $("copyUid").addEventListener("click", async () => {
   }
 });
 $("back").addEventListener("click", () => $("rows").querySelector('[aria-pressed="true"]')?.focus());
-smallScreen.addEventListener("change", () => $("back").hidden = !selected || !smallScreen.matches);
+smallScreen.addEventListener("change", () => $("back").hidden = !selectedUid || !smallScreen.matches);
 $("remove").addEventListener("click", openDelete);
 $("deleteForm").addEventListener("input", validate);
 $("deleteForm").addEventListener("submit", submitDelete);

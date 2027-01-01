@@ -51,6 +51,7 @@
 | [서버 실행과 플레이 테스트](../../Server/README.md#플레이-테스트) · [클라이언트 연동](SERVER.md) | [Dev 테스트 UID 전환](../../Server/README.md#unity에서-테스트-계정-바꾸기), 계정 확인·재시도, 공유 DLL, API 연동 | 다른 계정으로 테스트하거나 서버 API를 작업할 때 |
 | [게스트 로그인과 계정 전환](../../Server/AUTH.md) · [제공자 설정](../../Server/PROVIDERS.md) | 게스트 자격 복원, Google·Apple 연동, 중복 접속 제한·로그아웃·탈퇴 | 계정 관리 기능을 변경하거나 실제 기기에서 검증할 때 |
 | [서버 개발 계획](../../Server/ROADMAP.md) | 현재 게임 행동과 서버 처리 범위, 다중 계정·DB·대전·월드 리그 구현 순서와 완료 조건 | 기능별 서버 작업을 정할 때 |
+| [어드민툴 작업 계획](../../AdminTool/ROADMAP.md) · [실행 방법](../../AdminTool/README.md) | 로컬 계정 관리 현황, 재화·카드·대전 문의별 확인 항목, 조회 API와 단계별 검증 기준 | 어드민툴을 확장하거나 운영 범위를 정할 때 |
 | [초기 서버 배포와 운영 비용](../../Server/DEPLOYMENT.md) | ECS와 EC2 한 대로 운영하는 구성, 비용 추정과 동시 접속 시험 | 외부 테스트·출시 준비 시 |
 | [HTTPS JSON 요청과 응답](../../Server/JSON-API.md) · [저장 필드 사전](../../Server/STORAGE.md) | 행동별 인자, 응답 예시와 파일별 필드·자료형 | 통신과 저장 데이터 대조 시 |
 | [SERVER-API-GUIDE.md](SERVER-API-GUIDE.md) | 공유 DTO·데이터 레이어·POST 요청 추가 절차 | 새 서버 API를 붙일 때 |

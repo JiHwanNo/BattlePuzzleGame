@@ -37,6 +37,7 @@ Test UID를 비우고 Dev Guest Login을 끄면 [기본 계정](Data/player.json
 | 저장 모드·과거 영수증 | [ProgressStorage](ProgressStorage.cs) · [AccountStore](AccountStore.cs) | `IProgressSession`, `ActionReceipt`, `Fingerprint`, `Validate`, `Replay`, `FindReceiptAsync` |
 | PostgreSQL 저장과 동시 변경 | [PostgresProgress](PostgresProgress.cs) · [ProgressStorage](ProgressStorage.cs) · [초기 SQL](Sql/001_progress.sql) | `LoadAsync`, `SaveAsync`, `ProgressConflictException`, `ReadHistoryAsync`, `MarkPublishedAsync`, `RemoveAsync` |
 | DB 인증·관리자 삭제 | [DatabaseAccounts](DatabaseAccounts.cs) · [계정 SQL](Sql/002_accounts.sql) | `Load`, `Insert`, `Commit`, `DeleteByAdmin` |
+| [관리자 계정 요약](../AdminTool/README.md#계정-요약)·감사 이력 | [AdminHost](../AdminTool/AdminHost.cs) · [AdminAccounts](../AdminTool/AdminAccounts.cs) | `DispatchAsync`, `ListAsync`, `SummaryAsync`, `ReadProgress`, `HistoryAsync` |
 | 파일 계정·기존 DB 인증 이전 | [AccountMigration](AccountMigration.cs) · [LegacyDatabaseAuth](LegacyDatabaseAuth.cs) | `RunAsync` |
 | 계정별 모드 추첨·CPU 기록 생성·검증본 재사용 | [LocalBattleMatches](LocalBattleMatches.cs) · [GameRules](GameRules.cs) | `Rotation`, `Next`, `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent`, `CompatibleRecords` |
 | S3 인증·최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `FindUsbCredentials`, `ReadCredentials`, `ReplayMatch`, `ReplayPublication`, `PreparePublication`, `CanPublish`, `PublishPendingAsync`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
