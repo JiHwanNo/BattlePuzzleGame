@@ -106,7 +106,7 @@ aws_secret_access_key =
 | `GET /user/history` | [행동·보상·경기 이력과 범위 조회](HistoryArchive.cs) |
 | `POST /user/actions` | [진행 요청](ProgressActions.cs) · [경기 검증](GameRules.cs) |
 
-[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 여러 테스트 계정을 처리한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 실제 제공자 등록과 서버 배포는 후속 작업이다.
+[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 여러 테스트 계정을 처리한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 개발 PC에서 Google 연동을 확인했다. [모바일 인증과 서버 배포](ROADMAP.md#다음-작업-체크리스트)는 후속 작업이다.
 
 [API 추가 안내](../Client/docs/SERVER-API-GUIDE.md) · [모의 응답 검사](../Client/Tests/UserData/ProfileRegression.cs)
 
