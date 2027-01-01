@@ -6,6 +6,15 @@ internal static class Program
     /// <summary>실행 옵션 <paramref name="args"/>에서 로컬 포트를 읽고 HTTP 서버를 시작한다.</summary>
     public static async Task Main(string[] args)
     {
+        if (args.Any(arg => arg.StartsWith("--admin-preview", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (args is not ["--admin-preview"])
+            {
+                throw new InvalidOperationException("조회 전용 실행에는 --admin-preview만 지정하세요.");
+            }
+            await AdminPreview.RunAsync();
+            return;
+        }
         bool migrate = args.Length > 0 && args[0] is "--import-accounts" or "--import-db-auth";
         if (!migrate && args.Any(arg => arg is "--apply" or "--import-accounts" or "--import-db-auth"))
         {

@@ -2,6 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const nav = document.querySelector("nav");
+const preview = document.body.hasAttribute("data-preview");
 const pageSize = 30;
 const smallScreen = matchMedia("(max-width: 930px)");
 const kinds = { guest: "게스트", linked: "연동 계정", dev: "개발 계정" };
@@ -55,7 +56,7 @@ function balance(value) {
 function errorText(status) {
   switch (status) {
     case 400: return "입력값을 확인한 뒤 다시 시도하세요.";
-    case 401: return "관리자 키를 확인한 뒤 다시 연결하세요.";
+    case 401: return preview ? "접속이 만료되었습니다. admin.cmd를 다시 실행하세요." : "관리자 키를 확인한 뒤 다시 연결하세요.";
     case 403: return "요청 권한이 없습니다. 관리자 키와 접속 주소를 확인하세요.";
     case 404: return "대상을 찾을 수 없습니다. 목록을 새로고침하세요.";
     case 409: return "계정 정보가 바뀌었거나 게임 요청이 처리 중입니다. 창을 닫고 새로고침한 뒤 다시 확인하세요.";
@@ -79,7 +80,7 @@ async function request(path, body, signal) {
     });
     if (!response.ok) throw new Error("request", { cause: response.status });
     const data = await response.json();
-    if (body && (response.status !== 202 || data?.ok !== true)) {
+    if (path === "/admin/delete" && (response.status !== 202 || data?.ok !== true)) {
       throw new Error("response");
     }
     return data;
@@ -96,6 +97,7 @@ function resetDialog() {
 }
 
 function disconnect(error = "") {
+  activityView.close();
   activeRead?.abort();
   activeRead = null;
   key = query = "";
@@ -115,7 +117,7 @@ function disconnect(error = "") {
   message("error");
   message("loginError", error);
   readBusy(false);
-  $("key").focus();
+  if (!preview) $("key").focus();
 }
 
 function readBusy(value) {
@@ -138,11 +140,13 @@ function avatar(account) {
 
 function badge(account) {
   if (account.deleting) return element("span", "badge pending", "삭제 대기");
+  if (account.active === null) return element("span", "badge active", "조회 전용");
   if (account.active) return element("span", "badge active", "처리 중");
   return element("span", "badge", "정상");
 }
 
 async function select(uid, explicit = false) {
+  activityView.reset();
   detailRead?.abort();
   detailRead = null;
   selectedUid = uid;
@@ -178,6 +182,7 @@ async function select(uid, explicit = false) {
     $("updated").textContent = "조회 " + when(account.serverUtc).slice(-8) + " KST";
     $("detailEmpty").hidden = true;
     $("profile").hidden = false;
+    activityView.show();
   } catch (error) {
     if (detailRead !== current) return;
     if ([401, 403].includes(error.cause)) disconnect(errorText(error.cause));
@@ -201,7 +206,7 @@ function renderSummary(account) {
   $("kind").textContent = kinds[account.kind] || "알 수 없음";
   $("providers").textContent = [account.google && "Google", account.apple && "Apple"].filter(Boolean).join(" · ");
   $("stage").textContent = progress?.stage > 0 ? numbers.format(progress.stage) : "기록 없음";
-  $("revision").textContent = Number.isSafeInteger(account.revision) ? numbers.format(account.revision) : "확인 필요";
+  $("revision").textContent = Number.isSafeInteger(account.revision) ? String(account.revision) : "확인 필요";
   $("resources").hidden = $("lastAction").hidden = !progress;
   if (progress) {
     message("noProgress");
@@ -237,7 +242,8 @@ function updateRemoval(account) {
   if (account.active) state = "게임 요청을 처리 중입니다. 잠시 후 새로고침하세요.";
   if (account.deleting) state = "삭제 요청을 접수했습니다. 새로고침해 처리 상태를 확인하세요.";
   $("state").textContent = state;
-  $("remove").disabled = account.active || account.deleting || account.needsRefresh || !verified;
+  $("remove").closest(".danger-area").hidden = account.active === null;
+  $("remove").disabled = account.active !== false || account.deleting || account.needsRefresh || !verified;
   $("remove").querySelector("span").textContent = dev ? "개발 계정 초기화" : "계정 삭제";
 }
 
@@ -445,6 +451,7 @@ $("accountsTab").addEventListener("click", () => {
   load({ focusTitle: true });
 });
 $("auditTab").addEventListener("click", () => {
+  activityView.close();
   audit = true;
   load({ focusTitle: true });
 });
@@ -479,4 +486,29 @@ $("dialog").addEventListener("close", () => {
   resetDialog();
 });
 window.addEventListener("pagehide", () => disconnect());
-disconnect();
+window.addEventListener("DOMContentLoaded", async () => {
+  disconnect();
+  if (!preview) return;
+  $("loginForm").hidden = true;
+  $("loginTitle").textContent = "조회 전용 어드민";
+  $("loginTitle").nextElementSibling.textContent = "프로젝트 루트에서 .\\admin.cmd를 실행하면 자동으로 연결됩니다.";
+  $("login").querySelector(".hint").hidden = true;
+  $("loginForm").after($("loginError"));
+  if (!location.hash.startsWith("#launch=")) return;
+  const code = location.hash.slice(8);
+  history.replaceState(null, "", location.pathname);
+  if (!/^[A-F0-9]{64}$/.test(code)) return;
+  const current = new AbortController();
+  activeRead = current;
+  readBusy(true);
+  try {
+    key = code;
+    const result = await request("/admin/launch", {}, current.signal);
+    if (current.signal.aborted) return;
+    if (!/^[A-F0-9]{64}$/.test(result.token)) throw new Error("launch");
+    key = result.token;
+    load({ focusTitle: true });
+  } catch {
+    if (!current.signal.aborted) disconnect("바로 접속할 수 없습니다. admin.cmd를 다시 실행하세요.");
+  }
+});

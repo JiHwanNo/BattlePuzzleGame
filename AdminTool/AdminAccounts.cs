@@ -14,7 +14,7 @@ internal static class AdminAccounts
     /// <summary><paramref name="database"/>에서 <paramref name="request"/>의 조건으로 계정을 찾고 <paramref name="sessions"/>의
     /// 요청 상태와 <paramref name="environment"/> 환경을 함께 반환한다.</summary>
     internal static async Task<IResult> ListAsync(NpgsqlDataSource database, HttpRequest request,
-        GameSessions sessions, string environment)
+        GameSessions? sessions, string environment)
     {
         string query = request.Query["query"].ToString().Trim();
         bool compact = request.Query["compact"] == "1";
@@ -59,7 +59,7 @@ internal static class AdminAccounts
                 // 검색 목록에는 상태만 표시하고 잔액과 진행은 선택한 계정에서 읽는다.
                 items.Add(new
                 {
-                    uid, nickname = reader.GetString(2), deleting = reader.GetBoolean(6), active = sessions.IsBusy(uid)
+                    uid, nickname = reader.GetString(2), deleting = reader.GetBoolean(6), active = sessions?.IsBusy(uid)
                 });
                 continue;
             }
@@ -70,7 +70,7 @@ internal static class AdminAccounts
                 uid, nickname = reader.GetString(2), kind = reader.GetBoolean(3) ? "dev" : google || apple ? "linked" : "guest",
                 google, apple, deleting = reader.GetBoolean(6), version = reader.GetInt64(7), revision = reader.GetInt64(8),
                 gold = reader.GetString(9), dia = reader.GetString(10), lastSeen = reader.GetInt64(11),
-                stage = reader.GetInt32(12), active = sessions.IsBusy(uid)
+                stage = reader.GetInt32(12), active = sessions?.IsBusy(uid)
             });
         }
         return Results.Ok(new { items, total, environment });
@@ -79,12 +79,8 @@ internal static class AdminAccounts
     /// <summary><paramref name="database"/>에서 <paramref name="uid"/>의 계정과 진행을 한 번에 읽고 <paramref name="sessions"/>에서 요청 여부를 확인한다.
     /// 화면을 전환하면 <paramref name="cancellation"/>으로 조회를 중단한다.</summary>
     internal static async Task<IResult> SummaryAsync(NpgsqlDataSource database, string uid,
-        GameSessions sessions, CancellationToken cancellation)
+        GameSessions? sessions, CancellationToken cancellation)
     {
-        if (uid.Length is < 1 or > 64 || uid.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.')))
-        {
-            return Results.BadRequest();
-        }
         await using NpgsqlCommand command = database.CreateCommand("""
             SELECT a.nickname, a.is_dev, a.google_subject IS NOT NULL, a.apple_subject IS NOT NULL,
                    a.deleting, a.version, coalesce(p.revision,0), a.has_progress,
@@ -115,7 +111,7 @@ internal static class AdminAccounts
         return Results.Ok(new
         {
             uid, nickname = reader.GetString(0), kind = reader.GetBoolean(1) ? "dev" : kind, google, apple,
-            deleting, version = reader.GetInt64(5), revision, active = sessions.IsBusy(uid), serverUtc = now,
+            deleting, version = reader.GetInt64(5), revision, active = sessions?.IsBusy(uid), serverUtc = now,
             progress = deleting || revision == 0 ? null : ReadProgress(reader, now)
         });
     }

@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import subprocess
 import sys
+import time
 import unittest
 import uuid
 
@@ -64,7 +66,7 @@ class AdminTests(unittest.TestCase):
                     version=row["version"], revision=row["revision"])
 
     def test_isolation(self):
-        for path in ("/", "/admin.js", "/admin.css"):
+        for path in ("/", "/admin.js", "/history.js", "/admin.css"):
             self.assertGreater(len(self.management(path, auth=False)), 100)
         self.assertEqual(self.api.request("/admin/accounts")[0], 404)
         self.assertEqual(self.api.request("/admin/delete", "POST", {})[0], 404)
@@ -81,6 +83,72 @@ class AdminTests(unittest.TestCase):
         self.management(path, 401, auth=False)
         self.management(path, 404)
         self.management(path + "/other", 400)
+        for suffix in ("/history", "/receipts/" + uuid.uuid4().hex):
+            self.assertEqual(self.api.request(path + suffix)[0], 404)
+            self.management(path + suffix, 401, auth=False)
+            self.management(path + suffix, 404)
+        for suffix in ("/history?limit=51", "/history?beforeRevision=0", "/history?throughRevision=-1",
+                       "/history?kind=open%27", "/receipts/invalid", "/receipts/", "/history/more"):
+            self.management(path + suffix, 400)
+
+    def test_action_pages(self):
+        self.api.player.update(freeGold=2**64-5, paidGold=4, freeDia=2**64-8, paidDia=7)
+        self.api.write(self.api.player)
+        self.api.action("open", dev_uid=self.uid)
+        self.addCleanup(self.discard, self.uid)
+        path = "/admin/accounts/" + self.uid + "/history"
+        self.api.action("heartbeat", dev_uid=self.uid)
+        request = dict(first=1, revision=2, requestId=uuid.uuid4().hex)
+        paid = self.api.action("packBuy", dev_uid=self.uid, **request)["user"]
+        first = self.management(path + "?limit=2")
+        self.assertTrue(first["hasMore"])
+        purchase, saved = first["items"]
+        self.assertEqual((purchase["revision"], purchase["kind"]), (3, "packBuy"))
+        self.assertEqual(purchase["packCount"], 1)
+        self.assertEqual(purchase["goldChange"], str(paid["freeGold"] - (2**64-5)))
+        self.assertEqual(purchase["gold"], str(paid["freeGold"] + paid["paidGold"]))
+        self.assertEqual(purchase["dia"], str(2**64-1))
+        self.assertEqual((saved["revision"], saved["kind"], saved["goldChange"]), (2, None, None))
+        self.assertEqual(saved["gold"], str(2**64-1))
+        self.assertEqual(self.management(path + "?kind=receiptOnly")["items"], [saved])
+        self.api.action("packPick", dev_uid=self.uid, first=1)
+        self.api.action("packBuy", dev_uid=self.uid, **request)
+        before = self.row(self.uid)
+        last = self.management(path + "?limit=2&beforeRevision=2")
+        self.assertFalse(last["hasMore"])
+        self.assertEqual([item["revision"] for item in last["items"]], [1])
+        self.assertEqual(self.management(path + "?limit=2&throughRevision=3")["items"], first["items"])
+        self.assertEqual(self.management(path + "?kind=packBuy,packSkip")["items"], [purchase])
+        self.assertEqual(len(self.management(path + "?kind=packPick")["items"][0]["cards"]), 1)
+        self.assertEqual(self.management(path + "?kind=finish")["items"], [])
+        lookup = "/admin/accounts/" + self.uid + "/receipts/"
+        receipt = self.management(lookup + request["requestId"])
+        self.assertEqual(receipt, self.management(lookup + str(uuid.UUID(request["requestId"]))))
+        self.assertEqual(receipt["latestRevision"], 4)
+        self.assertEqual(receipt["item"], purchase)
+        previous = self.management(lookup + saved["requestId"])
+        self.assertEqual(previous["latestRevision"], 4)
+        self.assertEqual(previous["item"], saved)
+        self.assertEqual(set(purchase), {"revision", "kind", "requestId", "utc", "goldChange", "gold", "freeGold",
+                                         "paidGold", "dia", "lives", "pendingPuzzleGold", "puzzleGold", "rewards",
+                                         "season", "cards", "packCount"})
+        self.assertEqual(self.row(self.uid), before)
+
+    def discard(self, uid):
+        self.management("/admin/delete", 202, self.deletion(self.row(uid)))
+
+    def test_receipt_scope(self):
+        other = self.uid + "-b"
+        key = uuid.uuid4().hex
+        for uid in (self.uid, other):
+            self.api.action("open", dev_uid=uid)
+            self.addCleanup(self.discard, uid)
+        self.api.action("heartbeat", dev_uid=self.uid, requestId=key)
+        path = "/admin/accounts/" + other + "/receipts/" + key
+        self.management(path, 404)
+        self.api.action("packBuy", dev_uid=other, first=1, requestId=key)
+        self.assertEqual(self.management(path)["item"]["kind"], "packBuy")
+        self.assertIsNone(self.management(path.replace(other, self.uid))["item"]["kind"])
 
     def test_summary(self):
         self.api.player.update(freeGold=0, paidGold=0, freeDia=2**64-10, paidDia=9)
@@ -137,6 +205,7 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(row["kind"], "guest")
         self.assertEqual(row["revision"], 0)
         self.assertIsNone(self.management("/admin/accounts/" + uid)["progress"])
+        self.assertEqual(self.management("/admin/accounts/" + uid + "/history")["items"], [])
         incomplete = self.deletion(row)
         del incomplete["revision"]
         self.management("/admin/delete", 400, incomplete)
@@ -167,9 +236,10 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(self.management("/admin/accounts?query=" + uid)["total"], 0)
 
     def test_reset_dev(self):
+        request_id = uuid.uuid4().hex
         self.api.player.update(freeGold=2**64-5, paidGold=4)
         self.api.write(self.api.player)
-        self.api.action("open", dev_uid=self.uid)
+        self.api.action("open", dev_uid=self.uid, requestId=request_id)
         row = self.row(self.uid)
         self.assertEqual(row["gold"], str(2**64-1))
         progress = self.management("/admin/accounts/" + self.uid)["progress"]
@@ -178,11 +248,70 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(row["kind"], "dev")
         body = self.deletion(row)
         self.management("/admin/delete", 202, body)
+        lookup = "/admin/accounts/" + self.uid + "/receipts/" + request_id
+        old_lookup = lookup + "?version=" + str(row["version"])
+        self.management(old_lookup, 409)
         self.assertEqual(self.api.get("identity", self.uid)["revision"], 0)
-        self.api.action("open", dev_uid=self.uid)
+        self.api.action("open", dev_uid=self.uid, requestId=request_id)
+        self.management(old_lookup, 409)
+        self.assertEqual(self.management(lookup)["item"]["revision"], 1)
         self.management("/admin/delete", 409, body)
         self.assertNotEqual(self.row(self.uid)["version"], row["version"])
+        self.management("/admin/accounts/" + self.uid + "/history?version=" + str(row["version"]), 409)
         self.assertEqual(len(self.api.get("history", self.uid)["events"]), 1)
+        self.discard(self.uid)
+
+    @unittest.skipUnless(os.name == "nt", "Windows 실행 명령 검사")
+    def test_preview(self):
+        self.api.action("open", dev_uid=self.uid)
+        self.addCleanup(self.discard, self.uid)
+        normal = self.port
+        self.addCleanup(setattr, self, "port", normal)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            self.port = sock.getsockname()[1]
+        settings = dict(self.api.replay_environment, Admin__Port=str(self.port))
+        del settings["Admin__Key"]
+        settings["ConnectionStrings__Progress"] += ";Options=-c default_transaction_read_only=on"
+        env = test_local.server_environment(self.api.root, **settings)
+        process = subprocess.Popen(["dotnet", str(test_local.DLL), "--admin-preview"],
+                                   cwd=self.api.root, env=env, stdout=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 12
+            while time.monotonic() < deadline and process.poll() is None:
+                try:
+                    pipe = open(r"\\.\pipe\BattlePuzzle.Admin." + str(self.port), "r+b", buffering=0)
+                    break
+                except OSError:
+                    time.sleep(.1)
+            else:
+                self.fail("조회 전용 서버 시작 실패")
+            with pipe:
+                pipe.write(b"\x01")
+                code = pipe.read(32).hex().upper()
+            self.assertEqual(len(code), 64)
+            self.assertIn(b"data-preview", self.management("/", auth=False))
+            self.management("/admin/accounts", 401)
+            once = dict(auth=False, Authorization="Bearer " + code)
+            self.management("/admin/accounts", 401, **once)
+            result = self.management("/admin/launch", data={}, **once)
+            self.management("/admin/launch", 401, {}, **once)
+            session = dict(auth=False, Authorization="Bearer " + result["token"])
+            self.management("/admin/launch", 401, {}, **session)
+            path = "/admin/accounts/" + self.uid
+            account = self.management(path, **session)
+            self.assertIsNone(account["active"])
+            self.assertEqual(self.management(path + "/history", **session)["items"][0]["kind"], "open")
+            self.management("/admin/delete", 403, self.deletion(account), **session)
+            self.management("/user/identity", 404, **session)
+            self.assertEqual(self.api.request("/health")[0], 200)
+            with open(r"\\.\pipe\BattlePuzzle.Admin." + str(self.port), "r+b", buffering=0) as pipe:
+                pipe.write(b"\x00")
+            self.assertEqual(process.wait(timeout=8), 0)
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=8)
 
 
 if __name__ == "__main__":

@@ -13,23 +13,32 @@ internal sealed class AdminHost
     private readonly int _port;
     private readonly string _actor;
     private readonly string _environment;
-    private readonly byte[] _authorization;
+    private readonly byte[]? _authorization;
+    private readonly AdminPreview? _preview;
 
-    /// <summary>명시적으로 활성화한 <paramref name="builder"/>에서 관리자 키와 포트를 검증한다. 게임 포트 <paramref name="gamePort"/>와 분리한다.</summary>
-    internal AdminHost(WebApplicationBuilder builder, int gamePort)
+    /// <summary><paramref name="builder"/>에서 관리자 키와 포트를 검증하고 게임 포트 <paramref name="gamePort"/>와 분리한다.
+    /// <paramref name="preview"/>가 있으면 로그인과 조회만 허용한다.</summary>
+    internal AdminHost(WebApplicationBuilder builder, int gamePort, AdminPreview? preview = null)
     {
+        _preview = preview;
         IConfiguration settings = builder.Configuration.GetSection("Admin");
         _port = settings.GetValue<int>("Port");
         _actor = settings["Actor"]?.Trim() ?? "";
         _environment = settings["Environment"]?.Trim() ?? "";
-        string key = settings["Key"] ?? "";
         if (_port is < 1024 or > 65535 || _port == gamePort || _actor.Length is < 1 or > 64 ||
-            _environment.Length is < 1 or > 40 || key.Length is < 43 or > 128 ||
-            key.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
+            _environment.Length is < 1 or > 40)
         {
-            throw new InvalidOperationException("관리자 포트, 담당자, 환경 이름과 32바이트 이상 난수 키 설정을 확인하세요.");
+            throw new InvalidOperationException("관리자 포트, 담당자, 환경 이름을 확인하세요.");
         }
-        _authorization = Encoding.ASCII.GetBytes("Bearer " + key);
+        if (preview == null)
+        {
+            string key = settings["Key"] ?? "";
+            if (key.Length is < 43 or > 128 || key.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
+            {
+                throw new InvalidOperationException("관리자 32바이트 이상 난수 키 설정을 확인하세요.");
+            }
+            _authorization = Encoding.ASCII.GetBytes("Bearer " + key);
+        }
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, _port));
     }
 
@@ -87,31 +96,58 @@ internal sealed class AdminHost
         }
     }
 
-    /// <summary>공개 화면 세 파일 외에는 인증한 <paramref name="request"/>만 <paramref name="database"/>에 접근시킨다.</summary>
+    /// <summary>공개 화면 파일 외에는 인증한 <paramref name="request"/>만 <paramref name="database"/>에 접근시킨다.</summary>
     private async Task<IResult> DispatchAsync(HttpRequest request, NpgsqlDataSource database)
     {
         string? path = request.Path.Value;
-        if (HttpMethods.IsGet(request.Method) && path is "/" or "/admin.js" or "/admin.css")
+        if (HttpMethods.IsGet(request.Method) && path is "/" or "/admin.js" or "/history.js" or "/admin.css")
         {
             string file = path == "/" ? "index.html" : path[1..];
             Stream? content = typeof(AdminHost).Assembly.GetManifestResourceStream("AdminTool." + file);
-            string type = path == "/" ? "text/html" : path == "/admin.js" ? "text/javascript" : "text/css";
+            if (_preview != null && path == "/" && content != null)
+            {
+                using StreamReader template = new StreamReader(content);
+                string html = await template.ReadToEndAsync(request.HttpContext.RequestAborted);
+                return Results.Content(html.Replace("<body>", "<body data-preview>"), "text/html", Encoding.UTF8);
+            }
+            string type = path == "/" ? "text/html" : path == "/admin.css" ? "text/css" : "text/javascript";
             return content == null ? Results.NotFound() : Results.Stream(content, type + "; charset=utf-8");
         }
-        byte[] supplied = Encoding.UTF8.GetBytes(request.Headers.Authorization.ToString());
-        if (!CryptographicOperations.FixedTimeEquals(supplied, _authorization))
+        string supplied = request.Headers.Authorization.ToString();
+        if (_preview != null && !HttpMethods.IsGet(request.Method))
+        {
+            if (path == "/admin/launch" && HttpMethods.IsPost(request.Method))
+            {
+                return _preview.Redeem(supplied);
+            }
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+        bool authorized = _preview != null ? _preview.Authorized(supplied) :
+            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(supplied), _authorization);
+        if (!authorized)
         {
             return Results.Unauthorized();
         }
         IServiceProvider services = request.HttpContext.RequestServices;
-        GameSessions sessions = services.GetRequiredService<GameSessions>();
+        GameSessions? sessions = _preview == null ? services.GetRequiredService<GameSessions>() : null;
         if (HttpMethods.IsGet(request.Method))
         {
             const string accountPrefix = "/admin/accounts/";
             if (path != null && path.StartsWith(accountPrefix, StringComparison.Ordinal))
             {
-                return await AdminAccounts.SummaryAsync(database, path[accountPrefix.Length..], sessions,
-                    request.HttpContext.RequestAborted);
+                string[] parts = path[accountPrefix.Length..].Split('/');
+                string uid = parts[0];
+                if (uid.Length is < 1 or > 64 || uid.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.')))
+                {
+                    return Results.BadRequest();
+                }
+                return parts switch
+                {
+                    [_] => await AdminAccounts.SummaryAsync(database, uid, sessions, request.HttpContext.RequestAborted),
+                    [_, "history"] => await AdminHistory.ReadAsync(database, request, uid, null),
+                    [_, "receipts", string id] => await AdminHistory.ReadAsync(database, request, uid, id),
+                    _ => Results.BadRequest()
+                };
             }
             return path switch
             {
@@ -120,7 +156,7 @@ internal sealed class AdminHost
                 _ => Results.NotFound()
             };
         }
-        if (path != "/admin/delete" || !HttpMethods.IsPost(request.Method) || !request.HasJsonContentType())
+        if (sessions == null || path != "/admin/delete" || !HttpMethods.IsPost(request.Method) || !request.HasJsonContentType())
         {
             return Results.BadRequest();
         }

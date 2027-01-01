@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [ValidateSet('Start','CopyKey','Build')]
+    [ValidateSet('Start','CopyKey','Build','Open','StopPreview')]
     [string] $Action = 'Start',
     [string] $GoogleJson,
     [switch] $SkipBuild
@@ -13,6 +13,7 @@ $private = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Bat
 $keyPath = Join-Path $private 'admin.dpapi'
 $googlePath = Join-Path $private 'google-path.txt'
 $app = Join-Path $private 'admin-app'
+if ($Action -eq 'Open') { $app = Join-Path $private 'admin-preview' }
 $dll = Join-Path $app 'PuzzleGame.Server.dll'
 
 function Get-PuzzleLocalAdminKey {
@@ -36,6 +37,36 @@ function Get-PuzzleLocalAdminKey {
     return [System.Net.NetworkCredential]::new('', $secret).Password
 }
 
+function Invoke-PuzzlePreviewCommand([int] $TimeoutMs) {
+    $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', 'BattlePuzzle.Admin.7781',
+        [IO.Pipes.PipeDirection]::InOut, [IO.Pipes.PipeOptions]::Asynchronous,
+        [Security.Principal.TokenImpersonationLevel]::Identification)
+    try {
+        try { $pipe.Connect($TimeoutMs) } catch [TimeoutException] { return $false }
+        if ($Action -eq 'StopPreview') {
+            $pipe.WriteByte(0)
+            Write-Host '조회 전용 서버에 종료를 요청했습니다.'
+            return $true
+        }
+        $pipe.WriteByte(1)
+        $buffer = New-Object byte[] 32
+        $received = 0
+        while ($received -lt $buffer.Length) {
+            $read = $pipe.ReadAsync($buffer, $received, $buffer.Length - $received)
+            if (!$read.Wait(5000) -or $read.Result -eq 0) { throw '접속 코드를 받을 수 없습니다.' }
+            $received += $read.Result
+        }
+        $code = [BitConverter]::ToString($buffer).Replace('-', '')
+        Start-Process -FilePath "http://127.0.0.1:7781/#launch=$code"
+        Write-Host '조회 전용 어드민을 열었습니다. 종료 명령은 .\admin.cmd stop 입니다.'
+        return $true
+    } finally { $pipe.Dispose() }
+}
+
+if ($Action -in @('Open','StopPreview')) {
+    if (Invoke-PuzzlePreviewCommand 400) { return }
+    if ($Action -eq 'StopPreview') { Write-Host '실행 중인 조회 전용 서버가 없습니다.'; return }
+}
 if ($Action -eq 'CopyKey') {
     Set-Clipboard -Value (Get-PuzzleLocalAdminKey)
     Write-Host '관리자 키를 복사했습니다. http://127.0.0.1:7780/ 에 붙여넣은 후 클립보드를 비우세요.'
@@ -66,6 +97,18 @@ try {
     $env:Admin__Port = '7780'
     $env:Admin__Actor = [Environment]::UserName
     $env:Admin__Environment = 'Local · puzzle_dev'
+    if ($Action -eq 'Open') {
+        $env:Admin__Key = $null
+        $env:Admin__Port = '7781'
+        $env:Admin__Environment = '조회 전용 · puzzle_dev'
+        $env:ConnectionStrings__Progress += ';Options=-c default_transaction_read_only=on'
+        $process = Start-Process -FilePath 'dotnet' -ArgumentList @(('"' + $dll + '"'),'--admin-preview') `
+            -WorkingDirectory $server -WindowStyle Hidden -PassThru
+        if (!(Invoke-PuzzlePreviewCommand 15000)) {
+            throw "조회 전용 서버를 시작하지 못했습니다. 7781 포트와 로컬 DB를 확인하세요. PID $($process.Id)"
+        }
+        return
+    }
     $env:Admin__Key = Get-PuzzleLocalAdminKey
     $savePath = [bool]$GoogleJson
     if (!$GoogleJson -and (Test-Path -LiteralPath $googlePath)) {
