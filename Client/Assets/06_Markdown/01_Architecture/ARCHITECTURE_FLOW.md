@@ -7,7 +7,7 @@
 | 단계 | 호출 경로와 데이터 |
 |---|---|
 | 앱 시작 | `TitleScene`에서 시작한다. `Main.AutoCreate()`가 공용 `SharedScene`을 추가 로드하고, `TitleMain.Start()`의 연출이 끝나면 `Main.MoveScene`이 `LoadingScene`을 거쳐 `LobbyScene`으로 이동한다. |
-| 로비 참여하기 | `LobbyMain.PrepareMatch`가 [서버](../../../../Server/AccountStore.cs)의 `GET /user/replays?match=1&preview=1` 응답에서 `LobbyMain.PrepareBattle`로 상대를 미리 복원한다. `PopupBattle`에서 확정한 사양과 제안 번호를 `StageInjection.SetPreparedBattle`에 넘긴다. [개인 연습](../../../docs/LEAGUE.md#튜토리얼과-배치전)은 상대·방어선 없이 무료로 진행한다. 배치전부터 보드 준비 후 새로 입장할 때 라이프를 차감한다. |
+| 로비 참여하기 | `LobbyMain.PrepareMatch`가 [서버](../../../../Server/AccountStore.cs)의 `GET /user/replays?match=1&preview=1` 응답에서 `LobbyMain.PrepareBattle`로 상대를 미리 복원한다. `PopupTutorial`의 시작 입력 또는 `PopupBattle`의 모드 공개 후 `LobbyMain.EnterBattle`이 제안을 재검증하고 사양과 제안 번호를 `StageInjection.SetPreparedBattle`에 넘긴다. [개인 연습](../../../docs/LEAGUE.md#튜토리얼과-배치전)은 상대·방어선 없이 무료로 진행한다. 배치전부터 보드 준비 후 새로 입장할 때 라이프를 차감한다. |
 | 스테이지 준비 | `PopupReady.SpinAndStart`의 슬롯 연출이 끝나면 `PrepareSelectedGame`이 선택한 규칙으로 `StageInjection.MakeGameSpec`을 호출한다. |
 | 게임 씬 | `PuzzleGameController.Start`가 주입된 `GameSpec`에 새 시드를 부여해 내 보드를 초기화하고 뷰를 그린다. 상대 기록이 있으면 `ReplayController`가 해당 기록의 시드와 입력을 같은 논리 틱에 재생한다. |
 | 종료 | 60초 완주 후 `PuzzleGameController.SaveReplay`가 `finish`를 전송한다. [서버 검증](../../../docs/SERVER.md#대전-기록-검증) 후 개인 연습은 첫 완주 점수만 연습 성적에 반영한다. 대전은 모드별 기록을 교체하고 공식전은 [시즌 성적](../../../docs/LEAGUE.md#로컬-테스트-규칙)에 반영한다. `OnClickRetry`는 같은 규칙·맵·상대를 유지하며 내 보드는 새 시드로 시작한다. `OnClickLobby`는 로비로 돌아간다. |

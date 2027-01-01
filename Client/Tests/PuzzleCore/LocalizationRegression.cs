@@ -70,13 +70,21 @@ internal static class LocalizationRegression
                 throw new InvalidOperationException($"강화 재료 번역 누락 {language}");
             }
             foreach (string key in new[] { "inv.cards", "inv.items", "inv.unit_sand", "inv.no_sand", "inv.potion_use", "inv.sand_use",
-                "match.free", "tutorial.cost", "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
+                "match.free", "tutorial.cost", "tutorial.start", "inv.card_sand_tip", "inv.golden_sand_tip", "inv.card_count_tip", "inv.gold_tip",
                 "inv.paid_gold_tip", "inv.life_tip", "inv.dia_tip", "inv.paid_dia_tip" })
             {
                 string tip = table.Get(language, key);
                 if (string.IsNullOrWhiteSpace(tip) || tip == key || tip.Contains("{"))
                 {
                     throw new InvalidOperationException($"인벤토리·재화·연습 문구 누락 {language} {key}");
+                }
+            }
+            foreach (string key in new[] { "tutorial.demo_tap", "tutorial.demo_swap", "tutorial.demo_link" })
+            {
+                string instruction = string.Format(table.Get(language, key), "#DB3840");
+                if (!instruction.Contains("<color=#DB3840>") || !instruction.Contains("</color>"))
+                {
+                    throw new InvalidOperationException($"연습 시범 강조 문구 누락 {language} {key}");
                 }
             }
             string specific = string.Format(table.Get(language, "inv.unit_sand_tip"), "TestCard");

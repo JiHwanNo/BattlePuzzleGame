@@ -16,12 +16,28 @@ public sealed partial class UiTour
         string name = group + modes[round];
         yield return Until(() => ServerProgress.CanAct && _nav.CanOpenMatch, "참여 준비");
         FindFirstObjectByType<LobbyMain>().OnClickPlay();
-        yield return Until(() => FindFirstObjectByType<PopupBattle>() != null, "매칭");
         if (versus)
         {
+            yield return Until(() => FindFirstObjectByType<PopupBattle>() != null, "매칭");
             yield return Shot("대전_상대 탐색", .8f);
+            yield return Shot(name + " 준비", 1f);
         }
-        yield return Shot(name + " 준비", 1f);
+        else
+        {
+            yield return Until(() => FindFirstObjectByType<PopupTutorial>() != null, "튜토리얼 안내");
+            PopupTutorial tutorial = FindFirstObjectByType<PopupTutorial>();
+            yield return Until(() => !tutorial.GetComponent<PopupBase>().IsAnimating, "튜토리얼 열림");
+            if (ServerProgress.Motion)
+            {
+                // 블록이 사라지기 전에 탭, 교환 화살표, 완성된 연결선을 각각 남긴다.
+                TutorialDemoView demo = Read<TutorialDemoView>(tutorial, "_demo");
+                float[] phases = { .38f, .17f, .50f };
+                yield return Until(() => Read<float>(demo, "_phase") >= phases[round] &&
+                    Read<float>(demo, "_phase") < phases[round] + .07f, "조작 시범");
+            }
+            yield return Shot(name + " 준비", 0f);
+            Read<UnityEngine.UI.Button>(tutorial, "_startButton").onClick.Invoke();
+        }
         yield return Until(() => GameObject.Find("BattleStartCountdown") != null, "카운트다운", 60f);
         if (versus || round == 0)
         {

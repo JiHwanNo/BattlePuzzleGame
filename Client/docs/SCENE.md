@@ -156,7 +156,7 @@ SharedScene의 메인 카메라는 `CameraController.MainCamera`로 참조한다
 ```
 LobbyMain.PrepareMatchOnce()에서 서버 제안 한 건을 미리 조회
   → PrepareMatch에서 규칙과 대전 상대를 복원해 로비 메모리에 보관
-  → OnClickPlay에서 PopupBattle로 전달하고 모드 공개
+  → OnClickPlay에서 개인 연습은 PopupTutorial의 시작 입력을 기다리고 대전은 PopupBattle에서 모드 공개
   → 입장 비용 확인·예약 후 Main.MoveScene(LobbyScene, GameScene)
 ```
 

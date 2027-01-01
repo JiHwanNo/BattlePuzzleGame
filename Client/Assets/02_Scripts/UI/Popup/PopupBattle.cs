@@ -63,7 +63,7 @@ public sealed class PopupBattle : PopupHandler
     /// 팝업이 열린 뒤 <paramref name="valid"/>로 확인하고 연출이 끝나면 <paramref name="enter"/>로 입장을 요청한다.</summary>
     internal void Present(UserProfile me, string nickname, string rank, LeagueData league, PuzzleType type, Func<bool> valid, Func<string> enter)
     {
-        InitializeView(me, league.InTutorial);
+        InitializeView(me);
         StartCoroutine(PlayMatch(nickname, rank, league, type, valid, enter));
     }
 
@@ -91,25 +91,22 @@ public sealed class PopupBattle : PopupHandler
             ShowFailure("common.prepare_failed");
             yield break;
         }
-        if (!league.InTutorial)
+        _versus.gameObject.SetActive(true);
+        _player.Root.gameObject.SetActive(true);
+        _opponent.Root.gameObject.SetActive(true);
+        _title.text = MatchTitle(league, "match.title");
+        _searching = true;
+        while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
         {
-            _versus.gameObject.SetActive(true);
-            _player.Root.gameObject.SetActive(true);
-            _opponent.Root.gameObject.SetActive(true);
-            _title.text = MatchTitle(league, "match.title");
-            _searching = true;
-            while ((_elapsed < .95f || Main.Instance.IsAppInactive) && !ServerProgress.Failed)
-            {
-                yield return null;
-            }
-            _searching = false;
-            if (!IsCurrent())
-            {
-                yield break;
-            }
+            yield return null;
+        }
+        _searching = false;
+        if (!IsCurrent())
+        {
+            yield break;
         }
         Reveal(nickname, rank, league, index);
-        yield return new WaitForSecondsRealtime(league.InTutorial ? 4f : 1.5f);
+        yield return new WaitForSecondsRealtime(1.5f);
         while (Main.Instance.IsAppInactive && !ServerProgress.Failed)
         {
             yield return null;
@@ -138,14 +135,13 @@ public sealed class PopupBattle : PopupHandler
         _tray.gameObject.SetActive(false);
     }
 
-    /// <summary>내 프로필 <paramref name="me"/>와 연습 여부 <paramref name="tutorial"/>에 맞춰 탐색 화면을 준비한다.</summary>
-    private void InitializeView(UserProfile me, bool tutorial)
+    /// <summary>내 프로필 <paramref name="me"/>에 맞춰 탐색 화면을 준비한다.</summary>
+    private void InitializeView(UserProfile me)
     {
         _status.text = LocalizationManager.Text("match.choosing");
         _duration.text = LocalizationManager.Text("match.duration");
-        _heart.gameObject.SetActive(!tutorial);
-        _cost.text = tutorial ? LocalizationManager.Text("match.free")
-            : LocalizationManager.Text("match.entry", SpendingCosts.Current.PuzzleEntryLives);
+        _heart.gameObject.SetActive(true);
+        _cost.text = LocalizationManager.Text("match.entry", SpendingCosts.Current.PuzzleEntryLives);
         _player.Show(me.Nickname, me.LeagueRank);
         _opponent.Name.text = LocalizationManager.Text("match.searching");
         _opponent.Rank.text = "···";
@@ -220,10 +216,6 @@ public sealed class PopupBattle : PopupHandler
     /// <summary>현재 단계의 판 번호를 표시하고 정규 리그에서는 기본 제목을 쓴다.</summary>
     private static string MatchTitle(LeagueData league, string key)
     {
-        if (league.InTutorial)
-        {
-            return LocalizationManager.Text("league.tutorial", league.tutorialGames + 1);
-        }
         if (league.Placing)
         {
             return LocalizationManager.Text("league.placing", league.current.placementGames + 1, league.current.placementTarget);
@@ -238,11 +230,6 @@ public sealed class PopupBattle : PopupHandler
         _title.text = MatchTitle(league, "match.found");
         Highlight(index);
         _check.gameObject.SetActive(true);
-        if (league.InTutorial)
-        {
-            _status.text = LocalizationManager.Text("tutorial." + _modes[index].Type.ToString().ToLowerInvariant());
-            return;
-        }
         _opponent.Show(nickname, rank);
         _status.text = LocalizationManager.Text("match.confirmed", _modes[index].Label.text);
     }

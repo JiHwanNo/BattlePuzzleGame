@@ -35,8 +35,8 @@ internal sealed class TutorialDemoView : MaskableGraphic
         art.Add<Sprite>(Addresses);
     }
 
-    /// <summary>이번 <paramref name="mode"/>의 조작법과 일치하는 배치와 손동작을 준비한다.</summary>
-    internal void Show(PuzzleType mode)
+    /// <summary>이번 <paramref name="mode"/>의 예시와 손동작을 준비하고 배경에 맞는 <paramref name="accent"/>로 핵심 문구를 강조한다.</summary>
+    internal void Show(PuzzleType mode, string accent = "#FFDB70")
     {
         _mode = mode;
         int[] example;
@@ -47,24 +47,27 @@ internal sealed class TutorialDemoView : MaskableGraphic
                 example = Tap;
                 step = 1;
                 _title.text = LocalizationManager.Text("mode.tap_match");
-                _instruction.text = LocalizationManager.Text("tutorial.demo_tap");
+                _instruction.text = LocalizationManager.Text("tutorial.demo_tap", accent);
                 break;
             case PuzzleType.ThreeMatch:
                 example = Swap;
                 step = 2;
                 _title.text = LocalizationManager.Text("mode.three_match");
-                _instruction.text = LocalizationManager.Text("tutorial.demo_swap");
+                _instruction.text = LocalizationManager.Text("tutorial.demo_swap", accent);
                 break;
             case PuzzleType.Link:
                 example = Link;
                 step = 3;
                 _title.text = LocalizationManager.Text("mode.link");
-                _instruction.text = LocalizationManager.Text("tutorial.demo_link");
+                _instruction.text = LocalizationManager.Text("tutorial.demo_link", accent);
                 break;
             default:
                 return;
         }
         _progress.text = LocalizationManager.Text("league.tutorial", step);
+        // 모션을 꺼도 모드가 바뀌면 손과 강조 테두리를 첫 프레임부터 다시 그린다.
+        _seconds = 0f;
+        _phase = -1f;
         for (int i = 0; i < _blocks.Length; i++)
         {
             Image block = _blocks[i];
@@ -73,6 +76,7 @@ internal sealed class TutorialDemoView : MaskableGraphic
             {
                 block.sprite = AssetManager.Instance.LoadAsset<Sprite>(Addresses[example[i] - 1]);
                 block.color = IsTarget(i) ? Color.white : new Color(1f, 1f, 1f, .54f);
+                block.rectTransform.localScale = Vector3.one;
                 block.rectTransform.anchoredPosition = Position(i);
             }
         }

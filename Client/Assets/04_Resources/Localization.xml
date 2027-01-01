@@ -287,13 +287,11 @@
   <Text key="league.auto_join" en="Join to start or continue placement." ko="참여하기를 누르면 바로 배치전을 진행해요." />
   <Text key="tutorial.guide" en="Set a solo score in each of the three puzzles." ko="세 가지 퍼즐에서 혼자 점수를 기록해요." />
   <Text key="tutorial.score" en="{0} points" ko="{0}점" />
-  <Text key="tutorial.demo_tap" en="Tap &lt;color=#FFDB70&gt;2 or more&lt;/color&gt; matching neighbors." ko="붙어 있는 &lt;color=#FFDB70&gt;같은 색 2개 이상&lt;/color&gt;을 눌러요." />
-  <Text key="tutorial.demo_swap" en="Swap neighbors to line up &lt;color=#FFDB70&gt;3 of one color&lt;/color&gt;." ko="자리를 바꿔 &lt;color=#FFDB70&gt;같은 색 3개&lt;/color&gt;를 맞춰요." />
-  <Text key="tutorial.demo_link" en="Connect &lt;color=#FFDB70&gt;3 or more&lt;/color&gt; matching blocks and release." ko="&lt;color=#FFDB70&gt;같은 색 3개 이상&lt;/color&gt;을 잇고 손을 떼요." />
+  <Text key="tutorial.demo_tap" en="Tap &lt;color={0}&gt;2 or more&lt;/color&gt; matching neighbors." ko="붙어 있는 &lt;color={0}&gt;같은 색 2개 이상&lt;/color&gt;을 눌러요." />
+  <Text key="tutorial.demo_swap" en="Swap neighbors to line up &lt;color={0}&gt;3 of one color&lt;/color&gt;." ko="자리를 바꿔 &lt;color={0}&gt;같은 색 3개&lt;/color&gt;를 맞춰요." />
+  <Text key="tutorial.demo_link" en="Connect &lt;color={0}&gt;3 or more&lt;/color&gt; matching blocks and release." ko="&lt;color={0}&gt;같은 색 3개 이상&lt;/color&gt;을 잇고 손을 떼요." />
   <Text key="tutorial.before" en="Finish the tutorial to unlock placement." ko="튜토리얼을 마치면 배치전을 시작할 수 있어요." />
-  <Text key="tutorial.tapmatch" en="Tap 2+ matching neighbors." ko="붙어 있는 같은 색 2개 이상을 탭하세요." />
-  <Text key="tutorial.threematch" en="Swap neighbors to line up 3." ko="옆 블럭과 바꿔 같은 색 3개를 맞추세요." />
-  <Text key="tutorial.link" en="Trace 3+ matching blocks and release." ko="같은 색 3개 이상을 잇고 손을 떼세요." />
+  <Text key="tutorial.start" en="Start" ko="시작하기" />
   <Text key="tutorial.next" en="Next puzzle" ko="다음 연습" />
   <Text key="tutorial.cost" en="The next practice round is free." ko="다음 연습도 라이프를 쓰지 않아요." />
   <Text key="tutorial.done" en="Tutorial done! Join to start placement." ko="튜토리얼 완료! 다음 참여부터 배치전" />

@@ -193,9 +193,14 @@ internal static class UIPrefabValidation
         foreach (Component view in new Component[] { Load<ForestPackView>("Lobby/ForestPack"), Load<UIResourceAmount>("Module/UIResourceAmount"),
             Load<ForestPackCard>("Lobby/ForestPackCard"), Load<InventoryTagView>("Lobby/TagChip"),
             Load<InventorySortRow>("Lobby/InventorySortRow"), Load<InventoryCardView>("Lobby/InventoryCard"), Load<InventoryCardView>("Lobby/PlacementCard"),
-            Load<StartupRetry>("StartupRetry"), Load<PopupReady>("Popup/PopupReady"), Load<PopupBattle>("Popup/PopupBattle") })
+            Load<StartupRetry>("StartupRetry"), Load<PopupReady>("Popup/PopupReady"), Load<PopupBattle>("Popup/PopupBattle"),
+            Load<PopupTutorial>("Popup/PopupTutorial") })
         {
             Check(view);
+            if (view is PopupTutorial tutorial)
+            {
+                Check(tutorial.GetComponentInChildren<TutorialDemoView>(true));
+            }
             count += CheckButtons(view.gameObject);
         }
         GameObject cell = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/01_Scenes/ToolPrefab/MapCell.prefab");

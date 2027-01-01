@@ -18,7 +18,7 @@ public class LobbyMain : MonoBehaviour
         [NonSerialized] internal ReplayData Replay;
         [NonSerialized] internal GameSpec Battle;
 
-        /// <summary>팝업과 튜토리얼 소개 연출까지 5초의 여유를 더 두고 캐시를 선택한다.</summary>
+        /// <summary>팝업과 매칭 연출까지 5초의 여유를 더 두고 캐시를 선택한다.</summary>
         internal bool CanStartPresentation => IsReady && expiresUtc > ServerProgress.Now + 35;
 
         /// <summary>입장 준비 시간까지 유효한 현재 계정의 로비 기록만 사용한다.</summary>
@@ -142,6 +142,10 @@ public class LobbyMain : MonoBehaviour
         UserProfile profile = UserDataManager.Instance.Profile;
         AssetManager.PreloadBatch rules = new AssetManager.PreloadBatch();
         rules.Add<TextAsset>("ThreeMatchRule", "LinkMatchRule", "TapMatchRule", "Stage");
+        if (ServerProgress.League != null && ServerProgress.League.InTutorial)
+        {
+            TutorialDemoView.Preload(rules);
+        }
         MatchResponse response = null;
         yield return NetworkManager.Instance.Get<MatchResponse>("user/replays?match=1&preview=1",
             data => response = data, error => response = null, destroyCancellationToken);
@@ -258,7 +262,8 @@ public class LobbyMain : MonoBehaviour
             _statusText.text = LocalizationManager.Text("lobby.need_lives", entryLives, seconds / 60, seconds % 60);
             return;
         }
-        if (ServerProgress.Failed || DomainManager.Instance.IsOpen(nameof(PopupBattle)))
+        if (ServerProgress.Failed || DomainManager.Instance.IsOpen(nameof(PopupBattle)) ||
+            DomainManager.Instance.IsOpen(nameof(PopupTutorial)))
         {
             return;
         }
@@ -274,12 +279,18 @@ public class LobbyMain : MonoBehaviour
         MatchResponse prepared = _match;
         UserProfile me = UserDataManager.Instance.Profile;
         // 취소 시 같은 제안을 재사용하되, 늦게 열린 팝업이 새 계정의 경기로 이어지지 않게 한다.
-        DomainManager.Instance.OpenPopup(nameof(PopupBattle), popup => PresentMatch(popup, prepared, me), singleInstance: true);
+        string popupName = prepared.league.InTutorial ? nameof(PopupTutorial) : nameof(PopupBattle);
+        DomainManager.Instance.OpenPopup(popupName, popup => PresentMatch(popup, prepared, me), singleInstance: true);
     }
 
     /// <summary><paramref name="popup"/>에 <paramref name="me"/>와 <paramref name="offer"/>의 표시 정보와 입장 요청을 연결한다.</summary>
     private static void PresentMatch(PopupBase popup, MatchResponse offer, UserProfile me)
     {
+        if (offer.league.InTutorial)
+        {
+            popup.GetComponent<PopupTutorial>().Present(offer.Battle.rule.puzzleType, () => EnterBattle(offer, null, null));
+            return;
+        }
         bool fallback = string.IsNullOrWhiteSpace(offer.opponent?.nickname);
         string nickname = fallback ? me.Nickname : offer.opponent.nickname;
         string rank = fallback ? me.LeagueRank : offer.opponent.leagueRank;
