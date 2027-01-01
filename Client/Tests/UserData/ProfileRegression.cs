@@ -6,6 +6,7 @@ using PuzleBattleShared.Models;
 internal sealed class NetworkManager
 {
     public static NetworkManager Instance { get; set; }
+    public string TestUid { get; set; }
     public bool IsInitialized { get; private set; }
     public int Requests { get; private set; }
     public Action<UserIdentity> Respond;
@@ -37,15 +38,23 @@ internal sealed class NetworkManager
     }
 
     /// <summary>계정 요청의 경로와 본문을 확인하고 응답 전달 시점을 테스트에서 정한다.</summary>
-    public void Post<T, R>(string endpoint, T body, Action<R> success, Action<string> failure)
+    public object Post<T, R>(string endpoint, T body, Action<R> success, Action<string> failure)
     {
-        if (!IsInitialized || body is not AuthLoginRequest || (endpoint != "auth/login" && endpoint != "auth/link"))
+        if (body is not AuthLoginRequest)
+        {
+            return SessionRegression.Send(endpoint, body, success, failure);
+        }
+        if (!IsInitialized || (endpoint != "auth/login" && endpoint != "auth/link"))
         {
             failure("잘못된 계정 요청");
-            return;
+            return null;
         }
         Authorize = data => success((R)(object)data);
+        return null;
     }
+
+    /// <summary>브라우저 인증과 종료 요청 <paramref name="routine"/>을 순서대로 완료한다.</summary>
+    public void StartCoroutine(System.Collections.IEnumerator routine) => SessionRegression.Run(routine);
 }
 
 /// <summary>서버에서 확인한 프로필만 사용하고 오래된 응답을 거르는지 검사한다.</summary>
@@ -84,6 +93,21 @@ internal static class ProfileRegression
         session.Request(status => received = status);
         network.Fail("연결 끊김");
         Check(received == null, "현재 요청의 통신 실패 전달");
+    }
+
+    /// <summary>개발용 UID를 무시하는 구형 서버의 기본 계정 응답으로 진행하지 않는지 <paramref name="network"/>에서 확인한다.</summary>
+    private static void CheckTestUid(NetworkManager network)
+    {
+        IdentityLayer identity = new IdentityLayer();
+        string error = null;
+        network.TestUid = "Dev_10001";
+        identity.Request(null, message => error = message);
+        network.Respond(new UserIdentity { uid = "dev_10001", nickname = "기본", serverUtc = 1 });
+        Check(!identity.IsVerified && identity.Profile == null && error != null, "첫 조회부터 개발용 UID의 대소문자 확인");
+        identity.Request(null, null);
+        network.Respond(new UserIdentity { uid = "Dev_10001", nickname = "첫째", serverUtc = 2 });
+        Check(identity.IsVerified && identity.Profile.Uid == network.TestUid, "개발용 UID가 일치하는 응답만 적용");
+        network.TestUid = string.Empty;
     }
 
     /// <summary>기본 정보 조회·재시도와 계정 전환 순서를 검증한다.</summary>
@@ -146,6 +170,8 @@ internal static class ProfileRegression
         network.Authorize(new AuthLoginResponse { user = new UserData { uid = data.uid } });
         Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
         CheckSession(network);
-        Console.WriteLine("서버 기본 정보와 계정 변경, 접속 확인 취소 회귀 검사 통과");
+        CheckTestUid(network);
+        SessionRegression.Verify();
+        Console.WriteLine("프로필, 계정 전환, 게스트 복구·갱신 및 로그아웃 회귀 검사 통과");
     }
 }

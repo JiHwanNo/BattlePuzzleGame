@@ -17,10 +17,14 @@ class ReplayBucket:
         self.puts = 0
         self.used_file_key = False
         self.deny = False
+        self.put_started = Event()
+        self.allow_put = Event()
+        self.allow_put.set()
         self.list_started = Event()
         self.allow_list = Event()
         self.allow_list.set()
         self.list_count = 0
+        self.list_offsets = []
         self.downloads = 0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.bucket = self
@@ -60,10 +64,18 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return False
 
+    def do_DELETE(self):
+        if not self.denied():
+            key = urlsplit(self.path).path.removeprefix("/test-replays/")
+            self.server.bucket.objects.pop(key, None)
+            self.reply(b"", 204)
+
     def do_PUT(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         if self.denied():
             return
+        self.server.bucket.put_started.set()
+        self.server.bucket.allow_put.wait(timeout=5)
         key = urlsplit(self.path).path.removeprefix("/test-replays/")
         self.server.bucket.used_file_key = "Credential=file-test/" in self.headers["Authorization"]
         self.server.bucket.objects[key] = body
@@ -83,6 +95,7 @@ class Handler(BaseHTTPRequestHandler):
             page = ET.Element("ListBucketResult", xmlns="http://s3.amazonaws.com/doc/2006-03-01/")
             keys = sorted(k for k in objects if k.startswith(query["prefix"][0]))
             index = int(query.get("continuation-token", ["0"])[0])
+            self.server.bucket.list_offsets.append(index)
             for key in keys[index:index+1]:
                 row = ET.SubElement(page, "Contents")
                 ET.SubElement(row, "Key").text = key

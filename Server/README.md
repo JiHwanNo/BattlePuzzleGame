@@ -6,18 +6,35 @@
 
 [서버 개발 계획과 구현 범위](ROADMAP.md) · [로컬 HTTP 규격](JSON-API.md) · [진행·보상·중복 요청](PROGRESS.md) · [저장 필드](STORAGE.md)
 
+[게스트 로그인과 기기 전환](AUTH.md) · [Google·Apple 설정](PROVIDERS.md) · [인증 API](AUTH.md#http-계약)
+
 신규 계정은 [세 모드 튜토리얼과 배치전](../Client/docs/LEAGUE.md#튜토리얼과-배치전)을 진행한다. 정규 리그에서 로컬 모드는 개인 기록, [S3 모드](#s3-리플레이)는 다른 계정의 최신 기록과 겨룬다. 호환 상대가 없는 모드는 CPU를 쓴다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 경기별 다시 보기는 미구현이다.
 
 [서울 리전 ECS·EC2](DEPLOYMENT.md)와 [Supabase](STORAGE.md#서비스-데이터베이스)는 후속 작업이다.
+
+## Unity에서 테스트 계정 바꾸기
+
+1. 저장소 루트에서 `dotnet run --project Server --launch-profile Local`을 실행한다. 서버는 한 번만 띄운다. 이전 버전이 이미 실행 중이면 새 코드로 다시 시작한다.
+2. Unity Project 창에서 [Assets/04_Resources/ServiceSettings.asset](../Client/Assets/04_Resources/ServiceSettings.asset)을 선택한다. Inspector에서 **Environment**를 **Dev**, **Test UID**를 `10001`로 지정한다. Dev의 Server Base Url은 `http://localhost:7777`을 쓴다.
+3. [계정 응답](#플레이-테스트)을 확인하고 TitleScene을 재생한다. 로비에서 카드 한 장을 배치하고 저장이 끝나면 재생을 중지한다.
+4. **Test UID**를 `10002`로 바꾸고 다시 재생한다. 처음 쓰는 UID라면 신규 계정으로 시작한다. 같은 방법으로 `10001`로 돌아가 앞서 배치한 카드를 확인한다. 서버는 계속 켜 둔다.
+
+Test UID를 비우고 Dev Guest Login을 끄면 [기본 계정](Data/player.json)의 기존 저장본을 사용한다. 기본 UID인 `local-001`을 직접 입력해도 같은 저장본을 읽는다. 처음 만든 계정은 초기 재화와 시작 카드가 같을 수 있다. 닉네임과 UID, 저장 후 달라진 배치나 잔액으로 구분한다. 계정을 바꿀 때 `player.json`은 수정하지 않는다.
+
+[Dev 계정 헤더](JSON-API.md#통신-규칙)는 로컬 테스트 전용이다. [Auto·Local·S3 실행 프로필](Properties/launchSettings.json)은 `EnableDevUid=true`와 `EnableLocalAccount=true`를 설정한다. 프로필 없이 실행하면 기본적으로 꺼진다. Alpha·Live에서는 Test UID를 무시한다. Dev에서 게스트 자동 로그인을 시험하려면 [게스트 모드](AUTH.md#로컬에서-확인하기)를 켠다.
 
 ## 서버 코드 지도
 
 | 작업 | 소스 | 확인할 선언 |
 |---|---|---|
-| 로컬 서버 시작·기본 프로필 | [Program](Program.cs) · [LocalProfileStore](LocalProfileStore.cs) | `Main`, `Health`, `PlayerProfile`, `LocalProfileStore` |
+| 로컬 서버 시작·UID별 프로필과 저장 폴더 | [Program](Program.cs) · [LocalProfileStore](LocalProfileStore.cs) | `Main`, `Health`, `PlayerProfile`, `IAccountProfiles`, `AccountLocation`, `ReadAsync` |
+| 개발용 헤더 검사·계정별 요청 처리와 잠금 | [AccountRouter](AccountRouter.cs) · [AccountStore](AccountStore.cs) | `Handle`, `Acquire`, `Commit`, `TakeDefenseState` |
+| 게스트 발급·세션 갱신·로그아웃 | [GameSessions](GameSessions.cs) | `Guest`, `Refresh`, `Enter`, `Complete`, `End`, `SessionAccount`, `LoginSession` |
+| 제공자 로그인 시작·콜백·결과 | [SocialLogin](SocialLogin.cs) · [ProviderLogin](ProviderLogin.cs) | `Map`, `Start`, `CallbackAsync`, `Poll`, `IProviderLogin`, `ProviderIdentity`, `IsConfigured`, `ExchangeAsync`, `RevokeAppleAsync` |
+| 탈퇴와 원격 원본 정리 | [GameSessions](GameSessions.cs) · [AccountRemoval](AccountRemoval.cs) · [S3ReplayStore](S3ReplayStore.cs) | `ExecuteAsync`, `TrackPublication`, `RemoveAsync` |
 | 잔액·등급·팩 상태 | [Account](Account.cs) · [CardPack](CardPack.cs) | `Credit`, `Rank`, `CardPack`, `TryRestore` |
 | 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `MarkPublishedAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
-| 상대 선정·CPU 기록 생성 | [LocalBattleMatches](LocalBattleMatches.cs) | `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent` |
+| 계정별 모드 추첨·CPU 기록 생성·검증본 재사용 | [LocalBattleMatches](LocalBattleMatches.cs) · [GameRules](GameRules.cs) | `Rotation`, `Next`, `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent`, `CompatibleRecords` |
 | S3 인증·최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `FindUsbCredentials`, `ReadCredentials`, `ReplayMatch`, `ReplayPublication`, `PreparePublication`, `CanPublish`, `PublishPendingAsync`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
 | 조회·진행·완주 재계산 | [AccountStore](AccountStore.cs) · [ProgressActions](ProgressActions.cs) · [GameRules](GameRules.cs) | `Read`, `TryCheckSession`, `LimitPayouts`, `Apply`, `Matches`, `Build`, `Verify`, `SupportsReplayVersion` |
 | 중복 경기와 과거 행동 조회 | [HistoryArchive](HistoryArchive.cs) | `HasBattleAsync`, `IndexRecordsAsync` |
@@ -27,7 +44,7 @@
 
 1. Windows 이동식 디스크 루트의 `BattlePuzzleGame_Key\AWS\credentials`를 사용한다. 확장자 없는 이 파일의 `[default]` 아래에 IAM CSV의 두 값을 각각 넣는다. 임시 키는 `aws_session_token`도 추가한다. 키 파일은 평문이므로 암호화한 USB에 보관하고 원본 CSV와 함께 프로젝트·Unity·Git에 넣지 않는다.
 2. 루트에서 `dotnet run --project Server`를 실행하고 시작 로그의 `리플레이 모드`를 확인한다. [기본 Auto 설정](Properties/launchSettings.json)은 드라이브 문자와 무관하게 위 AWS 폴더가 있으면 서울 리전 `neverland-s3`를, 없으면 로컬 매칭을 사용한다. 폴더가 여러 개이거나 키 파일 또는 필수 값이 없으면 시작을 중단한다. 모드는 시작할 때 정하며 키는 메모리에 남는다. USB를 연결하거나 분리한 뒤 모드를 바꾸려면 재시작한다.
-3. 첫 배치전 완주 후 S3 콘솔에서 해당 모드의 `replays/v1/{모드}/`를 확인한다. 별도 서버 루트에 서로 다른 `Data/player.json` UID와 독립된 `App_Data`를 사용하면 두 계정으로 시험할 수 있다. 계정당 쓰기 서버는 한 개만 둔다.
+3. 첫 배치전 완주 후 S3 콘솔에서 해당 모드의 `replays/v1/{모드}/`를 확인한다. Auto 또는 S3 모드의 서버 한 개에서 [Test UID를 바꿔](#unity에서-테스트-계정-바꾸기) 다른 계정의 기록과 대전할 수 있다. 같은 저장 폴더를 여러 서버가 동시에 쓰지 않는다.
 
 ```ini
 [default]
@@ -52,7 +69,7 @@ aws_secret_access_key =
     },
     {
       "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
       "Resource": "arn:aws:s3:::neverland-s3/replays/v1/*"
     }
   ]
@@ -63,7 +80,7 @@ aws_secret_access_key =
 
 ## 플레이 테스트
 
-1. Unity 플레이·녹화 전에 `curl -fsS http://localhost:7777/user/identity`로 계정 응답을 확인한다. HTTP 200과 올바른 UID가 오면 실행 중인 서버를 재사용한다.
+1. Unity 플레이·녹화 전에 기본 계정은 `curl.exe -fsS http://localhost:7777/user/identity`, 지정 계정은 `curl.exe -fsS -H "X-Dev-UID: 10001" http://localhost:7777/user/identity`로 확인한다. 예시 번호는 Inspector 값으로 바꾼다. HTTP 200과 올바른 UID가 오면 실행 중인 서버를 재사용한다.
 2. 서버가 꺼져 있으면 .NET 10 SDK로 저장소 루트에서 `dotnet run --project Server`를 실행한다. 다른 프로세스가 포트를 사용하면 임의로 종료하지 않는다.
 3. 다른 터미널에서 1번을 다시 확인하고 Unity에서 `Client`의 `TitleScene`을 재생한다. 테스트 중 서버를 유지한다. 이미 대기 화면이면 **다시 시도**를 누른다.
 4. 직접 시작한 서버는 실행 터미널에서 Ctrl+C로 종료한다. 연결 실패 검사는 별도 인스턴스에서 진행한다. 문서 검사와 모의 응답 테스트는 서버 없이 실행할 수 있다.
@@ -85,8 +102,10 @@ aws_secret_access_key =
 | `GET /user/history` | [행동·보상·경기 이력과 범위 조회](HistoryArchive.cs) |
 | `POST /user/actions` | [진행 요청](ProgressActions.cs) · [경기 검증](GameRules.cs) |
 
-[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 테스트 계정 하나를 사용한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 로그인·계정 연결과 서버 배포는 후속 작업이다.
+[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 여러 테스트 계정을 처리한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 실제 제공자 등록과 서버 배포는 후속 작업이다.
 
 [API 추가 안내](../Client/docs/SERVER-API-GUIDE.md) · [모의 응답 검사](../Client/Tests/UserData/ProfileRegression.cs)
 
-[HTTP 회귀 검사](Tests/test_local.py)는 `python3 -B Server/Tests/test_local.py`로 실행한다. 임시 데이터와 별도 포트를 사용한다.
+[HTTP 회귀 검사](Tests/test_local.py)는 `py -3 -B Server/Tests/test_local.py`로 실행한다. 다중 계정만 검사할 때는 `-k test_dev_uid`를 붙인다. 환경 변수 `TEST_MATCH_IDLE=1`을 설정하면 `test_dev_uid_previews`에서 두 번째 추첨 후 661초를 기다려 유휴 정리까지 검사한다. 임시 데이터와 별도 포트, 모의 S3를 사용한다.
+
+[인증 회귀 검사](AUTH.md#자동-검사)는 `dotnet run --project Server/Tests/AuthFlow -c Release`로 실행한다. 외부 로그인 등록값은 필요하지 않다.

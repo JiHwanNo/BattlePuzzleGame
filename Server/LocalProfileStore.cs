@@ -3,7 +3,7 @@
 namespace PuzzleGame.Server;
 
 /// <summary>서버에서 새 계정에 적용할 기본 정보와 초기 잔액이다.</summary>
-internal sealed class PlayerProfile
+internal sealed record PlayerProfile
 {
     public required string Uid { get; init; }
     public required string Nickname { get; init; }
@@ -19,8 +19,18 @@ internal sealed class PlayerProfile
         FreeGold <= ulong.MaxValue - PaidGold && FreeDia <= ulong.MaxValue - PaidDia;
 }
 
-/// <summary>로컬 테스트 계정 한 개를 관리한다. 매 요청에서 파일을 다시 확인한다.</summary>
-internal sealed class LocalProfileStore
+/// <summary>한 요청에서 함께 사용할 계정 정보와 서버가 정한 저장 폴더다.</summary>
+internal sealed record AccountLocation(PlayerProfile Profile, string Directory);
+
+/// <summary>요청이 사용할 프로필과 저장 위치를 결정한다.</summary>
+internal interface IAccountProfiles
+{
+    /// <summary>선택한 <paramref name="devUid"/> 또는 기본 계정을 읽는다. 잘못된 설정은 null을 반환한다.</summary>
+    Task<AccountLocation?> ReadAsync(string? devUid);
+}
+
+/// <summary>기본 계정의 초기값을 매번 읽고 개발용 UID마다 독립된 저장 위치를 지정한다.</summary>
+internal sealed class LocalProfileStore : IAccountProfiles
 {
     private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
     {
@@ -28,25 +38,38 @@ internal sealed class LocalProfileStore
     };
 
     private readonly string _path;
+    private readonly string _root;
     private readonly ILogger<LocalProfileStore> _logger;
+
+    /// <summary>서버의 <paramref name="root"/> 아래에 <paramref name="uid"/>를 대소문자 충돌 없이 저장한다.</summary>
+    internal static string DirectoryFor(string root, string uid) =>
+        Path.Combine(root, "Accounts", Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(uid)));
 
     /// <summary><paramref name="environment"/>의 서버 루트에서 파일 위치를 정하고 <paramref name="logger"/>로 실패를 기록한다.</summary>
     public LocalProfileStore(IHostEnvironment environment, ILogger<LocalProfileStore> logger)
     {
         _path = Path.Combine(environment.ContentRootPath, "Data", "player.json");
+        _root = Path.Combine(environment.ContentRootPath, "App_Data");
         _logger = logger;
     }
 
-    /// <summary>최신 프로필을 읽는다. 읽기나 검증에 실패하면 이전 정보로 진행하지 않는다.</summary>
-    public async Task<PlayerProfile?> ReadAsync()
+    /// <summary>기본 계정은 기존 저장본을 유지하고 별도 <paramref name="devUid"/>는 초기 잔액만 같은 새 계정으로 시작한다.</summary>
+    public async Task<AccountLocation?> ReadAsync(string? devUid)
     {
         try
         {
             await using FileStream stream = File.OpenRead(_path);
             PlayerProfile? profile = await JsonSerializer.DeserializeAsync<PlayerProfile>(stream, Options);
-            if (profile != null && profile.IsValid())
+            if (profile != null && profile.IsValid() && !GameSessions.IsGuestUid(profile.Uid))
             {
-                return profile;
+                if (devUid == null || devUid == profile.Uid)
+                {
+                    return new AccountLocation(profile, _root);
+                }
+                // 대소문자를 구분하지 않는 파일 시스템에서도 UID별 폴더가 겹치지 않게 한다.
+                string nickname = GameSessions.IsGuestUid(devUid) ? "게스트-" + devUid.Substring(2, 8) : "테스터-" + devUid;
+                PlayerProfile selected = profile with { Uid = devUid, Nickname = nickname, LeagueRank = null };
+                return new AccountLocation(selected, DirectoryFor(_root, devUid));
             }
             _logger.LogWarning("로컬 계정의 식별자, 닉네임 또는 잔액을 확인하세요.");
         }

@@ -168,6 +168,16 @@ public sealed class IdentityLayer
                 Fail("계정 정보가 올바르지 않습니다.");
                 return;
             }
+            if (!string.IsNullOrEmpty(network.TestUid) && network.TestUid != data.uid)
+            {
+                Fail("서버 응답과 Test UID가 다릅니다. 로컬 서버의 개발 계정 설정을 확인해 주세요.");
+                return;
+            }
+            if (GameSession.Enabled && GameSession.Uid != data.uid)
+            {
+                Fail("로그인한 계정과 기본 정보의 UID가 다릅니다.");
+                return;
+            }
             if (Profile != null && Profile.Uid != data.uid)
             {
                 Fail("계정이 다릅니다. 다시 로그인해 주세요.");

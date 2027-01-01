@@ -1,6 +1,6 @@
 # PuzleBattleGame 공유 DTO 상세
 
-공유 DLL(`PuzleBattleShared.dll`, 네임스페이스 `PuzleBattleShared.Models`)의 로그인·연동 DTO다. `UserData`·`RewardData`·`RewardType`의 필드는 [공유 DLL 표](../../../docs/SERVER.md#공유-dll-puzlebattleshareddll), `JsonUtility`용 public 필드 규칙은 [JsonUtility 호환](../../../docs/SERVER.md#jsonutility-호환)에 있다.
+공유 DLL(`PuzleBattleShared.dll`, 네임스페이스 `PuzleBattleShared.Models`)의 구형 로그인·연동 DTO다. 현재 로그인·연동은 [게스트 인증 계약](../../../../Server/AUTH.md#http-계약)을 따른다. `UserData`·`RewardData`·`RewardType`의 필드는 [공유 DLL 표](../../../docs/SERVER.md#공유-dll-puzlebattleshareddll), `JsonUtility`용 public 필드 규칙은 [JsonUtility 호환](../../../docs/SERVER.md#jsonutility-호환)에 있다.
 
 ## AuthProvider (enum)
 

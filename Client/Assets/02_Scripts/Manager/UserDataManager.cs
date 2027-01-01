@@ -147,6 +147,7 @@ public class UserDataManager : MonoBehaviour
     {
         Auth.Clear();
         ServerProgress.Clear();
+        StageInjection.ResetForAccount();
         LobbyFieldSkin.ResetSelection();
         Identity.Clear();
     }

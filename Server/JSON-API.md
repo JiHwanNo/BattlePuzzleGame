@@ -2,10 +2,13 @@
 
 [서버 구현 현황](README.md) · [계정 확인 사양](../Client/docs/GAME-FLOW.md#서버-계정-확인) · [저장 필드 사전](STORAGE.md) · [진행과 정산](PROGRESS.md) · [Unity 연동](../Client/docs/SERVER.md)
 
-서비스에서는 **HTTPS로 UTF-8 JSON**을 주고받는다. 아래 예시는 `https://api.example.com`을 가상의 기본 주소로 쓴다. 실제 도메인과 인증 방식은 미정이다. [현재 서버](Program.cs)와 [Unity 기본 주소](../Client/Assets/02_Scripts/Manager/NetworkManager.cs)는 `http://localhost:7777`이다. HTTPS 배포 설정은 아직 없다.
+서비스에서는 **HTTPS로 UTF-8 JSON**을 주고받는다. 아래 예시는 `https://api.example.com`을 가상의 기본 주소로 쓴다. 실제 서비스 도메인은 미정이다. [현재 서버](Program.cs)와 [Unity 기본 주소](../Client/Assets/02_Scripts/Manager/NetworkManager.cs)는 `http://localhost:7777`이다. HTTPS 배포 설정은 아직 없다.
 
 ## 통신 규칙
 
+- [로컬 Dev](README.md#unity에서-테스트-계정-바꾸기)에서만 모든 `/user/*` GET·POST에 `X-Dev-UID: 10001` 같은 헤더 한 개를 보낸다. 영문 대소문자·숫자·`_`·`-` 1~64자를 구분한다. 기본 계정은 `EnableLocalAccount`가 켜진 로컬에서 헤더와 인증을 모두 생략한 경우다. `POST` 본문의 `uid`는 선택한 계정과 일치해야 한다.
+- 지정한 UID가 처음이면 `identity`는 변경 번호 0을 반환하고 `open` 승인 시 저장한다. 헤더를 보낸 요청에는 기기 이관 자료를 넣지 않는다. [저장 위치](STORAGE.md#파일과-조회-경로)
+- [게스트·연동 계정](AUTH.md#http-계약)은 `Authorization: Bearer <accessToken>`을 사용한다. 인증 누락이나 만료는 401이며 한 번만 갱신 후 같은 요청을 보낸다. 개발 헤더와 함께 보내면 거절한다.
 - GET은 본문 없이 호출한다. POST는 `Content-Type: application/json`을 사용한다. 성공 시 HTTP 200과 JSON 객체를 받는다. [Unity 요청 제한](../Client/Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs)은 10초다.
 - 경로와 필드의 대소문자를 그대로 사용한다. 응답 최상위는 주로 camelCase이며 `inventory`와 `defense` 안에는 PascalCase 필드가 있다. 공통 응답 래퍼는 없다.
 - 재화 잔액·비용·지급량은 `ulong` 범위의 JSON 정수다. 골드와 다이아는 각각 무료·유료 합계가 한도 이하여야 한다. 이력의 `goldChange`는 음수도 가능하다. 정밀도를 잃는 부동소수점 변환을 피한다.
@@ -29,7 +32,7 @@
 {"status":"ok","dataVersion":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
 ```
 
-`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 초기 계정에서 읽는다. `leagueRank`는 참여·정산 이력이 없으면 초기 프로필을 따르고, 배치 중에는 비우며, 배치가 끝나면 현 시즌 점수에서 구한다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
+`GET /user/identity` 응답은 행동 결과의 `user`와 같은 구조다. 닉네임은 [선택한 프로필](STORAGE.md#초기-계정과-현재-잔액)에서 읽는다. `leagueRank`는 참여·정산 이력이 없으면 초기 프로필을 따르고, 배치 중에는 비우며, 배치가 끝나면 현 시즌 점수에서 구한다. `lives`는 보상 초과분까지 합한 잔량이다. 자연 충전 한도 이상이면 `nextLifeAtUtc`는 0이다.
 
 예시는 [행동 응답](#행동-요청과-결과)의 `user` 객체를 참조한다. 계정 단독 조회에는 `user` 래퍼가 없다.
 
@@ -186,7 +189,8 @@
 
 | 상태 | 의미와 처리 |
 |---|---|
-| 400 | 요청 형식·UID·요청 ID 또는 이미 생성된 계정의 이관 자료 확인 |
+| 400 | 요청 형식·UID·요청 ID 확인. 빈 헤더·중복 헤더·본문 UID 불일치 또는 허용되지 않은 이관 자료도 거절 |
+| 403 | 개발용 헤더를 보냈으나 서버의 `EnableDevUid`가 꺼져 있거나 루프백 요청이 아님 |
 | 409 | 진행도 생성 전 분리 조회 또는 변경 번호 충돌. 계정과 진행도 재확인 |
 | 412 | 게임 데이터 버전 불일치. 데이터 갱신 후 재시작 |
 | 422 | 현재 상태에서 불가능한 행동 또는 기록 검증 실패. 저장된 상태에서 재개 |
