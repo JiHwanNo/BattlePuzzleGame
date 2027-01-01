@@ -9,31 +9,23 @@ internal sealed class PuzzleSkinPicker : MonoBehaviour
     [SerializeField] private PuzzleSkins _skins;
     [SerializeField] private TMP_Text _blockTitle;
     [SerializeField] private TMP_Text _tileTitle;
+    [SerializeField] private LocalizedCaption[] _arrows;
     [SerializeField] private TMP_Text _blockName;
     [SerializeField] private TMP_Text _tileName;
     [SerializeField] private Image[] _blocks;
     [SerializeField] private Image[] _tiles;
-    [SerializeField] private Image[] _buttons;
-    [SerializeField] private Image _surface;
     internal Material BlockMaterial => _skins.Selected(true).Finish;
-    private bool _prepared;
     private bool[] _loading;
     private string _tileAddress = "squareCell";
 
     /// <summary>현재 경기의 <paramref name="hex"/>에 따라 예시 타일도 같은 모양을 쓴다.</summary>
     internal void SetShape(bool hex) => _tileAddress = hex ? "hexagonCell" : "squareCell";
 
-    /// <summary>아이콘과 바탕을 처음에만 준비하고 화면을 열 때 저장된 값을 읽는다.</summary>
+    /// <summary>미리보기 원화를 준비하고 열 때마다 문구와 현재 조합을 갱신한다.</summary>
     private void OnEnable()
     {
-        if (!_prepared)
+        if (_loading == null)
         {
-            _prepared = true;
-            LagoonUI.Surface(_surface, _surface.color);
-            foreach (Image image in _buttons)
-            {
-                LagoonUI.Surface(image, image.color);
-            }
             _loading = new bool[_blocks.Length + 1];
         }
         // 타일은 한 번만 읽어 공유하고, 실패한 요청은 다시 열었을 때만 재시도한다.
@@ -47,6 +39,10 @@ internal sealed class PuzzleSkinPicker : MonoBehaviour
             {
                 LoadExample(i, "Block_100-" + (i + 1));
             }
+        }
+        foreach (LocalizedCaption caption in _arrows)
+        {
+            caption.Label.text = LocalizationManager.Text(caption.Key);
         }
         _blockTitle.text = LocalizationManager.Text("skin.block");
         _tileTitle.text = LocalizationManager.Text("skin.board");

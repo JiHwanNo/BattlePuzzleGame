@@ -454,7 +454,7 @@ public class PuzzleGameController : MonoBehaviour
             _timerText != null && _scoreText != null && _resultText != null)
         {
             _battleHud = new BattleHudLayout(_hudPrefab, _fieldPrefab, _timerText, _scoreText, _resultText,
-                boardView, _mainCamera, _playerField != null, _opponent != null, _tutorialBackground);
+                boardView, _mainCamera, _playerField != null, _opponent != null, _tutorialBackground, _pause.TriggerRightEdge);
             _pivotGaugeView = new PivotGaugeView(_battleHud.View, _pivotSession.Mode);
             if (_playerField != null)
             {

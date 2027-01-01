@@ -1,8 +1,10 @@
 ﻿#if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Puzzle.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 /// <summary>자동으로 유효한 수를 입력하고 실제 서버가 승인한 결과를 확인한다.</summary>
 public sealed partial class UiTour
@@ -56,9 +58,11 @@ public sealed partial class UiTour
             throw new InvalidOperationException("연습 순서 불일치");
         }
         yield return Shot(name + " 플레이");
+        PopupPause pause = FindFirstObjectByType<PopupPause>();
+        CheckPauseClearance(pause, game.boardView, board);
         if (round == 0 || versus)
         {
-            yield return Pause(round == 0);
+            yield return Pause(pause, round == 0);
         }
         bool inPlay = false;
         float end = Time.realtimeSinceStartup + 140f;
@@ -93,14 +97,63 @@ public sealed partial class UiTour
         }
     }
 
-    /// <summary>일시정지 안내와 <paramref name="details"/>에 따라 추가 팝업을 촬영한다.</summary>
-    private IEnumerator Pause(bool details)
+    /// <summary>일시정지 버튼과 왼쪽 위 퍼즐 칸의 화면 사각형이 겹치는지 검사한다.</summary>
+    private void CheckPauseClearance(PopupPause pause, PuzzleBoardView view, IPuzzleBoard board)
     {
-        PopupPause pause = FindFirstObjectByType<PopupPause>();
-        pause.OpenPause();
+        RectTransform trigger = Read<RectTransform>(pause, "_trigger");
+        Vector3[] corners = new Vector3[4];
+        trigger.GetWorldCorners(corners);
+        Vector2 min = RectTransformUtility.WorldToScreenPoint(_camera, corners[0]);
+        Vector2 max = RectTransformUtility.WorldToScreenPoint(_camera, corners[2]);
+        Vector3 cell = view.GetLocalPos(new GridPos(0, board.Height - 1));
+        Vector3 edge = new Vector3(1f, 1f, 0f) * (view.cellSize * .5f);
+        Vector2 low = _camera.WorldToScreenPoint(view.transform.TransformPoint(cell - edge));
+        Vector2 high = _camera.WorldToScreenPoint(view.transform.TransformPoint(cell + edge));
+        if (Rect.MinMaxRect(min.x, min.y, max.x, max.y).Overlaps(Rect.MinMaxRect(low.x, low.y, high.x, high.y)))
+        {
+            throw new InvalidOperationException("일시정지 버튼이 퍼즐 왼쪽 위 칸을 가립니다.");
+        }
+    }
+
+    /// <summary>화면에서 <paramref name="button"/> 중앙을 실제로 받는 대상에만 클릭을 전달한다.</summary>
+    private void ClickPauseButton(Transform button)
+    {
+        Canvas.ForceUpdateCanvases();
+        PointerEventData pointer = new PointerEventData(EventSystem.current)
+        {
+            position = RectTransformUtility.WorldToScreenPoint(_camera, button.position)
+        };
+        List<RaycastResult> hits = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointer, hits);
+        if (hits.Count == 0 || ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) != button.gameObject)
+        {
+            string receiver = hits.Count == 0 ? "없음" : hits[0].gameObject.name;
+            throw new InvalidOperationException($"버튼 {button.name} 중앙의 입력 대상이 잘못되었습니다. 수신 대상 {receiver}");
+        }
+        ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+    }
+
+    /// <summary>일시정지 <paramref name="pause"/>에서 <paramref name="details"/>이면 빠른 전환과 전체 설명을 확인한다.</summary>
+    private IEnumerator Pause(PopupPause pause, bool details)
+    {
+        ClickPauseButton(Read<RectTransform>(pause, "_trigger"));
         yield return Until(() => pause.IsOpen, "일시정지");
         if (details)
         {
+            yield return Shot("일시정지_메뉴");
+            Transform menu = Read<GameObject>(pause, "_menu").transform;
+            Transform guide = Read<GameObject>(pause, "_guide").transform;
+            Transform detail = Read<GameObject>(pause, "_details").transform;
+            ClickPauseButton(menu.Find("OpenGuide"));
+            // 새 화면이 그려진 직후 상세로 진입하고 확대 시간이 지난 뒤 돌아와도 배율이 복구되어야 한다.
+            yield return new WaitForSecondsRealtime(.08f);
+            ClickPauseButton(guide.Find("ReadMore"));
+            yield return new WaitForSecondsRealtime(PopupMotion.Duration + .1f);
+            ClickPauseButton(detail.Find("Back"));
+            if (!guide.gameObject.activeInHierarchy || guide.localScale != Vector3.one)
+            {
+                throw new InvalidOperationException("상세에서 복귀한 게임 설명의 표시 상태 또는 배율이 잘못되었습니다.");
+            }
             int pages = Read<ICollection>(pause, "_pages").Count;
             for (int i = 0; i < pages; i++)
             {
@@ -111,6 +164,7 @@ public sealed partial class UiTour
                 pause.CloseDetails();
                 pause.NextPage();
             }
+            pause.CloseGuide();
             pause.OpenSkins();
             yield return Shot("일시정지_스킨 조합");
             pause.CloseSkins();
@@ -121,11 +175,13 @@ public sealed partial class UiTour
         else
         {
             yield return Shot("대전_일시정지");
+            pause.OpenGuide();
             pause.PreviousPage();
             yield return Shot("대전_최종 점수 도움말");
             pause.OpenDetails();
             yield return Shot("대전_최종 점수 상세");
             pause.CloseDetails();
+            pause.CloseGuide();
         }
         pause.Resume();
         yield return Until(() => !pause.IsOpen, "재개");

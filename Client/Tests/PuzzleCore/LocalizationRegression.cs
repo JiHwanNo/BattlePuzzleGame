@@ -147,7 +147,8 @@ internal static class LocalizationRegression
         string[] controls =
         {
             "pause.title", "pause.resume", "pause.leave", "pause.question", "pause.paid", "pause.warning",
-            "common.cancel", "pause.back", "game.checking_account"
+            "common.cancel", "pause.back", "pause.guide", "pause.details", "common.previous", "common.next",
+            "game.checking_account"
         };
         foreach (string key in controls)
         {
@@ -159,7 +160,16 @@ internal static class LocalizationRegression
         foreach (string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "PopupPause.prefab")))
         {
             string field = line.Trim();
-            if (field.StartsWith("TitleKey:", StringComparison.Ordinal))
+            if (field.StartsWith("Key:", StringComparison.Ordinal))
+            {
+                // 숫자 예시처럼 두 언어에서 같은 값을 쓰는 문구도 있다.
+                string key = field.Substring("Key:".Length).Trim();
+                if (string.IsNullOrEmpty(key) || table.Get("ko", key) == key || table.Get("en", key) == key)
+                {
+                    throw new InvalidOperationException($"일시정지 문구 누락 {key}");
+                }
+            }
+            else if (field.StartsWith("TitleKey:", StringComparison.Ordinal))
             {
                 if (title != null)
                 {
@@ -204,6 +214,10 @@ internal static class LocalizationRegression
         }
         foreach (string language in new[] { "ko", "en" })
         {
+            if (string.Format(table.Get(language, "common.progress"), 2, 7) != "2 / 7")
+            {
+                throw new InvalidOperationException($"일시정지 쪽수 표시 오류 {language}");
+            }
             foreach (string key in new[] { "pause.defense_body", "pause.defense_detail" })
             {
                 string template = table.Get(language, key);

@@ -20,13 +20,14 @@ internal sealed class BattleHudLayout
     private readonly Camera _camera;
     private readonly bool _hasField;
     private readonly bool _hasOpponent;
+    private readonly float _pauseRightEdge;
     private UILayout.Viewport _layout;
     internal BattleSummonFieldView Field { get; }
     internal BattleHudView View { get; }
 
-    /// <summary>경기 정보와 퍼즐을 연결하고 상대 유무에 따라 방어 전장 또는 개인 연습용 숲 배경을 준비한다.</summary>
+    /// <summary>경기 정보와 퍼즐을 연결하고 배경을 준비한다. 가로 배치에는 일시정지 버튼 끝 <paramref name="pauseRightEdge"/>를 반영한다.</summary>
     internal BattleHudLayout(BattleHudView hudPrefab, BattleSummonFieldView fieldPrefab, TMP_Text timer, TMP_Text score, TMP_Text hint,
-        PuzzleBoardView board, Camera camera, bool hasField, bool hasOpponent, LobbyMeadowImage tutorialBackground)
+        PuzzleBoardView board, Camera camera, bool hasField, bool hasOpponent, LobbyMeadowImage tutorialBackground, float pauseRightEdge)
     {
         _timer = timer;
         _score = score;
@@ -35,6 +36,7 @@ internal sealed class BattleHudLayout
         _camera = camera;
         _hasField = hasField;
         _hasOpponent = hasOpponent;
+        _pauseRightEdge = pauseRightEdge;
         if (!hasOpponent)
         {
             tutorialBackground.SetForest(LobbyFieldSkin.Current);
@@ -108,6 +110,12 @@ internal sealed class BattleHudLayout
         // 구형 대전의 상대 퍼즐은 가로 화면에서 오른쪽, 세로 화면에서 위쪽 공간을 쓴다.
         bool previewOnRight = separatePreview && safe.width > safe.height;
         bool tutorialOnRight = !_hasOpponent && safe.width > safe.height;
+        // 위쪽에 전장 대신 보드가 닿는 가로 배치에서는 버튼 오른쪽부터 퍼즐과 안내를 나눈다.
+        if (previewOnRight || tutorialOnRight)
+        {
+            left += _pauseRightEdge;
+            width = Mathf.Max(1f, width - _pauseRightEdge);
+        }
         float boardWidth = previewOnRight ? Mathf.Max(1f, width - BattleReplayPreview.MaxWidth) : width;
         float reservedTop = separatePreview && !previewOnRight ? BattleReplayPreview.MaxHeight : 0f;
         if (tutorialOnRight)

@@ -110,6 +110,14 @@ internal static class UIPrefabValidation
                         PopupPause pause = (PopupPause)scene.FindProperty("_pause").objectReferenceValue;
                         Check(pause);
                         using SerializedObject pauseView = new SerializedObject(pause);
+                        foreach (string pauseField in new[] { "_menu", "_guide", "_details", "_stylePanel", "_confirm" })
+                        {
+                            GameObject pausePage = (GameObject)pauseView.FindProperty(pauseField).objectReferenceValue;
+                            if (pausePage == null || pausePage.activeSelf != (pauseField == "_menu"))
+                            {
+                                throw new InvalidOperationException($"일시정지 첫 화면은 메뉴만 활성화해야 합니다. {pauseField}");
+                            }
+                        }
                         RectTransform trigger = (RectTransform)pauseView.FindProperty("_trigger").objectReferenceValue;
                         ScrollRect scroll = (ScrollRect)pauseView.FindProperty("_scroll").objectReferenceValue;
                         if (!scroll.vertical || scroll.horizontal || scroll.viewport == null || scroll.content == null ||

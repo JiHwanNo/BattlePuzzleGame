@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.Scripting;
 using UnityEngine.UI;
 
-/// <summary>경기 중 일시정지 창의 요약 페이지와 상세 설명, 중도 종료 확인을 관리한다.</summary>
+/// <summary>경기 정지 중 메뉴와 게임 설명, 스킨 선택, 나가기 확인 사이의 이동을 관리한다.</summary>
 internal sealed class PopupPause : MonoBehaviour
 {
     private enum Audience
@@ -40,6 +40,7 @@ internal sealed class PopupPause : MonoBehaviour
     [SerializeField] private RectTransform _trigger;
     [SerializeField] private GameObject _overlay;
     [SerializeField] private RectTransform _panel;
+    [SerializeField] private GameObject _menu;
     [SerializeField] private GameObject _guide;
     [SerializeField] private GameObject _stylePanel;
     [SerializeField] private PuzzleSkinPicker _picker;
@@ -59,6 +60,7 @@ internal sealed class PopupPause : MonoBehaviour
     [SerializeField] private TMP_Text _detailBody;
     [SerializeField] private TMP_Text _pageNumber;
     [SerializeField] private TMP_Text _penaltyExample;
+    [SerializeField] private LocalizedCaption[] _captions;
     [SerializeField] private ScrollRect _scroll;
     [SerializeField] private TMP_Text _heading;
     [SerializeField] private TMP_Text _body;
@@ -81,6 +83,8 @@ internal sealed class PopupPause : MonoBehaviour
     private string _leaveWarning;
     internal bool IsOpen => _overlay.activeSelf;
     internal bool BlocksInput => IsOpen || _resumeFrame == Time.frameCount;
+    /// <summary>배틀에서 안전 영역 왼쪽부터 일시정지 버튼의 오른쪽 끝까지의 캔버스 거리다.</summary>
+    internal float TriggerRightEdge => Mathf.Abs(_trigger.anchoredPosition.x) + _trigger.rect.xMax;
 
     /// <summary>씬 생성 시 정지 요청 <paramref name="tryPause"/>, 재개 <paramref name="resumePlay"/>,
     /// 스킨 반영 <paramref name="refreshSkins"/>과 나가기 <paramref name="leaveGame"/>를 한 번 연결한다.</summary>
@@ -96,6 +100,10 @@ internal sealed class PopupPause : MonoBehaviour
     /// 방어선 감점 <paramref name="penalty"/>와 라이프 사용 여부 <paramref name="paid"/>를 반영한다.</summary>
     internal void Bind(GameSpec spec, bool hex, int? penalty, bool paid)
     {
+        foreach (LocalizedCaption caption in _captions)
+        {
+            caption.Label.text = LocalizationManager.Text(caption.Key);
+        }
         _title.text = LocalizationManager.Text("pause.title");
         _styleLabel.text = LocalizationManager.Text("skin.title");
         _styleBack.text = LocalizationManager.Text("pause.back");
@@ -181,7 +189,7 @@ internal sealed class PopupPause : MonoBehaviour
         topic.Illustration.SetActive(true);
         _heading.text = LocalizationManager.Text(topic.TitleKey);
         _body.text = LocalizationManager.Text(topic.BodyKey, _penalty);
-        _pageNumber.text = $"{_pageIndex + 1} / {_pages.Count}";
+        _pageNumber.text = LocalizationManager.Text("common.progress", _pageIndex + 1, _pages.Count);
     }
 
     /// <summary>앞 설명으로 이동한다.</summary>
@@ -230,7 +238,7 @@ internal sealed class PopupPause : MonoBehaviour
     /// <summary>경기 종료와 함께 진입 버튼을 숨긴다.</summary>
     internal void HideTrigger() => _trigger.gameObject.SetActive(false);
 
-    /// <summary>새로 열 때는 현재 퍼즐의 조작법부터 보여 준다.</summary>
+    /// <summary>경기가 정지되면 메뉴부터 보여 준다.</summary>
     [Preserve]
     public void OpenPause()
     {
@@ -240,7 +248,46 @@ internal sealed class PopupPause : MonoBehaviour
         }
         HideTrigger();
         PopupMotion.Open(_overlay, _panel, _panelFit);
-        ShowPage(0);
+    }
+
+    /// <summary>메뉴에서만 하위 화면 <paramref name="page"/>으로 이동한다.</summary>
+    private bool OpenFromMenu(GameObject page)
+    {
+        if (!IsOpen || !_menu.activeSelf)
+        {
+            return false;
+        }
+        _menu.SetActive(false);
+        page.SetActive(true);
+        PopupMotion.Play(page.transform);
+        return true;
+    }
+
+    /// <summary>정지 상태를 유지하고 하위 화면 <paramref name="page"/>을 닫는다.</summary>
+    private void ReturnToMenu(GameObject page)
+    {
+        page.SetActive(false);
+        _menu.SetActive(true);
+    }
+
+    /// <summary>게임 설명은 항상 현재 퍼즐의 조작법부터 시작한다.</summary>
+    [Preserve]
+    public void OpenGuide()
+    {
+        if (OpenFromMenu(_guide))
+        {
+            ShowPage(0);
+        }
+    }
+
+    /// <summary>설명 화면의 닫기와 돌아가기는 경기를 재개하지 않는다.</summary>
+    [Preserve]
+    public void CloseGuide()
+    {
+        if (_guide.activeSelf)
+        {
+            ReturnToMenu(_guide);
+        }
     }
 
     /// <summary>선택한 설명 하나만 측정하여 상세 팝업의 맨 위부터 보여 준다.</summary>
@@ -275,6 +322,8 @@ internal sealed class PopupPause : MonoBehaviour
         }
         _scroll.StopMovement();
         _details.SetActive(false);
+        // 설명이 확대되는 중 상세를 열면 비활성화 시점의 배율에서 연출이 중단된다.
+        PopupMotion.Fit(_guide.transform, 1f);
         _guide.SetActive(true);
     }
 
@@ -282,15 +331,10 @@ internal sealed class PopupPause : MonoBehaviour
     [Preserve]
     public void OpenSkins()
     {
-        if (IsOpen && _guide.activeSelf)
-        {
-            _guide.SetActive(false);
-            _stylePanel.SetActive(true);
-            PopupMotion.Play(_stylePanel.transform);
-        }
+        OpenFromMenu(_stylePanel);
     }
 
-    /// <summary>선택한 재질을 내 보드와 조작 예시에 함께 적용하고 기존 도움말로 돌아간다.</summary>
+    /// <summary>선택한 재질을 내 보드와 조작 예시에 함께 적용하고 메뉴로 돌아간다.</summary>
     [Preserve]
     public void CloseSkins()
     {
@@ -302,15 +346,14 @@ internal sealed class PopupPause : MonoBehaviour
         {
             BindExamples(true);
         }
-        _stylePanel.SetActive(false);
-        _guide.SetActive(true);
+        ReturnToMenu(_stylePanel);
     }
 
     /// <summary>닫기와 계속하기 모두 팝업을 닫고 다음 프레임의 새 입력부터 받는다.</summary>
     [Preserve]
     public void Resume()
     {
-        if (!IsOpen || !_guide.activeSelf || Main.Instance.IsMovingScene)
+        if (!IsOpen || !_menu.activeSelf || Main.Instance.IsMovingScene)
         {
             return;
         }
@@ -321,20 +364,14 @@ internal sealed class PopupPause : MonoBehaviour
         _resumePlay();
     }
 
-    /// <summary>도움말 위치를 유지한 채 나가기 확인으로 전환한다.</summary>
+    /// <summary>메뉴에서 나가기 확인으로 전환한다.</summary>
     [Preserve]
     public void AskLeave()
     {
-        if (!IsOpen || !_guide.activeSelf)
-        {
-            return;
-        }
-        _guide.SetActive(false);
-        _confirm.SetActive(true);
-        PopupMotion.Play(_confirm.transform);
+        OpenFromMenu(_confirm);
     }
 
-    /// <summary>정지 상태를 유지하고 읽던 도움말로 돌아간다.</summary>
+    /// <summary>정지 상태를 유지하고 메뉴로 돌아간다.</summary>
     [Preserve]
     public void CancelLeave()
     {
@@ -344,8 +381,7 @@ internal sealed class PopupPause : MonoBehaviour
         }
         _leavePending = false;
         _warning.text = _leaveWarning;
-        _confirm.SetActive(false);
-        _guide.SetActive(true);
+        ReturnToMenu(_confirm);
     }
 
     /// <summary>완주 처리 없이 기존 로비 복귀 절차로 이동한다.</summary>
