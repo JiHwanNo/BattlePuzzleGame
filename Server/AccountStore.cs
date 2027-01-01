@@ -4,13 +4,15 @@ using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
-/// <summary>단일 테스트 계정의 요청을 순차 처리하고 변경된 저장 영역을 함께 확정한다.</summary>
+/// <summary>한 계정의 요청을 순차 처리하고 변경된 저장 영역을 함께 확정한다.</summary>
 internal sealed class AccountStore
 {
     // 저장 형식과 달리 응답에는 읽기 전용 익명 타입의 속성도 포함한다.
     private static readonly JsonSerializerOptions SnapshotFields = new JsonSerializerOptions { IncludeFields = true };
     private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
-    private readonly LocalProfileStore _profiles;
+    private readonly IAccountProfiles _profiles;
+    private readonly ProgressStorage _storage;
+    private readonly Dictionary<PuzzleType, string?> _nextPage = new Dictionary<PuzzleType, string?>();
     private readonly ProgressActions _actions;
     private readonly GameRules _rules;
     private readonly S3ReplayStore _replays;
@@ -25,13 +27,14 @@ internal sealed class AccountStore
     private readonly ILogger<AccountStore> _log;
     private AccountFiles? _lastDefense;
 
-    /// <summary><paramref name="environment"/>의 저장 경로에 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기,
-    /// <paramref name="rules"/> 게임 규칙, <paramref name="log"/>와 <paramref name="replays"/> 저장소를 연결한다.</summary>
-    public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules,
-        ILogger<AccountStore> log, S3ReplayStore replays)
+    /// <summary><paramref name="directory"/>의 저장 경로에 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기,
+    /// <paramref name="rules"/> 게임 규칙, <paramref name="storage"/> 진행 저장소, <paramref name="log"/>와 <paramref name="replays"/> 저장소를 연결한다.</summary>
+    internal AccountStore(string directory, IAccountProfiles profiles, ProgressActions actions, GameRules rules,
+        ILogger<AccountStore> log, S3ReplayStore replays, ProgressStorage storage)
     {
-        _path = Path.Combine(environment.ContentRootPath, "App_Data", "progress.json");
-        _history = new HistoryArchive(Path.Combine(environment.ContentRootPath, "App_Data", "History"));
+        _storage = storage;
+        _path = Path.Combine(directory, "progress.json");
+        _history = new HistoryArchive(Path.Combine(directory, "History"));
         _profiles = profiles;
         _actions = actions;
         _rules = rules;
@@ -39,28 +42,18 @@ internal sealed class AccountStore
         _log = log;
     }
 
-    /// <summary><paramref name="request"/>의 등록 경로 <paramref name="name"/>로 조회하고 <paramref name="command"/> 변경을 순차 처리한다.
+    /// <summary><paramref name="profile"/>의 <paramref name="request"/>를 <paramref name="name"/>으로 조회하고 <paramref name="command"/> 변경을 순차 처리한다.
     /// 이력은 <paramref name="offset"/>부터 <paramref name="limit"/>건까지 읽는다.</summary>
-    internal async Task<IResult> Handle(HttpRequest request, string name, Command? command = null, int? offset = null, int? limit = null)
+    internal async Task<IResult> Handle(PlayerProfile profile, HttpRequest request, string name, Command? command, int? offset, int? limit)
     {
-        request.HttpContext.Response.Headers.CacheControl = "no-store";
-        if (offset < 0 || limit is < 1 or > 1000)
-        {
-            return Results.BadRequest();
-        }
         // 조회 중 두 번의 변경으로 같은 파일 번호를 재사용하지 않도록 읽기도 보호한다.
         await _gate.WaitAsync(request.HttpContext.RequestAborted);
         try
         {
-            PlayerProfile? profile = await _profiles.ReadAsync();
-            if (profile == null)
-            {
-                return Results.StatusCode(503);
-            }
-            AccountFiles? files = command == null ? null : TakeDefenseState(command);
+            IProgressSession? files = command == null ? null : TakeDefenseState(command);
             if (files == null)
             {
-                files = new AccountFiles(_path);
+                files = _storage.Open(profile, _path, _history);
                 await files.LoadAsync(command == null ? name : null);
             }
             Account? account = files.State;
@@ -77,10 +70,10 @@ internal sealed class AccountStore
                 }
                 if (name == "history" && account != null)
                 {
-                    List<History> events = await _history.ReadAsync(account, offset.GetValueOrDefault(), limit.GetValueOrDefault(int.MaxValue));
+                    List<History> events = await files.ReadHistoryAsync(offset.GetValueOrDefault(), limit.GetValueOrDefault(int.MaxValue));
                     return Results.Ok(new { account.Revision, events });
                 }
-                return Read(name, account, profile, now, request.Query);
+                return Read(name, account, profile, now, request);
             }
             return await Commit(command, profile, files, now);
         }
@@ -89,7 +82,7 @@ internal sealed class AccountStore
             _log.LogWarning("S3 리플레이 요청 실패 {Type} {Code}", error.GetType().Name, (error as AmazonServiceException)?.ErrorCode);
             return Results.StatusCode(503);
         }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception error) when (error is ProgressConflictException or Npgsql.NpgsqlException or TimeoutException or IOException or JsonException or UnauthorizedAccessException or InvalidDataException)
         {
             _log.LogWarning("진행도 저장소 오류 {Type}", error.GetType().Name);
             return Results.StatusCode(503);
@@ -126,12 +119,12 @@ internal sealed class AccountStore
         }
         if (league?.Current.Placing == true)
         {
-            practice = _rules.Matches.DrawPlacement(league, out int score);
+            practice = _rules.Matches.DrawPlacement(account.Uid, league, out int score);
             target = score;
         }
         else
         {
-            practice = _rules.Matches.Draw(_replays.Enabled ? [] : account.Records, out cpu);
+            practice = _rules.Matches.Draw(account.Uid, _replays.Enabled ? [] : account.Records, out cpu);
         }
         int? points = league?.Current.Placed == true ? league.Current.Points : null;
         if (preview && cpu && points.HasValue)
@@ -141,21 +134,27 @@ internal sealed class AccountStore
         ReplayMatch? match = null;
         if (_replays.Enabled && account.HasCompletedBattle)
         {
+            PuzzleType mode = GameRules.Parse(practice).RecordedPuzzleType;
+            string? page = _nextPage.GetValueOrDefault(mode);
             // 원격 조회 중에는 다른 계정 조회와 전장 저장을 허용한다. 바깥 finally와 잠금 짝을 맞춘다.
             _gate.Release();
             try
             {
-                match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation, target, points);
+                (match, page) = await _replays.DrawAsync(account.Uid, mode, page, cancellation, target, points);
             }
             finally
             {
                 await _gate.WaitAsync();
             }
             cancellation.ThrowIfCancellationRequested();
-            if (generation != _matchGeneration || (await _profiles.ReadAsync())?.Uid != account.Uid)
+            AccountLocation? current = await _profiles.ReadAsync(account.Uid);
+            if (generation != _matchGeneration || current == null || current.Profile.Uid != account.Uid ||
+                current.Directory != Path.GetDirectoryName(_path))
             {
                 return Results.Conflict();
             }
+            // 무효가 된 조회는 새 매칭의 탐색 위치를 덮어쓰지 않는다.
+            _nextPage[mode] = page;
             now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
         _offerUntil = Math.Min(now + 300, league?.Current.EndUtc ?? long.MaxValue);
@@ -185,17 +184,21 @@ internal sealed class AccountStore
     }
 
     /// <summary>기본 정보 <paramref name="profile"/>와 진행도 <paramref name="account"/>에서 <paramref name="name"/>의 항목만 <paramref name="now"/> 기준으로 읽는다.
-    /// <paramref name="query"/>로 매칭 프로필 포함과 로비의 기록 제외를 선택한다.</summary>
-    private IResult Read(string name, Account? account, PlayerProfile profile, long now, IQueryCollection query)
+    /// <paramref name="request"/>의 조회 조건과 개발 계정의 저장소 구분을 확인한다.</summary>
+    private IResult Read(string name, Account? account, PlayerProfile profile, long now, HttpRequest request)
     {
+        IQueryCollection query = request.Query;
         if (name == "identity")
         {
-            if (account == null)
+            IdentityResponse identity = account?.Identity(profile, now) ??
+                new IdentityResponse(profile.Uid, profile.Nickname, profile.FreeGold, profile.PaidGold,
+                    profile.FreeDia, profile.PaidDia, PlayerLives.Capacity, 0, 0, now, 0, profile.LeagueRank);
+            // 같은 로컬 주소로 번갈아 실행하는 파일 서버와 개발 DB의 대기 요청을 구분한다.
+            if (_storage.Database != null && !request.Headers.ContainsKey("Authorization"))
             {
-                return Results.Ok(new IdentityResponse(profile.Uid, profile.Nickname, profile.FreeGold, profile.PaidGold,
-                    profile.FreeDia, profile.PaidDia, PlayerLives.Capacity, 0, 0, now, 0, profile.LeagueRank));
+                identity = identity with { LocalStore = "db" };
             }
-            return Results.Ok(account.Identity(profile, now));
+            return Results.Ok(identity);
         }
         if (account == null)
         {
@@ -254,19 +257,38 @@ internal sealed class AccountStore
     }
 
     /// <summary><paramref name="cmd"/>를 <paramref name="profile"/>의 <paramref name="files"/> 사본에 적용하고 <paramref name="now"/> 기준으로 한 번만 확정한다.</summary>
-    private async Task<IResult> Commit(Command cmd, PlayerProfile profile, AccountFiles files, long now)
+    private async Task<IResult> Commit(Command cmd, PlayerProfile profile, IProgressSession files, long now)
     {
         Account? account = files.State;
-        if (cmd.Uid != profile.Uid || !Guid.TryParseExact(cmd.RequestId, "N", out _) || string.IsNullOrEmpty(cmd.Kind))
+        if (cmd.Uid != profile.Uid || !Guid.TryParseExact(cmd.RequestId, "N", out Guid requestId) || string.IsNullOrEmpty(cmd.Kind))
         {
             return Results.BadRequest();
+        }
+        ActionReceipt? previous = account == null ? null : await files.FindReceiptAsync(requestId);
+        if (previous != null)
+        {
+            previous.Validate(profile.Uid, requestId, account!.Revision);
+            if (previous.Digest != ActionReceipt.Fingerprint(cmd))
+            {
+                return Results.Conflict();
+            }
+            if (previous.Revision == account.Revision)
+            {
+                await PublishPendingAsync(files, account, replaying: true);
+            }
+            return previous.Replay(account.Revision);
         }
         if (account?.Pack != null && (cmd.Kind is "open" or "lobby" || CardPack.IsCommand(cmd.Kind)) && !account.Pack.TryRestore())
         {
             return Results.UnprocessableEntity();
         }
-        if (account != null && account.LastRequest == cmd.RequestId && account.LastKind == cmd.Kind && account.Revision == cmd.Revision + 1)
+        // 영수증 보관 기능 이전의 확정본에서는 마지막 행동만 검증할 수 있다.
+        if (account != null && account.LastRequest == cmd.RequestId)
         {
+            if (account.LastKind != cmd.Kind || account.Revision != cmd.Revision + 1)
+            {
+                return Results.Conflict();
+            }
             bool hasOption = cmd.Kind is "upgrade" or "salvage" or "fuse" or "skin" or "shop";
             bool differentSelection = (CardPack.IsCommand(cmd.Kind) || cmd.Kind is "heal" or "leagueClaim" or "place" or "move" or "recall" || hasOption) &&
                 (account.LastFirst != cmd.First || account.LastSecond != cmd.Second);
@@ -275,8 +297,8 @@ internal sealed class AccountStore
             {
                 return Results.Conflict();
             }
-            await PublishPendingAsync(files, account);
-            return Receipt(account, profile, now);
+            await PublishPendingAsync(files, account, replaying: true);
+            return Results.Ok(Receipt(account, profile, now));
         }
         // 클라이언트가 다른 게임 데이터로 예측한 행동은 판정하지 않고 데이터부터 맞추게 한다. 이미 확정한 요청의 재전송은 위에서 그대로 답한다.
         if (cmd.Data != _rules.DataVersion)
@@ -305,7 +327,7 @@ internal sealed class AccountStore
             }
             if (!files.IsLegacy && ProgressActions.TryCheckSession(account, cmd, now))
             {
-                return Receipt(account, profile, now);
+                return Results.Ok(Receipt(account, profile, now));
             }
             ReplayMatch? selected = null;
             bool guided = account.League?.Current.Placing == true || account.League?.InTutorial == true;
@@ -347,7 +369,7 @@ internal sealed class AccountStore
         {
             account.HasCompletedBattle = await _history.HasBattleAsync(account);
         }
-        if (cmd.Kind == "finish" && await _history.ContainsRecordAsync(account, account.Events[^1].RecordId!))
+        if (cmd.Kind == "finish" && await files.ContainsRecordAsync(account.Events[^1].RecordId!))
         {
             return Results.UnprocessableEntity();
         }
@@ -362,9 +384,25 @@ internal sealed class AccountStore
         {
             pending = [_replays.PreparePublication(account, profile, now), .. pending];
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        await _history.ArchiveAsync(account);
-        await files.SaveAsync(account, pending);
+        JsonElement response = JsonSerializer.SerializeToElement(Receipt(account, profile, now), JsonSerializerOptions.Web);
+        ActionReceipt receipt = new ActionReceipt(requestId, account.Revision, ActionReceipt.Fingerprint(cmd), response);
+        try
+        {
+            await files.SaveAsync(account, pending, receipt);
+        }
+        catch (Exception error) when (error is ProgressConflictException or Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // 다른 처리기가 같은 요청을 먼저 확정한 경우에만 저장된 결과를 반환한다.
+            IProgressSession current = _storage.Open(profile, _path, _history);
+            await current.LoadAsync("identity");
+            ActionReceipt? savedReceipt = await current.FindReceiptAsync(requestId);
+            if (current.State == null || savedReceipt == null)
+            {
+                return Results.Conflict();
+            }
+            savedReceipt.Validate(profile.Uid, requestId, current.State.Revision);
+            return savedReceipt.Digest == receipt.Digest ? savedReceipt.Replay(current.State.Revision) : Results.Conflict();
+        }
         if (cmd.Kind is "enter" or "open" or "lobby" or "leagueJoin" or "finish" or "retry")
         {
             ++_matchGeneration;
@@ -373,16 +411,17 @@ internal sealed class AccountStore
             _offeredTutorial = PuzzleType.None;
         }
         await PublishPendingAsync(files, account);
-        if (cmd.DefenseSeconds > 0)
+        if (cmd.DefenseSeconds > 0 && files is AccountFiles saved)
         {
-            files.RememberFiles();
-            _lastDefense = files;
+            saved.RememberFiles();
+            _lastDefense = saved;
         }
-        return Receipt(account, profile, now);
+        return Results.Ok(response);
     }
 
-    /// <summary><paramref name="files"/>에 확정된 <paramref name="account"/>의 이번 완주를 게시하고 재접속 때 남은 모드도 재시도한다.</summary>
-    private async Task PublishPendingAsync(AccountFiles files, Account account)
+    /// <summary><paramref name="files"/>에 확정된 <paramref name="account"/>의 이번 완주를 게시하고 재접속 때 남은 모드도 재시도한다.
+    /// <paramref name="replaying"/>이면 게시 장애 중에도 기존 영수증을 반환한다.</summary>
+    private async Task PublishPendingAsync(IProgressSession files, Account account, bool replaying = false)
     {
         bool reconnect = account.LastKind == "open";
         if (files.PendingReplays.Length == 0 || !_replays.Enabled ||
@@ -404,13 +443,13 @@ internal sealed class AccountStore
             try
             {
                 await _replays.UploadAsync(account.Uid, replay.RecordedPuzzleType, record, publication);
-                await files.MarkPublishedAsync(publication);
             }
-            catch (Exception error) when (reconnect && error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
+            catch (Exception error) when ((reconnect || replaying) && error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
             {
                 _log.LogWarning("S3 게시 재시도 보류 {Type}", error.GetType().Name);
                 break;
             }
+            await files.MarkPublishedAsync(publication);
         }
     }
 
@@ -427,9 +466,9 @@ internal sealed class AccountStore
         account.LastKind is "open" or "lobby" or "enter" or "finish" or "resume" or "leagueJoin" or "leagueClaim" or "heartbeat";
 
     /// <summary>처리한 <paramref name="account"/>의 거래와 <paramref name="profile"/> 기본 정보를 <paramref name="now"/> 시각에 동기화한다.</summary>
-    private IResult Receipt(Account account, PlayerProfile profile, long now) => Results.Ok(new
+    private object Receipt(Account account, PlayerProfile profile, long now) => new
     {
-        user = account.Identity(profile, now), account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
+        user = account.Identity(profile, now), latestRevision = account.Revision, account.Seed, account.Rewards, account.PuzzleGold, supportsSnapshot = true,
         leagueEndsAtUtc = account.League?.Current.EndUtc ?? 0,
         league = IncludesLeague(account) ? new
         {
@@ -453,5 +492,5 @@ internal sealed class AccountStore
             ? account.Pack?.PublicState() : null,
         account.LastRequest, account.IdleSince, allCardPoint = account.Board.AllCardPoint, idleWaves = _actions.IdleBalance(account, account.LastSeen).Waves,
         idlePreview = account.LastKind == "idle" ? _actions.PreviewIdle(account) : null
-    });
+    };
 }

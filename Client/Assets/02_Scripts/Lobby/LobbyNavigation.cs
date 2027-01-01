@@ -47,6 +47,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
 
     [Header("페이지와 재화")]
     [SerializeField] private LeaguePage _leaguePage;
+    [SerializeField] private AccountOptions _accountOptions;
     [SerializeField] private CanvasGroup[] _pages = new CanvasGroup[5];
     [SerializeField] private RawImage[] _tabIcons = new RawImage[5];
     [SerializeField] private Image[] _marks = new Image[5];
@@ -234,6 +235,10 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     [UnityEngine.Scripting.Preserve]
     public void OnClickTab(string value)
     {
+        if (_accountOptions.IsOpen)
+        {
+            return;
+        }
         if (int.TryParse(value, out int index) && index >= 0 && index < _pages.Length)
         {
             Select(index);

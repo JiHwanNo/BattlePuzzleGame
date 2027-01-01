@@ -5,7 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs" />
+    <Compile Include="../../Assets/02_Scripts/Manager/UserData/PendingActionStore.cs" />
     <Compile Include="../../Assets/02_Scripts/Manager/UserData/AuthLayer.cs" />
+    <Compile Include="../../Assets/02_Scripts/Manager/UserData/GameSession.cs" />
     <Reference Include="PuzleBattleShared">
       <HintPath>../../Assets/Plugins/PuzleBattleShared.dll</HintPath>
     </Reference>

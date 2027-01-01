@@ -10,17 +10,18 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| 서버 URL·HTTP 초기화·GET/POST 진입점 | [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | `Initialize`, `Get`, `Post` |
-| UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs) | `CoGet`, `CoPost`, `Send`, `HandleResponse`, `BuildUrl` |
+| 서버 URL·Dev 계정 선택·HTTP 초기화·GET/POST 진입점 | [ServiceSettings.cs](../Assets/02_Scripts/Manager/ServiceSettings.cs) · [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | `UsesGuestLogin`, `TestUid`, `Initialize`, `Get`, `Post` |
+| UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs) | `Request`, `CreateRequest`, `Send`, `HandleResponse`, `BuildUrl` |
+| 게스트 자동 로그인·계정 연동·기기 자격 | [GameSession.cs](../Assets/02_Scripts/Manager/UserData/GameSession.cs) · [DeviceSessionStore.cs](../Assets/02_Scripts/Manager/UserData/DeviceSessionStore.cs) | `Configure`, `EnsureAccess`, `Social`, `CancelSocial`, `Logout`, `DeleteAccount`, `Read`, `Acquire`, `AcquireSession`, `TryReplace` |
 | 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ApplyAccount`, `ClearAll` |
-| 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
-| 유저 정보 조회·정기 접속 확인 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `SessionCheck`, `Status`, `Cancel`, `UserIdentity`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `SetLoginData` |
-| 카드·배치, [회복약 잔액과 치료 승인](../../Server/JSON-API.md), 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `ApplyReceipt`, `ExtraLives`, `RoundGold`, `PendingPuzzleGold`, `RetryGold`, `IsRetry`, `GetBalance`, `VerifyAwards`, `Approved`, `AvailabilityChanged`, `IdleSince`, `IdlePreview`, `IdleClaims`, `ShopResetUtc`, `CheckSession`, `CancelSessionCheck`, `ReceiveSession`, `SavingDefense`, `RemainingDefenseSeconds`, `Clear` |
-| 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
+| 구형 DLL 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
+| 유저 정보 조회·정기 접속 확인·영수증 변경 번호 대조 | [IdentityLayer.cs](../Assets/02_Scripts/Manager/UserData/IdentityLayer.cs) | `SessionCheck`, `Status`, `Cancel`, `UserIdentity`, `LocalStore`, `IsOutdated`, `ProfileForReceipt`, `UserProfile`, `TotalDia`, `TotalGold`, `Lives`, `NextLifeAtUtc`, `Request`, `IsLoading`, `IsVerified`, `SetData`, `SetProfile`, `SetLoginData` |
+| 카드·배치, [회복약 잔액과 치료 승인](../../Server/JSON-API.md), 진행도, 리플레이와 보상 동기화 | [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) · [PendingActionStore.cs](../Assets/02_Scripts/Manager/UserData/PendingActionStore.cs) | `Connect`, `Snapshot`, `LoadSnapshot`, `Send`, `Dispatch`, `RestorePending`, `UpdatePending`, `Read`, `Save`, `Resolve`, `ApplyReceipt`, `ExtraLives`, `RoundGold`, `PendingPuzzleGold`, `RetryGold`, `IsRetry`, `GetBalance`, `VerifyAwards`, `Approved`, `AvailabilityChanged`, `IdleSince`, `IdlePreview`, `IdleClaims`, `ShopResetUtc`, `CheckSession`, `CancelSessionCheck`, `ReceiveSession`, `SavingDefense`, `RemainingDefenseSeconds`, `Clear` |
+| 로딩과 플레이 중 계정 확인·재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `RestartAccount`, `RequireAccount`, `VerifyDirectEntry`, `CheckWithLoadingScreen`, `ReloadLobby`, `WaitForLobbyRetry`, `Update` |
 | 리그 성적·등급 이름·정산 내역 | [LeagueData.cs](../Assets/02_Scripts/Manager/UserData/LeagueData.cs) · [ServerProgress.cs](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs) | `LeagueData`, `Rules.divisions`, `MaxLevel`, `TierIndex`, `DivisionName`, `Level`, `Rank`, `InTutorial`, `Placing`, `ProgressLabel`, `LocalRank`, `LeagueRules`, `LeagueChange`, `LeagueEndsAtUtc` |
 | 서버와 공유하는 대전 판정·기록 재계산 | [BattleSimulation.cs](../Assets/02_Scripts/Battle/BattleSimulation.cs) · [ReplayRunner.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayRunner.cs) · [ReplayData.cs](../Assets/02_Scripts/PuzzleCore/Module/ReplayData.cs) | `Verify`, `BattleVerdict`, `Advance`, `BuildSpec`, `TryCreate`, `ComputeInputHash`, `BattleDefenseResult` |
 
-로그인·연동은 [기존 DLL](../Assets/Plugins/PuzleBattleShared.dll)을 참조한다. 진행 API는 Unity 응답 필드와 [서버 계정 모델](../../Server/Account.cs)을 함께 관리한다.
+현재 [인증 API](../../Server/AUTH.md#http-계약)는 `GameSession`에서 호출한다. [기존 DLL](../Assets/Plugins/PuzleBattleShared.dll)과 `AuthLayer`는 이전 형식 호환용이다.
 
 ---
 
@@ -75,8 +76,6 @@
 | 3 | FreeDia | 무료 다이아 |
 | 4 | PaidDia | 유료 다이아 |
 
----
-
 ## 네트워크 레이어 구조
 
 ```
@@ -90,19 +89,18 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 | 메서드 | 용도 |
 |--------|------|
-| `Initialize(baseUrl?)` | HTTP 클라이언트 생성 (기본 `localhost:7777`) |
+| `Initialize(baseUrl?)`, `Initialize(baseUrl, testUid, login)` | HTTP 클라이언트 생성 (기본 `localhost:7777`). 직접 실행 시 Test UID를 비워도 설정한 서버 주소를 유지한다. |
 | `Get<TResponse>(endpoint, onSuccess, onFailed, cancellation = default)` | 선택적으로 취소 토큰을 전달한다. 로비가 파괴되면 진행 중인 조회를 중단하고 콜백을 생략한다. |
 | `Post<TRequest, TResponse>(endpoint, body, onSuccess, onFailed)` | POST 요청 |
 | `BaseUrl` | 현재 서버 URL |
 | `IsInitialized` | 클라이언트 생성 여부 |
 
 ### HttpNetworkClient 내부 동작
+- [Test UID](../../Server/README.md#unity에서-테스트-계정-바꾸기)가 있으면 `Send`가 로컬 `/user/*` 요청에만 [개발용 헤더](../../Server/JSON-API.md#통신-규칙)를 붙인다. `IsValidTestUid` 검사 실패나 원격 주소는 전송 전에 거절하고 리디렉션을 막는다. 첫 응답부터 `IdentityLayer`가 UID 일치를 검사한다.
 - `UnityWebRequest` + 코루틴 기반 비동기 통신
 - 요청: `JsonUtility.ToJson(body)` → UTF-8 바이트 → `UploadHandlerRaw`
 - 응답: `JsonUtility.FromJson<TResponse>(responseJson)` → 콜백 전달
 - 에러: HTTP 실패 또는 JSON 파싱 실패 시 `onFailed(errorMessage)` 호출
-
----
 
 ## 유저 데이터 레이어
 
@@ -115,21 +113,22 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | `Profile`, `ProfileChanged` | 마지막 정상 응답을 읽기 전용 `UserProfile`로 제공한다. 로비는 최초 표시와 변경 알림에서 닉네임과 `TotalDia`를 갱신한다. |
 | `VerifyIdentity()` | 진행에 필요한 새 조회가 끝날 때까지 기다린다. 성공 여부는 `Identity.IsVerified`로 확인한다. |
 | `LoadIdentity(onComplete, onFailed, forceRefresh)` | 일반 조회는 확인된 정보만 재사용한다. 강제 갱신은 캐시를 건너뛰고 이미 진행 중인 조회에는 합류한다. |
-| `Login`, `LinkAuthAccount` | 계정 변경이 확인되면 같은 프로필에 반영한다. |
+| `Login`, `LinkAuthAccount` | 구형 DLL용이다. 현재 서버에서는 `GameSession`을 사용한다. |
 | `ClearAll()` | 진행 중인 요청을 무효화하고 로그인 정보와 현재 프로필을 비운다. |
 
 ### IdentityLayer
 
 - `UserProfile`은 계정·닉네임·등급·재화·라이프와 충전 시각, 서버 시각·변경 번호를 보관한다. `ServerProgress.ExtraLives`는 [자연 충전 한도](ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가) 초과분이다. `ApplyReceipt`는 전투 시간이 0이고 `allowUnchanged`를 요청한 `heartbeat`만 동일 번호를 허용한다.
+- [앱 재실행](../../Server/PROGRESS.md#앱-강제-종료-후-복구) 시 서버·UID·접속 방식·로컬 저장소별로 대기 요청을 확인한다. `enter`와 `retry`는 취소하고 나머지는 새 `open`보다 먼저 처리한다. 플레이 중 재전송 응답의 `latestRevision` 또는 같은 UID의 최신 조회 번호가 승인 당시 `user.revision`보다 크면 [ApplyReceipt](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs)가 요청을 대기 목록에서 지운다. 과거 잔액·보상·연출을 적용하지 않고 `NeedsReload`로 [로비를 다시 읽는다](../Assets/02_Scripts/Manager/Main.cs). 구형 서버가 `latestRevision`을 생략하면 최신 조회 번호만 비교한다. 같은 UID와 변경 번호에서는 더 최근에 조회한 프로필의 서버 시각과 라이프를 유지한다.
 - `SessionCheck`는 전용 취소 토큰으로 [정기 조회](GAME-FLOW.md#서버-계정-확인)한다. UID·진행 번호·데이터 버전이 맞으면 서버 시각을 갱신한다. 미저장 전투가 없고 웨이브 수가 바뀌면 보상 표시도 갱신한다. 저장·전환·계정 초기화로 취소한 응답은 무시한다.
 - `IdentityLayer.Request`는 동시 조회를 합친다. 실패 시 `IsVerified`를 해제하고 실패 콜백을 호출한다.
 - 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시하고 전장 스킨을 초기화한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
-[계정 회귀 검사](../Tests/UserData/ProfileRegression.cs)는 루트에서 `dotnet run --project Client/Tests/UserData`로 실행한다.
+[계정 회귀 검사](../Tests/UserData/ProfileRegression.cs)는 루트에서 `dotnet run --project Client/Tests/UserData`로 실행한다. [직접 실행 검사](../Tests/Editor/DirectEntryRegression.cs)는 임시 프로젝트의 Assets에 복사하고 Unity의 `-batchmode -quit -executeMethod DirectEntryRegression.Run`으로 실행한다.
 
 ## API 엔드포인트 목록
 
-[로컬 서버](../../Server/README.md#서버-동작)는 HTTP를 쓰며 로그인·연동 경로는 제공하지 않는다. [전송 형식](../../Server/JSON-API.md) · [저장 필드](../../Server/STORAGE.md)
+[로컬 서버](../../Server/README.md#서버-동작)는 루프백 HTTP를 사용한다. [원격 인증](../../Server/AUTH.md#http-계약)은 HTTPS가 필요하다. [전송 형식](../../Server/JSON-API.md) · [저장 필드](../../Server/STORAGE.md)
 
 세션 조회 서버를 먼저 배포한다. 통합 조회 미지원 시 카드·진행도를 나눠 읽는다. 상대 프로필이 없으면 현재 계정의 이름과 등급을 표시한다. `/health`·`/user/history`는 운영 확인용이다.
 
@@ -142,10 +141,13 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 | GET | `user/progress` | — | `Snapshot.defense`, `motion` | `ServerProgress.LoadSnapshot()` |
 | GET | `user/replays?match=1&preview=1` | — | `LobbyMain.MatchResponse` | `LobbyMain.PrepareMatchOnce()` |
 | POST | `user/actions` | `Command` | `Receipt` | `ServerProgress.Dispatch()` |
-| POST | `auth/login` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Login()` |
-| POST | `auth/link` | `AuthLoginRequest` | `AuthLoginResponse` | `AuthLayer.Link()` |
-
----
+| POST | `auth/guest` | `Empty` | `Session` | `GameSession.EnsureAccess()` |
+| POST | `auth/refresh` | `Refresh` | `Session` | `GameSession.EnsureAccess()` |
+| POST | `auth/start` | `Start` | `Result` | `GameSession.Browse()` |
+| POST | `auth/poll` | `Poll` | `Result` | `GameSession.WaitForSocial()` |
+| POST | `auth/cancel` | `Poll` | `Result` | `GameSession.WaitForSocial()` |
+| POST | `auth/logout` | `Empty` | `Result` | `GameSession.Logout()` |
+| POST | `auth/delete` | `Empty` | `Result` | `GameSession.DeleteAccount()` |
 
 ## 대전 기록 검증
 
@@ -169,7 +171,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 **복귀 보상.** 지급 항목은 [공용 재화 번호](../../Server/PROGRESS.md#공용-보상-번호)와 실제 수량을 담는다. [ReturnReward](../Assets/02_Scripts/PuzzleCore/Module/ReturnReward.cs)가 [서버 기준 경과 시간](LOBBY-DEFENSE.md#5-자리-비움과-복귀)을 웨이브와 이월 초로 나눈다. 새 판은 [완주 때 확정한 골드](LOBBY-DEFENSE.md#5-자리-비움과-복귀)를 합산한다. [서버 처리기](../../Server/ProgressActions.cs)가 [로비 스테이지 규칙](../Assets/04_Resources/GameData/LobbyStageRules.xml)에서 최고 클리어 단계의 웨이브당 지급량을 읽어 적용하고 이월값과 이력을 저장한다. 클라이언트는 받은 방치형 보상을 `LobbyStageRules.IsValidIdleGrant`로 자기 게임 데이터와 다시 대조한다. 팝업의 `idle`은 `idlePreview`로 예상 지급량을 조회한다. `claim`은 수령 시각으로 다시 계산한 재화를 적립하고 `rewards`로 알린다. 쌓인 웨이브 수는 모든 응답의 `idleWaves`로 맞춘다.
 
-**게임 데이터 이중 확인.** 서버와 클라이언트는 같은 [게임 데이터 XML](../Assets/04_Resources/GameData)을 각자 읽는다. 클라이언트는 모든 행동 요청에 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 싣고, 서버는 직전 승인 요청의 재전송 여부를 먼저 검사한다. 재전송이면 기존 영수증을 반환하고, 새 요청이면 버전이 다를 때 HTTP 412로 거절한다. 판정과 보상은 항상 서버 데이터로 계산한다. 버전·보상 불일치 시 재시작을 안내한다. 플레이 중 오류 화면은 [게임 데이터 동기화](DATA.md#데이터-흐름)를 시도한다. 씬 전환 중 `RequireAccount` 재시도는 계정을 다시 확인하며 새 팩 설치를 보장하지 않는다. 같은 XML을 읽어도 `RepeatOverride`를 지원하지 않는 앱은 판정 버전이 다르므로 앱 업데이트가 필요하다.
+**게임 데이터 이중 확인.** 서버와 클라이언트는 같은 [게임 데이터 XML](../Assets/04_Resources/GameData)을 각자 읽는다. 클라이언트는 모든 행동 요청에 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 싣고, 서버는 승인 요청의 재전송 여부를 먼저 검사한다. 재전송이면 기존 영수증을 반환하고, 새 요청이면 버전이 다를 때 HTTP 412로 거절한다. 판정과 보상은 항상 서버 데이터로 계산한다. 버전·보상 불일치 시 재시작을 안내한다. 플레이 중 오류 화면은 [게임 데이터 동기화](DATA.md#데이터-흐름)를 시도한다. 씬 전환 중 `RequireAccount` 재시도는 계정을 다시 확인하며 새 팩 설치를 보장하지 않는다. 같은 XML을 읽어도 `RepeatOverride`를 지원하지 않는 앱은 판정 버전이 다르므로 앱 업데이트가 필요하다.
 
 ---
 
@@ -188,7 +190,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ### 네트워크 초기화 순서
 
-`SharedScene`의 `UserDataManager`가 두 레이어를 생성하고 첫 요청에서 네트워크를 초기화한다. `Main.RequireAccount`가 서버 응답을 확인하고 실패 시 같은 화면에서 재시도를 기다린다. [플레이 중단과 복귀](GAME-FLOW.md#서버-계정-확인)
+`Main.Apply`가 [서비스 설정](../Assets/04_Resources/ServiceSettings.asset)의 주소와 인증 모드를 넘긴다. 직접 시작은 `SharedScene`의 `NetworkManager`가 같은 에셋을 참조한다. 게스트는 [세션 복구](../../Server/AUTH.md)부터 진행하고 401은 한 번만 갱신한다. 인증 계정과 지정 UID는 `ServerProgress.Send`에서 기기 이관을 생략한다.
 
 ### 공유 DLL 갱신 절차
 1. 서버 프로젝트에서 `PuzleBattleShared` 빌드

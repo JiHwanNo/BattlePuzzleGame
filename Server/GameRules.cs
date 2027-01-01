@@ -1,10 +1,11 @@
 ﻿using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
 using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
 /// <summary>서버 빌드에 포함된 클라이언트 공용 규칙을 읽어 새 계정과 경기 재검증에 사용한다.</summary>
-internal sealed class GameRules
+internal sealed class GameRules : IDisposable
 {
     internal static readonly JsonSerializerOptions Fields = new JsonSerializerOptions
     {
@@ -27,8 +28,17 @@ internal sealed class GameRules
     private readonly Lazy<LocalBattleMatches> _matches;
     /// <summary>첫 일반 매칭 때 연습 상대를 한 번 생성하고 서버 세션 동안 재사용한다.</summary>
     internal LocalBattleMatches Matches => _matches.Value;
-    // 단일 계정의 마지막 검증본만 유지한다. 서버 재시작이나 저장 내용 변경 시 다시 재생한다.
-    private string[] _validatedRecords = [];
+
+    /// <summary>매칭이 시작된 경우에만 초기화한 <paramref name="uid"/>의 추첨 순서를 폐기한다.</summary>
+    internal void ForgetRotation(string uid)
+    {
+        if (_matches.IsValueCreated)
+        {
+            _matches.Value.Forget(uid);
+        }
+    }
+    // UID별 검증본은 용량 한도 안에서만 보관하고 누락되거나 내용이 바뀌면 다시 재생한다.
+    private readonly MemoryCache _validatedRecords = new MemoryCache(new MemoryCacheOptions { SizeLimit = 8 * 1024 * 1024 });
 
     /// <summary>테스트 서버와 Unity에 적용되는 XML과 퍼즐 사양을 한 번 읽는다.</summary>
     public GameRules()
@@ -101,16 +111,33 @@ internal sealed class GameRules
         return spec;
     }
 
-    /// <summary>기존 <paramref name="records"/> 중 현재 서버 맵으로 재현되는 기록만 상대 후보로 돌려준다.</summary>
-    internal string[] CompatibleRecords(string[] records)
+    /// <summary>계정 <paramref name="uid"/>의 <paramref name="records"/> 중 현재 서버 맵으로 재현되는 기록만 상대 후보로 돌려준다.</summary>
+    internal string[] CompatibleRecords(string uid, string[] records)
     {
-        if (records.SequenceEqual(_validatedRecords))
+        if (records.Length == 0)
         {
             return records;
         }
-        _validatedRecords = ValidateRecords(records);
-        return _validatedRecords;
+        if (_validatedRecords.TryGetValue(uid, out string[]? cached) && cached != null && records.SequenceEqual(cached))
+        {
+            return records;
+        }
+        string[] validated = ValidateRecords(records);
+        long bytes = 512L + 2L * uid.Length;
+        foreach (string text in validated)
+        {
+            bytes += 2L * text.Length;
+        }
+        _validatedRecords.Set(uid, validated, new MemoryCacheEntryOptions
+        {
+            Size = bytes,
+            SlidingExpiration = TimeSpan.FromMinutes(10)
+        });
+        return validated;
     }
+
+    /// <summary>서버 종료 시 계정별 검증 기록 캐시를 반환한다.</summary>
+    public void Dispose() => _validatedRecords.Dispose();
 
     /// <summary>원격 후보도 계정 전용 캐시를 읽거나 교체하지 않고 독립적으로 재생한다.</summary>
     internal string[] ValidateRecords(string[] records)

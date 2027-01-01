@@ -63,6 +63,7 @@ public sealed class UserIdentity
     public string uid;
     public string nickname;
     public string leagueRank;
+    public string localStore;
     public ulong freeGold;
     public ulong paidGold;
     public ulong freeDia;
@@ -72,6 +73,20 @@ public sealed class UserIdentity
     public long fullAtUtc;
     public long nextLifeAtUtc;
     public long revision;
+
+    /// <summary>영수증이 서버의 현재 번호 <paramref name="latestRevision"/>나 최근 조회한 같은 계정의 <paramref name="profile"/>보다 오래됐는지 확인한다.</summary>
+    internal bool IsOutdated(long latestRevision, UserProfile profile) =>
+        latestRevision > revision || (profile != null && profile.Uid == uid && profile.Revision > revision);
+
+    /// <summary>같은 계정·변경 번호에서 승인 이후 조회한 <paramref name="profile"/>의 서버 시각과 충전된 라이프를 유지한다.</summary>
+    internal UserProfile ProfileForReceipt(UserProfile profile)
+    {
+        if (profile != null && profile.Uid == uid && profile.Revision == revision && profile.ServerUtc > serverUtc)
+        {
+            return profile;
+        }
+        return new UserProfile(this);
+    }
 }
 
 /// <summary>마지막 서버 확인 시점의 유저 정보다.</summary>
@@ -80,6 +95,7 @@ public sealed class UserProfile
     public string Uid { get; }
     public string Nickname { get; }
     public string LeagueRank { get; }
+    internal string LocalStore { get; }
     public ulong FreeGold { get; }
     public ulong PaidGold { get; }
     public ulong FreeDia { get; }
@@ -98,6 +114,7 @@ public sealed class UserProfile
         Uid = data.uid;
         Nickname = data.nickname;
         LeagueRank = data.leagueRank;
+        LocalStore = data.localStore;
         FreeGold = data.freeGold;
         PaidGold = data.paidGold;
         FreeDia = data.freeDia;
@@ -168,6 +185,16 @@ public sealed class IdentityLayer
                 Fail("계정 정보가 올바르지 않습니다.");
                 return;
             }
+            if (!string.IsNullOrEmpty(network.TestUid) && network.TestUid != data.uid)
+            {
+                Fail("서버 응답과 Test UID가 다릅니다. 로컬 서버의 개발 계정 설정을 확인해 주세요.");
+                return;
+            }
+            if (GameSession.Enabled && GameSession.Uid != data.uid)
+            {
+                Fail("로그인한 계정과 기본 정보의 UID가 다릅니다.");
+                return;
+            }
             if (Profile != null && Profile.Uid != data.uid)
             {
                 Fail("계정이 다릅니다. 다시 로그인해 주세요.");
@@ -220,11 +247,14 @@ public sealed class IdentityLayer
     }
 
     /// <summary>유저 정보 <paramref name="data"/>로 대기 중인 조회를 완료한다.</summary>
-    internal void SetData(UserIdentity data)
+    internal void SetData(UserIdentity data) => SetProfile(new UserProfile(data));
+
+    /// <summary>선택한 최신 <paramref name="profile"/>을 반영하고 조회와 변경 알림을 완료한다.</summary>
+    internal void SetProfile(UserProfile profile)
     {
         Action loaded = _onLoaded;
         EndRequest();
-        Profile = new UserProfile(data);
+        Profile = profile;
         IsVerified = true;
         if (Changed != null)
         {

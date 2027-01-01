@@ -18,7 +18,7 @@ SPEC_NAMES = {"SPEC.md", "LEAGUE.md"} | set(re.findall(
 def documents():
     yield from ROOT.glob("*.md")
     yield from (ROOT / "Client").glob("*.md")
-    for folder in ("Client/docs", "Client/Assets/06_Markdown", "AI", "Server", "Design"):
+    for folder in ("Client/docs", "Client/Assets/06_Markdown", "AI", "Server", "AdminTool", "Design"):
         yield from (ROOT / folder).rglob("*.md")
 
 
@@ -97,8 +97,8 @@ def check_mapping(rows, sources):
 
 
 def mapped_sources():
-    """Unity 게임 스크립트와 로컬 서버의 수기 작성 소스만 검사한다."""
-    paths = [*methods.SCRIPTS.rglob("*.cs"), *(ROOT / "Server").glob("*.cs")]
+    """Unity 게임 스크립트와 로컬 서버·관리자 도구의 수기 작성 소스만 검사한다."""
+    paths = [*methods.SCRIPTS.rglob("*.cs"), *(ROOT / "Server").glob("*.cs"), *(ROOT / "AdminTool").glob("*.cs")]
     return {p: symbols(p.read_text(encoding="utf-8-sig").splitlines())
             for p in paths if p.is_file() and p.resolve() == p}
 

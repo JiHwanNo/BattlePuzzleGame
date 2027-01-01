@@ -7,7 +7,8 @@ namespace PuzzleGame.Server;
 /// <summary>진행도 생성 전후에 같은 형식으로 전달하는 계정 정보다. 등급이 없는 계정은 기존 필드만 보낸다.</summary>
 internal sealed record IdentityResponse(string Uid, string Nickname, ulong FreeGold, ulong PaidGold, ulong FreeDia,
     ulong PaidDia, ulong Lives, long FullAtUtc, long NextLifeAtUtc, long ServerUtc, long Revision,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LeagueRank);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LeagueRank,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LocalStore = null);
 
 /// <summary>기기 저장본은 첫 연결에서만 받고 이후에는 게임 행동과 대상만 받는다.</summary>
 internal sealed class Command

@@ -70,7 +70,7 @@ Codex가 도구 개선을 맡은 경우 실패 사례를 최소화해 [회귀 �
 
 ### 문서 검사 범위
 
-[검사기](verify_docs.py)는 루트와 Client 바로 아래, Client/docs·Client/Assets/06_Markdown·AI·Server·Design 하위의 Markdown을 읽는다. 사양서 199행, 그 외 200행을 상한으로 로컬 인라인 링크와 제목 앵커를 확인한다. [클라이언트 매핑](../../Client/docs/MAP.md#작업별-빠른-경로)과 [서버 코드 지도](../../Server/README.md#서버-코드-지도)의 C# 경로와 마지막 열 심볼을 실제 선언과 비교한다. 외부 사이트·참조형 링크·오버로드는 별도로 확인한다.
+[검사기](verify_docs.py)는 루트와 Client 바로 아래, Client/docs·Client/Assets/06_Markdown·AI·Server·AdminTool·Design 하위의 Markdown을 읽는다. 사양서 199행, 그 외 200행을 상한으로 로컬 인라인 링크와 제목 앵커를 확인한다. [클라이언트 매핑](../../Client/docs/MAP.md#작업별-빠른-경로)과 [서버 코드 지도](../../Server/README.md#서버-코드-지도)의 C# 경로와 마지막 열 심볼을 실제 선언과 비교한다. 외부 사이트·참조형 링크·오버로드는 별도로 확인한다.
 
 ### 측정 기준
 

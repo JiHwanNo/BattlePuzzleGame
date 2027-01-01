@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace PuzzleGame.Server;
 
 /// <summary>한 요청이 읽은 확정본과 그 요청에서만 변경할 판정용 사본을 관리한다.</summary>
-internal sealed class AccountFiles
+internal sealed class AccountFiles : IProgressSession
 {
     private static readonly byte[] Creating = "{\"Creating\":true}"u8.ToArray();
     /// <summary>영역별 두 파일 중 확정된 번호와 내용 검사용 해시다.</summary>
@@ -14,23 +14,61 @@ internal sealed class AccountFiles
     private sealed record Manifest(int Format, string Uid, long Revision, string LastRequest, string LastKind,
         int LastFirst, int LastSecond, bool LastOption, long LastSeen, long TickAt, Grant[] Rewards, ulong PuzzleGold,
         Guid HistoryId, int HistoryPages, Part User, Part Inventory, Part Defense, Part Recent, long IdleSince = 0,
-        int LastDefenseSeconds = 0, ReplayPublication[]? PendingReplays = null);
+        int LastDefenseSeconds = 0, ReplayPublication[]? PendingReplays = null, ActionReceipt? Receipt = null);
 
     private readonly string _path;
+    private readonly HistoryArchive _history;
     private readonly Dictionary<LobbyCard, Guid> _ids = new Dictionary<LobbyCard, Guid>();
     private readonly List<(string Path, long Length, DateTime Modified)> _stamps = [];
     private Manifest? _saved;
     private UserData? _user;
     private InventoryData? _inventory;
     private int _eventCount;
-    internal bool IsLegacy { get; private set; }
-    internal Account? State { get; private set; }
-    internal ReplayPublication[] PendingReplays => _saved?.PendingReplays ?? [];
+    public bool IsLegacy { get; private set; }
+    public Account? State { get; private set; }
+    /// <summary>DB 이전 시 확정된 소유 카드와 전장 상태의 연결 번호를 보존한다.</summary>
+    internal Dictionary<LobbyCard, Guid> CopyCardIds() => new Dictionary<LobbyCard, Guid>(_ids);
 
-    /// <summary>한 계정의 확정 파일 <paramref name="path"/>을 기준으로 영역 파일을 찾는다.</summary>
-    internal AccountFiles(string path)
+    internal ActionReceipt? CurrentReceipt => _saved?.Receipt;
+    public ReplayPublication[] PendingReplays => _saved?.PendingReplays ?? [];
+
+    /// <summary>한 계정의 확정 파일 <paramref name="path"/>과 보관 이력 <paramref name="history"/>를 연결한다.</summary>
+    internal AccountFiles(string path, HistoryArchive history)
     {
         _path = path;
+        _history = history;
+    }
+
+    /// <summary>보관한 이력을 <paramref name="offset"/>부터 최대 <paramref name="limit"/>건 조회한다.</summary>
+    public Task<List<History>> ReadHistoryAsync(int offset, int limit) => _history.ReadAsync(State!, offset, limit);
+
+    /// <summary>보관한 완주 이력에서 <paramref name="recordId"/>를 찾는다.</summary>
+    public Task<bool> ContainsRecordAsync(string recordId) => _history.ContainsRecordAsync(State!, recordId);
+
+    /// <summary>같은 디렉터리에 파일이 몰리지 않도록 <paramref name="id"/>의 앞 두 자리로 나눈다.</summary>
+    private string ReceiptPath(Guid id)
+    {
+        string key = id.ToString("N");
+        return Path.Combine(Path.GetDirectoryName(_path)!, "Receipts", key[..2], key + ".json");
+    }
+
+    /// <summary>확정 파일의 최신 영수증과 이전에 보관한 <paramref name="id"/>의 영수증을 확인한다.</summary>
+    public async Task<ActionReceipt?> FindReceiptAsync(Guid id)
+    {
+        if (_saved?.Receipt?.Id == id)
+        {
+            return _saved.Receipt;
+        }
+        try
+        {
+            await using FileStream stream = File.OpenRead(ReceiptPath(id));
+            return await JsonSerializer.DeserializeAsync<ActionReceipt>(stream, GameRules.Fields)
+                ?? throw new InvalidDataException("보관된 영수증이 비었습니다.");
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     /// <summary><paramref name="name"/> 영역의 <paramref name="slot"/>번 파일 경로를 구한다.</summary>
@@ -49,7 +87,7 @@ internal sealed class AccountFiles
     }
 
     /// <summary><paramref name="query"/> 조회에 필요한 영역을 읽는다. 변경 요청은 전체를 복원하고 기존 단일 저장본도 지원한다.</summary>
-    internal async Task LoadAsync(string? query)
+    public async Task LoadAsync(string? query)
     {
         byte[] bytes;
         try
@@ -61,6 +99,7 @@ internal sealed class AccountFiles
             // 확정 파일만 잃어버린 계정을 새 계정으로 덮어쓰지 않는다.
             if (File.Exists(_path + ".legacy") || File.Exists(_path + ".next") ||
                 Directory.Exists(Path.Combine(Path.GetDirectoryName(_path)!, "History")) ||
+                Directory.Exists(Path.Combine(Path.GetDirectoryName(_path)!, "Receipts")) ||
                 HasPart("user") || HasPart("inventory") || HasPart("defense") || HasPart("recent"))
             {
                 throw new InvalidDataException("기존 계정의 확정 파일이 없습니다.");
@@ -84,6 +123,14 @@ internal sealed class AccountFiles
                 _saved.Recent is not { Slot: 0 or 1 } || _saved.Rewards == null)
             {
                 throw new InvalidDataException("저장 영역 정보 오류");
+            }
+            if (_saved.Receipt != null)
+            {
+                if (!Guid.TryParseExact(_saved.LastRequest, "N", out Guid request) || _saved.Receipt.Revision != _saved.Revision)
+                {
+                    throw new InvalidDataException("확정본의 영수증 번호가 잘못됐습니다.");
+                }
+                _saved.Receipt.Validate(_saved.Uid, request, _saved.Revision);
             }
             State = await RestoreAsync(_saved, query);
         }
@@ -158,9 +205,18 @@ internal sealed class AccountFiles
         return new Part(slot, digest);
     }
 
-    /// <summary>변경된 영역을 먼저 준비하고 <paramref name="account"/>의 변경 번호와 게시 대기 목록 <paramref name="pendingReplays"/>를 함께 확정한다.</summary>
-    internal async Task SaveAsync(Account account, ReplayPublication[] pendingReplays)
+    /// <summary><paramref name="account"/>의 변경 번호와 <paramref name="pendingReplays"/>, <paramref name="receipt"/>를 함께 확정한다.</summary>
+    public async Task SaveAsync(Account account, ReplayPublication[] pendingReplays, ActionReceipt receipt)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        // 이미 확정된 영수증만 따로 보관한다. 다음 확정본 교체가 실패해도 미승인 요청은 노출되지 않는다.
+        if (_saved?.Receipt is ActionReceipt previous)
+        {
+            string path = ReceiptPath(previous.Id);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await AccountStore.WriteAsync(path, previous);
+        }
+        await _history.ArchiveAsync(account);
         // 첫 생성 도중 중단된 경우에만 미확정 영역 파일을 다시 쓸 수 있게 한다.
         if (_saved == null && !IsLegacy && !File.Exists(_path))
         {
@@ -193,7 +249,7 @@ internal sealed class AccountFiles
             account.LastFirst, account.LastSecond, account.LastOption, account.LastSeen, account.TickAt,
             account.Rewards, account.PuzzleGold,
             account.HistoryId, account.HistoryPages, user, inventory, defense, recent, account.IdleSince, account.LastDefenseSeconds,
-            pendingReplays.Length == 0 ? null : pendingReplays);
+            pendingReplays.Length == 0 ? null : pendingReplays, receipt);
         if (IsLegacy)
         {
             await File.WriteAllBytesAsync(_path + ".next", JsonSerializer.SerializeToUtf8Bytes(next, GameRules.Fields));
@@ -210,7 +266,7 @@ internal sealed class AccountFiles
     }
 
     /// <summary>변경 번호와 거래 결과는 유지하고 게시가 끝난 <paramref name="publication"/>만 대기 목록에서 지운다.</summary>
-    internal async Task MarkPublishedAsync(ReplayPublication publication)
+    public async Task MarkPublishedAsync(ReplayPublication publication)
     {
         ReplayPublication[] remaining = Array.FindAll(PendingReplays, item => item.RecordId != publication.RecordId);
         Manifest next = _saved! with { PendingReplays = remaining.Length == 0 ? null : remaining };

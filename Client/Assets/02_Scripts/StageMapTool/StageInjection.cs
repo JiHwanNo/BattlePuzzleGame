@@ -10,6 +10,9 @@ public class StageInjection
     #region Singleton
     private static StageInjection _instance;
 
+    /// <summary>계정을 바꾸면 이전 방어선·상대·입장 제안을 포함한 대전 준비 정보를 비운다.</summary>
+    internal static void ResetForAccount() => _instance = null;
+
     /// <summary> 전역 접근을 위한 싱글톤 인스턴스 </summary>
     public static StageInjection Instance
     {

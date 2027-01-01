@@ -6,6 +6,7 @@ using PuzleBattleShared.Models;
 internal sealed class NetworkManager
 {
     public static NetworkManager Instance { get; set; }
+    public string TestUid { get; set; }
     public bool IsInitialized { get; private set; }
     public int Requests { get; private set; }
     public Action<UserIdentity> Respond;
@@ -37,15 +38,23 @@ internal sealed class NetworkManager
     }
 
     /// <summary>계정 요청의 경로와 본문을 확인하고 응답 전달 시점을 테스트에서 정한다.</summary>
-    public void Post<T, R>(string endpoint, T body, Action<R> success, Action<string> failure)
+    public object Post<T, R>(string endpoint, T body, Action<R> success, Action<string> failure)
     {
-        if (!IsInitialized || body is not AuthLoginRequest || (endpoint != "auth/login" && endpoint != "auth/link"))
+        if (body is not AuthLoginRequest)
+        {
+            return SessionRegression.Send(endpoint, body, success, failure);
+        }
+        if (!IsInitialized || (endpoint != "auth/login" && endpoint != "auth/link"))
         {
             failure("잘못된 계정 요청");
-            return;
+            return null;
         }
         Authorize = data => success((R)(object)data);
+        return null;
     }
+
+    /// <summary>브라우저 인증과 종료 요청 <paramref name="routine"/>을 순서대로 완료한다.</summary>
+    public void StartCoroutine(System.Collections.IEnumerator routine) => SessionRegression.Run(routine);
 }
 
 /// <summary>서버에서 확인한 프로필만 사용하고 오래된 응답을 거르는지 검사한다.</summary>
@@ -84,6 +93,42 @@ internal static class ProfileRegression
         session.Request(status => received = status);
         network.Fail("연결 끊김");
         Check(received == null, "현재 요청의 통신 실패 전달");
+    }
+
+    /// <summary>개발용 UID를 무시하는 구형 서버의 기본 계정 응답으로 진행하지 않는지 <paramref name="network"/>에서 확인한다.</summary>
+    private static void CheckTestUid(NetworkManager network)
+    {
+        IdentityLayer identity = new IdentityLayer();
+        string error = null;
+        network.TestUid = "Dev_10001";
+        identity.Request(null, message => error = message);
+        network.Respond(new UserIdentity { uid = "dev_10001", nickname = "기본", serverUtc = 1 });
+        Check(!identity.IsVerified && identity.Profile == null && error != null, "첫 조회부터 개발용 UID의 대소문자 확인");
+        identity.Request(null, null);
+        network.Respond(new UserIdentity { uid = "Dev_10001", nickname = "첫째", serverUtc = 2 });
+        Check(identity.IsVerified && identity.Profile.Uid == network.TestUid, "개발용 UID가 일치하는 응답만 적용");
+        network.TestUid = string.Empty;
+    }
+
+    /// <summary>기존 서버의 응답과 재전송 영수증을 최신 조회 번호에 따라 구분한다.</summary>
+    private static void CheckReceiptRevision()
+    {
+        UserIdentity receipt = new UserIdentity { uid = "a", revision = 8, freeGold = 50, serverUtc = 100, lives = 1 };
+        UserProfile previous = new UserProfile(new UserIdentity { uid = "a", revision = 7, serverUtc = 200 });
+        Check(!receipt.IsOutdated(0, previous), "현재 번호를 보내지 않는 구형 서버의 정상 승인");
+        Check(!receipt.IsOutdated(8, new UserProfile(receipt)), "같은 번호의 직전 승인 재전송");
+        Check(receipt.IsOutdated(9, previous), "승인 이후 다른 행동이 확정된 영수증 차단");
+        UserProfile latest = new UserProfile(new UserIdentity { uid = "a", revision = 10, freeGold = 200 });
+        Check(receipt.IsOutdated(0, latest) && receipt.IsOutdated(8, latest), "재접속 조회보다 오래된 잔액 차단");
+        IdentityLayer identity = new IdentityLayer();
+        identity.SetData(new UserIdentity { uid = "a", revision = 8, freeGold = 50, serverUtc = 700, lives = 2 });
+        identity.SetProfile(receipt.ProfileForReceipt(identity.Profile));
+        Check(identity.Profile.ServerUtc == 700 && identity.Profile.Lives == 2, "동일 승인 재전송 시 재접속 시각과 충전된 라이프 유지");
+        Check(receipt.ProfileForReceipt(previous).FreeGold == 50, "변경 번호가 다르면 늦은 조회 시각보다 새 승인 우선");
+        UserProfile other = new UserProfile(new UserIdentity { uid = "b", revision = 8, serverUtc = 700 });
+        Check(receipt.ProfileForReceipt(other).Uid == "a", "같은 변경 번호라도 다른 UID의 프로필 제외");
+        UserProfile earlier = new UserProfile(new UserIdentity { uid = "a", revision = 8, serverUtc = 90 });
+        Check(receipt.ProfileForReceipt(earlier).ServerUtc == 100, "조회 이후 승인한 영수증의 시각 적용");
     }
 
     /// <summary>기본 정보 조회·재시도와 계정 전환 순서를 검증한다.</summary>
@@ -146,6 +191,10 @@ internal static class ProfileRegression
         network.Authorize(new AuthLoginResponse { user = new UserData { uid = data.uid } });
         Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
         CheckSession(network);
-        Console.WriteLine("서버 기본 정보와 계정 변경, 접속 확인 취소 회귀 검사 통과");
+        CheckTestUid(network);
+        CheckReceiptRevision();
+        SessionRegression.Verify();
+        PendingActionRegression.Verify();
+        Console.WriteLine("프로필, 계정 전환, 게스트 복구·갱신, 로그아웃 및 대기 요청 복구 검사 통과");
     }
 }

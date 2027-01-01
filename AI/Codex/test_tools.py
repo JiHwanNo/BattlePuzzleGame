@@ -6,6 +6,8 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import context
 import measure
@@ -62,10 +64,26 @@ class ContextTests(unittest.TestCase):
         for route in ("GET /health", "GET /user/identity"):
             result = run_tool("context.py", route, "--direct")
             self.assertIn("Server/Program.cs", result.stdout)
-        for route in ("POST /auth/login", "POST /auth/link"):
-            result = run_tool("context.py", route, "--direct")
-            self.assertIn("클라이언트 규격만 있음", result.stdout)
-            self.assertNotIn("Server/Program.cs", result.stdout)
+        for path in ("guest", "refresh", "start", "poll", "cancel", "logout", "delete"):
+            with self.subTest(path=path):
+                route = f"POST /auth/{path}"
+                result = run_tool("context.py", route, "--direct")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(route, result.stdout)
+                self.assertIn("GameSession.", result.stdout)
+                self.assertIn("Server/SocialLogin.cs", result.stdout)
+                self.assertNotIn("클라이언트 규격만 있음", result.stdout)
+        for obsolete in ("POST /auth/login", "POST /auth/link"):
+            self.assertNotIn(obsolete, dict(context.local_routes()))
+            self.assertNotIn(obsolete, {f"{verb} /{path}" for _, verb, path, _, _ in context.api_routes()})
+
+    def test_client_only_route(self):
+        # 클라이언트가 먼저 추가한 경로에는 실제 서버 구현을 표시하지 않는다.
+        args = SimpleNamespace(direct=True, related=False, limit=5, budget=4096)
+        with patch.object(context, "local_routes", return_value=[]):
+            result = context.lookup("post /auth/guest", [], args)
+        self.assertIn("클라이언트 규격만 있음", result)
+        self.assertNotIn("Server/SocialLogin.cs", result)
 
     def test_session_and_preview(self):
         for query in ("GET /user/session", "정기 접속 확인", "SessionCheck.Request"):
@@ -285,12 +303,14 @@ class AuditTests(unittest.TestCase):
         documents = {p.relative_to(context.ROOT).as_posix() for p in verify_docs.documents()}
         for name in ("README.md", "AI/AGENTS.md", "AI/Agents/AGENT_TEAM.md",
                      "Client/docs/MAP.md", "Client/Assets/06_Markdown/MAP.md", "Server/README.md",
-                     "Design/BattleLeague/README.md", "Design/BattleLeague/gameplay-references.md",
+                     "AdminTool/README.md", "AdminTool/ROADMAP.md", "Design/BattleLeague/README.md", "Design/BattleLeague/gameplay-references.md",
                      "Design/BattleLeague/score-attack-references.md"):
             self.assertIn(name, documents)
 
     def test_all_sources_mapped(self):
         sources = verify_docs.mapped_sources()
+        for name in ("AdminAccounts.cs", "AdminHost.cs"):
+            self.assertIn(context.ROOT / "AdminTool" / name, sources)
         self.assertEqual(list(verify_docs.check_mapping(context.mapping_rows(), sources)), [])
 
     def test_server_symbols(self):

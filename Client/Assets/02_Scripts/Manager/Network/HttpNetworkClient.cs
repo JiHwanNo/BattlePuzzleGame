@@ -16,16 +16,15 @@ public class HttpNetworkClient
 
     /// <summary> 서버 base URL (예: http://localhost:7777) </summary>
     private readonly string _baseUrl;
+    private readonly string _testUid;
 
-    /// <summary>
-    /// HttpNetworkClient를 생성합니다.
-    /// </summary>
-    /// <param name="coroutineRunner">코루틴을 실행할 MonoBehaviour</param>
-    /// <param name="baseUrl">서버 base URL</param>
-    public HttpNetworkClient(MonoBehaviour coroutineRunner, string baseUrl)
+    /// <summary><paramref name="coroutineRunner"/>에서 <paramref name="baseUrl"/>로 요청한다.
+    /// 선택한 <paramref name="testUid"/>는 로컬 계정 API에서만 사용한다.</summary>
+    public HttpNetworkClient(MonoBehaviour coroutineRunner, string baseUrl, string testUid = "")
     {
         _coroutineRunner = coroutineRunner;
         _baseUrl = baseUrl.TrimEnd('/');
+        _testUid = testUid;
     }
 
     /// <summary>
@@ -38,7 +37,7 @@ public class HttpNetworkClient
     /// <returns>코루틴 핸들</returns>
     /// <param name="cancellation">화면을 닫을 때 조회를 중단하는 토큰</param>
     public Coroutine Get<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation = default) =>
-        _coroutineRunner.StartCoroutine(CoGet(endpoint, onSuccess, onFailed, cancellation));
+        _coroutineRunner.StartCoroutine(Request(endpoint, null, onSuccess, onFailed, cancellation));
 
     /// <summary>
     /// POST 요청을 전송하고 응답을 역직렬화하여 콜백으로 반환합니다.
@@ -50,79 +49,143 @@ public class HttpNetworkClient
     /// <param name="onSuccess">성공 시 호출되는 콜백</param>
     /// <param name="onFailed">실패 시 호출되는 콜백</param>
     /// <returns>코루틴 핸들</returns>
-    public Coroutine Post<TRequest, TResponse>(string endpoint, TRequest body, Action<TResponse> onSuccess, Action<string> onFailed) => _coroutineRunner.StartCoroutine(CoPost(endpoint, body, onSuccess, onFailed));
+    public Coroutine Post<TRequest, TResponse>(string endpoint, TRequest body, Action<TResponse> onSuccess, Action<string> onFailed) => _coroutineRunner.StartCoroutine(Request(endpoint, Encoding.UTF8.GetBytes(JsonUtility.ToJson(body)), onSuccess, onFailed));
 
-    /// <summary>
-    /// GET 요청 코루틴. UnityWebRequest로 서버에 요청을 보내고 JSON 응답을 파싱합니다.
-    /// </summary>
-    /// <typeparam name="TResponse">응답 데이터 타입</typeparam>
-    /// <param name="endpoint">API 엔드포인트 경로</param>
-    /// <param name="onSuccess">성공 콜백</param>
-    /// <param name="onFailed">실패 콜백</param>
-    /// <param name="cancellation">취소된 조회의 콜백을 생략하는 토큰</param>
-    private IEnumerator CoGet<TResponse>(string endpoint, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation)
+    /// <summary><paramref name="endpoint"/>로 같은 <paramref name="body"/>를 보내며 세션 만료 시 한 번만 다시 시도한다.
+    /// <paramref name="cancellation"/> 또는 계정 전환 전까지만 <paramref name="onSuccess"/>와 <paramref name="onFailed"/>를 전달한다.</summary>
+    private IEnumerator Request<TResponse>(string endpoint, byte[] body, Action<TResponse> onSuccess,
+        Action<string> onFailed, CancellationToken cancellation = default)
     {
-        string url = BuildUrl(endpoint);
-
-        using (UnityWebRequest request = UnityWebRequest.Get(url))
-        {
-            yield return Send(request, onSuccess, onFailed, cancellation);
-        }
-    }
-
-    /// <summary>
-    /// POST 요청 코루틴. 요청 본문을 JSON으로 직렬화하여 서버에 전송합니다.
-    /// </summary>
-    /// <typeparam name="TRequest">요청 본문 데이터 타입</typeparam>
-    /// <typeparam name="TResponse">응답 데이터 타입</typeparam>
-    /// <param name="endpoint">API 엔드포인트 경로</param>
-    /// <param name="body">요청 본문</param>
-    /// <param name="onSuccess">성공 콜백</param>
-    /// <param name="onFailed">실패 콜백</param>
-    private IEnumerator CoPost<TRequest, TResponse>(string endpoint, TRequest body, Action<TResponse> onSuccess, Action<string> onFailed)
-    {
-        string url = BuildUrl(endpoint);
-        string jsonBody = JsonUtility.ToJson(body);
-        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody);
-
-        using (UnityWebRequest request = new UnityWebRequest(url, "POST"))
-        {
-            request.uploadHandler = new UploadHandlerRaw(bodyRaw);
-            request.downloadHandler = new DownloadHandlerBuffer();
-            yield return Send(request, onSuccess, onFailed);
-        }
-    }
-
-    /// <summary><paramref name="request"/>의 결과를 <paramref name="onSuccess"/> 또는 <paramref name="onFailed"/>로 전달한다.
-    /// <paramref name="cancellation"/>이 취소되면 전송만 중단한다.</summary>
-    private IEnumerator Send<TResponse>(UnityWebRequest request, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation = default)
-    {
-        if (cancellation.IsCancellationRequested)
+        int generation = GameSession.Generation;
+        string path = endpoint.TrimStart('/');
+        string url = BuildUrl(path);
+        bool user = path.StartsWith("user/", StringComparison.Ordinal);
+        bool auth = path.StartsWith("auth/", StringComparison.Ordinal);
+        bool bearer = GameSession.Enabled && (user || (auth && path != "auth/guest" && path != "auth/refresh"));
+        bool useTestUid = user && !string.IsNullOrEmpty(_testUid);
+        if (cancellation.IsCancellationRequested || GameSession.Switching)
         {
             yield break;
         }
+        if ((auth || bearer) && !GameSession.IsSecure(url))
+        {
+            Reject("인증에는 HTTPS 또는 로컬 서버 주소가 필요합니다.", onFailed);
+            yield break;
+        }
+        if (useTestUid && (!new Uri(url).IsLoopback || !IsValidTestUid(_testUid)))
+        {
+            Reject("Test UID에는 영문·숫자·하이픈·밑줄 1~64자를 입력하고 로컬 서버 주소를 사용하세요.", onFailed);
+            yield break;
+        }
+        // 승인 여부를 모르는 취소 재조회는 세션 갱신 도중 원래 접근 토큰으로 한 번만 보낸다.
+        string original = path == "auth/cancel" ? GameSession.UnconfirmedBearer : null;
+        string rejected = null;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            if (bearer && original == null)
+            {
+                yield return GameSession.EnsureAccess(rejected);
+            }
+            if (cancellation.IsCancellationRequested || generation != GameSession.Generation)
+            {
+                yield break;
+            }
+            string token = bearer ? original ?? GameSession.AccessToken : null;
+            if (bearer && string.IsNullOrEmpty(token))
+            {
+                Reject("서버 로그인 또는 계정 복구에 실패했습니다.", onFailed);
+                yield break;
+            }
+            using (UnityWebRequest request = CreateRequest(url, body))
+            {
+                yield return Send(request, useTestUid, token, auth, cancellation);
+                if (cancellation.IsCancellationRequested || generation != GameSession.Generation)
+                {
+                    yield break;
+                }
+                if (bearer && original == null && request.responseCode == 401 && attempt == 0)
+                {
+                    rejected = token;
+                    continue;
+                }
+                HandleResponse(request, onSuccess, onFailed);
+                yield break;
+            }
+        }
+    }
+
+    /// <summary><paramref name="url"/>에 보낼 새 요청을 만든다. <paramref name="body"/>가 없으면 GET이다.</summary>
+    private static UnityWebRequest CreateRequest(string url, byte[] body)
+    {
+        if (body == null)
+        {
+            return UnityWebRequest.Get(url);
+        }
+        return new UnityWebRequest(url, "POST")
+        {
+            uploadHandler = new UploadHandlerRaw(body),
+            downloadHandler = new DownloadHandlerBuffer()
+        };
+    }
+
+    /// <summary>계정 정보 없이 <paramref name="error"/>를 기록하고 <paramref name="onFailed"/>에 알린다.</summary>
+    private static void Reject(string error, Action<string> onFailed)
+    {
+        Debug.LogError(error);
+        if (onFailed != null)
+        {
+            onFailed(error);
+        }
+    }
+
+    /// <summary>개발용 계정의 <paramref name="uid"/>가 헤더에 넣을 수 있는 서버 허용 형식인지 검사한다.</summary>
+    private static bool IsValidTestUid(string uid)
+    {
+        if (uid.Length is < 1 or > 64)
+        {
+            return false;
+        }
+        foreach (char c in uid)
+        {
+            if (!(c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_'))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary><paramref name="request"/>에 <paramref name="useTestUid"/> 또는 <paramref name="token"/>을 적용해 보낸다.
+    /// <paramref name="auth"/> 및 계정 정보의 전달 경로를 고정하고 <paramref name="cancellation"/>으로 중단한다.</summary>
+    private IEnumerator Send(UnityWebRequest request, bool useTestUid, string token, bool auth, CancellationToken cancellation)
+    {
         UnityWebRequestAsyncOperation operation;
         try
         {
             request.timeout = 10;
             request.SetRequestHeader("Content-Type", "application/json");
+            if (useTestUid || auth || token != null)
+            {
+                request.redirectLimit = 0;
+            }
+            if (useTestUid)
+            {
+                request.SetRequestHeader("X-Dev-UID", _testUid);
+            }
+            else if (token != null)
+            {
+                request.SetRequestHeader("Authorization", "Bearer " + token);
+            }
             operation = request.SendWebRequest();
         }
-        catch (InvalidOperationException)
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException)
         {
-            if (onFailed != null)
-            {
-                onFailed("서버 요청을 시작하지 못했습니다. 접속 주소와 통신 설정을 확인해 주세요.");
-            }
+            // 시작 실패도 HandleResponse에서 요청 실패로 전달한다.
             yield break;
         }
         using (CancellationTokenRegistration registration = cancellation.CanBeCanceled ? cancellation.Register(request.Abort) : default)
         {
             yield return operation;
-        }
-        if (!cancellation.IsCancellationRequested)
-        {
-            HandleResponse(request, onSuccess, onFailed);
         }
     }
 
@@ -137,7 +200,7 @@ public class HttpNetworkClient
     {
         if (request.result != UnityWebRequest.Result.Success)
         {
-            string errorMessage = $"HTTP {request.responseCode} [HttpNetworkClient] 요청 실패: {request.url} / {request.error}";
+            string errorMessage = $"HTTP {request.responseCode} [HttpNetworkClient] 요청 실패 ({request.uri.AbsolutePath})";
             Debug.LogError(errorMessage);
             if (onFailed != null)
             {

@@ -1,18 +1,54 @@
-﻿using System.Text.Json;
+﻿using System.Collections.Concurrent;
+using System.Text.Json;
 using Battle.Pivot;
 using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
-/// <summary>단일 테스트 계정에서 세 퍼즐을 차례로 시험할 수 있게 순서를 섞고, 비어 있는 모드의 상대를 제공한다.</summary>
+/// <summary>계정별 추첨 순서에 따라 개인 기록이나 공용 CPU 상대를 제공한다.</summary>
 internal sealed class LocalBattleMatches
 {
     private readonly Dictionary<PuzzleType, string> _practice = new Dictionary<PuzzleType, string>();
     private readonly Dictionary<PuzzleType, Lazy<ReplayData[]>> _placement = new Dictionary<PuzzleType, Lazy<ReplayData[]>>();
-    private readonly PuzzleType[] _order;
-    private readonly object _gate = new object();
-    private int _next;
-    private PuzzleType _last;
+
+    // 첫 추첨 이후 서버가 재시작될 때까지 순서만 보관한다. 유휴 계정의 저장 처리기는 별도로 정리한다.
+    private readonly ConcurrentDictionary<string, Rotation> _rotations = new ConcurrentDictionary<string, Rotation>(StringComparer.Ordinal);
+
+    /// <summary>초기화된 <paramref name="uid"/>가 다시 접속하면 새 순서로 시작한다.</summary>
+    internal void Forget(string uid) => _rotations.TryRemove(uid, out _);
+
+    /// <summary>한 계정의 잠금 안에서 배치전과 일반 매칭이 함께 사용할 추첨 순서다.</summary>
+    private sealed class Rotation
+    {
+        private PuzzleType[] _order = [];
+        private int _next;
+        private PuzzleType _last;
+
+        /// <summary>등록된 <paramref name="modes"/>를 한 묶음씩 섞는다. 첫 추첨은 <paramref name="records"/>의 최근 완주 모드를 피한다.</summary>
+        internal PuzzleType Next(IEnumerable<PuzzleType> modes, string[] records)
+        {
+            if (_next == _order.Length)
+            {
+                if (_order.Length == 0)
+                {
+                    _order = modes.ToArray();
+                }
+                if (_last == PuzzleType.None && records.Length > 0)
+                {
+                    _last = GameRules.Parse(records[0]).RecordedPuzzleType;
+                }
+                Random.Shared.Shuffle(_order);
+                if (_order.Length > 1 && _order[0] == _last)
+                {
+                    int other = Random.Shared.Next(1, _order.Length);
+                    (_order[0], _order[other]) = (_order[other], _order[0]);
+                }
+                _next = 0;
+            }
+            _last = _order[_next++];
+            return _last;
+        }
+    }
 
     /// <summary><paramref name="rules"/>에 등록된 <paramref name="addresses"/>별로 <paramref name="stage"/>에서
     /// <paramref name="defense"/> 규칙을 적용해 검증한 연습 기록을 준비한다.</summary>
@@ -33,14 +69,12 @@ internal sealed class LocalBattleMatches
                 [record, CreatePractice(rules, address, stage, field, defense, 2 * GameSpec.LogicFramesPerSecond),
                     CreatePractice(rules, address, stage, field, defense, GameSpec.LogicFramesPerSecond / 2)]));
         }
-        _order = _practice.Keys.ToArray();
-        _next = _order.Length;
     }
 
-    /// <summary><paramref name="league"/>의 배치 실력을 해당 모드 점수로 환산해 가장 가까운 CPU와 <paramref name="target"/>을 구한다.</summary>
-    internal string DrawPlacement(BattleLeague league, out int target)
+    /// <summary><paramref name="uid"/> 계정에서 뽑은 모드와 <paramref name="league"/>의 배치 실력으로 목표 점수 <paramref name="target"/>과 CPU를 구한다.</summary>
+    internal string DrawPlacement(string uid, BattleLeague league, out int target)
     {
-        ReplayData baseline = GameRules.Parse(Draw([], out _));
+        ReplayData baseline = GameRules.Parse(Draw(uid, [], out _));
         int percent = league.TargetPercent(baseline, GameRules.Parse(_practice[PuzzleType.TapMatch]).finalScore);
         int expected = (int)((long)baseline.finalScore * percent / 100);
         target = expected;
@@ -63,30 +97,11 @@ internal sealed class LocalBattleMatches
         return ClosestPractice(baseline.RecordedPuzzleType, (int)((long)baseline.finalScore * percent / 100));
     }
 
-    /// <summary>추첨한 모드의 개인 <paramref name="records"/>를 우선 사용하고 없으면 <paramref name="practice"/>를 표시한다.</summary>
-    internal string Draw(string[] records, out bool practice)
+    /// <summary><paramref name="uid"/> 계정에서 뽑은 모드의 개인 <paramref name="records"/>를 우선 사용하고 없으면 <paramref name="practice"/>를 표시한다.</summary>
+    internal string Draw(string uid, string[] records, out bool practice)
     {
-        PuzzleType mode;
-        lock (_gate)
-        {
-            if (_next == _order.Length)
-            {
-                // 첫 묶음은 직전 완주, 이후에는 마지막 공개와 같은 모드로 시작하지 않는다.
-                if (_last == PuzzleType.None && records.Length > 0)
-                {
-                    _last = GameRules.Parse(records[0]).RecordedPuzzleType;
-                }
-                Random.Shared.Shuffle(_order);
-                if (_order.Length > 1 && _order[0] == _last)
-                {
-                    int other = Random.Shared.Next(1, _order.Length);
-                    (_order[0], _order[other]) = (_order[other], _order[0]);
-                }
-                _next = 0;
-            }
-            mode = _order[_next++];
-            _last = mode;
-        }
+        Rotation rotation = _rotations.GetOrAdd(uid, static _ => new Rotation());
+        PuzzleType mode = rotation.Next(_practice.Keys, records);
         string? saved = records.FirstOrDefault(text => GameRules.Parse(text).RecordedPuzzleType == mode);
         practice = saved == null;
         return saved ?? _practice[mode];
