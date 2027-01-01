@@ -29,6 +29,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
     [SerializeField] internal RawImage[] Sparks;
     [SerializeField] internal CanvasGroup Actions;
     [SerializeField] internal Button MainAction;
+    [SerializeField] private Sprite _okSprite;
     [SerializeField] internal TMP_Text ActionLabel;
     [SerializeField] internal Button Fast;
     [SerializeField] internal TMP_Text FastLabel;
@@ -396,6 +397,9 @@ internal sealed partial class ForestPackView : MonoBehaviour
         if (next != null)
         {
             MainAction.transform.localScale = Vector3.one;
+            bool confirm = next == "pack.confirm";
+            MainAction.image.overrideSprite = confirm ? _okSprite : null;
+            ActionLabel.color = confirm ? LagoonUI.ConfirmInk : new Color32(92, 54, 30, 255);
             ActionLabel.text = LocalizationManager.Text(next);
             ((RectTransform)MainAction.transform).SetFrame(new Vector2(both ? 149 : 0, -518),
                 new Vector2(both ? 361 : 522, 99));

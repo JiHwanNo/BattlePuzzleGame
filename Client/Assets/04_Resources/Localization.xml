@@ -39,6 +39,8 @@
   <Text key="account.check_failed" en="Could not check your account with the server." ko="서버에서 유저 정보를 확인하지 못했습니다." />
   <!-- 아래는 언어 설정을 따르는 화면 문구다. card·grade·distance 키는 LobbyUnitCatalog.xml의 name·distance 값이 가리킨다. -->
   <Text key="common.cancel" en="Cancel" ko="취소" />
+  <Text key="common.close" en="Close" ko="닫기" />
+  <Text key="common.ok" en="OK" ko="확인" />
   <Text key="common.done" en="Done" ko="완료" />
   <Text key="common.previous" en="Prev" ko="이전" />
   <Text key="common.next" en="Next" ko="다음" />
@@ -209,7 +211,6 @@
   <Text key="idle.next" en="Next reward" ko="다음 보상" />
   <Text key="idle.rate" en="Stage {0} - 1 wave per {1}s, up to {2}h" ko="{0}단계 기준 {1}초마다 1회 · 최대 {2}시간" />
   <Text key="idle.claim" en="Claim" ko="수령" />
-  <Text key="idle.close" en="Close" ko="닫기" />
   <Text key="lobby.reward_idle" en="Idle rewards" ko="방치형 보상" />
   <Text key="lobby.player_default" en="Player" ko="플레이어" />
   <Text key="lobby.unranked" en="Unranked" ko="미배치" />
@@ -346,7 +347,6 @@
   <Text key="skin.confirm" en="{0}&#10;Buy and equip for {1} gems?" ko="{0}&#10;{1} 다이아로 구매하고 장착할까요?" />
   <Text key="skin.balance" en="Gems   {0} to {1}" ko="다이아 잔액   {0} > {1}" />
   <Text key="skin.accept" en="Buy &amp; equip" ko="구매 후 장착" />
-  <Text key="skin.close" en="Close" ko="닫기" />
   <Text key="skin.back" en="Card backs" ko="카드 뒷면" />
   <Text key="skin.profile" en="Profile frames" ko="프로필 테두리" />
   <Text key="options.music" en="Music" ko="배경음" />
@@ -478,7 +478,6 @@
   <Text key="fusion.inherited" en="Inherited upgrades" ko="계승한 강화" />
   <Text key="fusion.to_list" en="Back to list" ko="목록으로" />
   <Text key="growth.sand" en="{0} stardust" ko="{0}의 별의 모래" />
-  <Text key="growth.ok" en="OK" ko="확인" />
   <Text key="growth.upgraded" en="Upgrade complete" ko="강화 완료" />
   <Text key="growth.salvaged" en="Salvage complete" ko="분해 완료" />
   <Text key="growth.received" en="Stardust +{0}" ko="별의 모래 +{0}" />

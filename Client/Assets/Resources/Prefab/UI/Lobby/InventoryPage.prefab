@@ -4239,7 +4239,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4248,7 +4248,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &6713020450000000004
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4963,7 +4963,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4972,7 +4972,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &6713020450000000204
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13793,7 +13793,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -13802,7 +13802,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &5580068462447115545
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14570,7 +14570,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 362cdbc283a1c43a7abec33080b04398, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -14579,7 +14579,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &6531123006443670688
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -19916,7 +19916,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -19925,7 +19925,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &455445534257374565
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21074,7 +21074,7 @@ GameObject:
   - component: {fileID: 6383163826732388444}
   - component: {fileID: 4637357185383401320}
   m_Layer: 0
-  m_Name: skin.close
+  m_Name: common.ok
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -21137,7 +21137,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4280170076
-  m_fontColor: {r: 0.360784, g: 0.211765, b: 0.117647, a: 1}
+  m_fontColor: {r: 0.035294, g: 0.286275, b: 0.388235, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -23239,7 +23239,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -23248,7 +23248,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &920234335480551437
 MonoBehaviour:
   m_ObjectHideFlags: 0

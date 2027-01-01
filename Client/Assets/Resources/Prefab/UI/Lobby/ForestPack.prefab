@@ -935,6 +935,7 @@ MonoBehaviour:
   - {fileID: 5059251512286526423}
   Actions: {fileID: 3026509674010072371}
   MainAction: {fileID: 2422814913164559173}
+  _okSprite: {fileID: 21300000, guid: 362cdbc283a1c43a7abec33080b04398, type: 3}
   ActionLabel: {fileID: 8928406733604175062}
   Fast: {fileID: 2690469185286625297}
   FastLabel: {fileID: 591405396686688871}

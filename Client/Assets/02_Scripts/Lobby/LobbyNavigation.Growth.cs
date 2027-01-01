@@ -105,6 +105,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private Image _fusionHeader;
     [SerializeField] private Button _growthCancel;
     [SerializeField] private TMP_Text _growthCancelText;
+    [SerializeField] private Sprite _growthOkSprite;
     [SerializeField] private TMP_Text _growthBalanceTitle;
     private static readonly Color ForestGreen = new Color32(19, 112, 93, 255);
     private static readonly Color WarningRed = new Color32(177, 67, 42, 255);
@@ -644,9 +645,17 @@ internal sealed partial class LobbyNavigation
         _growthNote.rectTransform.SetAnchors(.04f, .136f, .96f, compact ? .282f : .206f);
         _growthConfirm.gameObject.SetActive(!complete);
         ((RectTransform)_growthCancel.transform).SetAnchors(complete ? .18f : .055f, .034f, complete ? .82f : .395f, .13f);
-        _growthCancelText.text = LocalizationManager.Text(complete ? "growth.ok" : "common.cancel");
+        _growthCancelText.text = LocalizationManager.Text(complete ? "common.ok" : "common.cancel");
         LagoonUI.Surface(_growthHeader, ForestGreen);
-        LagoonUI.Surface(_growthCancel.image, complete ? Lemon : new Color32(220, 245, 206, 255));
+        if (complete)
+        {
+            LagoonUI.SetConfirmation(_growthCancel.image, _growthCancelText, _growthOkSprite);
+        }
+        else
+        {
+            LagoonUI.Surface(_growthCancel.image, new Color32(220, 245, 206, 255));
+            _growthCancelText.color = new Color32(92, 54, 30, 255);
+        }
         LagoonUI.Surface(_growthConfirm.image, Lemon);
     }
 

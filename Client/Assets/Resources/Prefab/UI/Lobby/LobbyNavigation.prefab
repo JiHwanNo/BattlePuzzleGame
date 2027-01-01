@@ -244,6 +244,7 @@ MonoBehaviour:
   _growthBalanceTitle: {fileID: 8150099550000000081}
   _growthCancel: {fileID: 8150099550000000082}
   _growthCancelText: {fileID: 698485827606540514}
+  _growthOkSprite: {fileID: 21300000, guid: 362cdbc283a1c43a7abec33080b04398, type: 3}
   _growthHeader: {fileID: 1497243237032386137}
   _fusionHeader: {fileID: 4799502617058009907}
   _growthOverlay: {fileID: 8251837687691389271}
@@ -306,7 +307,6 @@ MonoBehaviour:
   - {fileID: 9125231085832316781}
   - {fileID: 7562387437840525650}
   - {fileID: 1315413542999500105}
-  _idleCloseFace: {fileID: 5342636626963758124}
   _idleDisabledFace: {fileID: 1315413542999500105}
   _idleSand: {fileID: 3426427388859701106}
   _idleSandName: {fileID: 4426161486622189824}
@@ -507,7 +507,7 @@ MonoBehaviour:
   - Label: {fileID: 7639684611551839893}
     Key: idle.claim
   - Label: {fileID: 7804945480521716617}
-    Key: idle.close
+    Key: common.close
   - Label: {fileID: 8442204485674775800}
     Key: stat.attack
   - Label: {fileID: 7436228149427874188}
@@ -3054,17 +3054,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
---- !u!114 &5342636626963758124 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 106489469064015644, guid: 4228a4d57341c404f9722249503d44ed, type: 3}
-  m_PrefabInstance: {fileID: 5430927937002738480}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1 &5816602769030074073 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2010348475993841129, guid: 4228a4d57341c404f9722249503d44ed, type: 3}

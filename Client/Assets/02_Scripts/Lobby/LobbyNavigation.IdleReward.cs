@@ -18,13 +18,10 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _idleProgressText;
     [SerializeField] private Image _idleFill;
     [SerializeField] private Image[] _idlePanels;
-    [SerializeField] private Image _idleCloseFace;
     [SerializeField] private Image _idleDisabledFace;
     [SerializeField] private UIResourceAmount _idleSand;
     [SerializeField] private TMP_Text _idleSandName;
     [SerializeField] private Button _idleClaim;
-    private Sprite _idleCloseSprite;
-    private Sprite _idleClaimSprite;
     private readonly List<UIResourceAmount> _idleItems = new List<UIResourceAmount>();
     private bool _idleClaiming;
     private bool _requestPreview;
@@ -35,7 +32,7 @@ internal sealed partial class LobbyNavigation
     private int _shownIdleSeconds;
     private string _shownIdleLanguage;
 
-    /// <summary>팝업 모서리와 두 공용 버튼의 9분할을 준비한다. 다른 화면의 원본 테두리 설정은 유지한다.</summary>
+    /// <summary>패널 모서리를 준비하고 닫기와 수령은 프리팹에 연결한 공용 버튼의 9분할을 유지한다.</summary>
     private void PrepareIdleArtwork()
     {
         float reference = GetComponentInParent<Canvas>(true).referencePixelsPerUnit;
@@ -43,19 +40,6 @@ internal sealed partial class LobbyNavigation
         {
             ForestPackEffect.Round(panel, reference * panel.pixelsPerUnitMultiplier);
         }
-        _idleCloseSprite = SliceIdleButton(_idleCloseFace);
-        _idleClaimSprite = SliceIdleButton(_idleClaim.image);
-    }
-
-    /// <summary>공용 220×96 원화의 반사광과 밑면을 보존하는 둥근 사각형을 <paramref name="face"/>에 연결한다.</summary>
-    private static Sprite SliceIdleButton(Image face)
-    {
-        Sprite source = face.sprite;
-        Vector4 border = new Vector4(68f, 48f, 54f, 42f);
-        Sprite sliced = Sprite.Create(source.texture, source.rect, Vector2.one * .5f,
-            source.pixelsPerUnit, 0, SpriteMeshType.FullRect, border);
-        face.sprite = sliced;
-        return sliced;
     }
 
     /// <summary>첫 웨이브 적립 또는 첫 클리어 후 아이콘을 표시하고 서버 조회 결과로 팝업과 수령 버튼을 갱신한다.</summary>

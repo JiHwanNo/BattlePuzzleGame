@@ -164,6 +164,7 @@ internal sealed class LeaguePage : MonoBehaviour
     [SerializeField] private TMP_Text _receipt;
     [SerializeField] private TMP_Text _collectLabel;
     [SerializeField] private Button _collect;
+    [SerializeField] private Sprite _okSprite;
     [SerializeField] private TMP_Text _startSeason;
     [SerializeField] private TMP_Text _period;
     [SerializeField] private LeagueBadge _before;
@@ -193,7 +194,7 @@ internal sealed class LeaguePage : MonoBehaviour
     {
         foreach (Image surface in _surfaces)
         {
-            LagoonUI.Surface(surface, surface.color);
+            LagoonUI.PrepareSurface(surface);
         }
     }
 
@@ -567,6 +568,8 @@ internal sealed class LeaguePage : MonoBehaviour
         _available = closed.claimed || CanReceiveDiamonds(closed.reward.dia);
         _receipt.text = closed.claimed ? Text("league.paid") : Text("league.basis");
         _collectLabel.text = Text(closed.claimed ? "league.begin" : "league.confirm");
+        _collect.image.overrideSprite = closed.claimed ? _okSprite : null;
+        _collectLabel.color = closed.claimed ? LagoonUI.ConfirmInk : new Color32(99, 39, 7, 255);
         if (!_available)
         {
             _receipt.text = Text("league.capacity", Text("currency.free_dia"));

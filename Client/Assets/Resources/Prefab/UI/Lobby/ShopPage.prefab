@@ -266,6 +266,8 @@ MonoBehaviour:
   _saving: {fileID: 8556700000000000789}
   _balance: {fileID: 8556700000000000793}
   _close: {fileID: 8556700000000000799}
+  _closeText: {fileID: 8556700000000000803}
+  _okSprite: {fileID: 21300000, guid: 362cdbc283a1c43a7abec33080b04398, type: 3}
   _buy: {fileID: 8556700000000000809}
   _captions:
   - Label: {fileID: 1750800067}
@@ -302,8 +304,6 @@ MonoBehaviour:
     Key: shop.singles
   - Label: {fileID: 8556700000000000229}
     Key: shop.charge
-  - Label: {fileID: 8556700000000000803}
-    Key: idle.close
   - Label: {fileID: 8556700000000000813}
     Key: shop.confirm
   _items:
@@ -3952,7 +3952,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3961,7 +3961,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.4
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &8556700000000000144
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4664,7 +4664,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cbb435da597f857eec67284ce6369407, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4673,7 +4673,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 1.8
 --- !u!114 &8556700000000000170
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21099,7 +21099,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 362cdbc283a1c43a7abec33080b04398, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 9d4d004535364d38847a3b13dcef1d72, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -21257,7 +21257,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4284696841
-  m_fontColor: {r: 0.035294, g: 0.286275, b: 0.388235, a: 1}
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:

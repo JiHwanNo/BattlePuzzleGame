@@ -54,6 +54,8 @@ internal sealed class ShopPage : MonoBehaviour
     [SerializeField] private TMP_Text _balance;
     [SerializeField] private Button _buy;
     [SerializeField] private Button _close;
+    [SerializeField] private TMP_Text _closeText;
+    [SerializeField] private Sprite _okSprite;
     private Action _draw;
     private int _mask = -1;
     private long _resetUtc;
@@ -273,10 +275,11 @@ internal sealed class ShopPage : MonoBehaviour
         RefreshBalance();
     }
 
-    /// <summary>구매가 필요 없는 안내에서는 닫기 버튼을 중앙으로 옮긴다.</summary>
+    /// <summary>구매 선택과 전송 전 수령 대기는 닫기, 단독 안내와 처리 결과는 확인으로 표시한다.</summary>
     private void ShowConfirm(bool show)
     {
         _buy.gameObject.SetActive(show);
+        LagoonUI.SetDismiss(_close, _closeText, _okSprite, !show && !_claimRequested);
         RectTransform close = (RectTransform)_close.transform;
         float x = ((RectTransform)_buy.transform).anchoredPosition.x;
         close.anchoredPosition = new Vector2(show ? -x : 0f, close.anchoredPosition.y);

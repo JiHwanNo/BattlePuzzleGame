@@ -256,11 +256,6 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
     private void OnDestroy()
     {
         // 공용 원화는 유지하고 로비에서 만든 스프라이트만 해제한다.
-        if (_idleCloseSprite != null)
-        {
-            Destroy(_idleCloseSprite);
-            Destroy(_idleClaimSprite);
-        }
         if (_cardPointSprite != null)
         {
             Destroy(_cardPointSprite);
