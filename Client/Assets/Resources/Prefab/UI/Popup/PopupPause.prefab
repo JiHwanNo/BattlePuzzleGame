@@ -53,6 +53,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::PopupPause
   _trigger: {fileID: 6598110268532000041}
+  _triggerImage: {fileID: 6598110268532000043}
   _overlay: {fileID: 6598110268532000140}
   _panel: {fileID: 6598110268532000161}
   _stylePanel: {fileID: 53389164403127795}

@@ -119,6 +119,11 @@ internal static class UIPrefabValidation
                             }
                         }
                         RectTransform trigger = (RectTransform)pauseView.FindProperty("_trigger").objectReferenceValue;
+                        Image triggerImage = (Image)pauseView.FindProperty("_triggerImage").objectReferenceValue;
+                        if (triggerImage == null || triggerImage.rectTransform != trigger || !triggerImage.raycastTarget)
+                        {
+                            throw new InvalidOperationException("일시정지 버튼의 퍼즐 입력 차단 영역을 확인하세요.");
+                        }
                         ScrollRect scroll = (ScrollRect)pauseView.FindProperty("_scroll").objectReferenceValue;
                         if (!scroll.vertical || scroll.horizontal || scroll.viewport == null || scroll.content == null ||
                             !scroll.content.IsChildOf(scroll.viewport) || scroll.verticalScrollbar == null)
@@ -482,9 +487,14 @@ internal static class UIPrefabValidation
                 throw new InvalidOperationException($"{root.name}/{button.name} 버튼은 UIButton.OnClickEvent 한 개를 연결하세요.");
             }
             using SerializedObject source = new SerializedObject(ui);
-            if (source.FindProperty("_unityButton").objectReferenceValue != button)
+            if (ui.gameObject != button.gameObject || source.FindProperty("_unityButton").objectReferenceValue != button)
             {
-                throw new InvalidOperationException($"{root.name}/{button.name} UIButton과 Button의 연결이 다릅니다.");
+                throw new InvalidOperationException($"{root.name}/{button.name} 같은 오브젝트의 Button과 UIButton을 연결하세요.");
+            }
+            if (source.FindProperty("_buttonImage").objectReferenceValue is not Image image ||
+                !image.raycastTarget || !image.transform.IsChildOf(ui.transform))
+            {
+                throw new InvalidOperationException($"{root.name}/{button.name} 눌림 영역에 사용할 입력 이미지를 연결하세요.");
             }
             if (dynamicTarget)
             {

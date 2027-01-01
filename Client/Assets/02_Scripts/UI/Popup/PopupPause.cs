@@ -38,6 +38,7 @@ internal sealed class PopupPause : MonoBehaviour
     }
 
     [SerializeField] private RectTransform _trigger;
+    [SerializeField] private Image _triggerImage;
     [SerializeField] private GameObject _overlay;
     [SerializeField] private RectTransform _panel;
     [SerializeField] private GameObject _menu;
@@ -233,7 +234,8 @@ internal sealed class PopupPause : MonoBehaviour
 
     /// <summary>일시정지 버튼에서 시작한 드래그가 퍼즐까지 이어지지 않게 <paramref name="point"/>를 판별한다.</summary>
     internal bool ContainsTrigger(Vector2 point) =>
-        _trigger.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_trigger, point);
+        _trigger.gameObject.activeInHierarchy &&
+        RectTransformUtility.RectangleContainsScreenPoint(_trigger, point, null, _triggerImage.raycastPadding);
 
     /// <summary>경기 종료와 함께 진입 버튼을 숨긴다.</summary>
     internal void HideTrigger() => _trigger.gameObject.SetActive(false);

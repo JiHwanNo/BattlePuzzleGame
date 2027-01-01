@@ -26,7 +26,7 @@ UI/위젯 프리팹의 **계층·컴포넌트 배치·입력 배선** 표준. [�
 
 ## 2. 입력 배선 (UIButton)
 
-클릭을 받는 노드에 `Button`과 `UIButton`을 함께 둔다. [공용 버튼](../../Resources/Prefab/UI/Module/Button.prefab)의 `UIButton`은 루트에 있고 자식 `UnityButton`을 참조한다. 이 프리팹의 Variant는 기존 연결을 상속한다.
+클릭을 받는 노드에 `Button`과 `UIButton`을 함께 둔다. [공용 버튼](../../Resources/Prefab/UI/Module/Button.prefab)은 루트에 두 컴포넌트를 함께 두고 자식 `UnityButton`의 이미지를 입력 영역으로 쓴다. [눌림과 복귀](../../../docs/UI.md#uibutton-입력-연결)는 루트가 처리한다. 이 프리팹의 Variant는 기존 연결을 상속한다.
 
 | UIButton 필드 | 설정 |
 |---------------|------|

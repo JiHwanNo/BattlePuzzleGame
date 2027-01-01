@@ -1,18 +1,16 @@
 using DG.Tweening;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
 /// 유니티 버튼 컴포넌트를 기반으로 특정 객체(root)에 메시지를 전달하는 UI 클래스입니다.
 /// 버튼 클릭 시 설정된 콜백 메서드를 실행합니다.
 /// </summary>
-public class UIButton : MonoBehaviour
+public class UIButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerEnterHandler
 {
     /// <summary> 클릭 시 줄어드는 스케일 비율입니다. </summary>
     private const float ClickScale = 0.9f;
-
-    /// <summary> 클릭 트윈의 눌림 시간입니다. </summary>
-    private const float ClickDownDuration = 0.06f;
 
     /// <summary> 클릭 트윈의 복귀 시간입니다. </summary>
     private const float ClickUpDuration = 0.12f;
@@ -39,29 +37,76 @@ public class UIButton : MonoBehaviour
     [SerializeField] 
     private string _callbackValue;
 
-    /// <summary> 현재 실행 중인 클릭 트윈 시퀀스 </summary>
-    private Sequence _clickSequence;
-
-    /// <summary> 클릭 트윈 시작 기준 스케일 </summary>
+    private int? _pressedPointer;
+    private Tween _releaseTween;
     private Vector3 _originScale;
+    private Vector4 _originPadding;
 
-    /// <summary> 기준 스케일 초기화 여부 </summary>
-    private bool _hasOriginScale;
+    /// <summary>조작 가능한 버튼을 누른 첫 포인터의 <paramref name="eventData"/>를 받아 즉시 축소한다.</summary>
+    public void OnPointerDown(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Left || _pressedPointer.HasValue ||
+            _unityButton == null || !_unityButton.isActiveAndEnabled || !_unityButton.IsInteractable())
+        {
+            return;
+        }
+        _pressedPointer = eventData.pointerId;
+        Press();
+    }
+
+    /// <summary>누른 포인터의 <paramref name="eventData"/>가 해제되면 클릭 성립 여부와 관계없이 복귀한다.</summary>
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Left)
+        {
+            EndPress(eventData.pointerId);
+        }
+    }
+
+    /// <summary>장치 전환 시 해제 없이 이탈만 전달될 수 있어 <paramref name="eventData"/>의 눌림을 정리한다.</summary>
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        EndPress(eventData.pointerId);
+    }
+
+    /// <summary>버튼으로 돌아온 <paramref name="eventData"/>가 여전히 이 버튼의 클릭 후보이면 다시 축소한다.</summary>
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (eventData.pointerPress == gameObject && eventData.eligibleForClick && !eventData.dragging)
+        {
+            OnPointerDown(eventData);
+        }
+    }
+
+    /// <summary>처음 누른 <paramref name="pointerId"/>의 해제와 이탈 중 한 번만 복귀시킨다.</summary>
+    private void EndPress(int pointerId)
+    {
+        if (_pressedPointer != pointerId)
+        {
+            return;
+        }
+        _pressedPointer = null;
+        Release();
+    }
 
     /// <summary>
     /// 버튼 클릭 이벤트가 발생했을 때 호출되어 root 객체에 메시지를 전송합니다.
     /// </summary>
     public void OnClickEvent()
     {
-        PlayClickTween();
-
         if (_root == null || _unityButton == null || string.IsNullOrEmpty(_callbackName))
         {
             Debug.LogError($"UIButton_{gameObject.name}: Root, Unity Button, or Callback Name is not set.");
             return;
         }
 
-        // 인자값 유무에 따라 SendMessage 호출 분기 (로직 보존)
+        // 키보드 제출처럼 포인터 없이 실행한 클릭에도 한 번만 피드백을 준다.
+        if (isActiveAndEnabled && !_pressedPointer.HasValue && _releaseTween == null)
+        {
+            Press();
+            Release();
+        }
+
         if (!string.IsNullOrEmpty(_callbackValue))
         {
             _root.SendMessage(_callbackName, _callbackValue);
@@ -72,16 +117,19 @@ public class UIButton : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 오브젝트 파괴 시 클릭 트윈을 정리합니다.
-    /// </summary>
-    private void OnDestroy()
+    /// <summary>팝업을 다시 열거나 목록 슬롯을 재사용할 때 눌림 상태가 남지 않도록 한다.</summary>
+    private void OnDisable()
     {
-        if (_clickSequence != null)
+        if (!_pressedPointer.HasValue && _releaseTween == null)
         {
-            _clickSequence.Kill();
-            _clickSequence = null;
+            return;
         }
+        _pressedPointer = null;
+        if (_releaseTween != null)
+        {
+            _releaseTween.Kill();
+        }
+        ApplyScale(1f);
     }
 
     /// <summary>
@@ -127,27 +175,52 @@ public class UIButton : MonoBehaviour
         _buttonImage.preserveAspect = true;
     }
 
-    /// <summary>
-    /// 버튼 클릭 피드백 트윈을 재생합니다.
-    /// </summary>
-    private void PlayClickTween()
+    /// <summary>연타 중에는 직전 복귀를 중단하고 최초 배율을 유지한다.</summary>
+    private void Press()
     {
-        if (!_hasOriginScale)
+        if (_releaseTween != null)
+        {
+            _releaseTween.Kill();
+        }
+        else
         {
             _originScale = transform.localScale;
-            _hasOriginScale = true;
+            if (_buttonImage != null)
+            {
+                _originPadding = _buttonImage.raycastPadding;
+            }
         }
+        ApplyScale(ClickScale);
+    }
 
-        if (_clickSequence != null)
+    /// <summary>게임 시간과 독립적으로 버튼을 원래 크기로 복귀시킨다.</summary>
+    private void Release()
+    {
+        _releaseTween = DOVirtual.Float(ClickScale, 1f, ClickUpDuration, ApplyScale)
+            .SetEase(Ease.OutBack)
+            .SetUpdate(true)
+            .OnKill(() => _releaseTween = null);
+    }
+
+    /// <summary>표시 배율 <paramref name="scale"/>의 역수로 이미지의 입력 경계를 보정한다.</summary>
+    private void ApplyScale(float scale)
+    {
+        transform.localScale = _originScale * scale;
+        if (_buttonImage == null)
         {
-            _clickSequence.Kill();
+            return;
         }
-
-        transform.localScale = _originScale;
-        _clickSequence = DOTween.Sequence();
-        _clickSequence.Append(transform.DOScale(_originScale * ClickScale, ClickDownDuration).SetEase(Ease.OutQuad));
-        _clickSequence.Append(transform.DOScale(_originScale, ClickUpDuration).SetEase(Ease.OutBack));
-        _clickSequence.OnKill(() => _clickSequence = null);
+        if (scale == 1f)
+        {
+            _buttonImage.raycastPadding = _originPadding;
+            return;
+        }
+        RectTransform image = _buttonImage.rectTransform;
+        Rect rect = image.rect;
+        // 자식 이미지와 버튼 루트의 피벗이 달라도 가장자리에서 시작한 클릭을 유지한다.
+        Vector2 pivot = image.InverseTransformPoint(transform.position);
+        Vector4 edges = new Vector4(pivot.x - rect.xMin, pivot.y - rect.yMin, rect.xMax - pivot.x, rect.yMax - pivot.y);
+        _buttonImage.raycastPadding = _originPadding + (edges - _originPadding) * (1f - 1f / scale);
     }
 }
 
