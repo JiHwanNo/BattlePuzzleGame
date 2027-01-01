@@ -4,15 +4,40 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Server" / "Tests"))
 import test_local
+
+
+@unittest.skipUnless(os.name == "nt", "Windows 실행 명령 검사")
+class CommandTests(unittest.TestCase):
+    def test_command_options(self):
+        # 실행 옵션만 검사한다. 실제 포트와 브라우저는 열지 않는다.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "admin.cmd"
+            shutil.copyfile(Path(__file__).resolve().parents[2] / "admin.cmd", script)
+            (root / "AdminTool").mkdir()
+            (root / "AdminTool" / "Start.ps1").write_text("Write-Output $args[0]", encoding="ascii")
+            for args, expected in [((), "Manage"), (("preview",), "Open"), (("stop",), "StopPreview"),
+                                   (("preveiw",), None), (("preview", "extra"), None),
+                                   (("",), None), (("preview", ""), None)]:
+                with self.subTest(args=args):
+                    result = subprocess.run(["cmd.exe", "/d", "/c", "admin.cmd", *args], cwd=root,
+                                            stdin=subprocess.DEVNULL, capture_output=True, timeout=12)
+                    self.assertEqual(result.returncode, 0 if expected else 2)
+                    if expected:
+                        self.assertEqual(result.stdout.strip(), expected.encode())
+                    else:
+                        self.assertNotIn(b"Manage", result.stdout)
 
 
 @unittest.skipUnless(os.environ.get("PUZZLE_TEST_POSTGRES"), "관리자 검사용 DB를 지정하세요.")
@@ -32,6 +57,8 @@ class AdminTests(unittest.TestCase):
             ProgressStore="Postgres", ConnectionStrings__Progress=os.environ["PUZZLE_TEST_POSTGRES"],
             Admin__Key=self.key, Admin__Port=str(self.port), Admin__Actor="integration", Admin__Environment="Test",
             EnableDevUid="true")
+        if self._testMethodName in ("test_launcher", "test_preview"):
+            self.api.replay_environment["Admin__EnableLauncher"] = "true"
         self.api.setUp()
         self.uid = "admin-test-" + uuid.uuid4().hex
 
@@ -261,11 +288,52 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(len(self.api.get("history", self.uid)["events"]), 1)
         self.discard(self.uid)
 
+    def launcher_session(self, process):
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline and process.poll() is None:
+            try:
+                pipe = open(r"\\.\pipe\BattlePuzzle.Admin." + str(self.port), "r+b", buffering=0)
+                break
+            except OSError:
+                time.sleep(.1)
+        else:
+            self.fail("관리자 실행 명령 대기 실패")
+        with pipe:
+            pipe.write(b"\x01")
+            code = pipe.read(32).hex().upper()
+        self.assertEqual(len(code), 64)
+        once = dict(auth=False, Authorization="Bearer " + code)
+        self.management("/admin/accounts", 401, **once)
+        result = self.management("/admin/launch", data={}, **once)
+        self.management("/admin/launch", 401, {}, **once)
+        session = dict(auth=False, Authorization="Bearer " + result["token"])
+        self.management("/admin/launch", 401, {}, **session)
+        return session
+
+    @unittest.skipUnless(os.name == "nt", "Windows 관리자 바로 실행 검사")
+    def test_launcher(self):
+        self.api.action("open", dev_uid=self.uid)
+        path = "/admin/accounts/" + self.uid
+        self.assertNotIn(b"data-preview", self.management("/", auth=False))
+        session = self.launcher_session(self.api.process)
+        account = self.management(path, **session)
+        self.assertIs(account["active"], False)
+        body = self.deletion(account)
+        self.management("/admin/delete", 400, dict(body, confirmUid="wrong"), **session)
+        self.management("/admin/logout", 204, {}, **session)
+        self.management(path, 401, **session)
+        self.management("/admin/delete", 401, body, **session)
+        self.assertEqual(self.management(path)["version"], account["version"])
+        second = self.launcher_session(self.api.process)
+        self.management("/admin/delete", 202, body, **second)
+        self.assertEqual(self.api.request("/health")[0], 200)
+
     @unittest.skipUnless(os.name == "nt", "Windows 실행 명령 검사")
     def test_preview(self):
         self.api.action("open", dev_uid=self.uid)
         self.addCleanup(self.discard, self.uid)
         normal = self.port
+        manager = self.launcher_session(self.api.process)
         self.addCleanup(setattr, self, "port", normal)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -277,27 +345,10 @@ class AdminTests(unittest.TestCase):
         process = subprocess.Popen(["dotnet", str(test_local.DLL), "--admin-preview"],
                                    cwd=self.api.root, env=env, stdout=subprocess.DEVNULL)
         try:
-            deadline = time.monotonic() + 12
-            while time.monotonic() < deadline and process.poll() is None:
-                try:
-                    pipe = open(r"\\.\pipe\BattlePuzzle.Admin." + str(self.port), "r+b", buffering=0)
-                    break
-                except OSError:
-                    time.sleep(.1)
-            else:
-                self.fail("조회 전용 서버 시작 실패")
-            with pipe:
-                pipe.write(b"\x01")
-                code = pipe.read(32).hex().upper()
-            self.assertEqual(len(code), 64)
+            session = self.launcher_session(process)
             self.assertIn(b"data-preview", self.management("/", auth=False))
             self.management("/admin/accounts", 401)
-            once = dict(auth=False, Authorization="Bearer " + code)
-            self.management("/admin/accounts", 401, **once)
-            result = self.management("/admin/launch", data={}, **once)
-            self.management("/admin/launch", 401, {}, **once)
-            session = dict(auth=False, Authorization="Bearer " + result["token"])
-            self.management("/admin/launch", 401, {}, **session)
+            self.management("/admin/accounts", 401, **manager)
             path = "/admin/accounts/" + self.uid
             account = self.management(path, **session)
             self.assertIsNone(account["active"])
@@ -308,6 +359,9 @@ class AdminTests(unittest.TestCase):
             with open(r"\\.\pipe\BattlePuzzle.Admin." + str(self.port), "r+b", buffering=0) as pipe:
                 pipe.write(b"\x00")
             self.assertEqual(process.wait(timeout=8), 0)
+            self.port = normal
+            self.management(path, 401, **session)
+            self.management(path, 200, **manager)
         finally:
             if process.poll() is None:
                 process.terminate()

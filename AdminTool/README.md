@@ -2,19 +2,18 @@
 
 [어드민툴 작업 계획](ROADMAP.md) · [서버](../Server/README.md) · [Windows DB 설치](../Server/LOCAL-DB.md) · [기존 계정 복사](../Server/MIGRATION.md) · [인증과 탈퇴](../Server/AUTH.md)
 
-## 명령 한 줄로 조회
+## 더블클릭으로 관리자 접속
 
-로컬 DB 설치 후 프로젝트 루트에서 [admin.cmd](../admin.cmd)를 실행한다. 탐색기에서 더블클릭해도 된다.
+로컬 DB 설치 후 프로젝트 루트의 [admin.cmd](../admin.cmd)를 **더블클릭**한다. 기본 브라우저에서 7780 관리 화면에 자동으로 로그인된다. 관리자 키를 직접 입력하거나 복사할 필요가 없다.
 
 ```powershell
 .\admin.cmd
 ```
 
-- [실행 스크립트](Start.ps1)가 처음에는 별도 프로세스를 시작하고, 이미 실행 중이면 같은 프로세스에서 새 접속 코드를 받아 기본 브라우저로 연다. 주소는 `http://127.0.0.1:7781/`이다. 게임 7777과 기존 관리자 7780을 재시작하지 않는다.
-- [조회 서버](AdminPreview.cs)는 같은 Windows 사용자의 명령을 받아 1분간 유효한 일회용 코드를 발급한다. 브라우저가 주소의 코드를 즉시 지우고 `POST /admin/launch`로 30분간 유효한 조회 권한을 받는다. 연결을 종료하거나 페이지를 새로 열었을 때, 또는 만료됐을 때는 같은 명령을 다시 실행한다.
-- 조회 대상은 로컬 `puzzle_dev`다. 관리자 키를 읽거나 생성하지 않는다. 게임 요청 처리 상태는 다른 프로세스에서 알 수 없어 **조회 전용**으로 표시한다. 계정 삭제와 초기화는 서버에서도 차단한다.
-- `.\admin.cmd stop`은 7781 조회 서버만 종료한다. 소스 변경을 적용할 때는 종료 후 다시 실행한다.
-- 창이 바로 닫히면 PowerShell에서 같은 명령을 실행해 오류를 확인한다. 기존 관리자 키를 설정한 적이 없어도 조회할 수 있다.
+- **관리 화면**은 계정 요약, 행동 이력, 승인 영수증과 감사 이력을 제공한다. 계정 삭제·개발 계정 초기화에는 UID 재입력과 사유 검토가 필요하다.
+- [실행 스크립트](Start.ps1)가 게임 7777과 관리 7780을 한 프로세스로 시작한다. 이미 실행 중이면 그대로 연결한다. 자동 로그인을 지원하지 않는 이전 버전이 실행 중이면 그 서버를 먼저 종료한 뒤 다시 실행한다.
+- [자동 로그인](AdminLaunch.cs)은 같은 Windows 사용자의 실행 명령에 1분간 유효한 일회용 코드를 발급한다. 브라우저는 주소에서 코드를 지우고 `POST /admin/launch`로 30분짜리 임시 권한을 받는다. **연결 종료**는 `POST /admin/logout`으로 해당 권한을 폐기한다. 종료 요청이 실패하면 계정 정보를 화면에서 지우고 서버 권한이 만료 시까지 남을 수 있음을 알린다. 연결 종료·새로고침·만료 후에는 다시 더블클릭한다.
+- **조회만 할 때**는 `.\admin.cmd preview`로 [조회 전용 서버](AdminPreview.cs)를 열고 `.\admin.cmd stop`으로 종료한다. 두 명령은 7781에만 적용된다. 같은 로컬 DB를 사용하며 게임 요청 처리 여부를 알 수 없어 **조회 전용**으로 표시한다. 삭제·초기화 요청은 차단된다.
 
 ## 실행
 
@@ -56,7 +55,7 @@ Google 로그인까지 사용할 때는 처음에 `.\AdminTool\Start.ps1 -Google
 
 ## 코드와 검사
 
-[AdminHost](AdminHost.cs)가 루프백 관리 포트에서 [화면](Web/index.html)과 관리자 API를 제공한다. [AdminAccounts](AdminAccounts.cs)는 `GET /admin/accounts`, `GET /admin/audit`를 처리한다. `POST /admin/delete`는 게임 서버의 [세션](../Server/GameSessions.cs)과 [계정 트랜잭션](../Server/DatabaseAccounts.cs)을 사용한다. 일반 관리 포트는 관리자 키로, 조회 전용 포트는 별도 임시 토큰으로 인증한다. 서버의 기본 실행 프로필에서는 관리 포트가 열리지 않는다. 이 로컬 도구는 외부에 공개하지 않는다.
+[AdminHost](AdminHost.cs)가 루프백 관리 포트에서 [화면](Web/index.html)과 관리자 API를 제공한다. [AdminAccounts](AdminAccounts.cs)는 `GET /admin/accounts`, `GET /admin/audit`를 처리한다. `POST /admin/delete`는 게임 서버의 [세션](../Server/GameSessions.cs)과 [계정 트랜잭션](../Server/DatabaseAccounts.cs)을 사용한다. 양쪽 포트의 임시 권한은 서로 호환되지 않는다. 7780은 수동 키 입력도 지원한다. 기본 게임 서버 실행 프로필에서는 관리 포트가 열리지 않는다. 이 로컬 도구는 외부에 공개하지 않는다.
 
 검색 화면은 `GET /admin/accounts?compact=1`로 UID·닉네임·삭제 대기·요청 처리 여부만 받는다. 기존 목록 API는 이 옵션을 생략하면 종전 응답을 유지한다.
 

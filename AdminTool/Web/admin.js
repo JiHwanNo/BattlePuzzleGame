@@ -22,6 +22,7 @@ const dateTime = new Intl.DateTimeFormat("sv-SE", {
 });
 
 let key = "";
+let launched = false;
 let audit = false;
 let query = "";
 let offset = 0;
@@ -56,7 +57,7 @@ function balance(value) {
 function errorText(status) {
   switch (status) {
     case 400: return "입력값을 확인한 뒤 다시 시도하세요.";
-    case 401: return preview ? "접속이 만료되었습니다. admin.cmd를 다시 실행하세요." : "관리자 키를 확인한 뒤 다시 연결하세요.";
+    case 401: return launched ? "접속이 만료되었습니다. " + launchCommand() + "를 다시 실행하세요." : "관리자 키를 확인한 뒤 다시 연결하세요.";
     case 403: return "요청 권한이 없습니다. 관리자 키와 접속 주소를 확인하세요.";
     case 404: return "대상을 찾을 수 없습니다. 목록을 새로고침하세요.";
     case 409: return "계정 정보가 바뀌었거나 게임 요청이 처리 중입니다. 창을 닫고 새로고침한 뒤 다시 확인하세요.";
@@ -96,7 +97,30 @@ function resetDialog() {
   for (const id of ["targetName", "targetUid", "reviewReason", "deleteError"]) $(id).textContent = "";
 }
 
-function disconnect(error = "") {
+function launchCommand() {
+  return preview ? ".\\admin.cmd preview" : ".\\admin.cmd";
+}
+
+async function revokeSession(token, explicit) {
+  try {
+    const response = await fetch("/admin/logout", {
+      method: "POST", headers: { Authorization: "Bearer " + token },
+      keepalive: true, credentials: "omit", redirect: "error", signal: AbortSignal.timeout(8000)
+    });
+    if (response.status === 204) return;
+  } catch {
+    // 창을 닫거나 네트워크가 끊겨도 브라우저의 계정 정보는 즉시 비운다.
+  }
+  if (explicit && !key && !activeRead && !$("login").hidden) {
+    message("loginError", "이 창에서 연결을 종료했습니다. 서버의 접속 권한은 만료될 때까지 남아 있을 수 있습니다.");
+  }
+}
+
+function disconnect(error = "", explicit = false) {
+  if (launched) {
+    launched = false;
+    revokeSession(key, explicit);
+  }
   activityView.close();
   activeRead?.abort();
   activeRead = null;
@@ -445,7 +469,7 @@ $("resetQuery").addEventListener("click", () => {
   $("query").focus();
 });
 $("refresh").addEventListener("click", () => load({ keepSelection: true }));
-$("logoutButton").addEventListener("click", () => disconnect());
+$("logoutButton").addEventListener("click", () => disconnect("", true));
 $("accountsTab").addEventListener("click", () => {
   audit = false;
   load({ focusTitle: true });
@@ -488,12 +512,13 @@ $("dialog").addEventListener("close", () => {
 window.addEventListener("pagehide", () => disconnect());
 window.addEventListener("DOMContentLoaded", async () => {
   disconnect();
-  if (!preview) return;
-  $("loginForm").hidden = true;
-  $("loginTitle").textContent = "조회 전용 어드민";
-  $("loginTitle").nextElementSibling.textContent = "프로젝트 루트에서 .\\admin.cmd를 실행하면 자동으로 연결됩니다.";
-  $("login").querySelector(".hint").hidden = true;
-  $("loginForm").after($("loginError"));
+  if (preview) {
+    $("loginForm").hidden = true;
+    $("loginTitle").textContent = "조회 전용 어드민";
+    $("loginTitle").nextElementSibling.textContent = "프로젝트 루트에서 " + launchCommand() + "를 실행하면 자동으로 연결됩니다.";
+    $("login").querySelector(".hint").hidden = true;
+    $("loginForm").after($("loginError"));
+  }
   if (!location.hash.startsWith("#launch=")) return;
   const code = location.hash.slice(8);
   history.replaceState(null, "", location.pathname);
@@ -507,8 +532,9 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (current.signal.aborted) return;
     if (!/^[A-F0-9]{64}$/.test(result.token)) throw new Error("launch");
     key = result.token;
+    launched = true;
     load({ focusTitle: true });
   } catch {
-    if (!current.signal.aborted) disconnect("바로 접속할 수 없습니다. admin.cmd를 다시 실행하세요.");
+    if (!current.signal.aborted) disconnect("바로 접속할 수 없습니다. " + launchCommand() + "를 다시 실행하세요.");
   }
 });

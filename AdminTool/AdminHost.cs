@@ -14,11 +14,11 @@ internal sealed class AdminHost
     private readonly string _actor;
     private readonly string _environment;
     private readonly byte[]? _authorization;
-    private readonly AdminPreview? _preview;
+    private readonly bool _preview;
 
     /// <summary><paramref name="builder"/>에서 관리자 키와 포트를 검증하고 게임 포트 <paramref name="gamePort"/>와 분리한다.
-    /// <paramref name="preview"/>가 있으면 로그인과 조회만 허용한다.</summary>
-    internal AdminHost(WebApplicationBuilder builder, int gamePort, AdminPreview? preview = null)
+    /// <paramref name="preview"/>를 켜면 로그인과 조회만 허용한다.</summary>
+    internal AdminHost(WebApplicationBuilder builder, int gamePort, bool preview = false)
     {
         _preview = preview;
         IConfiguration settings = builder.Configuration.GetSection("Admin");
@@ -30,7 +30,7 @@ internal sealed class AdminHost
         {
             throw new InvalidOperationException("관리자 포트, 담당자, 환경 이름을 확인하세요.");
         }
-        if (preview == null)
+        if (!preview)
         {
             string key = settings["Key"] ?? "";
             if (key.Length is < 43 or > 128 || key.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
@@ -38,6 +38,14 @@ internal sealed class AdminHost
                 throw new InvalidOperationException("관리자 32바이트 이상 난수 키 설정을 확인하세요.");
             }
             _authorization = Encoding.ASCII.GetBytes("Bearer " + key);
+        }
+        if (preview || (OperatingSystem.IsWindows() && settings.GetValue<bool>("EnableLauncher")))
+        {
+            builder.Services.AddMemoryCache();
+            builder.Services.AddSingleton(services => new AdminLaunch(_port, preview,
+                services.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(),
+                services.GetRequiredService<IHostApplicationLifetime>()));
+            builder.Services.AddHostedService(services => services.GetRequiredService<AdminLaunch>());
         }
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, _port));
     }
@@ -104,7 +112,7 @@ internal sealed class AdminHost
         {
             string file = path == "/" ? "index.html" : path[1..];
             Stream? content = typeof(AdminHost).Assembly.GetManifestResourceStream("AdminTool." + file);
-            if (_preview != null && path == "/" && content != null)
+            if (_preview && path == "/" && content != null)
             {
                 using StreamReader template = new StreamReader(content);
                 string html = await template.ReadToEndAsync(request.HttpContext.RequestAborted);
@@ -114,22 +122,31 @@ internal sealed class AdminHost
             return content == null ? Results.NotFound() : Results.Stream(content, type + "; charset=utf-8");
         }
         string supplied = request.Headers.Authorization.ToString();
-        if (_preview != null && !HttpMethods.IsGet(request.Method))
+        IServiceProvider services = request.HttpContext.RequestServices;
+        AdminLaunch? launcher = services.GetService<AdminLaunch>();
+        if (launcher != null && HttpMethods.IsPost(request.Method))
         {
-            if (path == "/admin/launch" && HttpMethods.IsPost(request.Method))
+            if (path == "/admin/launch")
             {
-                return _preview.Redeem(supplied);
+                return launcher.Redeem(supplied);
             }
+            if (path == "/admin/logout")
+            {
+                launcher.Revoke(supplied);
+                return Results.NoContent();
+            }
+        }
+        if (_preview && !HttpMethods.IsGet(request.Method))
+        {
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
-        bool authorized = _preview != null ? _preview.Authorized(supplied) :
-            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(supplied), _authorization);
+        bool authorized = launcher?.Authorized(supplied) == true ||
+            (_authorization != null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(supplied), _authorization));
         if (!authorized)
         {
             return Results.Unauthorized();
         }
-        IServiceProvider services = request.HttpContext.RequestServices;
-        GameSessions? sessions = _preview == null ? services.GetRequiredService<GameSessions>() : null;
+        GameSessions? sessions = _preview ? null : services.GetRequiredService<GameSessions>();
         if (HttpMethods.IsGet(request.Method))
         {
             const string accountPrefix = "/admin/accounts/";
