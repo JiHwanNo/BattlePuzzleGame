@@ -56,15 +56,22 @@ internal sealed class SocialLogin
     }
 
     /// <summary><paramref name="context"/>의 인증 응답 캐시를 막고 <paramref name="next"/>로 전달한다.</summary>
-    private static ValueTask<object?> NoStore(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    private static async ValueTask<object?> NoStore(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         context.HttpContext.Response.Headers.CacheControl = "no-store";
         context.HttpContext.Response.Headers["Referrer-Policy"] = "no-referrer";
         if (context.HttpContext.Request.Headers.ContainsKey("X-Dev-UID"))
         {
-            return ValueTask.FromResult<object?>(Results.BadRequest());
+            return Results.BadRequest();
         }
-        return next(context);
+        try
+        {
+            return await next(context);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
     }
 
     /// <summary><paramref name="request"/>의 로그인과 <paramref name="body"/>가 선택한 제공자를 결합한다.</summary>

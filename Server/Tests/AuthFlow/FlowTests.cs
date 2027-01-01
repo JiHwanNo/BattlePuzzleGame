@@ -104,6 +104,27 @@ internal static class FlowTests
         return session;
     }
 
+    /// <summary>임시 서버 <paramref name="http"/>의 저장 파일을 잠가 <paramref name="root"/>에
+    /// 미확정 자격이 반영되지 않는지 <paramref name="sessions"/>의 기존 접근 권한과 함께 검사한다.</summary>
+    private static async Task VerifyFileLock(HttpClient http, string root, GameSessions sessions)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        LoginSession guest = sessions.Guest();
+        string file = Path.Combine(root, "App_Data", "Auth", "accounts.json");
+        byte[] before = File.ReadAllBytes(file);
+        using (FileStream locked = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Post(http, "delete", new { }, guest.AccessToken, 503);
+            Check(File.ReadAllBytes(file).SequenceEqual(before), "교체 실패 시 기존 인증 목록 유지");
+            Check(sessions.Identify(guest.AccessToken)?.Uid == guest.Uid, "교체 실패 시 기존 접근 유지");
+        }
+        await Post(http, "delete", new { }, guest.AccessToken);
+        Check(sessions.Refresh(guest.RefreshToken) == null, "잠금 해제 후 재시도 성공");
+    }
+
     /// <summary><paramref name="services"/>로 재시작할 때 <paramref name="root"/>의 인증 목록 누락을 감지한다.</summary>
     private static void VerifyMissingAccounts(IServiceProvider services, string root)
     {
@@ -263,6 +284,7 @@ internal static class FlowTests
             }
             await Social(http, sessions.Guest(), "google", "late", true, "ok");
             await VerifyRetry(http, clock, sessions, sessions.Guest());
+            await VerifyFileLock(http, root.FullName, sessions);
             VerifyMissingAccounts(app.Services, root.FullName);
             Console.WriteLine("인증 흐름 검사 통과");
         }

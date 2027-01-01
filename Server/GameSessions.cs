@@ -164,6 +164,27 @@ internal sealed partial class GameSessions : IDisposable
         return value.Substring(7);
     }
 
+    /// <summary>Windows에서 짧은 공유 충돌이 발생하면 같은 확정본 <paramref name="payload"/>으로만 교체를 재시도한다.</summary>
+    private void SaveFile(byte[] payload)
+    {
+        string pending = _file + ".next";
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllBytes(pending, payload);
+                File.Move(pending, _file, true);
+                return;
+            }
+            catch (Exception error) when (OperatingSystem.IsWindows() && attempt < 5 &&
+                error is IOException or UnauthorizedAccessException && (error.HResult & 0xffff) is 5 or 32 or 33)
+            {
+                // 저장 폴더를 읽는 프로세스가 파일을 놓을 때까지 최대 310ms만 기다린다.
+                Thread.Sleep(10 << attempt);
+            }
+        }
+    }
+
     /// <summary><paramref name="account"/>의 변경과 <paramref name="previous"/> 세션 만료를 함께 확정한다.
     /// 정리가 끝난 경우 <paramref name="remove"/>로 해당 행을 지운다.</summary>
     private void Commit(SessionAccount account, SessionAccount? previous = null, bool remove = false)
@@ -189,8 +210,7 @@ internal sealed partial class GameSessions : IDisposable
         else
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-            File.WriteAllBytes(_file + ".next", JsonSerializer.SerializeToUtf8Bytes(next));
-            File.Move(_file + ".next", _file, true);
+            SaveFile(JsonSerializer.SerializeToUtf8Bytes(next));
         }
         if (account.RefreshHash == null || !_accounts.TryGetValue(account.Uid, out SessionAccount? old) ||
             old.RefreshHash != account.RefreshHash)
