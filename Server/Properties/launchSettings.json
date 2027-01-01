@@ -3,6 +3,7 @@
     "Auto": {
       "commandName": "Project",
       "environmentVariables": {
+        "EnableLocalAccount": "true",
         "EnableDevUid": "true",
         "ReplayS3__Bucket": "neverland-s3",
         "ReplayS3__Region": "ap-northeast-2",
@@ -12,6 +13,7 @@
     "Local": {
       "commandName": "Project",
       "environmentVariables": {
+        "EnableLocalAccount": "true",
         "EnableDevUid": "true",
         "ReplayS3__Bucket": ""
       }
@@ -19,6 +21,7 @@
     "S3": {
       "commandName": "Project",
       "environmentVariables": {
+        "EnableLocalAccount": "true",
         "EnableDevUid": "true",
         "ReplayS3__Bucket": "neverland-s3",
         "ReplayS3__Region": "ap-northeast-2",

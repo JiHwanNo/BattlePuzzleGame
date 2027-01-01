@@ -29,14 +29,16 @@ internal sealed class S3ReplayStore : IDisposable
     private readonly AmazonS3Client? _s3;
     private readonly string? _bucket;
     private readonly GameRules _rules;
+    private readonly GameSessions _sessions;
     internal bool Enabled => _s3 != null;
 
     /// <summary>게임 판정에 사용한 데이터 버전과 표시용 프로필을 검증된 기록과 함께 저장한다.</summary>
     private sealed record StoredReplay(string DataVersion, string Nickname, string? LeagueRank, JsonElement Replay, int? LeaguePoints = null);
 
     /// <summary>서버 <paramref name="configuration"/>에서 버킷과 리전, 키 파일 경로를 읽고 <paramref name="rules"/>로 기록 호환성을 확인한다.</summary>
-    public S3ReplayStore(IConfiguration configuration, GameRules rules)
+    public S3ReplayStore(IConfiguration configuration, GameRules rules, GameSessions sessions)
     {
+        _sessions = sessions;
         _rules = rules;
         _bucket = configuration["ReplayS3:Bucket"];
         if (string.IsNullOrWhiteSpace(_bucket))
@@ -137,9 +139,24 @@ internal sealed class S3ReplayStore : IDisposable
     /// <summary>현재 서버가 <paramref name="publication"/>을 저장한 버킷에 연결되어 있는지 확인한다.</summary>
     internal bool CanPublish(ReplayPublication publication) => Enabled && publication.Bucket == _bucket;
 
+    /// <summary>탈퇴한 <paramref name="account"/>가 게시한 버킷 중 현재 연결된 곳만 정리한다. <paramref name="cancellation"/>으로 종료 요청을 받는다.</summary>
+    internal async Task<SessionAccount> RemoveAsync(SessionAccount account, CancellationToken cancellation)
+    {
+        if (_s3 == null || account.Buckets == null || !account.Buckets.Contains(_bucket))
+        {
+            return account;
+        }
+        foreach (PuzzleType mode in new[] { PuzzleType.ThreeMatch, PuzzleType.Link, PuzzleType.TapMatch })
+        {
+            await _s3.DeleteObjectAsync(_bucket, Prefix + mode + "/" + FileName(account.Uid), cancellation);
+        }
+        return account with { Buckets = Array.FindAll(account.Buckets, name => name != _bucket) };
+    }
+
     /// <summary>계정 <paramref name="uid"/>의 <paramref name="mode"/> 키에 확정 원문 <paramref name="record"/>와 완주 정보 <paramref name="publication"/>를 게시한다.</summary>
     internal async Task UploadAsync(string uid, PuzzleType mode, string record, ReplayPublication publication)
     {
+        _sessions.TrackPublication(uid, publication.Bucket);
         using JsonDocument document = JsonDocument.Parse(record);
         StoredReplay value = new StoredReplay(publication.DataVersion, publication.Nickname, publication.LeagueRank,
             document.RootElement, publication.LeaguePoints);

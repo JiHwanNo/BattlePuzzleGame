@@ -354,7 +354,38 @@
   <Text key="options.music" en="Music" ko="배경음" />
   <Text key="options.fx" en="Sound effects" ko="효과음" />
   <Text key="options.accounts" en="Link social account" ko="SNS 계정 연동" />
-  <Text key="options.kakao" en="Kakao" ko="카카오" />
+  <Text key="account.manage" en="Manage account" ko="계정 관리" />
+  <Text key="account.google" en="Google" ko="Google" />
+  <Text key="account.apple" en="Apple" ko="Apple" />
+  <Text key="account.guest" en="Guest" ko="게스트" />
+  <Text key="account.expired" en="Signed in as a guest. Restore your linked account in Options." ko="로그인이 만료되어 게스트로 접속했어요. 연동한 계정은 옵션에서 복구할 수 있어요." />
+  <Text key="account.local" en="Local" ko="로컬" />
+  <Text key="account.local_help" en="To test sign-in, clear Test UID, enable Dev Guest Login in Service Settings and restart." ko="로그인을 시험하려면 Service Settings에서 Test UID를 비우고 Dev Guest Login을 켠 뒤 다시 시작하세요." />
+  <Text key="account.linked" en="Linked" ko="연동됨" />
+  <Text key="account.choose" en="Link this game to keep your progress. To play a game you linked before, choose Restore." ko="지금 플레이 중인 계정을 저장하려면 연동하세요. 전에 연동한 계정으로 돌아가려면 불러오기를 선택하세요." />
+  <Text key="account.already" en="This account is already linked. Choose Restore to switch to another linked game." ko="이미 연동한 계정이에요. 다른 계정으로 바꾸려면 불러오기를 선택하세요." />
+  <Text key="account.link" en="Link account" ko="연동하기" />
+  <Text key="account.restore" en="Restore" ko="불러오기" />
+  <Text key="account.logout" en="Sign out" ko="로그아웃" />
+  <Text key="account.delete" en="Delete account" ko="계정 삭제" />
+  <Text key="account.manage_help" en="After signing out, use your linked sign-in method to restore this game." ko="로그아웃한 뒤에는 연동해 둔 계정으로 진행도를 불러올 수 있어요." />
+  <Text key="account.guest_help" en="You are playing as a guest. Link your game before signing out so you can restore it later." ko="게스트로 플레이 중이에요. 나중에 진행도를 되찾을 수 있도록 계정을 연동해야 로그아웃할 수 있어요." />
+  <Text key="account.no_recovery" en="Your linked sign-in method is unavailable. Please wait to sign out until you can restore this game." ko="연동한 로그인 서비스를 지금은 이용할 수 없어요. 계정을 불러올 수 있을 때 로그아웃해 주세요." />
+  <Text key="account.switch" en="Switch to the game you select in your browser? Progress from the two accounts will stay separate." ko="브라우저에서 선택한 계정으로 전환할까요? 두 계정의 진행도는 합쳐지지 않아요." />
+  <Text key="account.lose_guest" en="Restoring another game permanently deletes your current guest progress. Continue?" ko="다른 계정을 불러오면 현재 게스트의 진행도가 영구 삭제돼요. 그래도 불러올까요?" />
+  <Text key="account.logout_confirm" en="Sign out on this device? You will start as a new guest and can restore this game later." ko="이 기기에서 로그아웃할까요? 새 게스트로 시작하고 나중에 연동한 계정을 불러올 수 있어요." />
+  <Text key="account.delete_confirm" en="Permanently delete this game account and all progress? You will be signed out on all devices. This cannot be undone." ko="게임 계정과 진행도를 영구 삭제할까요? 모든 기기에서 로그아웃되며 삭제 후에는 복구할 수 없어요." />
+  <Text key="account.delete_apple" en="Apple access will be revoked automatically if possible. You can also revoke it in your Apple Account settings." ko="Apple 연동 해제를 자동으로 시도해요. 필요한 경우 Apple 계정 설정에서도 직접 해제할 수 있어요." />
+  <Text key="account.authorize" en="Complete sign-in in your browser, then return to the game." ko="브라우저에서 로그인을 마치고 게임으로 돌아와 주세요." />
+  <Text key="account.working" en="Updating your account..." ko="계정에 변경 사항을 적용하고 있어요…" />
+  <Text key="account.success" en="Account linked. You can now restore this game on another device." ko="연동을 마쳤어요. 다른 기기에서도 이 계정을 불러올 수 있어요." />
+  <Text key="account.conflict" en="This sign-in is linked to another game. Use Restore to switch to it." ko="이미 다른 게임 계정과 연동된 로그인 정보예요. 해당 계정으로 전환하려면 불러오기를 선택하세요." />
+  <Text key="account.not_linked" en="No game is linked to that sign-in. Check which account you used." ko="연동된 게임 계정을 찾지 못했어요. 로그인한 계정을 확인하세요." />
+  <Text key="account.unavailable" en="This sign-in method is currently unavailable." ko="지금은 이 로그인 서비스를 이용할 수 없어요." />
+  <Text key="account.cancelled" en="Sign-in cancelled." ko="로그인을 취소했어요." />
+  <Text key="account.timeout" en="Sign-in timed out. Please try again." ko="로그인 대기 시간이 지났어요. 다시 시도하세요." />
+  <Text key="account.busy" en="Please wait for the current request to finish and try again." ko="처리 중인 요청이 끝난 뒤 다시 시도하세요." />
+  <Text key="account.failed" en="Could not confirm the result. Check your connection and account status." ko="처리 결과를 확인하지 못했어요. 네트워크 연결과 계정 상태를 확인하세요." />
   <Text key="options.terms" en="Terms of service" ko="서비스 이용약관" />
   <Text key="options.privacy" en="Privacy policy" ko="개인정보 처리방침" />
   <Text key="skin.block" en="Block skin" ko="블록 스킨" />

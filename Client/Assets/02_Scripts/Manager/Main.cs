@@ -26,6 +26,7 @@ public class Main : MonoBehaviour
 
     /// <summary> 씬 전환 중 여부 </summary>
     private bool _isMovingScene;
+    private AsyncOperation _openingScene;
     private bool _lobbyDataReady;
     private const double IdentityCheckSeconds = 30d;
     private const string GameDataPack = "GameData";
@@ -54,7 +55,7 @@ public class Main : MonoBehaviour
     private bool IsBackground => _paused || _unfocused || _quitting;
     internal bool IsAppInactive => IsSimulationPaused || ServerProgress.Busy;
     /// <summary>로비 방어 저장 중에는 경과 시간을 누적한다. 읽기 전용 접속 확인은 조작과 전환을 막지 않는다.</summary>
-    internal bool IsSimulationPaused => IsBackground || _checkingAccount || _resumeCheck ||
+    internal bool IsSimulationPaused => IsBackground || _checkingAccount || _resumeCheck || GameSession.Busy || GameSession.Switching ||
         (ServerProgress.Busy && !ServerProgress.SavingDefense) || ServerProgress.Failed || (InPlayScene && !HasVerifiedAccount);
     private static bool HasVerifiedAccount => UserDataManager.Instance != null && UserDataManager.Instance.Identity.IsVerified;
 
@@ -167,7 +168,7 @@ public class Main : MonoBehaviour
     /// <summary>비활성 시작을 서버에 알리고 복귀 때 정산을 확인한다.</summary>
     private void UpdateAwayClock()
     {
-        if (_instance == this && IsBackground && InPlayScene)
+        if (_instance == this && IsBackground && InPlayScene && !GameSession.Switching)
         {
             ServerProgress.Pause();
         }
@@ -352,6 +353,7 @@ public class Main : MonoBehaviour
         string destination = GetSceneLabel(next);
         loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.scene_load", destination);
         AsyncOperation nextOp = SceneManager.LoadSceneAsync(nextName, LoadSceneMode.Additive);
+        _openingScene = nextOp;
         nextOp.allowSceneActivation = false;
 
         while (nextOp.progress < 0.9f)
@@ -365,6 +367,7 @@ public class Main : MonoBehaviour
         ContinueTutorial = next == SceneEnum.LobbyScene && continueTutorial;
         nextOp.allowSceneActivation = true;
         yield return nextOp;
+        _openingScene = null;
         if (next == SceneEnum.GameScene)
         {
             loading.Caption.text = LocalizationManager.Text(TextLanguage.English, "loading.puzzle_blocks");
@@ -415,6 +418,11 @@ public class Main : MonoBehaviour
                 yield return user.VerifyProgress(lobby);
                 if (HasVerifiedAccount && !ServerProgress.Failed)
                 {
+                    if (GameSession.TakeExpiryNotice())
+                    {
+                        status.text = LocalizationManager.Text(TextLanguage.English, "account.expired");
+                        yield return new WaitForSecondsRealtime(4f);
+                    }
                     _nextIdentityCheck = Time.realtimeSinceStartupAsDouble + IdentityCheckSeconds;
                     yield break;
                 }
@@ -447,7 +455,7 @@ public class Main : MonoBehaviour
     /// <summary>진행 중에는 주기적으로 갱신하고, 실패 또는 앱 복귀 시에는 확인 전까지 진행을 멈춘다.</summary>
     private void Update()
     {
-        if (!InPlayScene || _isMovingScene || _checkingAccount || IsBackground)
+        if (!InPlayScene || _isMovingScene || _checkingAccount || IsBackground || GameSession.Busy || GameSession.Switching)
         {
             return;
         }
@@ -470,6 +478,46 @@ public class Main : MonoBehaviour
                 ServerProgress.CheckSession();
             }
         }
+    }
+
+    /// <summary>세션이 종료되면 진행 중인 계정 확인과 재시도 화면을 중단하고 타이틀부터 다시 준비한다.</summary>
+    internal void RestartAccount()
+    {
+        _isMovingScene = true;
+        StopAllCoroutines();
+        ServerProgress.CancelSessionCheck();
+        StartCoroutine(ReturnToTitle());
+    }
+
+    /// <summary>공용 매니저만 유지하고 이전 계정의 화면과 미확인 진행을 정리한다.</summary>
+    private IEnumerator ReturnToTitle()
+    {
+        if (_openingScene != null)
+        {
+            // 전환 코루틴이 중단해 둔 활성화를 풀어야 다음 언로드가 진행된다.
+            _openingScene.allowSceneActivation = true;
+            yield return _openingScene;
+            _openingScene = null;
+        }
+        if (DomainManager.Instance != null)
+        {
+            DomainManager.Instance.CloseAll();
+        }
+        foreach (SceneEnum current in new[] { SceneEnum.GameScene, SceneEnum.LobbyScene, SceneEnum.LoadingScene, SceneEnum.TitleScene })
+        {
+            Scene scene = SceneManager.GetSceneByName(current.ToString());
+            if (scene.isLoaded)
+            {
+                yield return SceneManager.UnloadSceneAsync(scene);
+            }
+        }
+        UserDataManager.Instance.ClearAll();
+        PoolManager.ClearIfCreated();
+        AssetManager.Instance.ReleaseAll();
+        _curScene = SceneEnum.TitleScene;
+        _checkingAccount = _resumeCheck = ContinueTutorial = false;
+        yield return SceneManager.LoadSceneAsync(_curScene.ToString(), LoadSceneMode.Additive);
+        _isMovingScene = false;
     }
 
     /// <summary>서버가 거부한 변경을 다시 보내지 않고, 현재 씬을 닫은 뒤 서버 저장본에서 로비를 연다.</summary>
@@ -542,7 +590,7 @@ public class Main : MonoBehaviour
             server = UnconfiguredServerUrl;
         }
         // Dev의 기본 주소를 쓸 때도 첫 조회부터 지정한 테스트 계정으로 요청한다.
-        NetworkManager.Instance.Initialize(server, settings.TestUid);
+        NetworkManager.Instance.Initialize(server, settings.TestUid, settings.UsesGuestLogin);
     }
 
     /// <summary>콘텐츠 팩을 내려받을 CDN 폴더 주소다. CDN을 쓰지 않는 Dev 빌드는 앱에 포함한 어드레서블을 그대로 쓰므로 빈 문자열이다.</summary>

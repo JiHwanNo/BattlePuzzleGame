@@ -16,7 +16,9 @@
 
 ## 파일과 조회 경로
 
-[Test UID](README.md#unity에서-테스트-계정-바꾸기)가 비었거나 기본 UID와 같으면 아래 표의 경로를 그대로 쓴다. 다른 UID는 표의 `App_Data/`를 `App_Data/Accounts/{UID의 ASCII 바이트를 대문자 16진수로 변환한 값}/`으로 바꾼다. 예를 들어 `10001`의 확정 파일은 `App_Data/Accounts/3130303031/progress.json`이다. 대소문자를 구분하지 않는 파일 시스템에서도 `Test`와 `test`가 분리된다.
+개발 기본 모드에서 [Test UID](README.md#unity에서-테스트-계정-바꾸기)가 비었거나 기본 UID와 같으면 아래 표의 경로를 그대로 쓴다. 다른 UID는 표의 `App_Data/`를 `App_Data/Accounts/{UID의 ASCII 바이트를 대문자 16진수로 변환한 값}/`으로 바꾼다. 예를 들어 `10001`의 확정 파일은 `App_Data/Accounts/3130303031/progress.json`이다. 대소문자를 구분하지 않는 파일 시스템에서도 `Test`와 `test`가 분리된다.
+
+[인증 계정과 탈퇴 대기](AUTH.md#저장과-탈퇴-처리)는 `App_Data/Auth/accounts.json`으로 관리한다. 게스트와 연동 계정의 게임 파일은 서버 발급 UID를 위와 같은 방법으로 변환한 폴더에 저장한다.
 
 | 위치 | 보관 단위 | 읽는 곳 |
 |---|---|---|
@@ -42,7 +44,7 @@
 
 ## 초기 계정과 현재 잔액
 
-[LocalProfileStore](LocalProfileStore.cs)는 매 요청에서 기본 프로필을 읽고, [Account.Identity](Account.cs)는 선택한 프로필과 진행도를 합쳐 `GET /user/identity` 응답을 만든다. 별도 UID에는 `테스터-{UID}` 닉네임을 붙이고 초기 리그 등급은 비운다. 초기 재화만 공유하고 기기 저장본을 가져오지 않는다. 아래 표는 기본 계정 기준이다.
+[LocalProfileStore](LocalProfileStore.cs)는 매 요청에서 기본 프로필을 읽고, [Account.Identity](Account.cs)는 선택한 프로필과 진행도를 합쳐 `GET /user/identity` 응답을 만든다. 별도 개발 UID는 `테스터-{UID}`, 인증 계정은 `게스트-{발급 번호 앞 8자리}`로 표시하고 초기 리그 등급은 비운다. 초기 재화만 공유하고 기기 저장본을 가져오지 않는다. 아래 표는 기본 계정 기준이다.
 
 | 초기 파일 키 | 형식 | 진행도 생성 뒤 사용 방식 |
 |---|---|---|

@@ -9,6 +9,14 @@ internal static class Program
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(args);
         int port = builder.Configuration.GetValue("LocalPort", 7777);
         builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port));
+        // Google 콜백의 일회용 인증 코드와 상태값이 요청 URL 로그에 남지 않게 한다.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+        builder.Services.AddDataProtection();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IProviderLogin, ProviderLogin>();
+        builder.Services.AddSingleton<GameSessions>();
+        builder.Services.AddSingleton<SocialLogin>();
+        builder.Services.AddHostedService<AccountRemoval>();
         builder.Services.AddSingleton<IAccountProfiles, LocalProfileStore>();
         builder.Services.AddSingleton<GameRules>();
         builder.Services.AddSingleton<S3ReplayStore>();
@@ -20,6 +28,7 @@ internal static class Program
         S3ReplayStore replays = app.Services.GetRequiredService<S3ReplayStore>();
         app.Logger.LogInformation("리플레이 모드 {Mode}", replays.Enabled ? "S3" : "Local");
         app.MapGet("/health", Health);
+        SocialLogin.Map(app);
         foreach (string name in new[] { "identity", "session", "cards", "progress", "replays", "snapshot" })
         {
             app.MapGet("/user/" + name, (AccountRouter router, HttpRequest request) => router.Handle(request, name));

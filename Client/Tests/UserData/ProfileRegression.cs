@@ -38,15 +38,23 @@ internal sealed class NetworkManager
     }
 
     /// <summary>계정 요청의 경로와 본문을 확인하고 응답 전달 시점을 테스트에서 정한다.</summary>
-    public void Post<T, R>(string endpoint, T body, Action<R> success, Action<string> failure)
+    public object Post<T, R>(string endpoint, T body, Action<R> success, Action<string> failure)
     {
-        if (!IsInitialized || body is not AuthLoginRequest || (endpoint != "auth/login" && endpoint != "auth/link"))
+        if (body is not AuthLoginRequest)
+        {
+            return SessionRegression.Send(endpoint, body, success, failure);
+        }
+        if (!IsInitialized || (endpoint != "auth/login" && endpoint != "auth/link"))
         {
             failure("잘못된 계정 요청");
-            return;
+            return null;
         }
         Authorize = data => success((R)(object)data);
+        return null;
     }
+
+    /// <summary>브라우저 인증과 종료 요청 <paramref name="routine"/>을 순서대로 완료한다.</summary>
+    public void StartCoroutine(System.Collections.IEnumerator routine) => SessionRegression.Run(routine);
 }
 
 /// <summary>서버에서 확인한 프로필만 사용하고 오래된 응답을 거르는지 검사한다.</summary>
@@ -163,6 +171,7 @@ internal static class ProfileRegression
         Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
         CheckSession(network);
         CheckTestUid(network);
-        Console.WriteLine("서버 기본 정보와 계정 변경, 접속 확인 취소 회귀 검사 통과");
+        SessionRegression.Verify();
+        Console.WriteLine("프로필, 계정 전환, 게스트 복구·갱신 및 로그아웃 회귀 검사 통과");
     }
 }

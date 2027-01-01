@@ -64,6 +64,12 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return False
 
+    def do_DELETE(self):
+        if not self.denied():
+            key = urlsplit(self.path).path.removeprefix("/test-replays/")
+            self.server.bucket.objects.pop(key, None)
+            self.reply(b"", 204)
+
     def do_PUT(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         if self.denied():

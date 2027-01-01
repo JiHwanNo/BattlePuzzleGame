@@ -41,6 +41,10 @@ internal sealed class LocalProfileStore : IAccountProfiles
     private readonly string _root;
     private readonly ILogger<LocalProfileStore> _logger;
 
+    /// <summary>서버의 <paramref name="root"/> 아래에 <paramref name="uid"/>를 대소문자 충돌 없이 저장한다.</summary>
+    internal static string DirectoryFor(string root, string uid) =>
+        Path.Combine(root, "Accounts", Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(uid)));
+
     /// <summary><paramref name="environment"/>의 서버 루트에서 파일 위치를 정하고 <paramref name="logger"/>로 실패를 기록한다.</summary>
     public LocalProfileStore(IHostEnvironment environment, ILogger<LocalProfileStore> logger)
     {
@@ -56,16 +60,16 @@ internal sealed class LocalProfileStore : IAccountProfiles
         {
             await using FileStream stream = File.OpenRead(_path);
             PlayerProfile? profile = await JsonSerializer.DeserializeAsync<PlayerProfile>(stream, Options);
-            if (profile != null && profile.IsValid())
+            if (profile != null && profile.IsValid() && !GameSessions.IsGuestUid(profile.Uid))
             {
                 if (devUid == null || devUid == profile.Uid)
                 {
                     return new AccountLocation(profile, _root);
                 }
                 // 대소문자를 구분하지 않는 파일 시스템에서도 UID별 폴더가 겹치지 않게 한다.
-                string folder = Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(devUid));
-                PlayerProfile selected = profile with { Uid = devUid, Nickname = "테스터-" + devUid, LeagueRank = null };
-                return new AccountLocation(selected, Path.Combine(_root, "Accounts", folder));
+                string nickname = GameSessions.IsGuestUid(devUid) ? "게스트-" + devUid.Substring(2, 8) : "테스터-" + devUid;
+                PlayerProfile selected = profile with { Uid = devUid, Nickname = nickname, LeagueRank = null };
+                return new AccountLocation(selected, DirectoryFor(_root, devUid));
             }
             _logger.LogWarning("로컬 계정의 식별자, 닉네임 또는 잔액을 확인하세요.");
         }

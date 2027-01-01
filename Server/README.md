@@ -6,6 +6,8 @@
 
 [서버 개발 계획과 구현 범위](ROADMAP.md) · [로컬 HTTP 규격](JSON-API.md) · [진행·보상·중복 요청](PROGRESS.md) · [저장 필드](STORAGE.md)
 
+[게스트 로그인과 기기 전환](AUTH.md) · [Google·Apple 설정](PROVIDERS.md) · [인증 API](AUTH.md#http-계약)
+
 신규 계정은 [세 모드 튜토리얼과 배치전](../Client/docs/LEAGUE.md#튜토리얼과-배치전)을 진행한다. 정규 리그에서 로컬 모드는 개인 기록, [S3 모드](#s3-리플레이)는 다른 계정의 최신 기록과 겨룬다. 호환 상대가 없는 모드는 CPU를 쓴다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 경기별 다시 보기는 미구현이다.
 
 [서울 리전 ECS·EC2](DEPLOYMENT.md)와 [Supabase](STORAGE.md#서비스-데이터베이스)는 후속 작업이다.
@@ -17,9 +19,9 @@
 3. [계정 응답](#플레이-테스트)을 확인하고 TitleScene을 재생한다. 로비에서 카드 한 장을 배치하고 저장이 끝나면 재생을 중지한다.
 4. **Test UID**를 `10002`로 바꾸고 다시 재생한다. 처음 쓰는 UID라면 신규 계정으로 시작한다. 같은 방법으로 `10001`로 돌아가 앞서 배치한 카드를 확인한다. 서버는 계속 켜 둔다.
 
-빈칸이면 [기본 계정](Data/player.json)의 기존 저장본을 사용한다. 기본 UID인 `local-001`을 직접 입력해도 같은 저장본을 읽는다. 처음 만든 계정은 초기 재화와 시작 카드가 같을 수 있다. 닉네임과 UID, 저장 후 달라진 배치나 잔액으로 구분한다. 계정을 바꿀 때 `player.json`은 수정하지 않는다.
+Test UID를 비우고 Dev Guest Login을 끄면 [기본 계정](Data/player.json)의 기존 저장본을 사용한다. 기본 UID인 `local-001`을 직접 입력해도 같은 저장본을 읽는다. 처음 만든 계정은 초기 재화와 시작 카드가 같을 수 있다. 닉네임과 UID, 저장 후 달라진 배치나 잔액으로 구분한다. 계정을 바꿀 때 `player.json`은 수정하지 않는다.
 
-[Dev 계정 헤더](JSON-API.md#통신-규칙)는 로컬 테스트 전용이다. [Auto·Local·S3 실행 프로필](Properties/launchSettings.json)은 `EnableDevUid=true`를 설정한다. 프로필 없이 실행하면 기본적으로 꺼진다. Alpha·Live에서는 Test UID를 무시한다. 로그인과 동일 계정 중복 접속 제한은 [2단계](ROADMAP.md#2-게스트-접속과-계정-전환)에서 다룬다.
+[Dev 계정 헤더](JSON-API.md#통신-규칙)는 로컬 테스트 전용이다. [Auto·Local·S3 실행 프로필](Properties/launchSettings.json)은 `EnableDevUid=true`와 `EnableLocalAccount=true`를 설정한다. 프로필 없이 실행하면 기본적으로 꺼진다. Alpha·Live에서는 Test UID를 무시한다. Dev에서 게스트 자동 로그인을 시험하려면 [게스트 모드](AUTH.md#로컬에서-확인하기)를 켠다.
 
 ## 서버 코드 지도
 
@@ -27,6 +29,9 @@
 |---|---|---|
 | 로컬 서버 시작·UID별 프로필과 저장 폴더 | [Program](Program.cs) · [LocalProfileStore](LocalProfileStore.cs) | `Main`, `Health`, `PlayerProfile`, `IAccountProfiles`, `AccountLocation`, `ReadAsync` |
 | 개발용 헤더 검사·계정별 요청 처리와 잠금 | [AccountRouter](AccountRouter.cs) · [AccountStore](AccountStore.cs) | `Handle`, `Acquire`, `Commit`, `TakeDefenseState` |
+| 게스트 발급·세션 갱신·로그아웃 | [GameSessions](GameSessions.cs) | `Guest`, `Refresh`, `Enter`, `Complete`, `End`, `SessionAccount`, `LoginSession` |
+| 제공자 로그인 시작·콜백·결과 | [SocialLogin](SocialLogin.cs) · [ProviderLogin](ProviderLogin.cs) | `Map`, `Start`, `CallbackAsync`, `Poll`, `IProviderLogin`, `ProviderIdentity`, `IsConfigured`, `ExchangeAsync`, `RevokeAppleAsync` |
+| 탈퇴와 원격 원본 정리 | [GameSessions](GameSessions.cs) · [AccountRemoval](AccountRemoval.cs) · [S3ReplayStore](S3ReplayStore.cs) | `ExecuteAsync`, `TrackPublication`, `RemoveAsync` |
 | 잔액·등급·팩 상태 | [Account](Account.cs) · [CardPack](CardPack.cs) | `Credit`, `Rank`, `CardPack`, `TryRestore` |
 | 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `MarkPublishedAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
 | 계정별 모드 추첨·CPU 기록 생성·검증본 재사용 | [LocalBattleMatches](LocalBattleMatches.cs) · [GameRules](GameRules.cs) | `Rotation`, `Next`, `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent`, `CompatibleRecords` |
@@ -64,7 +69,7 @@ aws_secret_access_key =
     },
     {
       "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
       "Resource": "arn:aws:s3:::neverland-s3/replays/v1/*"
     }
   ]
@@ -97,8 +102,10 @@ aws_secret_access_key =
 | `GET /user/history` | [행동·보상·경기 이력과 범위 조회](HistoryArchive.cs) |
 | `POST /user/actions` | [진행 요청](ProgressActions.cs) · [경기 검증](GameRules.cs) |
 
-[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 여러 테스트 계정을 처리한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 로그인·계정 연결과 서버 배포는 후속 작업이다.
+[서버 프로젝트](PuzzleGame.Server.csproj)는 루프백에서 여러 테스트 계정을 처리한다. [처리 순서와 저장 방식](PROGRESS.md) · [초기 계정](Data/player.json) · [방치형 보상 데이터](../Client/Assets/04_Resources/GameData/LobbyStageRules.xml). 실제 제공자 등록과 서버 배포는 후속 작업이다.
 
 [API 추가 안내](../Client/docs/SERVER-API-GUIDE.md) · [모의 응답 검사](../Client/Tests/UserData/ProfileRegression.cs)
 
 [HTTP 회귀 검사](Tests/test_local.py)는 `py -3 -B Server/Tests/test_local.py`로 실행한다. 다중 계정만 검사할 때는 `-k test_dev_uid`를 붙인다. 환경 변수 `TEST_MATCH_IDLE=1`을 설정하면 `test_dev_uid_previews`에서 두 번째 추첨 후 661초를 기다려 유휴 정리까지 검사한다. 임시 데이터와 별도 포트, 모의 S3를 사용한다.
+
+[인증 회귀 검사](AUTH.md#자동-검사)는 `dotnet run --project Server/Tests/AuthFlow -c Release`로 실행한다. 외부 로그인 등록값은 필요하지 않다.

@@ -54,14 +54,14 @@ public class NetworkManager : MonoBehaviour
             {
                 server = "https://server-not-configured.invalid";
             }
-            Initialize(server, _directEntrySettings.TestUid);
+            Initialize(server, _directEntrySettings.TestUid, _directEntrySettings.UsesGuestLogin);
             return;
         }
-        Initialize(baseUrl, string.Empty);
+        Initialize(baseUrl, string.Empty, false);
     }
 
-    /// <summary>첫 요청 전에 <paramref name="baseUrl"/>과 <paramref name="testUid"/>를 적용한다.</summary>
-    internal void Initialize(string baseUrl, string testUid)
+    /// <summary>첫 요청 전에 <paramref name="baseUrl"/>과 <paramref name="testUid"/>, 인증 여부 <paramref name="login"/>을 적용한다.</summary>
+    internal void Initialize(string baseUrl, string testUid, bool login)
     {
         if (!string.IsNullOrEmpty(baseUrl))
         {
@@ -69,6 +69,7 @@ public class NetworkManager : MonoBehaviour
         }
 
         TestUid = testUid;
+        GameSession.Configure(_baseUrl.TrimEnd('/'), login);
         _client = new HttpNetworkClient(this, _baseUrl, TestUid);
         Debug.Log($"[NetworkManager] 초기화 완료: {_baseUrl}");
     }

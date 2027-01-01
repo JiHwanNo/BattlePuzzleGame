@@ -56,7 +56,7 @@ class LocalApiTests(unittest.TestCase):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             self.port = listener.getsockname()[1]
-        environment = dict(os.environ, ReplayS3__Bucket="")
+        environment = dict(os.environ, ReplayS3__Bucket="", EnableLocalAccount="true")
         environment.pop("EnableDevUid", None)
         if enable_dev_uid:
             environment["EnableDevUid"] = "true"
@@ -96,6 +96,93 @@ class LocalApiTests(unittest.TestCase):
 
     def write(self, player):
         self.profile.write_text(json.dumps(player), encoding="utf-8")
+
+    def test_guest_session(self):
+        """세션이 필요한 실행에서 게스트가 기기 자격으로 복귀하고 탈퇴하면 접근할 수 없다."""
+        self.stop_server()
+        self.replay_environment = {"EnableLocalAccount": "false"}
+        self.start_server(enable_dev_uid=True)
+
+        def auth(kind, data=None, headers=None, expected=200):
+            status, response, body = self.request("/auth/" + kind, "POST", data or {}, headers=headers)
+            self.assertEqual(status, expected, kind)
+            self.assertEqual(response["Cache-Control"], "no-store")
+            return json.loads(body) if status == 200 else None
+
+        def bearer(account):
+            return {"Authorization": "Bearer " + account["accessToken"]}
+
+        self.assertEqual(self.request()[0], 401)
+        first = auth("guest")
+        second = auth("guest")
+        uid = first["uid"]
+        self.assertNotEqual(uid, second["uid"])
+        self.assertEqual(self.request(dev_uid=uid)[0], 400)
+        self.assertEqual(self.request(dev_uid="dev1", headers=bearer(first))[0], 403)
+        auth("logout", headers=bearer(first), expected=409)
+        auth("start", {"provider": "facebook", "link": True}, bearer(first), 503)
+        command = dict(uid=uid, revision=0, requestId=uuid.uuid4().hex, kind="open", data=data_version())
+        for session, args, expected in [(second, {}, 400), (first, {"legacyBoard": "{}"}, 400), (first, {}, 200)]:
+            status, _, _ = self.request("/user/actions", "POST", dict(command, **args), headers=bearer(session))
+            self.assertEqual(status, expected)
+        self.assertEqual(json.loads(self.request(headers=bearer(second))[2])["revision"], 0)
+        raw = (self.root / "App_Data/Auth/accounts.json").read_text()
+        for key in ("refreshToken", "accessToken"):
+            self.assertNotIn(first[key], raw)
+        self.stop_server()
+        self.start_server()
+        self.assertEqual(self.request(headers=bearer(first))[0], 401)
+        refresh = dict(refreshToken=first["refreshToken"])
+        auth("refresh", {"refreshToken": first["accessToken"]}, expected=401)
+        restored = auth("refresh", refresh)
+        self.assertEqual(restored["uid"], uid)
+        self.assertEqual(json.loads(self.request(headers=bearer(restored))[2])["revision"], 1)
+        # 최초 open이 끝난 계정은 진행 폴더 전체가 사라져도 신규 계정으로 초기화하지 않는다.
+        self.stop_server()
+        saved = self.account_dir(uid)
+        backup = self.root / "saved-guest"
+        saved.rename(backup)
+        self.start_server()
+        restored = auth("refresh", refresh)
+        self.assertEqual(self.request(headers=bearer(restored))[0], 503)
+        self.assertEqual(self.request("/user/actions", "POST", command, headers=bearer(restored))[0], 503)
+        self.assertFalse(saved.exists())
+        backup.rename(saved)
+        self.assertEqual(json.loads(self.request(headers=bearer(restored))[2])["revision"], 1)
+        auth("delete", headers=bearer(restored))
+        self.assertEqual(self.request(headers=bearer(restored))[0], 401)
+        auth("refresh", refresh, expected=401)
+        self.stop_server()
+        self.start_server()
+        self.assertFalse(self.account_dir(uid).exists())
+        auth("refresh", refresh, expected=401)
+        self.assertEqual(auth("refresh", dict(refreshToken=second["refreshToken"]))["uid"], second["uid"])
+
+    def test_guest_removal_without_bucket(self):
+        """탈퇴 당시 연결되지 않은 게시 대상은 버킷 재연결까지 보관한다."""
+        from replay_bucket import ReplayBucket
+        bucket = ReplayBucket()
+        self.addCleanup(bucket.close)
+        guest = json.loads(self.request("/auth/guest", "POST")[2])
+        uid = guest["uid"]
+        self.stop_server()
+        path = self.root / "App_Data/Auth/accounts.json"
+        accounts = json.loads(path.read_bytes())
+        accounts[uid].update(Buckets=["test-replays"], Deleting=True, RefreshHash=None)
+        path.write_text(json.dumps(accounts))
+        for mode in ("ThreeMatch", "TapMatch", "Link"):
+            bucket.objects[f"replays/v1/{mode}/{hashlib.sha256(uid.encode()).hexdigest()}.json"] = b"owned"
+        bucket.objects["replays/v1/Link/other.json"] = b"other"
+        self.start_server()
+        self.stop_server()
+        self.assertIn(uid, json.loads(path.read_bytes()))
+        self.replay_environment = bucket.environment
+        self.start_server()
+        deadline = time.monotonic() + 5
+        while uid in json.loads(path.read_bytes()) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertNotIn(uid, json.loads(path.read_bytes()))
+        self.assertEqual(bucket.objects, {"replays/v1/Link/other.json": b"other"})
 
     def test_default_profile(self):
         sample = (SERVER / "Data/player.json").read_bytes()

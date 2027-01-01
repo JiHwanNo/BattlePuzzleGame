@@ -21,14 +21,18 @@ internal sealed class AccountRouter
     private readonly S3ReplayStore _replays;
     private readonly ILogger<AccountStore> _log;
     private readonly bool _enableDevUid;
+    private readonly bool _localAccount;
+    private readonly GameSessions _sessions;
     private long _nextCleanup;
 
     /// <summary>개발 설정 <paramref name="configuration"/>과 계정 조회 <paramref name="profiles"/>를 연결한다.
     /// <paramref name="actions"/>, <paramref name="rules"/>, <paramref name="log"/>, <paramref name="replays"/>는 계정 간 공유한다.</summary>
-    public AccountRouter(IConfiguration configuration, IAccountProfiles profiles, ProgressActions actions,
+    public AccountRouter(IConfiguration configuration, GameSessions sessions, IAccountProfiles profiles, ProgressActions actions,
         GameRules rules, ILogger<AccountStore> log, S3ReplayStore replays)
     {
         _enableDevUid = configuration.GetValue<bool>("EnableDevUid");
+        _localAccount = configuration.GetValue<bool>("EnableLocalAccount");
+        _sessions = sessions;
         _profiles = profiles;
         _actions = actions;
         _rules = rules;
@@ -45,11 +49,17 @@ internal sealed class AccountRouter
         {
             return Results.BadRequest();
         }
-        string? devUid = null;
+        bool authorized = request.Headers.ContainsKey("Authorization");
+        using GameSessions.Lease? session = authorized ? _sessions.Enter(GameSessions.Bearer(request)) : null;
+        if (authorized && session == null)
+        {
+            return Results.Unauthorized();
+        }
+        string? devUid = session?.Uid;
         if (request.Headers.TryGetValue("X-Dev-UID", out StringValues values))
         {
             IPAddress? remote = request.HttpContext.Connection.RemoteIpAddress;
-            if (!_enableDevUid || remote == null || !IPAddress.IsLoopback(remote))
+            if (authorized || !_enableDevUid || remote == null || !IPAddress.IsLoopback(remote))
             {
                 return Results.StatusCode(403);
             }
@@ -59,12 +69,16 @@ internal sealed class AccountRouter
             {
                 return Results.BadRequest();
             }
-            // 기기 저장본은 공용이므로 UID 지정 시 새 계정으로 복사하지 않는다.
-            if (command != null && (!string.IsNullOrEmpty(command.LegacyBoard) ||
-                command.LegacyRecords?.Length > 0 || command.LegacyFullAt != 0))
-            {
-                return Results.BadRequest();
-            }
+        }
+        if (devUid == null && !_localAccount)
+        {
+            return Results.Unauthorized();
+        }
+        // 기기 저장본은 기존 로컬 기본 계정에서만 이관한다.
+        if (devUid != null && command != null && (!string.IsNullOrEmpty(command.LegacyBoard) ||
+            command.LegacyRecords?.Length > 0 || command.LegacyFullAt != 0))
+        {
+            return Results.BadRequest();
         }
         AccountLocation? location = await _profiles.ReadAsync(devUid);
         if (location == null)
@@ -75,10 +89,19 @@ internal sealed class AccountRouter
         {
             return Results.BadRequest();
         }
+        if (session != null && !_sessions.CheckProgressFile(session.Uid, location.Directory))
+        {
+            return Results.StatusCode(503);
+        }
         Entry entry = Acquire(location.Directory);
         try
         {
-            return await entry.Store.Handle(location.Profile, request, name, command, offset, limit);
+            IResult result = await entry.Store.Handle(location.Profile, request, name, command, offset, limit);
+            if (session != null && command?.Kind == "open" && !_sessions.CheckProgressFile(session.Uid, location.Directory))
+            {
+                return Results.StatusCode(503);
+            }
+            return result;
         }
         finally
         {

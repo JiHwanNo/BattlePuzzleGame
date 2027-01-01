@@ -15,6 +15,7 @@ MonoBehaviour:
   _environment: 0
   _devUsesCdn: 0
   _testUid: ''
+  _devGuestLogin: 0
   _dev:
     CdnBaseUrl: https://d32ha4vuh1pnge.cloudfront.net/dev
     ServerBaseUrl: http://localhost:7777
