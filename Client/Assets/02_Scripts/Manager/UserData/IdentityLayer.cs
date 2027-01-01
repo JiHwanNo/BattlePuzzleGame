@@ -72,6 +72,20 @@ public sealed class UserIdentity
     public long fullAtUtc;
     public long nextLifeAtUtc;
     public long revision;
+
+    /// <summary>영수증이 서버의 현재 번호 <paramref name="latestRevision"/>나 최근 조회한 같은 계정의 <paramref name="profile"/>보다 오래됐는지 확인한다.</summary>
+    internal bool IsOutdated(long latestRevision, UserProfile profile) =>
+        latestRevision > revision || (profile != null && profile.Uid == uid && profile.Revision > revision);
+
+    /// <summary>같은 계정·변경 번호에서 승인 이후 조회한 <paramref name="profile"/>의 서버 시각과 충전된 라이프를 유지한다.</summary>
+    internal UserProfile ProfileForReceipt(UserProfile profile)
+    {
+        if (profile != null && profile.Uid == uid && profile.Revision == revision && profile.ServerUtc > serverUtc)
+        {
+            return profile;
+        }
+        return new UserProfile(this);
+    }
 }
 
 /// <summary>마지막 서버 확인 시점의 유저 정보다.</summary>
@@ -230,11 +244,14 @@ public sealed class IdentityLayer
     }
 
     /// <summary>유저 정보 <paramref name="data"/>로 대기 중인 조회를 완료한다.</summary>
-    internal void SetData(UserIdentity data)
+    internal void SetData(UserIdentity data) => SetProfile(new UserProfile(data));
+
+    /// <summary>선택한 최신 <paramref name="profile"/>을 반영하고 조회와 변경 알림을 완료한다.</summary>
+    internal void SetProfile(UserProfile profile)
     {
         Action loaded = _onLoaded;
         EndRequest();
-        Profile = new UserProfile(data);
+        Profile = profile;
         IsVerified = true;
         if (Changed != null)
         {

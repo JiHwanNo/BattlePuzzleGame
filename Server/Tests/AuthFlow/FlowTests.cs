@@ -19,6 +19,7 @@ internal static class FlowTests
     private sealed class TestProvider : IProviderLogin
     {
         internal bool GoogleEnabled = true;
+        internal bool DelayRevocation;
         /// <inheritdoc/>
         public bool IsConfigured(string provider) => provider == "apple" || (provider == "google" && GoogleEnabled);
         /// <inheritdoc/>
@@ -33,7 +34,8 @@ internal static class FlowTests
             return Task.FromResult(new ProviderIdentity(code, provider == "apple" ? "protected" : null));
         }
         /// <inheritdoc/>
-        public Task RevokeAppleAsync(string protectedGrant, CancellationToken cancellation) => Task.CompletedTask;
+        public Task RevokeAppleAsync(string protectedGrant, CancellationToken cancellation) =>
+            DelayRevocation ? Task.FromException(new InvalidOperationException()) : Task.CompletedTask;
     }
 
     /// <summary><paramref name="ok"/>가 거짓이면 <paramref name="label"/> 검사를 중단한다.</summary>
@@ -93,6 +95,9 @@ internal static class FlowTests
         LoginSession session = result.GetProperty("session").Deserialize<LoginSession>(JsonSerializerOptions.Web)!;
         if (link)
         {
+            await Post(http, "poll", body, session.AccessToken, 401);
+            await Post(http, "cancel", body, session.AccessToken, 401);
+            Check(JsonElement.DeepEquals(await Post(http, "poll", body, owner.AccessToken), result), "확정한 세션 유지");
             Check(session.RefreshToken == "", "기존 갱신 자격 보존");
             return session with { RefreshToken = owner.RefreshToken };
         }
@@ -190,6 +195,12 @@ internal static class FlowTests
         builder.Services.AddSingleton<TimeProvider>(clock);
         TestProvider providers = new TestProvider();
         builder.Services.AddSingleton<IProviderLogin>(providers);
+        builder.Configuration["ProgressStore"] = "Files";
+        builder.Configuration["ConnectionStrings:Progress"] = "";
+        builder.Services.AddSingleton<ProgressStorage>();
+        builder.Configuration["ReplayS3:Bucket"] = "";
+        builder.Services.AddSingleton<GameRules>();
+        builder.Services.AddSingleton<S3ReplayStore>();
         builder.Services.AddSingleton<GameSessions>();
         builder.Services.AddSingleton<SocialLogin>();
         await using WebApplication app = builder.Build();
@@ -238,6 +249,18 @@ internal static class FlowTests
             Check(recovered.Uid == a.Uid && recovered.AppleLinked, "Google 복구");
             await Post(http, "delete", new { }, recovered.AccessToken);
             Check(sessions.PendingRemoval().Any(row => row.Uid == a.Uid && row.AppleGrant == "protected"), "삭제 및 철회 대기");
+            providers.DelayRevocation = true;
+            using (AccountRemoval removal = ActivatorUtilities.CreateInstance<AccountRemoval>(app.Services))
+            {
+                await removal.CleanPendingAsync(CancellationToken.None);
+                Check(sessions.PendingRemoval().Any(row => row.Uid == a.Uid && row.Apple == "second"), "철회 실패 시 연결 유지");
+                LoginSession next = sessions.Guest();
+                await Social(http, next, "apple", "second", true, "conflict");
+                providers.DelayRevocation = false;
+                await removal.CleanPendingAsync(CancellationToken.None);
+                Check(!sessions.PendingRemoval().Any(row => row.Uid == a.Uid), "철회 성공 후 삭제 완료");
+                await Social(http, next, "apple", "second", true, "ok");
+            }
             await Social(http, sessions.Guest(), "google", "late", true, "ok");
             await VerifyRetry(http, clock, sessions, sessions.Guest());
             VerifyMissingAccounts(app.Services, root.FullName);

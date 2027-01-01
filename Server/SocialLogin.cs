@@ -175,11 +175,15 @@ internal sealed class SocialLogin
                 return Results.Ok(new { status = "timeout" });
             }
             // 응답을 잃으면 원래 토큰으로 같은 결과만 재조회할 수 있다.
-            if (flow.Result != null && flow.Previous == bearer && _sessions.Identify(flow.Result.AccessToken) != null)
+            if (flow.Result != null)
             {
+                if (flow.Previous != bearer || _sessions.Identify(flow.Result.AccessToken) == null)
+                {
+                    return Results.Unauthorized();
+                }
                 return Results.Ok(new { status = "ok", session = flow.Result });
             }
-            if (flow.Result == null && flow.Previous != null)
+            if (flow.Previous != null)
             {
                 // 취소 응답을 잃은 원래 요청만 취소 결과를 다시 받는다.
                 string status = cancel && flow.Previous == bearer ? "cancelled" : "timeout";

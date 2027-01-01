@@ -14,6 +14,9 @@ internal sealed class LocalBattleMatches
     // 첫 추첨 이후 서버가 재시작될 때까지 순서만 보관한다. 유휴 계정의 저장 처리기는 별도로 정리한다.
     private readonly ConcurrentDictionary<string, Rotation> _rotations = new ConcurrentDictionary<string, Rotation>(StringComparer.Ordinal);
 
+    /// <summary>초기화된 <paramref name="uid"/>가 다시 접속하면 새 순서로 시작한다.</summary>
+    internal void Forget(string uid) => _rotations.TryRemove(uid, out _);
+
     /// <summary>한 계정의 잠금 안에서 배치전과 일반 매칭이 함께 사용할 추첨 순서다.</summary>
     private sealed class Rotation
     {

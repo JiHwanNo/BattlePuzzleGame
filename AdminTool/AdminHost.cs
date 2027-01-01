@@ -1,0 +1,136 @@
+﻿using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.Features;
+using Npgsql;
+
+namespace PuzzleGame.Server;
+
+/// <summary>관리 화면은 전용 IPv4 루프백 포트에서만 제공한다. 게임 라우터와 관리 라우터는 서로 호출할 수 없다.</summary>
+internal sealed class AdminHost
+{
+    private readonly int _port;
+    private readonly string _actor;
+    private readonly string _environment;
+    private readonly byte[] _authorization;
+
+    /// <summary>명시적으로 활성화한 <paramref name="builder"/>에서 관리자 키와 포트를 검증한다. 게임 포트 <paramref name="gamePort"/>와 분리한다.</summary>
+    internal AdminHost(WebApplicationBuilder builder, int gamePort)
+    {
+        IConfiguration settings = builder.Configuration.GetSection("Admin");
+        _port = settings.GetValue<int>("Port");
+        _actor = settings["Actor"]?.Trim() ?? "";
+        _environment = settings["Environment"]?.Trim() ?? "";
+        string key = settings["Key"] ?? "";
+        if (_port is < 1024 or > 65535 || _port == gamePort || _actor.Length is < 1 or > 64 ||
+            _environment.Length is < 1 or > 40 || key.Length is < 43 or > 128 ||
+            key.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
+        {
+            throw new InvalidOperationException("관리자 포트, 담당자, 환경 이름과 32바이트 이상 난수 키 설정을 확인하세요.");
+        }
+        _authorization = Encoding.ASCII.GetBytes("Bearer " + key);
+        builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, _port));
+    }
+
+    /// <summary>관리 포트에서 들어온 요청만 <paramref name="app"/>의 공용 계정 서비스에 연결한다.</summary>
+    internal void Attach(WebApplication app)
+    {
+        NpgsqlDataSource database = app.Services.GetRequiredService<ProgressStorage>().Database
+            ?? throw new InvalidOperationException("계정 관리는 PostgreSQL 모드에서만 사용할 수 있습니다.");
+        app.Use(async (context, next) =>
+        {
+            if (context.Connection.LocalPort == _port)
+            {
+                await ServeAsync(context, database);
+            }
+            else
+            {
+                await next(context);
+            }
+        });
+    }
+
+    /// <summary><paramref name="context"/>의 접근 경계를 검증한 뒤 <paramref name="database"/> 전용 작업만 처리한다.</summary>
+    private async Task ServeAsync(HttpContext context, NpgsqlDataSource database)
+    {
+        HttpRequest request = context.Request;
+        string host = "127.0.0.1:" + _port;
+        IHeaderDictionary headers = context.Response.Headers;
+        headers.CacheControl = "no-store";
+        headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["Referrer-Policy"] = "no-referrer";
+        if (!IPAddress.Loopback.Equals(context.Connection.RemoteIpAddress) || request.Host.Value != host ||
+            request.Headers.ContainsKey("Forwarded") || request.Headers.Keys.Any(name => name.StartsWith("X-Forwarded-", StringComparison.OrdinalIgnoreCase)) ||
+            (request.Headers.ContainsKey("Origin") && request.Headers.Origin.ToString() != "http://" + host))
+        {
+            context.Response.StatusCode = 403;
+            return;
+        }
+        IHttpMaxRequestBodySizeFeature? max = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+        if (max != null && !max.IsReadOnly)
+        {
+            max.MaxRequestBodySize = 4096;
+        }
+        try
+        {
+            IResult response = await DispatchAsync(request, database);
+            await response.ExecuteAsync(context);
+        }
+        catch (Exception error) when (error is JsonException or BadHttpRequestException or InvalidDataException or NpgsqlException or TimeoutException)
+        {
+            if (!context.Response.HasStarted)
+            {
+                context.Response.StatusCode = error is JsonException or BadHttpRequestException ? 400 : 503;
+            }
+        }
+    }
+
+    /// <summary>공개 화면 세 파일 외에는 인증한 <paramref name="request"/>만 <paramref name="database"/>에 접근시킨다.</summary>
+    private async Task<IResult> DispatchAsync(HttpRequest request, NpgsqlDataSource database)
+    {
+        string? path = request.Path.Value;
+        if (HttpMethods.IsGet(request.Method) && path is "/" or "/admin.js" or "/admin.css")
+        {
+            string file = path == "/" ? "index.html" : path[1..];
+            Stream? content = typeof(AdminHost).Assembly.GetManifestResourceStream("AdminTool." + file);
+            string type = path == "/" ? "text/html" : path == "/admin.js" ? "text/javascript" : "text/css";
+            return content == null ? Results.NotFound() : Results.Stream(content, type + "; charset=utf-8");
+        }
+        byte[] supplied = Encoding.UTF8.GetBytes(request.Headers.Authorization.ToString());
+        if (!CryptographicOperations.FixedTimeEquals(supplied, _authorization))
+        {
+            return Results.Unauthorized();
+        }
+        IServiceProvider services = request.HttpContext.RequestServices;
+        GameSessions sessions = services.GetRequiredService<GameSessions>();
+        if (HttpMethods.IsGet(request.Method))
+        {
+            return path switch
+            {
+                "/admin/accounts" => await AdminAccounts.ListAsync(database, request, sessions, _environment),
+                "/admin/audit" => await AdminAccounts.HistoryAsync(database),
+                _ => Results.NotFound()
+            };
+        }
+        if (path != "/admin/delete" || !HttpMethods.IsPost(request.Method) || !request.HasJsonContentType())
+        {
+            return Results.BadRequest();
+        }
+        AdminDelete? body = await request.ReadFromJsonAsync<AdminDelete>();
+        if (body == null || string.IsNullOrWhiteSpace(body.Uid) || body.Uid.Length > 64 || body.ConfirmUid != body.Uid ||
+            body.Version < 1 || body.Revision < 0 || body.Reason == null || body.Reason.Trim().EnumerateRunes().Count() is < 2 or > 120 ||
+            body.Reason.Any(char.IsControl))
+        {
+            return Results.BadRequest();
+        }
+        AccountLocation? account = await services.GetRequiredService<IAccountProfiles>().ReadAsync(body.Uid);
+        if (account == null)
+        {
+            return Results.StatusCode(503);
+        }
+        int status = sessions.DeleteByAdmin(body, _actor, services.GetRequiredService<AccountRouter>(), account.Directory);
+        return status == 202 ? Results.Json(new { ok = true }, statusCode: 202) : Results.StatusCode(status);
+    }
+}

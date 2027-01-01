@@ -11,11 +11,11 @@
 | 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
 |---|---|---|
 | 타이틀·로딩·로비 전환 | 구현 | [Main](../Assets/02_Scripts/Manager/Main.cs)이 로딩 원화·진행률·재시도를 관리한다. 첫 로비는 카탈로그·XML 4종 → 계정 → 공용 원화 순으로 준비한다. [로딩](GAME-FLOW.md#로딩) |
-| 서버 계정 확인과 진행 조건 | 로컬 연동 구현 | [계정 확인](GAME-FLOW.md#서버-계정-확인) 실패 시 전환과 완주 처리를 멈춘다. [ServerProgress](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs)가 진행도를 복원하고 [서버](../../Server/AccountParts.cs)는 변경 영역과 이력을 저장한다. [정기 접속 확인](../../Server/AccountStore.cs)은 입력을 막지 않는다. [방어 저장 중 참여](../Assets/02_Scripts/Lobby/LobbyMain.cs)는 한 번만 처리한다. [다음 연습](../Assets/02_Scripts/Manager/Main.cs)은 해당 로비 이동에만 전달한다. |
+| 서버 계정 확인과 진행 조건 | 로컬 연동 구현 | [계정 확인](GAME-FLOW.md#서버-계정-확인) 실패 시 전환과 완주 처리를 멈춘다. [ServerProgress](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs)가 진행도를 복원하고 [서버](../../Server/AccountParts.cs)는 변경 영역과 이력을 저장한다. 재전송 응답이 [과거 영수증](SERVER.md#identitylayer)이면 로비에서 최신 진행도를 다시 읽는다. [정기 접속 확인](../../Server/AccountStore.cs)은 입력을 막지 않는다. [방어 저장 중 참여](../Assets/02_Scripts/Lobby/LobbyMain.cs)는 한 번만 처리한다. [다음 연습](../Assets/02_Scripts/Manager/Main.cs)은 해당 로비 이동에만 전달한다. |
 | 실행 환경과 로비 진입 준비 | 부분 구현 | 플랫폼·버전·빌드 종류와 환경별 서버·CDN 주소를 읽는다. 주소·일정의 원격 수신과 운영 제한은 미연동이다. [환경 설정](MOBILE-BUILD.md) |
 | [Dev 테스트 계정 전환](../../Server/README.md#unity에서-테스트-계정-바꾸기) | 로컬 구현 | [서비스 설정](../Assets/04_Resources/ServiceSettings.asset)의 Test UID를 바꾸고 재생을 다시 시작한다. [클라이언트](SERVER.md#네트워크-초기화-순서)가 선택한 계정을 확인하고 [서버](../../Server/AccountRouter.cs)가 저장·이력·매칭 제안과 S3 목록 위치를 분리한다. [모드 순서](../../Server/LocalBattleMatches.cs)는 유휴 정리 후에도 유지한다. 빈칸에서 Dev Guest Login을 끄면 기존 기본 계정이다. |
 | [게스트·계정 관리](../../Server/AUTH.md) | 로컬 구현·실계정 검증 대기 | [GameSession](../Assets/02_Scripts/Manager/UserData/GameSession.cs)이 자동 접속·갱신과 계정 전환을 처리한다. 다른 실행 창이 저장한 기기 자격은 유지한다. [서버](../../Server/GameSessions.cs)는 계정당 한 세션을 유지하고 기존 인증 목록 누락 시 기동을 중단한다. Windows 자격 저장과 계정 복귀를 임시 Unity에서 확인했다. Google·Apple은 모의 응답으로 검증했다. |
-| 서비스 서버 배포 | 설계 | 현재 루프백·계정별 파일 저장이다. [ECS 배포](../../Server/DEPLOYMENT.md)와 부하 시험은 미실시다. |
+| 서비스 서버 배포 | 로컬 검증 | [PostgreSQL](../../Server/POSTGRES.md)과 파일 저장을 지원한다. [계정 이전](../../Server/MIGRATION.md)과 [관리자 삭제](../../AdminTool/README.md)를 로컬에서 확인했다. [EC2 배포](../../Server/DEPLOYMENT.md)와 부하 시험은 미실시다. |
 | 모바일 CI/CD | 구현 | [CI](../../.github/workflows/mobile-ci.yml)는 Android·iOS 컴파일을 검사한다. 수동 [CD](../../.github/workflows/mobile.yml)는 APK 또는 Xcode 프로젝트·미서명 앱을 보관한다. Windows 로컬 APK는 [USB 키스토어 서명](MOBILE-BUILD.md#android-usb-서명)을 선택할 수 있다. |
 | 독립 콘텐츠 팩 | 구현 | [그룹별 빌드](MOBILE-BUILD.md#독립-콘텐츠-팩)를 지원한다. CDN 환경은 GameData·언어 폰트를 자동 설치하고 카탈로그에서 거부된 필수 폰트 팩을 다시 받는다. `dev`는 설치 팩을 읽지 않는다. 기타 그룹 자동 설치와 서비스 배포는 후속이다. |
 

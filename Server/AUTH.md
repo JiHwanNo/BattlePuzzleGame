@@ -49,11 +49,14 @@ JSON 필드는 camelCase다. 게임 요청은 `Authorization: Bearer <accessToke
 
 ## 저장과 탈퇴 처리
 
-[GameSessions](GameSessions.cs)는 단일 프로세스에서 `App_Data/Auth/accounts.json`을 임시 파일로 쓴 뒤 교체한다. UID, 갱신 토큰 다이제스트, 제공자별 주체 ID, 보호된 Apple 철회 자격, 게시 버킷과 삭제 상태를 관리한다. 접근 토큰과 브라우저 인증 대기는 재시작하면 사라진다. 저장 루트에 초기화 표식 `auth.initialized`, `Auth` 폴더 또는 게스트 진행 폴더가 남아 있는데 인증 목록이 없으면 기동을 중단한다. 인증 목록에 기존 게스트 진행 폴더의 UID가 빠졌거나 미연동 게스트의 갱신 정보가 손상된 경우에도 중단한다. 이때 같은 시점의 백업에서 목록과 진행 데이터를 복원한다. [게임 진행 파일](STORAGE.md#파일과-조회-경로)은 인증 목록과 함께 백업한다. [AccountRouter](AccountRouter.cs)는 최초 open 후 진행 파일 생성 이력을 인증 목록에 남긴다. 기존 파일 저장 계정도 진행 파일을 처음 확인할 때 기록한다. 이후 진행 폴더가 사라지면 해당 계정의 요청에 503을 반환하고 초기화를 막는다. Apple 철회에는 별도로 ASP.NET Core Data Protection 키도 필요하다.
+[GameSessions](GameSessions.cs)는 UID, 갱신 토큰 다이제스트, 제공자별 주체 ID, 보호된 Apple 철회 자격, 게시 버킷과 삭제 상태를 관리한다. 접근 토큰과 브라우저 인증 대기는 재시작하면 사라진다.
 
-[DeviceSessionStore](../Client/Assets/02_Scripts/Manager/UserData/DeviceSessionStore.cs)는 서버 주소별로 Windows 자격 증명 관리자, [Android Keystore](../Client/Assets/Plugins/Android/DeviceSecrets.java), [iOS Keychain](../Client/Assets/Plugins/iOS/DeviceSecrets.mm)을 사용한다. Windows에서는 같은 사용자의 서버별 잠금 파일로 비교와 저장을 직렬화한다. 복구를 시작한 창이 결과를 확인할 때까지 다른 창에서 자격을 지우거나 교체할 수 없다. 최초 발급·갱신·복구·종료 응답은 요청 당시의 자격과 현재 값이 같을 때만 반영한다. 지원하지 않는 에디터에서는 평문에 저장하지 않고 인증을 중단한다.
+- [DB 모드](POSTGRES.md)는 `puzzle_game.accounts`를 사용한다. DB마다 서버 한 개만 실행한다. [관리자 도구](../AdminTool/README.md)에서 삭제를 승인하면 세션을 차단하고 진행 상태와 이력·영수증을 정리한다. 외부 작업이 남으면 삭제 대기 상태를 유지한다.
+- 파일 모드는 `App_Data/Auth/accounts.json`을 임시 파일로 쓴 뒤 교체한다. 저장 루트에 초기화 표식 `auth.initialized`, `Auth` 폴더 또는 게스트 진행 폴더가 남아 있는데 인증 목록이 없으면 기동을 중단한다. 인증 목록에 기존 게스트 진행 폴더의 UID가 빠졌거나 미연동 게스트의 갱신 정보가 손상된 경우에도 중단한다. 이때 같은 시점의 백업에서 목록과 진행 데이터를 복원한다. [게임 진행 파일](STORAGE.md#파일과-조회-경로)은 인증 목록과 함께 백업한다. [AccountRouter](AccountRouter.cs)는 최초 open 후 진행 파일 생성 이력을 인증 목록에 남긴다. 기존 파일 저장 계정도 진행 파일을 처음 확인할 때 기록한다. 이후 진행 폴더가 사라지면 해당 계정의 요청에 503을 반환하고 초기화를 막는다. Apple 철회에는 별도로 ASP.NET Core Data Protection 키도 필요하다.
 
-[AccountRemoval](AccountRemoval.cs)은 승인 직후 세션을 막은 계정의 진행 폴더와 연동 정보를 정리한다. 약 10초마다 남은 삭제를 다시 시도한다. Apple 연결 해제와 S3의 세 모드 최신 원본 삭제가 끝날 때까지 필요한 자료를 유지한다. 게시한 버킷과 다시 연결해야 해당 버킷의 작업이 완료된다. 보호 키가 손실된 경우 [Apple 수동 해제](PROVIDERS.md#검증과-탈퇴)를 안내한다. 이전 객체 버전·백업·다른 참가자의 저장본은 별도 보관·삭제 정책이 필요하다.
+[DeviceSessionStore](../Client/Assets/02_Scripts/Manager/UserData/DeviceSessionStore.cs)는 서버 주소별로 Windows 자격 증명 관리자, [Android Keystore](../Client/Assets/Plugins/Android/DeviceSecrets.java), [iOS Keychain](../Client/Assets/Plugins/iOS/DeviceSecrets.mm)을 사용한다. Windows에서 한 사용자의 같은 서버 자격은 첫 인증부터 실행 창 하나만 사용한다. 다른 창에서는 기존 창을 닫은 후 재시도한다. 서버 변경·인증 해제·플레이 종료 시 실행 잠금을 해제한다. 같은 사용자의 서버별 잠금 파일로 비교와 저장을 직렬화한다. 복구를 시작한 창이 결과를 확인할 때까지 다른 창에서 자격을 지우거나 교체할 수 없다. 최초 발급·갱신·복구·종료 응답은 요청 당시의 자격과 현재 값이 같을 때만 반영한다. 지원하지 않는 에디터에서는 평문에 저장하지 않고 인증을 중단한다.
+
+[AccountRemoval](AccountRemoval.cs)은 승인 직후 세션을 막은 계정의 진행 데이터와 연동 정보를 정리한다. 약 10초마다 남은 삭제를 다시 시도한다. Apple 연결 해제와 S3의 세 모드 최신 원본 삭제가 끝날 때까지 필요한 자료를 유지한다. 게시한 버킷과 다시 연결해야 해당 버킷의 작업이 완료된다. 보호 키가 손실된 경우 [Apple 수동 해제](PROVIDERS.md#검증과-탈퇴)를 안내한다. 이전 객체 버전·백업·다른 참가자의 저장본은 별도 보관·삭제 정책이 필요하다. Apple 철회가 일시적으로 실패하면 재시도 중에 다른 UID로 같은 Apple 계정을 연결할 수 없다.
 
 ## 자동 검사
 

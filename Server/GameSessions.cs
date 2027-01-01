@@ -14,7 +14,7 @@ internal sealed record LoginSession(string Uid, string AccessToken, string Refre
     bool AppleLinked, bool GoogleAvailable, bool AppleAvailable);
 
 /// <summary>단일 서버에서 계정 연결과 세션 교체를 직렬화한다. 접근 권한은 메모리에서만 유지한다.</summary>
-internal sealed class GameSessions
+internal sealed partial class GameSessions : IDisposable
 {
     /// <summary>처리 중인 요청이 있는 계정은 탈퇴하거나 다른 기기로 넘기지 않는다.</summary>
     internal sealed class Lease(GameSessions owner, string uid) : IDisposable
@@ -38,19 +38,41 @@ internal sealed class GameSessions
     private sealed record Access(string Hash, DateTimeOffset Until);
     private readonly object _gate = new object();
     private readonly string _file;
+    private readonly DatabaseAccounts? _database;
     private readonly IProviderLogin _providers;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, Access> _access = new Dictionary<string, Access>();
     private readonly Dictionary<string, int> _active = new Dictionary<string, int>();
     private Dictionary<string, SessionAccount> _accounts = new Dictionary<string, SessionAccount>();
 
-    /// <summary><paramref name="environment"/>의 계정 목록을 복원하고 <paramref name="providers"/>와 <paramref name="time"/>을 사용한다.</summary>
-    public GameSessions(IHostEnvironment environment, IProviderLogin providers, TimeProvider time)
+    /// <summary><paramref name="storage"/>의 인증 목록을 복원하고 <paramref name="providers"/>와 <paramref name="time"/>을 사용한다.
+    /// DB 연결이 끊기면 <paramref name="lifetime"/>으로 종료를 요청한다.</summary>
+    public GameSessions(ProgressStorage storage, IProviderLogin providers, TimeProvider time, IHostApplicationLifetime lifetime)
     {
         _providers = providers;
         _time = time;
-        string root = Path.Combine(environment.ContentRootPath, "App_Data");
+        string root = storage.Root;
         _file = Path.Combine(root, "Auth", "accounts.json");
+        if (storage.Database != null)
+        {
+            // 001의 진행 없는 연동 계정이나 탈퇴 대기도 명시적으로 이전해야 한다.
+            if (File.Exists(_file) && JsonSerializer.Deserialize<Dictionary<string, SessionAccount>>(
+                    File.ReadAllBytes(_file)) is not { Count: 0 })
+            {
+                throw new InvalidDataException("기존 DB 인증 파일을 확인하세요. --import-db-auth 적용 후 파일을 별도 보관하세요.");
+            }
+            _database = new DatabaseAccounts(storage.Database, lifetime);
+            try
+            {
+                _accounts = _database.Load();
+            }
+            catch
+            {
+                _database.Dispose();
+                throw;
+            }
+            return;
+        }
         string marker = Path.Combine(root, "auth.initialized");
         bool exists = File.Exists(_file);
         if (exists)
@@ -59,16 +81,7 @@ internal sealed class GameSessions
                 ?? throw new InvalidDataException("인증 계정 파일이 비었습니다.");
             foreach ((string uid, SessionAccount account) in _accounts)
             {
-                if (account == null || uid != account.Uid || !IsGuestUid(uid))
-                {
-                    throw new InvalidDataException("인증 계정 식별자 오류");
-                }
-                bool guest = !account.Deleting && account.Google == null && account.Apple == null;
-                string? hash = account.RefreshHash;
-                if ((guest && hash == null) || (hash != null && (hash.Length != 64 || !hash.All(char.IsAsciiHexDigitUpper))))
-                {
-                    throw new InvalidDataException("인증 목록의 갱신 정보가 올바르지 않습니다.");
-                }
+                ValidateAccount(uid, account);
             }
         }
         VerifyGuestFolders(root);
@@ -87,6 +100,24 @@ internal sealed class GameSessions
             using FileStream initialized = File.Open(marker, FileMode.CreateNew, FileAccess.Write);
         }
     }
+
+    /// <summary>인증 목록의 키 <paramref name="uid"/>와 저장한 <paramref name="account"/>의 접속 자격을 확인한다.</summary>
+    internal static void ValidateAccount(string uid, SessionAccount account)
+    {
+        if (account == null || uid != account.Uid || !IsGuestUid(uid))
+        {
+            throw new InvalidDataException("인증 계정 식별자 오류");
+        }
+        bool guest = !account.Deleting && account.Google == null && account.Apple == null;
+        string? hash = account.RefreshHash;
+        if ((guest && hash == null) || (hash != null && (hash.Length != 64 || !hash.All(char.IsAsciiHexDigitUpper))))
+        {
+            throw new InvalidDataException("인증 목록의 갱신 정보가 올바르지 않습니다.");
+        }
+    }
+
+    /// <summary>서버 종료 시 인증 DB 전용 연결을 반납한다.</summary>
+    public void Dispose() => _database?.Dispose();
 
     /// <summary><paramref name="root"/>에 남은 게스트 진행 폴더가 구버전 또는 일부만 복원된 인증 목록에서 빠졌는지 확인한다.</summary>
     private void VerifyGuestFolders(string root)
@@ -151,9 +182,16 @@ internal sealed class GameSessions
         {
             next.Remove(account.Uid);
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-        File.WriteAllBytes(_file + ".next", JsonSerializer.SerializeToUtf8Bytes(next));
-        File.Move(_file + ".next", _file, true);
+        if (_database != null)
+        {
+            _database.Commit(account, !_accounts.ContainsKey(account.Uid), previous == null ? null : next[previous.Uid], remove);
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+            File.WriteAllBytes(_file + ".next", JsonSerializer.SerializeToUtf8Bytes(next));
+            File.Move(_file + ".next", _file, true);
+        }
         if (account.RefreshHash == null || !_accounts.TryGetValue(account.Uid, out SessionAccount? old) ||
             old.RefreshHash != account.RefreshHash)
         {
@@ -198,7 +236,12 @@ internal sealed class GameSessions
         lock (_gate)
         {
             SessionAccount? account = _accounts.Values.FirstOrDefault(row => row.RefreshHash == hash && !row.Deleting);
-            return account == null ? null : Issue(account, refresh);
+            if (account == null)
+            {
+                return null;
+            }
+            _database?.VerifyOwner();
+            return Issue(account, refresh);
         }
     }
 
@@ -216,6 +259,7 @@ internal sealed class GameSessions
             {
                 if (access.Hash == hash && access.Until > _time.GetUtcNow())
                 {
+                    _database?.VerifyOwner();
                     return _accounts[uid];
                 }
             }
@@ -235,6 +279,17 @@ internal sealed class GameSessions
             }
             _active[account.Uid] = _active.GetValueOrDefault(account.Uid) + 1;
             return new Lease(this, account.Uid);
+        }
+    }
+
+    /// <summary>개발 UID <paramref name="uid"/>도 쓰기 중에는 초기화할 수 없도록 추적한다.</summary>
+    internal Lease EnterDevelopment(string uid)
+    {
+        lock (_gate)
+        {
+            _database?.VerifyOwner();
+            _active[uid] = _active.GetValueOrDefault(uid) + 1;
+            return new Lease(this, uid);
         }
     }
 
@@ -318,6 +373,11 @@ internal sealed class GameSessions
     /// 저장된 적 있는 진행 파일이 사라지면 새 게임으로 덮어쓰지 않는다.</summary>
     internal bool CheckProgressFile(string uid, string directory)
     {
+        // DB는 계정과 진행 존재 여부를 한 트랜잭션에서 기록하고 조회 시 함께 검사한다.
+        if (_database != null)
+        {
+            return true;
+        }
         bool exists = File.Exists(Path.Combine(directory, "progress.json"));
         lock (_gate)
         {
@@ -357,7 +417,12 @@ internal sealed class GameSessions
     {
         lock (_gate)
         {
-            return _accounts.Values.Where(row => row.Deleting).ToArray();
+            SessionAccount[] pending = _accounts.Values.Where(row => row.Deleting).ToArray();
+            if (pending.Length > 0)
+            {
+                _database?.VerifyOwner();
+            }
+            return pending;
         }
     }
 

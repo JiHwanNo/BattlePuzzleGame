@@ -29,11 +29,17 @@ internal static class DeviceSessionStore
     }
 
     /// <summary>Windows에서는 <paramref name="server"/>의 복구 승인부터 기기 기록까지 다른 창의 변경을 막는다.</summary>
-    internal static IDisposable Acquire(string server)
+    internal static IDisposable Acquire(string server) => OpenLock(server, ".lock");
+
+    /// <summary>Windows에서 <paramref name="server"/>의 기기 자격은 한 실행 창만 사용할 수 있다.</summary>
+    internal static IDisposable AcquireSession(string server) => OpenLock(server, ".session.lock");
+
+    /// <summary><paramref name="server"/>의 저장 키와 용도별 <paramref name="suffix"/>로 전용 파일을 연다.</summary>
+    private static IDisposable OpenLock(string server, string suffix)
     {
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         string folder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string path = System.IO.Path.Combine(folder, Key(server) + ".lock");
+        string path = System.IO.Path.Combine(folder, Key(server) + suffix);
         return System.IO.File.Open(path, System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None);
 #else
         return null;

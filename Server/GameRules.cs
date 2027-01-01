@@ -28,6 +28,15 @@ internal sealed class GameRules : IDisposable
     private readonly Lazy<LocalBattleMatches> _matches;
     /// <summary>첫 일반 매칭 때 연습 상대를 한 번 생성하고 서버 세션 동안 재사용한다.</summary>
     internal LocalBattleMatches Matches => _matches.Value;
+
+    /// <summary>매칭이 시작된 경우에만 초기화한 <paramref name="uid"/>의 추첨 순서를 폐기한다.</summary>
+    internal void ForgetRotation(string uid)
+    {
+        if (_matches.IsValueCreated)
+        {
+            _matches.Value.Forget(uid);
+        }
+    }
     // UID별 검증본은 용량 한도 안에서만 보관하고 누락되거나 내용이 바뀌면 다시 재생한다.
     private readonly MemoryCache _validatedRecords = new MemoryCache(new MemoryCacheOptions { SizeLimit = 8 * 1024 * 1024 });
 

@@ -62,6 +62,7 @@
 | 에셋 로드·씬 전환 후 리소스 소실 | [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | [SCENE.md](SCENE.md#콘텐츠와-c-매핑) |
 | 풀 생성·반환 | [PoolManager.cs](../Assets/02_Scripts/Manager/PoolManager.cs) | [SCENE.md](SCENE.md#콘텐츠와-c-매핑) |
 | 서버 API·클라이언트 네트워크 | [로컬 서버](../../Server/README.md#서버-동작) · [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | [SERVER.md](SERVER.md#콘텐츠와-c-매핑) · [서버 개발 계획](../../Server/ROADMAP.md) |
+| 개발 DB·계정 삭제 | [관리자 도구](../../AdminTool/README.md) · [DB 인증](../../Server/DatabaseAccounts.cs) | [DB 설치](../../Server/LOCAL-DB.md) · [계정 이전](../../Server/MIGRATION.md) |
 | Dev 테스트 UID·계정별 저장과 매칭 | [ServiceSettings.asset](../Assets/04_Resources/ServiceSettings.asset) · [AccountRouter.cs](../../Server/AccountRouter.cs) | [계정 전환 방법](../../Server/README.md#unity에서-테스트-계정-바꾸기) · [저장 위치](../../Server/STORAGE.md#파일과-조회-경로) |
 | 게스트 자동 로그인·Google·Apple 연동·계정 관리 | [GameSession.cs](../Assets/02_Scripts/Manager/UserData/GameSession.cs) · [AccountOptions.cs](../Assets/02_Scripts/Lobby/AccountOptions.cs) · [GameSessions.cs](../../Server/GameSessions.cs) | [인증 흐름](../../Server/AUTH.md) · [제공자 설정](../../Server/PROVIDERS.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도) |
 | 서버 배포·운영비·동시 접속 시험 | [서버 진입점](../../Server/Program.cs) · [접속 환경](../Assets/02_Scripts/Manager/ServiceSettings.cs) | [초기 배포 설계](../../Server/DEPLOYMENT.md) |

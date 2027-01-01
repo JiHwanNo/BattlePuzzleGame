@@ -79,14 +79,17 @@ internal static class SessionRegression
     {
         Check(!GameSession.IsSecure("http://example.invalid") && GameSession.IsSecure(Server) &&
             GameSession.IsSecure("http://127.0.0.1:7777"), "인증 전송 주소 제한");
+        VerifyExclusiveSession();
         GameSession.Configure(Server, true);
         _replies.Enqueue(("guest", Guest));
         Run(GameSession.EnsureAccess(null));
         Check(GameSession.Uid == "guest" && DeviceSessionStore.Token == "r", "첫 접속 계정 저장");
+        Check(DeviceSessionStore.SessionLocked, "접속 성공 후 실행 잠금 유지");
         GameSession.Configure(Server, true);
         _replies.Enqueue(("refresh", "HTTP 503 unavailable"));
         Run(GameSession.EnsureAccess(null));
         Check(GameSession.AccessToken == null && DeviceSessionStore.Token == "r", "서버 장애 중 새 계정 생성 금지");
+        Check(!DeviceSessionStore.SessionLocked, "최초 접속 실패 후 다른 창의 재시도 허용");
         _replies.Enqueue(("refresh", Guest));
         Run(GameSession.EnsureAccess(null));
         Check(GameSession.AccessToken == "a", "재접속 복구");
@@ -120,6 +123,28 @@ internal static class SessionRegression
         Check(GameSession.TakeExpiryNotice(), "타이틀 재진입 후에도 세션 만료 안내 유지");
         VerifySharedStore();
         VerifyCancel();
+        UnityEngine.Application.Quit();
+        Check(!DeviceSessionStore.SessionLocked, "게임 종료 후 실행 잠금 해제");
+    }
+
+    /// <summary>다른 창이 실행 중이면 최초 발급과 자동 갱신 요청 모두 서버로 보내지 않는다.</summary>
+    private static void VerifyExclusiveSession()
+    {
+        GameSession.Configure(Server, true);
+        using (DeviceSessionStore.AcquireSession(Server))
+        {
+            Run(GameSession.EnsureAccess(null));
+            Check(GameSession.AccessToken == null && DeviceSessionStore.Token == null, "다른 창 실행 중 게스트 발급 차단");
+            DeviceSessionStore.Token = "r";
+            Run(GameSession.EnsureAccess(null));
+            Check(GameSession.AccessToken == null && DeviceSessionStore.Token == "r", "다른 창 실행 중 갱신 차단");
+        }
+        _replies.Enqueue(("refresh", Guest));
+        Run(GameSession.EnsureAccess(null));
+        Check(GameSession.AccessToken == "a" && DeviceSessionStore.SessionLocked, "다른 창 종료 후 갱신 재시도");
+        GameSession.Configure("https://another.invalid", true);
+        Check(!DeviceSessionStore.SessionLocked, "서버 변경 시 이전 서버 잠금 해제");
+        DeviceSessionStore.Token = null;
     }
 
     /// <summary>갱신·최초 발급·종료 응답이 다른 창의 자격을 지우거나 덮어쓰지 않는지 확인한다.</summary>
@@ -193,6 +218,25 @@ internal static class DeviceSessionStore
 {
     internal static string Token;
     internal static bool Locked;
+    internal static bool SessionLocked;
+
+    /// <summary>실행 잠금은 자격 교체 시 사용하는 잠금과 독립적이다.</summary>
+    private sealed class SessionGuard : IDisposable
+    {
+        /// <summary>실행 창의 접속을 끝낸다.</summary>
+        public void Dispose() => SessionLocked = false;
+    }
+
+    /// <summary>모의 <paramref name="server"/>에 대한 다른 창의 동시 접속을 차단한다.</summary>
+    internal static IDisposable AcquireSession(string server)
+    {
+        if (SessionLocked)
+        {
+            throw new System.IO.IOException("다른 창에서 접속 중");
+        }
+        SessionLocked = true;
+        return new SessionGuard();
+    }
 
     /// <summary>다른 창에서 같은 기기 자격을 변경하지 못하는 기간을 확인한다.</summary>
     private sealed class Guard : IDisposable
@@ -259,6 +303,9 @@ namespace UnityEngine
     /// <summary>브라우저에서 돌아온 상태를 가정한다.</summary>
     internal static class Application
     {
+        internal static event Action quitting;
+        /// <summary>플레이 종료를 알린다.</summary>
+        internal static void Quit() => quitting?.Invoke();
         internal static bool isFocused => true;
         /// <summary>브라우저 주소 <paramref name="url"/>를 외부에 전달하지 않는다.</summary>
         internal static void OpenURL(string url) { }

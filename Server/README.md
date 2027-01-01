@@ -10,11 +10,11 @@
 
 신규 계정은 [세 모드 튜토리얼과 배치전](../Client/docs/LEAGUE.md#튜토리얼과-배치전)을 진행한다. 정규 리그에서 로컬 모드는 개인 기록, [S3 모드](#s3-리플레이)는 다른 계정의 최신 기록과 겨룬다. 호환 상대가 없는 모드는 CPU를 쓴다. 서버가 퍼즐과 방어를 재계산해 [공식전 성적](../Client/docs/LEAGUE.md)을 저장한다. 경기별 다시 보기는 미구현이다.
 
-[서울 리전 ECS·EC2](DEPLOYMENT.md)와 [Supabase](STORAGE.md#서비스-데이터베이스)는 후속 작업이다.
+[관리자 도구](../AdminTool/README.md)와 개발 DB를 함께 쓰려면 [로컬 DB 설치](LOCAL-DB.md) 후 저장소 루트에서 `.\AdminTool\Start.ps1`을 실행한다. [기존 계정 이전](MIGRATION.md)은 한 번만 수행한다. DB 설정 없이 직접 실행하면 계정별 파일 저장이다. [DB 검사](POSTGRES.md)는 별도 DB를 쓴다. [글로벌 출시안](DEPLOYMENT.md)은 배포 전 검토 사항이다.
 
 ## Unity에서 테스트 계정 바꾸기
 
-1. 저장소 루트에서 `dotnet run --project Server --launch-profile Local`을 실행한다. 서버는 한 번만 띄운다. 이전 버전이 이미 실행 중이면 새 코드로 다시 시작한다.
+1. [관리자 도구](../AdminTool/README.md)로 실행 중인 게임 서버를 사용한다. 파일 모드는 저장소 루트에서 `dotnet run --project Server --launch-profile Local`로 실행한다. 같은 포트에는 서버를 한 번만 띄운다.
 2. Unity Project 창에서 [Assets/04_Resources/ServiceSettings.asset](../Client/Assets/04_Resources/ServiceSettings.asset)을 선택한다. Inspector에서 **Environment**를 **Dev**, **Test UID**를 `10001`로 지정한다. Dev의 Server Base Url은 `http://localhost:7777`을 쓴다.
 3. [계정 응답](#플레이-테스트)을 확인하고 TitleScene을 재생한다. 로비에서 카드 한 장을 배치하고 저장이 끝나면 재생을 중지한다.
 4. **Test UID**를 `10002`로 바꾸고 다시 재생한다. 처음 쓰는 UID라면 신규 계정으로 시작한다. 같은 방법으로 `10001`로 돌아가 앞서 배치한 카드를 확인한다. 서버는 계속 켜 둔다.
@@ -34,6 +34,10 @@ Test UID를 비우고 Dev Guest Login을 끄면 [기본 계정](Data/player.json
 | 탈퇴와 원격 원본 정리 | [GameSessions](GameSessions.cs) · [AccountRemoval](AccountRemoval.cs) · [S3ReplayStore](S3ReplayStore.cs) | `ExecuteAsync`, `TrackPublication`, `RemoveAsync` |
 | 잔액·등급·팩 상태 | [Account](Account.cs) · [CardPack](CardPack.cs) | `Credit`, `Rank`, `CardPack`, `TryRestore` |
 | 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `MarkPublishedAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
+| 저장 모드·과거 영수증 | [ProgressStorage](ProgressStorage.cs) · [AccountStore](AccountStore.cs) | `IProgressSession`, `ActionReceipt`, `Fingerprint`, `Validate`, `Replay`, `FindReceiptAsync` |
+| PostgreSQL 저장과 동시 변경 | [PostgresProgress](PostgresProgress.cs) · [ProgressStorage](ProgressStorage.cs) · [초기 SQL](Sql/001_progress.sql) | `LoadAsync`, `SaveAsync`, `ProgressConflictException`, `ReadHistoryAsync`, `MarkPublishedAsync`, `RemoveAsync` |
+| DB 인증·관리자 삭제 | [DatabaseAccounts](DatabaseAccounts.cs) · [계정 SQL](Sql/002_accounts.sql) | `Load`, `Insert`, `Commit`, `DeleteByAdmin` |
+| 파일 계정·기존 DB 인증 이전 | [AccountMigration](AccountMigration.cs) · [LegacyDatabaseAuth](LegacyDatabaseAuth.cs) | `RunAsync` |
 | 계정별 모드 추첨·CPU 기록 생성·검증본 재사용 | [LocalBattleMatches](LocalBattleMatches.cs) · [GameRules](GameRules.cs) | `Rotation`, `Next`, `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent`, `CompatibleRecords` |
 | S3 인증·최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `FindUsbCredentials`, `ReadCredentials`, `ReplayMatch`, `ReplayPublication`, `PreparePublication`, `CanPublish`, `PublishPendingAsync`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |
 | 조회·진행·완주 재계산 | [AccountStore](AccountStore.cs) · [ProgressActions](ProgressActions.cs) · [GameRules](GameRules.cs) | `Read`, `TryCheckSession`, `LimitPayouts`, `Apply`, `Matches`, `Build`, `Verify`, `SupportsReplayVersion` |
@@ -109,3 +113,5 @@ aws_secret_access_key =
 [HTTP 회귀 검사](Tests/test_local.py)는 `py -3 -B Server/Tests/test_local.py`로 실행한다. 다중 계정만 검사할 때는 `-k test_dev_uid`를 붙인다. 환경 변수 `TEST_MATCH_IDLE=1`을 설정하면 `test_dev_uid_previews`에서 두 번째 추첨 후 661초를 기다려 유휴 정리까지 검사한다. 임시 데이터와 별도 포트, 모의 S3를 사용한다.
 
 [인증 회귀 검사](AUTH.md#자동-검사)는 `dotnet run --project Server/Tests/AuthFlow -c Release`로 실행한다. 외부 로그인 등록값은 필요하지 않다.
+
+[과거 요청](Tests/test_receipts.py)과 [저장소 비교](Tests/test_postgres.py)는 [별도 DB 검사 순서](POSTGRES.md#검사)에 따라 실행한다.

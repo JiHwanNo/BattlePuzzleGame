@@ -27,7 +27,7 @@
 - [개발용 헤더](JSON-API.md#통신-규칙)를 보내면 첫 `open`은 서버 기본 카드와 초기 잔액으로 시작한다. 클라이언트는 구형 기기 저장본을 전송하지 않고 서버도 이관 자료를 거절한다. 아래 기기 이관은 헤더를 생략한 기본 계정에만 적용한다.
 
 - 최초 조회에는 `revision=0`을 돌려준다. Unity가 `open`을 보낼 때만 기존 카드·배치·스테이지·골드, 라이프 충전 시각, 탭 설정과 이전 완주 기록을 받는다. 기기 원본은 그대로 보존한다. 기기 저장 버전 2·3은 [ImportCardLimit](../Client/Assets/02_Scripts/Manager/LobbyStageRules.cs)으로 당시 크기와 현재 보유 비율을 적용한다. 구역 정보가 없으면 현재 출현 열 수와 단일 출구로 계산한다. 현재 한도와 이관 한도 중 큰 쪽까지 보존하고 추가 구매에는 현재 한도만 적용한다. 서버는 현재 맵으로 재현되는 기록만 대전 후보로 남긴다. 빈 지문이나 기존 Unity 지문은 재검증 후 공용 지문으로 바꾼다. 같은 서버에서 직전 검증본과 모든 기록이 같으면 재생을 생략한다. 기존 골드는 무료 골드에 더한다. 초기 이관 자료는 기기를 신뢰하는 테스트용이므로 정식 계정에는 별도 이전 검증이 필요하다.
-- 이후 요청은 `POST /user/actions`에 UID, 변경 번호, 요청 ID와 행동을 보낸다. [처리기](ProgressActions.cs)가 서버 시각과 현재 상태로 판정한다. 변경 직후 같은 ID·행동·이전 번호로 재전송하면 기존 결과를 돌려준다. 오래된 요청은 409, 불가능한 행동은 422로 거부한다. 조회가 실패하면 로컬 기록으로 진행하지 않는다.
+- [행동 승인](AccountStore.cs)은 UID와 요청 ID별로 [영수증](ProgressStorage.cs)을 확인한다. 이미 승인한 명령은 저장된 결과와 현재 변경 번호를 반환한다. 같은 ID로 명령을 바꾸거나 미승인 요청의 변경 번호가 오래되면 409, 불가능한 행동은 422다. [과거 응답 처리](JSON-API.md#실패와-재시도)를 따른다.
 - Unity는 약 30초마다 `GET /user/session`으로 [정기 확인](../Client/docs/GAME-FLOW.md#서버-계정-확인)을 한다. 진행 저장과 씬 이동이 우선이다. 로비에서 미확정 전투가 30초 쌓이거나 도전이 끝나거나 카드가 파괴되면 `heartbeat`로 정산한다. 시즌 종료도 로비에서 별도 확정한다.
 - `heartbeat`에 `allowUnchanged=true`가 있고 전투 시간이 0이면 [TryCheckSession](ProgressActions.cs)이 이관과 시즌 전환 필요 여부를 확인한다. 변경이 없으면 파일·변경 번호·직전 거래의 재전송 정보를 보존하고 현재 시각과 빈 지급 목록으로 답한다. 재조회와 스냅샷의 미수령 웨이브는 조회 시각 기준이다. 수령 기준 시각은 유지한다.
 - [서버 행동 처리](ProgressActions.cs)는 기존 계정도 `open`·`lobby`에서 전장을 만들기 전에 클라이언트와 같은 `TryRestoreLayout`을 실행한다. 스폰 구역에 있던 카드는 미배치로 저장한다. 복원에 실패하면 원본을 유지한다.
@@ -35,7 +35,7 @@
 
 ## 재화 차감
 
-[퍼즐 스킨](../Client/docs/LOBBY-TABS.md#인벤토리)은 `ProgressActions`가 [공용 상품표](../Client/Assets/02_Scripts/PuzzleCore/Module/SkinCatalog.cs)로 미보유 가격을 계산하고 구매 동의와 확인 금액, 잔액을 검사한다. 차감과 구매·장착을 같은 변경 번호로 저장하며 동일 요청 재전송은 직전 영수증으로 응답한다.
+[퍼즐 스킨](../Client/docs/LOBBY-TABS.md#인벤토리)은 `ProgressActions`가 [공용 상품표](../Client/Assets/02_Scripts/PuzzleCore/Module/SkinCatalog.cs)로 미보유 가격을 계산하고 구매 동의와 확인 금액, 잔액을 검사한다. 차감과 구매·장착을 같은 변경 번호로 저장하며 동일 요청 재전송은 구매 당시 영수증으로 응답한다.
 
 - [재화 사양](../Client/docs/ITEMS-AND-CURRENCIES.md#무엇을-얻고-어디에-쓰는가)에 따라 [CurrencyBalance.TrySpend](../Client/Assets/02_Scripts/PuzzleCore/Module/AssetType.cs)가 무료분부터 차감한다. 잔액과 비용은 `ulong`이다. 음수는 입력에서 거절하고 무료분을 넘는 비용만 유료분과 비교한다. 총액이 부족하면 두 잔액을 유지한다.
 - [ProgressActions.Apply](ProgressActions.cs)는 상점·뽑기·합성에서 보드가 차감한 골드만큼 유료 잔액을 정산한다. 무료 골드는 보드 총액에서 유료 잔액을 뺀 값이다.

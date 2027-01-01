@@ -23,13 +23,15 @@ internal sealed class AccountRouter
     private readonly bool _enableDevUid;
     private readonly bool _localAccount;
     private readonly GameSessions _sessions;
+    private readonly ProgressStorage _storage;
     private long _nextCleanup;
 
-    /// <summary>개발 설정 <paramref name="configuration"/>과 계정 조회 <paramref name="profiles"/>를 연결한다.
+    /// <summary>개발 설정 <paramref name="configuration"/>, <paramref name="sessions"/>, <paramref name="storage"/>와 계정 조회 <paramref name="profiles"/>를 연결한다.
     /// <paramref name="actions"/>, <paramref name="rules"/>, <paramref name="log"/>, <paramref name="replays"/>는 계정 간 공유한다.</summary>
     public AccountRouter(IConfiguration configuration, GameSessions sessions, IAccountProfiles profiles, ProgressActions actions,
-        GameRules rules, ILogger<AccountStore> log, S3ReplayStore replays)
+        GameRules rules, ILogger<AccountStore> log, S3ReplayStore replays, ProgressStorage storage)
     {
+        _storage = storage;
         _enableDevUid = configuration.GetValue<bool>("EnableDevUid");
         _localAccount = configuration.GetValue<bool>("EnableLocalAccount");
         _sessions = sessions;
@@ -93,6 +95,7 @@ internal sealed class AccountRouter
         {
             return Results.StatusCode(503);
         }
+        using GameSessions.Lease? test = session == null ? _sessions.EnterDevelopment(location.Profile.Uid) : null;
         Entry entry = Acquire(location.Directory);
         try
         {
@@ -110,6 +113,16 @@ internal sealed class AccountRouter
                 entry.Users--;
                 entry.IdleSince = Environment.TickCount64;
             }
+        }
+    }
+
+    /// <summary>관리자가 초기화한 <paramref name="uid"/>와 <paramref name="directory"/>의 매칭 제안과 처리기 사본을 폐기한다.</summary>
+    internal void Forget(string uid, string directory)
+    {
+        lock (_stores)
+        {
+            _stores.Remove(directory);
+            _rules.ForgetRotation(uid);
         }
     }
 
@@ -132,7 +145,7 @@ internal sealed class AccountRouter
             }
             if (!_stores.TryGetValue(directory, out Entry? entry))
             {
-                entry = new Entry(new AccountStore(directory, _profiles, _actions, _rules, _log, _replays));
+                entry = new Entry(new AccountStore(directory, _profiles, _actions, _rules, _log, _replays, _storage));
                 _stores.Add(directory, entry);
             }
             entry.Users++;

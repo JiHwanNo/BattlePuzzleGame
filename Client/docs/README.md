@@ -14,7 +14,7 @@
 
 [작업별 개발 규칙](DEVELOPMENT.md) · [Codex 탐색 도구](../../AI/Codex/README.md) · [터미널 진단](../../AI/Codex/README.md#4-터미널에서-문제-진단과-개선-확인)
 
-[저장소 구성](../../README.md) · [AI 작업 문서](../../AI/README.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도)
+[계정 관리](../../AdminTool/README.md) · [저장소 구성](../../README.md) · [AI 작업 문서](../../AI/README.md) · [서버 코드 지도](../../Server/README.md#서버-코드-지도)
 
 ## 문서 목록
 

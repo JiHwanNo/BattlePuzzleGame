@@ -13,11 +13,13 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 import uuid
 
 
 SERVER = Path(__file__).resolve().parents[1]
-DLL = SERVER / "bin/Debug/net10.0/PuzzleGame.Server.dll"
+CONFIGURATION = "Release" if os.environ.get("PUZZLE_TEST_CONFIGURATION") == "Release" else "Debug"
+DLL = SERVER / "bin" / CONFIGURATION / "net10.0/PuzzleGame.Server.dll"
 
 DATA = SERVER.parent / "Client/Assets/04_Resources/GameData"
 ROUND_REWARD = ElementTree.parse(DATA / "SpendingCosts.xml").find("PuzzleReward")
@@ -34,10 +36,27 @@ def data_version(root=DATA, *, version=5):
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
+def server_environment(root, **settings):
+    """테스트 서버와 이전 도구에 임시 루트와 이 검사가 지정한 게임 설정만 전달한다."""
+    environment = {}
+    for key, value in os.environ.items():
+        # Windows 환경 이름은 대문자로 읽힌다. .NET의 호스트 설정과 연결 문자열 별칭도 제외한다.
+        name = key.lower().replace("__", ":")
+        if (name.startswith(("aspnetcore_", "aws_", "puzzle_test_")) or name.endswith("connstr_progress")
+                or name.removeprefix("dotnet_").split(":")[0] in {
+                    "contentroot", "kestrel", "urls", "progressstore", "connectionstrings",
+                    "admin", "auth", "replays3", "enablelocalaccount", "enabledevuid"}):
+            continue
+        environment[key] = value
+    environment.update(ASPNETCORE_CONTENTROOT=str(root), ReplayS3__Bucket="", EnableLocalAccount="true")
+    environment.update(settings)
+    return environment
+
+
 class LocalApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        subprocess.run(["dotnet", "build", "PuzzleGame.Server.csproj", "--nologo",
+        subprocess.run(["dotnet", "build", "PuzzleGame.Server.csproj", "--nologo", "-c", CONFIGURATION,
                         "-p:NuGetAudit=false"], cwd=SERVER, check=True)
 
     def setUp(self):
@@ -56,11 +75,9 @@ class LocalApiTests(unittest.TestCase):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             self.port = listener.getsockname()[1]
-        environment = dict(os.environ, ReplayS3__Bucket="", EnableLocalAccount="true")
-        environment.pop("EnableDevUid", None)
+        environment = server_environment(root, **getattr(self, "replay_environment", {}))
         if enable_dev_uid:
             environment["EnableDevUid"] = "true"
-        environment.update(getattr(self, "replay_environment", {}))
         self.process = subprocess.Popen(
             ["dotnet", str(dll), "--LocalPort", str(self.port)], cwd=root,
             stdout=subprocess.DEVNULL, env=environment)
@@ -96,6 +113,20 @@ class LocalApiTests(unittest.TestCase):
 
     def write(self, player):
         self.profile.write_text(json.dumps(player), encoding="utf-8")
+
+    def test_parent_environment_isolation(self):
+        """부모의 별도 서버 경로, DB 연결과 개발 설정이 임시 계정에 영향을 주지 않는다."""
+        self.stop_server()
+        sentinel = self.root / "other-server"
+        sentinel.mkdir()
+        with patch.dict(os.environ, ASPNETCORE_CONTENTROOT=str(sentinel), DOTNET_CONTENTROOT=str(sentinel),
+                        CUSTOMCONNSTR_Progress="invalid", PROGRESSSTORE="Postgres", ENABLEDEVUID="true",
+                        ADMIN__PORT="invalid", REPLAYS3__BUCKET="unused", REPLAYS3__USBMODE="invalid"):
+            self.start_server()
+        self.assertEqual(self.request(dev_uid="disabled")[0], 403)
+        self.action("open")
+        self.assertTrue((self.root / "App_Data/progress.json").is_file())
+        self.assertEqual(list(sentinel.iterdir()), [])
 
     def test_guest_session(self):
         """세션이 필요한 실행에서 게스트가 기기 자격으로 복귀하고 탈퇴하면 접근할 수 없다."""
@@ -325,6 +356,27 @@ class LocalApiTests(unittest.TestCase):
         self.assertEqual(files, {p: p.read_bytes() for p in path.parent.glob("*.json")})
         backup.rename(path)
         self.assertEqual(self.get("snapshot")["revision"], 1)
+
+    def test_damaged_receipts(self):
+        """손상된 과거·현재 영수증으로 다른 요청을 승인하거나 500을 내지 않는다."""
+        request = dict(revision=0, requestId=uuid.uuid4().hex)
+        self.action("open", **request)
+        self.action("motion", option=True)
+        root = self.account_dir()
+        archived = root / "Receipts" / request["requestId"][:2] / (request["requestId"] + ".json")
+        saved = json.loads(archived.read_bytes())
+        for field, value in (("uid", "wrong-user"), ("revision", 2)):
+            changed = dict(saved["Response"]["user"], **{field: value})
+            archived.write_text(json.dumps(dict(saved, Response=dict(saved["Response"], user=changed))))
+            self.action("open", 503, **request)
+        archived.write_text(json.dumps(dict(saved, Response={})))
+        self.action("open", 503, **request)
+        self.assertEqual(self.get("identity")["revision"], 2)
+        path = root / "progress.json"
+        current = json.loads(path.read_bytes())
+        current["Receipt"]["Response"]["lastRequest"] = uuid.uuid4().hex
+        path.write_text(json.dumps(current))
+        self.assertEqual(self.request()[0], 503)
 
     def test_first_save_retry_after_interruption(self):
         blocked = self.root / "App_Data/inventory.0.json"
@@ -1340,7 +1392,8 @@ class LocalApiTests(unittest.TestCase):
         path = self.account_dir(a) / "progress.json"
         event = self.part("Recent", a)[0]
         self.write_part("Recent", [dict(event, Revision=i + 1) for i in range(256)], a)
-        path.write_text(json.dumps(dict(json.loads(path.read_bytes()), Revision=256)))
+        # 이력을 합성했으므로 첫 요청의 영수증을 256번째 승인 내역으로 사용하지 않는다.
+        path.write_text(json.dumps(dict(json.loads(path.read_bytes()), Revision=256, Receipt=None)))
         self.action("place", dev_uid=a, first=0, second=85)
         self.assertTrue((self.account_dir(a) / "History").is_dir())
         self.assertFalse((self.account_dir(b) / "History").exists())
@@ -1665,7 +1718,7 @@ class LocalApiTests(unittest.TestCase):
         path = self.root / "credentials"
         config = self.root / "config"
         config.write_text("[default]\naws_access_key_id = other\naws_secret_access_key = other\n", encoding="utf-8")
-        env = dict(os.environ, **bucket.environment)
+        env = server_environment(self.root, **bucket.environment)
         env["AWS_CONFIG_FILE"] = str(config)
         env["ReplayS3__CredentialsFile"] = str(path)
         for content, expected in (

@@ -43,6 +43,7 @@ internal static class ServerProgress
     private sealed class Receipt
     {
         public UserIdentity user;
+        public long latestRevision;
         public long leagueEndsAtUtc;
         public LeagueData league;
         public LeagueData.Rules leagueRules;
@@ -412,7 +413,14 @@ internal static class ServerProgress
             return;
         }
         _pending = null;
-        _version = result.user.revision;
+        // 요청은 이미 승인됐다. 이전 잔액·보상을 적용하거나 같은 행동을 재전송하지 않고 최신 확정본을 다시 읽는다.
+        if (result.user.IsOutdated(result.latestRevision, _identity.Profile))
+        {
+            Failed = NeedsReload = true;
+            return;
+        }
+        UserProfile profile = result.user.ProfileForReceipt(_identity.Profile);
+        _version = profile.Revision;
         _retrySession = false;
         _confirmedSeconds += sent.defenseSeconds;
         if (sent.kind == "claim")
@@ -429,7 +437,7 @@ internal static class ServerProgress
         OwnedSkins = result.ownedSkins;
         BlockSkin = SkinCatalog.Equipped(OwnedSkins, true, result.blockSkin);
         BoardSkin = SkinCatalog.Equipped(OwnedSkins, false, result.boardSkin);
-        _serverUtc = result.user.serverUtc;
+        _serverUtc = profile.ServerUtc;
         if (result.leagueRules != null && result.leagueRules.tiers != null && result.leagueRules.tiers.Length > 0)
         {
             LeagueRules = result.leagueRules;
@@ -457,8 +465,8 @@ internal static class ServerProgress
             RoundGold = result.pendingPuzzleGold - Math.Min(result.pendingPuzzleGold, PendingPuzzleGold);
             PendingPuzzleGold = result.pendingPuzzleGold;
         }
-        FullAt = result.user.fullAtUtc;
-        ExtraLives = result.user.lives > PlayerLives.Capacity ? result.user.lives - PlayerLives.Capacity : 0;
+        FullAt = profile.FullAtUtc;
+        ExtraLives = profile.Lives > PlayerLives.Capacity ? profile.Lives - PlayerLives.Capacity : 0;
         _receivedAt = Time.realtimeSinceStartupAsDouble;
         Seed = result.seed;
         _shopDay = result.shopDay;
@@ -509,7 +517,7 @@ internal static class ServerProgress
         }
         if (Board != null)
         {
-            Board.Gold = result.user.freeGold + result.user.paidGold;
+            Board.Gold = profile.TotalGold;
             Board.AllCardPoint = result.allCardPoint;
             Board.Potions = result.potions;
             Board.Potions30 = result.potions30;
@@ -556,7 +564,7 @@ internal static class ServerProgress
             case "finish": RoundActive = false; CanRetry = true; break;
             case "lobby": RoundActive = CanRetry = false; break;
         }
-        _identity.SetData(result.user);
+        _identity.SetProfile(profile);
         VerifyAwards();
         if (_pauseRequested && !Failed)
         {

@@ -54,6 +54,7 @@ internal static class GameSession
     private static Session _session;
     private static Session _pendingSave;
     private static string _pendingExpected;
+    private static IDisposable _sessionLock;
     private static IDisposable _recoveryLock;
     private static Poll _unconfirmed;
     private static bool _unconfirmedLink;
@@ -78,6 +79,10 @@ internal static class GameSession
         Generation++;
         _unconfirmed = null;
         ReleaseRecovery();
+        if (_server != server || !enabled)
+        {
+            ReleaseSession();
+        }
         if (!Switching || _server != server || !enabled)
         {
             _pendingSave = null;
@@ -89,6 +94,46 @@ internal static class GameSession
         _session = null;
         AccessToken = null;
         Switching = Busy = _cancel = _refreshing = false;
+    }
+
+    /// <summary>다른 실행 창이 같은 자격으로 갱신해 기존 접근 권한을 무효화하지 않도록 첫 인증 전에 잠근다.</summary>
+    private static bool TryAcquireSession()
+    {
+        if (_sessionLock != null)
+        {
+            return true;
+        }
+        try
+        {
+            _sessionLock = DeviceSessionStore.AcquireSession(_server);
+        }
+        catch (System.IO.IOException)
+        {
+            Debug.LogWarning("같은 서버에 접속 중인 다른 게임 창을 닫고 다시 시도하세요.");
+            return false;
+        }
+        catch (Exception)
+        {
+            Debug.LogError("기기 계정의 실행 잠금을 확보할 수 없습니다.");
+            return false;
+        }
+        if (_sessionLock != null)
+        {
+            Application.quitting += ReleaseSession;
+        }
+        return true;
+    }
+
+    /// <summary>인증 종료나 에디터 플레이 종료 시 실행 잠금과 남은 복구 잠금을 해제한다.</summary>
+    private static void ReleaseSession()
+    {
+        if (_sessionLock != null)
+        {
+            Application.quitting -= ReleaseSession;
+            ReleaseRecovery();
+            _sessionLock.Dispose();
+            _sessionLock = null;
+        }
     }
 
     /// <summary>인증 요청 <paramref name="url"/>은 HTTPS와 로컬 개발 서버로 제한한다.</summary>
@@ -123,6 +168,10 @@ internal static class GameSession
         AccessToken = null;
         try
         {
+            if (!TryAcquireSession())
+            {
+                yield break;
+            }
             if (_pendingSave != null)
             {
                 Accept(_pendingSave, false, _pendingExpected);
@@ -202,6 +251,10 @@ internal static class GameSession
             if (generation == Generation)
             {
                 _refreshing = false;
+                if (_session == null && _pendingSave == null)
+                {
+                    ReleaseSession();
+                }
             }
         }
     }

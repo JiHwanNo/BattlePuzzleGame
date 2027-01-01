@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>관리자 연결 · Battle Puzzle</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 36 36">
+      <path fill="#21d4ad" d="M3 4h13v13H3zm17 0h13v13H20zM3 21h13v12H3z"/>
+      <path fill="#eaffe9" d="M20 21h13v8l-4 4h-9z"/>
+      <path fill="#0d2733" d="M3 4h3v3H3zm27 0h3v3h-3zM3 30h3v3H3z"/>
+    </symbol>
+    <symbol id="users" viewBox="0 0 24 24">
+      <circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m0-17a4 4 0 0 1 0 8m2 2a6 6 0 0 1 4 6v1"/>
+    </symbol>
+    <symbol id="history" viewBox="0 0 24 24">
+      <path d="M3 4v6h6M3 10a9.2 9.2 0 1 1 1 7m8-10v5l3 2"/>
+    </symbol>
+    <symbol id="lock" viewBox="0 0 24 24">
+      <rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>
+    </symbol>
+    <symbol id="logout" viewBox="0 0 24 24">
+      <path d="M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6m5-13 5 5-5 5M8 12h13"/>
+    </symbol>
+    <symbol id="reload" viewBox="0 0 24 24">
+      <path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 15-2l2 3M3 14l2 3a8.5 8.5 0 0 0 15-2"/>
+    </symbol>
+    <symbol id="search" viewBox="0 0 24 24">
+      <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>
+    </symbol>
+    <symbol id="trash" viewBox="0 0 24 24">
+      <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14m-9 4v7m4-7v7"/>
+    </symbol>
+    <symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></symbol>
+    <symbol id="gem" viewBox="0 0 24 24"><path d="M2 9l5-6h10l5 6-10 12L2 9zm0 0h20m-10-6L8 9l4 12 4-12-4-6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap top">
+      <div class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Battle Puzzle<span>ADMIN</span></div>
+      <nav aria-label="관리 메뉴" hidden>
+        <button id="accountsTab" aria-current="page"><svg aria-hidden="true"><use href="#users"/></svg>계정 관리</button>
+        <button id="auditTab"><svg aria-hidden="true"><use href="#history"/></svg>감사 이력</button>
+      </nav>
+      <div class="right-tools">
+        <span id="environment">로컬 전용</span>
+        <button id="logoutButton" hidden><svg aria-hidden="true"><use href="#logout"/></svg>연결 종료</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section id="login" aria-labelledby="loginTitle">
+      <div class="panel login-box">
+        <div class="lock"><svg aria-hidden="true"><use href="#lock"/></svg></div>
+        <h1 id="loginTitle">관리자 연결</h1>
+        <p>계정을 관리하려면 서버의 관리자 키를 입력하세요.</p>
+        <form id="loginForm" autocomplete="off">
+          <label for="key">관리자 키</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false" required placeholder="키를 입력하거나 붙여넣으세요">
+          <p id="loginError" role="alert" hidden></p>
+          <button class="primary" type="submit" disabled>연결하기</button>
+        </form>
+        <p class="hint">키는 이 페이지에서만 사용되며 새로고침하면 사라집니다.</p>
+        <noscript>관리자 도구를 사용하려면 JavaScript를 켜 주세요.</noscript>
+      </div>
+    </section>
+    <div class="wrap" id="workspace" hidden>
+      <div class="heading">
+        <div><h1 id="title" tabindex="-1">계정 관리</h1><p id="subtitle"></p></div>
+        <div class="actions">
+          <span id="updated" class="hint"></span>
+          <button id="refresh"><svg aria-hidden="true"><use href="#reload"/></svg>새로고침</button>
+        </div>
+      </div>
+      <p id="notice" role="status" hidden></p>
+      <p id="error" role="alert" hidden></p>
+      <div id="accounts">
+        <section class="panel list" aria-label="계정 목록">
+          <form id="searchForm" role="search" autocomplete="off">
+            <div class="query">
+              <svg aria-hidden="true"><use href="#search"/></svg>
+              <input type="search" id="query" maxlength="100" placeholder="UID 또는 닉네임으로 검색" aria-label="UID 또는 닉네임" autocomplete="off" spellcheck="false">
+            </div>
+            <button type="submit" class="primary">검색</button>
+          </form>
+          <div class="rows-header"><span id="count" aria-live="polite"></span><button id="resetQuery" hidden>검색 초기화</button></div>
+          <div class="grid labels" aria-hidden="true"><span>닉네임 / UID</span><span>계정 유형</span><span>상태</span><span>최근 접속</span></div>
+          <div id="rows"></div>
+          <p id="empty" class="empty" role="status"></p>
+          <div class="pagination">
+            <span id="range"></span>
+            <button id="prev" aria-label="이전 페이지"><svg class="flip" aria-hidden="true"><use href="#arrow"/></svg></button>
+            <span id="pageNumber"></span>
+            <button id="next" aria-label="다음 페이지"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+        </section>
+        <section class="panel detail" id="detail" aria-labelledby="detailTitle">
+          <div class="section-title">
+            <h2 id="detailTitle" tabindex="-1">계정 상세</h2>
+            <button id="back" hidden>목록으로</button>
+          </div>
+          <p id="detailEmpty" class="empty">목록에서 계정을 선택하세요.</p>
+          <div id="profile" hidden>
+            <div id="profileHead"></div>
+            <div class="uid">
+              <code id="uid"></code>
+              <button id="copyUid" aria-label="UID 복사" title="UID 복사"><svg aria-hidden="true"><use href="#copy"/></svg></button>
+            </div>
+            <dl class="metadata">
+              <div><dt>계정 유형</dt><dd id="kind"></dd></div>
+              <div><dt>연동 서비스</dt><dd id="providers"></dd></div>
+              <div><dt>최근 접속</dt><dd id="lastSeen"></dd></div>
+              <div><dt>스테이지</dt><dd id="stage"></dd></div>
+              <div><dt>진행 변경 번호</dt><dd id="revision"></dd></div>
+            </dl>
+            <dl class="balances">
+              <div><dt><svg class="coin" aria-hidden="true"><use href="#coin"/></svg>골드</dt><dd id="gold"></dd></div>
+              <div><dt><svg class="gem" aria-hidden="true"><use href="#gem"/></svg>다이아</dt><dd id="dia"></dd></div>
+            </dl>
+            <div class="danger-area">
+              <p class="hint" id="state"></p>
+              <button id="remove" class="danger-outline"><svg aria-hidden="true"><use href="#trash"/></svg><span>계정 삭제</span></button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section id="audit" class="panel" aria-labelledby="title" hidden>
+        <div class="log labels" aria-hidden="true"><span>처리 시각</span><span>처리자</span><span>대상 UID 해시</span><span>삭제 사유</span></div>
+        <div id="historyRows"></div>
+        <p id="auditEmpty" class="empty" role="status"></p>
+      </section>
+    </div>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialogTitle" aria-describedby="warning">
+    <form id="deleteForm" autocomplete="off">
+      <h2 id="dialogTitle"></h2>
+      <p id="warning"></p>
+      <div class="target"><strong id="targetName"></strong><code id="targetUid"></code></div>
+      <div id="fields">
+        <label for="confirmUid">대상 UID 확인</label>
+        <input id="confirmUid" autocomplete="off" spellcheck="false" required placeholder="위 UID를 정확히 입력하세요">
+        <label for="reason">삭제 사유 <span id="length"></span></label>
+        <textarea id="reason" rows="3" minlength="2" maxlength="240" required aria-describedby="reasonHelp"></textarea>
+        <p class="hint" id="reasonHelp">한 줄로 2~120자를 입력하세요. 감사 이력에 남으므로 개인정보를 적지 마세요.</p>
+      </div>
+      <div id="review" hidden><strong>삭제 사유</strong><p id="reviewReason"></p></div>
+      <p role="alert" id="deleteError" hidden></p>
+      <div class="actions"><button id="cancel" type="button">취소</button><button id="confirm" type="submit" class="danger">삭제 내용 검토</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

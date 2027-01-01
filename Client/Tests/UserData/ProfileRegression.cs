@@ -110,6 +110,27 @@ internal static class ProfileRegression
         network.TestUid = string.Empty;
     }
 
+    /// <summary>기존 서버의 응답과 재전송 영수증을 최신 조회 번호에 따라 구분한다.</summary>
+    private static void CheckReceiptRevision()
+    {
+        UserIdentity receipt = new UserIdentity { uid = "a", revision = 8, freeGold = 50, serverUtc = 100, lives = 1 };
+        UserProfile previous = new UserProfile(new UserIdentity { uid = "a", revision = 7, serverUtc = 200 });
+        Check(!receipt.IsOutdated(0, previous), "현재 번호를 보내지 않는 구형 서버의 정상 승인");
+        Check(!receipt.IsOutdated(8, new UserProfile(receipt)), "같은 번호의 직전 승인 재전송");
+        Check(receipt.IsOutdated(9, previous), "승인 이후 다른 행동이 확정된 영수증 차단");
+        UserProfile latest = new UserProfile(new UserIdentity { uid = "a", revision = 10, freeGold = 200 });
+        Check(receipt.IsOutdated(0, latest) && receipt.IsOutdated(8, latest), "재접속 조회보다 오래된 잔액 차단");
+        IdentityLayer identity = new IdentityLayer();
+        identity.SetData(new UserIdentity { uid = "a", revision = 8, freeGold = 50, serverUtc = 700, lives = 2 });
+        identity.SetProfile(receipt.ProfileForReceipt(identity.Profile));
+        Check(identity.Profile.ServerUtc == 700 && identity.Profile.Lives == 2, "동일 승인 재전송 시 재접속 시각과 충전된 라이프 유지");
+        Check(receipt.ProfileForReceipt(previous).FreeGold == 50, "변경 번호가 다르면 늦은 조회 시각보다 새 승인 우선");
+        UserProfile other = new UserProfile(new UserIdentity { uid = "b", revision = 8, serverUtc = 700 });
+        Check(receipt.ProfileForReceipt(other).Uid == "a", "같은 변경 번호라도 다른 UID의 프로필 제외");
+        UserProfile earlier = new UserProfile(new UserIdentity { uid = "a", revision = 8, serverUtc = 90 });
+        Check(receipt.ProfileForReceipt(earlier).ServerUtc == 100, "조회 이후 승인한 영수증의 시각 적용");
+    }
+
     /// <summary>기본 정보 조회·재시도와 계정 전환 순서를 검증한다.</summary>
     private static void Main()
     {
@@ -171,6 +192,7 @@ internal static class ProfileRegression
         Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
         CheckSession(network);
         CheckTestUid(network);
+        CheckReceiptRevision();
         SessionRegression.Verify();
         Console.WriteLine("프로필, 계정 전환, 게스트 복구·갱신 및 로그아웃 회귀 검사 통과");
     }
