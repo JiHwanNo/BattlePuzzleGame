@@ -323,7 +323,13 @@ internal static class ServerProgress
             skinPrice = skinPrice
         };
         _pending.allowUnchanged = kind == "heartbeat" && _pending.defenseSeconds == 0;
-        if (kind == "open" && _version == 0)
+        bool firstOpen = kind == "open" && _version == 0;
+        if (firstOpen && NetworkManager.Instance.TestUid.Length > 0)
+        {
+            // UID가 없는 구형 기기 저장본을 테스트 계정마다 복제하지 않는다.
+            _pending.option = true;
+        }
+        else if (firstOpen)
         {
             _pending.legacyBoard = PlayerPrefs.GetString("Lobby.Defense.Cards.v1", "");
             long.TryParse(PlayerPrefs.GetString("StageLives.FullAtUtc", ""), out _pending.legacyFullAt);

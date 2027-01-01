@@ -87,7 +87,7 @@ Main.MoveScene(preScene, nextScene, continueTutorial = false)
 | LocalizationManager | 언어 선택·문구 키 조회·폰트 연결 | [언어와 폰트](LOCALIZATION.md) |
 | CameraController | 메인 카메라 싱글톤 | `MainCamera` 정적 접근 |
 
-네트워크와 유저 데이터는 구현되어 있습니다. `NetworkManager` → `HttpNetworkClient`, `UserDataManager` → `IdentityLayer`의 API와 초기화 순서는 [SERVER.md](SERVER.md)를 참고하세요.
+`SharedScene`의 `NetworkManager._directEntrySettings`에는 타이틀과 같은 [서비스 설정](../Assets/04_Resources/ServiceSettings.asset)을 연결한다. 로비·게임 씬을 직접 실행해도 [Dev 테스트 계정](../../Server/README.md#unity에서-테스트-계정-바꾸기)을 선택할 수 있다. [통신과 유저 데이터 초기화 순서](SERVER.md#네트워크-초기화-순서)
 
 ### 스텁 (미구현)
 | 매니저 | 예정 역할 |

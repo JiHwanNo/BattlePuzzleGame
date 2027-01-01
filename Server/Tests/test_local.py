@@ -51,12 +51,15 @@ class LocalApiTests(unittest.TestCase):
         self.write(self.player)
         self.start_server()
 
-    def start_server(self, dll=DLL):
+    def start_server(self, dll=DLL, *, enable_dev_uid=False):
         root = self.root
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             self.port = listener.getsockname()[1]
         environment = dict(os.environ, ReplayS3__Bucket="")
+        environment.pop("EnableDevUid", None)
+        if enable_dev_uid:
+            environment["EnableDevUid"] = "true"
         environment.update(getattr(self, "replay_environment", {}))
         self.process = subprocess.Popen(
             ["dotnet", str(dll), "--LocalPort", str(self.port)], cwd=root,
@@ -79,10 +82,13 @@ class LocalApiTests(unittest.TestCase):
             self.process.terminate()
             self.process.wait(timeout=10)
 
-    def request(self, path="/user/identity", method="GET", data=None):
+    def request(self, path="/user/identity", method="GET", data=None, *, dev_uid=None, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
         try:
-            connection.request(method, path, json.dumps(data) if data else None, {"Content-Type": "application/json"})
+            fields = {"Content-Type": "application/json", **(headers or {})}
+            if dev_uid is not None:
+                fields["X-Dev-UID"] = dev_uid
+            connection.request(method, path, json.dumps(data) if data else None, fields)
             response = connection.getresponse()
             return response.status, response.headers, response.read()
         finally:
@@ -132,32 +138,40 @@ class LocalApiTests(unittest.TestCase):
         self.write(self.player)
         self.assertEqual(self.request()[0], 200)
 
-    def get(self, name):
-        status, _, body = self.request("/user/" + name)
+    def get(self, name, dev_uid=None):
+        status, _, body = self.request("/user/" + name, dev_uid=dev_uid)
         self.assertEqual(status, 200)
         return json.loads(body)
 
-    def action(self, kind, expected=200, **args):
-        cmd = dict(uid=self.player["uid"], requestId=uuid.uuid4().hex,
-                   revision=self.get("identity")["revision"], kind=kind, data=data_version(getattr(self, "rules_root", DATA)))
+    def action(self, kind, expected=200, *, dev_uid=None, **args):
+        cmd = dict(uid=dev_uid or self.player["uid"], requestId=uuid.uuid4().hex,
+                   revision=self.get("identity", dev_uid)["revision"], kind=kind,
+                   data=data_version(getattr(self, "rules_root", DATA)))
         cmd.update(args)
-        status, _, body = self.request("/user/actions", "POST", cmd)
+        status, _, body = self.request("/user/actions", "POST", cmd, dev_uid=dev_uid)
         self.assertEqual(status, expected, kind)
         return json.loads(body) if status == 200 else None
 
-    def part_path(self, name):
-        index = json.loads((self.root / "App_Data/progress.json").read_bytes())
-        return self.root / f"App_Data/{name.lower()}.{index[name]['Slot']}.json"
+    def account_dir(self, dev_uid=None):
+        root = self.root / "App_Data"
+        if dev_uid is None or dev_uid == self.player["uid"]:
+            return root
+        return root / "Accounts" / dev_uid.encode("ascii").hex().upper()
 
-    def part(self, name):
-        return json.loads(self.part_path(name).read_bytes())
+    def part_path(self, name, dev_uid=None):
+        directory = self.account_dir(dev_uid)
+        index = json.loads((directory / "progress.json").read_bytes())
+        return directory / f"{name.lower()}.{index[name]['Slot']}.json"
 
-    def write_part(self, name, data):
+    def part(self, name, dev_uid=None):
+        return json.loads(self.part_path(name, dev_uid).read_bytes())
+
+    def write_part(self, name, data, dev_uid=None):
         """검사할 필드만 바꾸고 저장 영역의 내용 검사는 통과하도록 맞춘다."""
-        path = self.root / "App_Data/progress.json"
+        path = self.account_dir(dev_uid) / "progress.json"
         index = json.loads(path.read_bytes())
         raw = json.dumps(data).encode()
-        self.part_path(name).write_bytes(raw)
+        self.part_path(name, dev_uid).write_bytes(raw)
         index[name]["Digest"] = hashlib.sha256(raw).hexdigest().upper()
         path.write_text(json.dumps(index))
 
@@ -1176,11 +1190,213 @@ class LocalApiTests(unittest.TestCase):
             ["dotnet", str(core / "bin/Debug/net10.0/PuzzleCore.dll"), "--league-match"],
             input=json.dumps([mine, opponent]), text=True))
 
-    def placed_account(self):
+    def placed_account(self, dev_uid=None):
         """공식전 전용 검사에서 배치 완료 시점의 계정을 복원한다."""
-        user = self.part("User")
+        user = self.part("User", dev_uid)
         user["League"]["Current"].update(Joined=True, PlacementGames=5)
-        self.write_part("User", user)
+        self.write_part("User", user, dev_uid)
+
+    def test_dev_uid_selection(self):
+        """명시적으로 허용한 서버에서만 UID를 선택하며 기존 기본 계정은 같은 저장본을 쓴다."""
+        self.action("open")
+        original = self.get("snapshot")
+        self.assertEqual(self.request(dev_uid="10001")[0], 403)
+        self.stop_server()
+        self.start_server(enable_dev_uid=True)
+        self.assertEqual(self.get("snapshot", self.player["uid"]), original)
+        for invalid in ("", "../test", "one two", "A,B", "A" * 65):
+            self.assertEqual(self.request(dev_uid=invalid)[0], 400, invalid)
+        self.assertEqual(self.request(dev_uid="10001", headers={"x-dev-uid": "10002"})[0], 400)
+
+        uid = "Test_-" + "1" * 58
+        identity = self.get("identity", uid)
+        self.assertEqual((identity["uid"], identity["revision"]), (uid, 0))
+        self.assertNotEqual(identity["nickname"], self.player["nickname"])
+        self.action("open", 400, dev_uid=uid, uid=self.player["uid"])
+        self.action("open", 400, uid=uid)
+        for legacy in (dict(legacyBoard="{}"), dict(legacyRecords=["{}"]), dict(legacyFullAt=1)):
+            self.action("open", 400, dev_uid=uid, **legacy)
+        self.assertFalse((self.account_dir(uid) / "progress.json").exists())
+        self.action("open", dev_uid=uid)
+        self.assertEqual(self.get("session", uid)["uid"], uid)
+        self.assertEqual(self.get("identity", uid.lower())["revision"], 0)
+        self.assertEqual(self.get("snapshot"), original)
+        preview = "replays?match=1&preview=1"
+        tutorial = self.get(preview, uid)
+        self.get(preview)
+        self.assertEqual(self.action("enter", dev_uid=uid, offerId=tutorial["offerId"])["user"]["lives"], 5)
+
+    def test_dev_uid_save_and_restart(self):
+        """같은 포트에서 변경 번호가 경합해도 구매는 한 번만 확정하고 계정별 배치·이력을 복구한다."""
+        self.stop_server()
+        self.start_server(enable_dev_uid=True)
+        a, b = "10001", "10002"
+        with ThreadPoolExecutor(2) as pool:
+            opened = [pool.submit(self.action, "open", dev_uid=uid) for uid in (a, b)]
+            self.assertEqual([f.result()["user"]["uid"] for f in opened], [a, b])
+            cmd = dict(uid=b, revision=1, data=data_version(), kind="packBuy", first=1)
+            requests = [dict(cmd, requestId=uuid.uuid4().hex) for _ in range(2)]
+            pending = [pool.submit(self.request, "/user/actions", "POST", body, dev_uid=b) for body in requests]
+            statuses = [f.result()[0] for f in pending]
+        self.assertCountEqual(statuses, [200, 409])
+        before = self.get("history", b)
+        winner = requests[statuses.index(200)]
+        self.assertEqual(self.request("/user/actions", "POST", winner, dev_uid=b)[0], 200)
+        self.assertEqual(self.get("history", b), before)
+        self.action("packPick", dev_uid=b, first=0)
+        self.action("packDone", dev_uid=b, second=1)
+        self.assertEqual(self.get("identity", b)["freeGold"], self.player["freeGold"] - 15)
+        self.assertEqual(self.get("identity", a)["freeGold"], self.player["freeGold"])
+        self.assertEqual(self.get("identity", a)["revision"], 1)
+
+        # 한 계정만 이력이 한 페이지를 넘도록 만들어 보관본과 최근 이력을 함께 검사한다.
+        path = self.account_dir(a) / "progress.json"
+        event = self.part("Recent", a)[0]
+        self.write_part("Recent", [dict(event, Revision=i + 1) for i in range(256)], a)
+        path.write_text(json.dumps(dict(json.loads(path.read_bytes()), Revision=256)))
+        self.action("place", dev_uid=a, first=0, second=85)
+        self.assertTrue((self.account_dir(a) / "History").is_dir())
+        self.assertFalse((self.account_dir(b) / "History").exists())
+
+        def saved(uid):
+            user = self.get("identity", uid)
+            return user["freeGold"], self.get("snapshot", uid), self.get("history", uid)
+
+        first, second = saved(a), saved(b)
+        self.assertEqual(first[1]["inventory"]["Cards"][0]["Cell"], 85)
+        self.assertEqual(len(second[1]["inventory"]["Cards"]), len(first[1]["inventory"]["Cards"]) + 1)
+        self.assertEqual([e["revision"] for e in first[2]["events"]], list(range(1, 258)))
+        self.assertEqual([e["kind"] for e in second[2]["events"]], ["open", "packBuy", "packPick", "packDone"])
+        self.stop_server()
+        self.start_server(enable_dev_uid=True)
+        self.assertEqual((saved(a), saved(b)), (first, second))
+        path.rename(path.with_suffix(".missing"))
+        self.assertEqual(self.request(dev_uid=a)[0], 503)
+        self.action("motion", dev_uid=b, option=True)
+        self.assertTrue(self.get("progress", b)["motion"])
+
+    def test_dev_uid_previews(self):
+        """상대 계정의 구매와 선조회가 자기 제안과 모드 순서를 바꾸지 않는다."""
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"],
+                       cwd=SERVER.parent / "Client/Tests/PuzzleCore", check=True)
+        self.stop_server()
+        self.start_server(enable_dev_uid=True)
+        a, b = "10001", "10002"
+        preview = "replays?match=1&preview=1"
+        for uid in (a, b):
+            self.action("open", dev_uid=uid)
+            self.placed_account(uid)
+        previous = {}
+        for cycle in range(3):
+            modes = {a: [], b: []}
+            for turn in range(3):
+                if cycle == 0 and turn == 2 and os.getenv("TEST_MATCH_IDLE") == "1":
+                    # 유휴 기준 10분과 정리 주기 1분을 모두 넘긴다.
+                    time.sleep(661)
+                for uid in (a, b):
+                    record = self.get("replays?match=1", uid)["records"][0]
+                    mode = json.loads(record)["puzzleType"]
+                    self.assertNotEqual(mode, previous.get(uid))
+                    previous[uid] = mode
+                    modes[uid].append(mode)
+            for selected in modes.values():
+                self.assertCountEqual(selected, [1, 2, 3])
+
+        def entry(uid):
+            offer = self.get(preview, uid)
+            cpu = json.loads(offer["records"][0])
+            mine = dict(cpu, recordId=uid, playerDefense=self.solo("empty")["playerDefense"])
+            return dict(offerId=offer["offerId"], opponent=self.duel(mine, cpu)["opponentInputHash"])
+
+        first = entry(a)
+        self.action("packBuy", dev_uid=b, first=1)
+        self.action("packPick", dev_uid=b, first=0)
+        self.action("packDone", dev_uid=b, second=1)
+        second = entry(b)
+        self.action("enter", 422, dev_uid=b, **first)
+        for uid, offer in ((a, first), (b, second)):
+            self.assertEqual(self.get("identity", uid)["lives"], 5)
+            self.assertEqual(self.action("enter", dev_uid=uid, **offer)["user"]["lives"], 4)
+
+        # 두 계정의 재접속이 겹칠 때 최초 검증과 캐시 재사용 모두 본인 기록만 반환한다.
+        for uid in (a, b):
+            user = self.part("User", uid)
+            user["Records"] = [json.dumps(self.played(uid))]
+            self.write_part("User", user, uid)
+        with ThreadPoolExecutor(2) as pool:
+            for _ in range(2):
+                pending = [pool.submit(self.action, "open", dev_uid=uid) for uid in (a, b)]
+                for future in pending:
+                    future.result()
+                for uid in (a, b):
+                    records = self.get("replays", uid)["records"]
+                    self.assertEqual([json.loads(text)["recordId"] for text in records], [uid])
+
+    def test_dev_uid_s3_pages(self):
+        """모드마다 첫 세 쪽은 양쪽 계정이 모두 읽고 본인만 있는 마지막 쪽에서는 처음부터 다시 찾는다."""
+        from replay_bucket import ReplayBucket
+        bucket = ReplayBucket()
+        self.addCleanup(bucket.close)
+        self.stop_server()
+        self.replay_environment = bucket.environment
+        self.start_server(enable_dev_uid=True)
+        # 모의 버킷은 한 쪽에 키 하나를 반환한다. 정렬상 마지막 키의 소유자가 B다.
+        players = sorted(("10001", "10002", "10003", "10004"), key=lambda uid: hashlib.sha256(uid.encode()).digest())
+        a, b = players[0], players[-1]
+        for uid in (a, b):
+            self.action("open", dev_uid=uid)
+            self.placed_account(uid)
+            user = self.part("User", uid)
+            user["HasCompletedBattle"] = True
+            self.write_part("User", user, uid)
+        for mode, name in enumerate(("ThreeMatch", "Link", "TapMatch"), 1):
+            for uid in players:
+                key = f"replays/v1/{name}/{hashlib.sha256(uid.encode()).hexdigest()}.json"
+                stored = dict(DataVersion=data_version(), Nickname=uid, Replay=self.solo(uid, mode))
+                bucket.objects[key] = json.dumps(stored).encode()
+        preview = "replays?match=1&preview=1"
+        for uid, offsets in ((a, [0, 1, 2]), (b, [0, 1, 2]), (b, [3, 0, 1]), (a, [3])):
+            for _ in range(3):
+                bucket.list_offsets.clear()
+                offer = self.get(preview, uid)
+                self.assertEqual(bucket.list_offsets, offsets)
+                self.assertIn(offer["opponent"]["nickname"], set(players) - {uid})
+
+    def test_dev_uid_delayed_s3(self):
+        """한 계정이 게시 잠금을 보유한 동안에도 다른 계정이 진행하고 늦은 매칭 취소는 계정별로 적용한다."""
+        from replay_bucket import ReplayBucket
+        bucket = ReplayBucket()
+        self.addCleanup(bucket.close)
+        self.stop_server()
+        self.replay_environment = bucket.environment
+        self.start_server(enable_dev_uid=True)
+        self.action("open")
+        self.action("open", dev_uid="10002")
+        self.action("enter")
+        self.shift_clock(RoundStart=60)
+        with ThreadPoolExecutor(1) as pool:
+            bucket.allow_put.clear()
+            pending = pool.submit(self.action, "finish", replay=json.dumps(self.solo("delayed")))
+            try:
+                self.assertTrue(bucket.put_started.wait(2))
+                self.assertEqual(self.get("session", "10002")["uid"], "10002")
+                self.action("motion", dev_uid="10002", option=True)
+                self.assertFalse(pending.done())
+            finally:
+                bucket.allow_put.set()
+            pending.result()
+            self.action("lobby")
+            self.placed_account()
+            for uid, expected in (("10002", 200), (None, 409)):
+                bucket.list_started.clear()
+                bucket.allow_list.clear()
+                pending = pool.submit(self.request, "/user/replays?match=1&preview=1")
+                try:
+                    self.assertTrue(bucket.list_started.wait(2))
+                    self.action("lobby", dev_uid=uid)
+                finally:
+                    bucket.allow_list.set()
+                self.assertEqual(pending.result()[0], expected)
 
     def test_lobby_preview(self):
         """로비 조회로는 참여하지 않고 실제 입장 때만 비용과 참여를 확정한다."""

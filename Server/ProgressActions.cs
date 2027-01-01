@@ -393,7 +393,7 @@ internal sealed class ProgressActions
             case "lobby":
                 if (cmd.Kind == "open")
                 {
-                    account.Records = _rules.CompatibleRecords(account.Records);
+                    account.Records = _rules.CompatibleRecords(account.Uid, account.Records);
                     account.HasCompletedBattle |= account.Records.Length > 0 || account.Events.Any(entry => entry.Kind == "finish");
                 }
                 else

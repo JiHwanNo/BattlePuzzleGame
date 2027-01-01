@@ -9,6 +9,8 @@ using System.Threading;
 public class NetworkManager : MonoBehaviour
 {
     private static NetworkManager _instance;
+    [Tooltip("타이틀을 거치지 않고 로비·게임 씬을 직접 실행할 때의 테스트 계정 설정")]
+    [SerializeField] private ServiceSettings _directEntrySettings;
 
     /// <summary> 전역 접근을 위한 싱글톤 인스턴스 </summary>
     public static NetworkManager Instance => _instance;
@@ -21,6 +23,9 @@ public class NetworkManager : MonoBehaviour
 
     /// <summary> 현재 설정된 서버 base URL </summary>
     public string BaseUrl => _baseUrl;
+
+    /// <summary>첫 요청 전에 고정한 개발용 UID다. 빈 값이면 서버의 기본 계정을 쓴다.</summary>
+    internal string TestUid { get; private set; } = string.Empty;
 
     /// <summary> 클라이언트 초기화 완료 여부 </summary>
     public bool IsInitialized => _client != null;
@@ -39,18 +44,32 @@ public class NetworkManager : MonoBehaviour
         _instance = this;
     }
 
-    /// <summary>
-    /// NetworkManager를 초기화합니다. HTTP 클라이언트를 생성합니다.
-    /// </summary>
-    /// <param name="baseUrl">서버 base URL. null이면 기본값(http://localhost:7777) 사용.</param>
+    /// <summary>지정한 <paramref name="baseUrl"/>을 사용한다. 씬 직접 실행 시 공용 씬에서 테스트 계정 설정을 읽는다.</summary>
     public void Initialize(string baseUrl = null)
     {
-        if (baseUrl != null)
+        if (baseUrl == null && _directEntrySettings != null)
+        {
+            string server = _directEntrySettings.ServerBaseUrl;
+            if (server.Length == 0 && _directEntrySettings.Environment != ServiceEnvironment.Dev)
+            {
+                server = "https://server-not-configured.invalid";
+            }
+            Initialize(server, _directEntrySettings.TestUid);
+            return;
+        }
+        Initialize(baseUrl, string.Empty);
+    }
+
+    /// <summary>첫 요청 전에 <paramref name="baseUrl"/>과 <paramref name="testUid"/>를 적용한다.</summary>
+    internal void Initialize(string baseUrl, string testUid)
+    {
+        if (!string.IsNullOrEmpty(baseUrl))
         {
             _baseUrl = baseUrl;
         }
 
-        _client = new HttpNetworkClient(this, _baseUrl);
+        TestUid = testUid;
+        _client = new HttpNetworkClient(this, _baseUrl, TestUid);
         Debug.Log($"[NetworkManager] 초기화 완료: {_baseUrl}");
     }
 

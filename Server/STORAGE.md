@@ -2,7 +2,7 @@
 
 [서버 구현 현황](README.md) · [HTTPS JSON 요청과 응답](JSON-API.md) · [진행과 정산](PROGRESS.md) · [계정 확인 사양](../Client/docs/GAME-FLOW.md#서버-계정-확인) · [승패와 기록 사양](../Client/docs/INGAME-BATTLE.md#현재-승패와-기록)
 
-현재 로컬 서버는 테스트 계정 하나를 JSON 파일로 관리한다. SQL 테이블, 기본 키 제약, 외래 키, 인덱스는 없다. 아래 표의 경로는 실제 저장 키를 기준으로 하며 `[]`는 배열의 원소를 뜻한다. 형식은 C# 기준이며 열거형은 JSON 숫자로 저장한다.
+현재 로컬 서버는 UID별로 JSON 파일을 관리한다. SQL 테이블, 기본 키 제약, 외래 키, 인덱스는 없다. 아래 표의 경로는 실제 저장 키를 기준으로 하며 `[]`는 배열의 원소를 뜻한다. 형식은 C# 기준이며 열거형은 JSON 숫자로 저장한다.
 
 ## 서비스 데이터베이스
 
@@ -16,9 +16,11 @@
 
 ## 파일과 조회 경로
 
+[Test UID](README.md#unity에서-테스트-계정-바꾸기)가 비었거나 기본 UID와 같으면 아래 표의 경로를 그대로 쓴다. 다른 UID는 표의 `App_Data/`를 `App_Data/Accounts/{UID의 ASCII 바이트를 대문자 16진수로 변환한 값}/`으로 바꾼다. 예를 들어 `10001`의 확정 파일은 `App_Data/Accounts/3130303031/progress.json`이다. 대소문자를 구분하지 않는 파일 시스템에서도 `Test`와 `test`가 분리된다.
+
 | 위치 | 보관 단위 | 읽는 곳 |
 |---|---|---|
-| `Data/player.json` | 초기 프로필 한 개 | [LocalProfileStore.ReadAsync](LocalProfileStore.cs) |
+| `Data/player.json` | 기본 프로필과 신규 계정의 초기 잔액 | [LocalProfileStore.ReadAsync](LocalProfileStore.cs) |
 | `App_Data/progress.json` | 변경 번호, 재전송 정보와 영역별 확정본 | [AccountFiles.LoadAsync](AccountFiles.cs) · [AccountStore.Handle](AccountStore.cs) |
 | `App_Data/user.{번호}.json` | 재화, 라이프, 설정, 상점 영업일·일일 수령 비트, 대전과 리플레이 | [UserData](AccountParts.cs) · `GET /user/identity`, `GET /user/replays` |
 | `App_Data/inventory.{번호}.json` | 낱장 번호와 성장 수치, 재료·회복약, 팩과 난수 시드 | [InventoryData](AccountParts.cs) · `GET /user/cards` |
@@ -28,7 +30,7 @@
 
 경로는 서버 콘텐츠 루트 기준이다. 저장소 루트에서 `dotnet run --project Server`로 실행하면 `Server/` 아래다. 조회만으로 진행도 파일이 생기지 않는다. 첫 `open`이 승인되면 생성되며 Git에서 제외된다.
 
-[AccountStore.Handle](AccountStore.cs)은 한 계정의 조회와 변경을 순차 처리한다. 한 저장 폴더는 서버 한 개가 사용한다. 조회는 필요한 영역만 읽는다. 카드 조회에는 전투 상태를, 전장 조회에는 유저의 탭 설정을 합친다. 통합 조회는 같은 확정본의 세 영역을 합친다.
+[AccountRouter](AccountRouter.cs)는 같은 폴더를 쓰는 요청을 한 [AccountStore](AccountStore.cs)로 보낸다. 계정별 잠금으로 조회와 변경을 순차 처리하며 다른 계정은 독립적으로 진행한다. 한 저장 폴더는 서버 한 개가 사용한다. 카드 조회에는 전투 상태를, 전장 조회에는 유저의 탭 설정을 합친다. 통합 조회는 같은 확정본의 세 영역을 합친다.
 
 [AccountFiles.SaveAsync](AccountFiles.cs)는 내용이 바뀐 영역만 0·1 중 현재 쓰지 않는 번호에 쓴다. 마지막에 `progress.json`을 교체해 승인된 변경 번호와 영역별 번호(`Slot`)·SHA-256(`Digest`)을 함께 확정한다. 내용 불일치, 누락 파일이나 잘못된 카드 연결은 503으로 거부한다. 첫 저장 중에는 확정 파일에 `Creating=true`를 남겨 실패 후 재시도를 허용한다. 분리 파일만 남고 확정 파일이 없으면 신규 생성도 막는다. 이전 통합 파일은 조회 시 유지하고 첫 변경 성공 시 `progress.json.legacy`로 보존한다.
 
@@ -40,7 +42,7 @@
 
 ## 초기 계정과 현재 잔액
 
-[PlayerProfile](LocalProfileStore.cs)은 매 요청에서 읽고, [Account.Identity](Account.cs)는 진행도와 합쳐 `GET /user/identity` 응답을 만든다.
+[LocalProfileStore](LocalProfileStore.cs)는 매 요청에서 기본 프로필을 읽고, [Account.Identity](Account.cs)는 선택한 프로필과 진행도를 합쳐 `GET /user/identity` 응답을 만든다. 별도 UID에는 `테스터-{UID}` 닉네임을 붙이고 초기 리그 등급은 비운다. 초기 재화만 공유하고 기기 저장본을 가져오지 않는다. 아래 표는 기본 계정 기준이다.
 
 | 초기 파일 키 | 형식 | 진행도 생성 뒤 사용 방식 |
 |---|---|---|

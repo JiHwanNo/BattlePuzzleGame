@@ -10,7 +10,7 @@
 
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
-| 서버 URL·HTTP 초기화·GET/POST 진입점 | [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | `Initialize`, `Get`, `Post` |
+| 서버 URL·Dev 계정 선택·HTTP 초기화·GET/POST 진입점 | [ServiceSettings.cs](../Assets/02_Scripts/Manager/ServiceSettings.cs) · [NetworkManager.cs](../Assets/02_Scripts/Manager/NetworkManager.cs) | `TestUid`, `Initialize`, `Get`, `Post` |
 | UnityWebRequest·JSON 직렬화·응답/오류 처리 | [HttpNetworkClient.cs](../Assets/02_Scripts/Manager/Network/HttpNetworkClient.cs) | `CoGet`, `CoPost`, `Send`, `HandleResponse`, `BuildUrl` |
 | 유저 정보·진행 | [UserDataManager.cs](../Assets/02_Scripts/Manager/UserDataManager.cs) | `Profile`, `ProfileChanged`, `VerifyIdentity`, `VerifyProgress`, `LoadIdentity`, `ApplyAccount`, `ClearAll` |
 | 로그인·계정 연결 및 이전 응답 무효화 | [AuthLayer.cs](../Assets/02_Scripts/Manager/UserData/AuthLayer.cs) | `Login`, `Link`, `Send`, `Clear` |
@@ -90,13 +90,14 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 | 메서드 | 용도 |
 |--------|------|
-| `Initialize(baseUrl?)` | HTTP 클라이언트 생성 (기본 `localhost:7777`) |
+| `Initialize(baseUrl?)`, `Initialize(baseUrl, testUid)` | HTTP 클라이언트 생성 (기본 `localhost:7777`). 직접 실행 시 Test UID를 비워도 설정한 서버 주소를 유지한다. |
 | `Get<TResponse>(endpoint, onSuccess, onFailed, cancellation = default)` | 선택적으로 취소 토큰을 전달한다. 로비가 파괴되면 진행 중인 조회를 중단하고 콜백을 생략한다. |
 | `Post<TRequest, TResponse>(endpoint, body, onSuccess, onFailed)` | POST 요청 |
 | `BaseUrl` | 현재 서버 URL |
 | `IsInitialized` | 클라이언트 생성 여부 |
 
 ### HttpNetworkClient 내부 동작
+- [Test UID](../../Server/README.md#unity에서-테스트-계정-바꾸기)가 있으면 `Send`가 로컬 `/user/*` 요청에만 [개발용 헤더](../../Server/JSON-API.md#통신-규칙)를 붙인다. `IsValidTestUid` 검사 실패나 원격 주소는 전송 전에 거절하고 리디렉션을 막는다. 첫 응답부터 `IdentityLayer`가 UID 일치를 검사한다.
 - `UnityWebRequest` + 코루틴 기반 비동기 통신
 - 요청: `JsonUtility.ToJson(body)` → UTF-8 바이트 → `UploadHandlerRaw`
 - 응답: `JsonUtility.FromJson<TResponse>(responseJson)` → 콜백 전달
@@ -125,7 +126,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 - `IdentityLayer.Request`는 동시 조회를 합친다. 실패 시 `IsVerified`를 해제하고 실패 콜백을 호출한다.
 - 로그인과 로그아웃으로 계정이 바뀌면 이전 조회 응답을 무시하고 전장 스킨을 초기화한다. `AuthLayer`는 가장 최근 요청의 유효한 응답만 적용한다.
 
-[계정 회귀 검사](../Tests/UserData/ProfileRegression.cs)는 루트에서 `dotnet run --project Client/Tests/UserData`로 실행한다.
+[계정 회귀 검사](../Tests/UserData/ProfileRegression.cs)는 루트에서 `dotnet run --project Client/Tests/UserData`로 실행한다. [직접 실행 검사](../Tests/Editor/DirectEntryRegression.cs)는 임시 프로젝트의 Assets에 복사하고 Unity의 `-batchmode -quit -executeMethod DirectEntryRegression.Run`으로 실행한다.
 
 ## API 엔드포인트 목록
 
@@ -188,7 +189,7 @@ NetworkManager (MonoBehaviour 싱글톤, SharedScene)
 
 ### 네트워크 초기화 순서
 
-`SharedScene`의 `UserDataManager`가 두 레이어를 생성하고 첫 요청에서 네트워크를 초기화한다. `Main.RequireAccount`가 서버 응답을 확인하고 실패 시 같은 화면에서 재시도를 기다린다. [플레이 중단과 복귀](GAME-FLOW.md#서버-계정-확인)
+`Main.Apply`가 [서비스 설정](../Assets/04_Resources/ServiceSettings.asset)의 주소와 Dev 전용 Test UID를 넘긴다. 타이틀 없이 시작하면 `SharedScene`의 `NetworkManager`가 같은 에셋을 참조한다. UID 지정 시 `ServerProgress.Send`는 기기 이관을 생략한다. `Main.RequireAccount`가 서버 응답을 확인하고 실패 시 같은 화면에서 재시도를 기다린다. [플레이 중단과 복귀](GAME-FLOW.md#서버-계정-확인)
 
 ### 공유 DLL 갱신 절차
 1. 서버 프로젝트에서 `PuzleBattleShared` 빌드

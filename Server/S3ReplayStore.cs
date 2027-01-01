@@ -29,7 +29,6 @@ internal sealed class S3ReplayStore : IDisposable
     private readonly AmazonS3Client? _s3;
     private readonly string? _bucket;
     private readonly GameRules _rules;
-    private readonly Dictionary<PuzzleType, string?> _nextPage = new Dictionary<PuzzleType, string?>();
     internal bool Enabled => _s3 != null;
 
     /// <summary>게임 판정에 사용한 데이터 버전과 표시용 프로필을 검증된 기록과 함께 저장한다.</summary>
@@ -166,20 +165,20 @@ internal sealed class S3ReplayStore : IDisposable
             key.EndsWith(".json", StringComparison.Ordinal) && !key.AsSpan(folder.Length, 64).ContainsAnyExcept("0123456789abcdef");
     }
 
-    /// <summary><paramref name="mode"/>의 목록을 모드별로 이어 읽고 <paramref name="uid"/> 본인을 제외하고 섞은 뒤
+    /// <summary><paramref name="mode"/> 목록을 <paramref name="cursor"/>부터 이어 읽고 <paramref name="uid"/> 본인을 제외하고 섞은 뒤
     /// 최대 다섯 후보에서 배치전은 예상 점수 <paramref name="target"/>, 공식전은 리그 점수 <paramref name="points"/>에 맞춘다.</summary>
-    internal async Task<ReplayMatch?> DrawAsync(string uid, PuzzleType mode, CancellationToken cancellation, int? target, int? points)
+    internal async Task<(ReplayMatch? Match, string? NextPage)> DrawAsync(string uid, PuzzleType mode, string? cursor,
+        CancellationToken cancellation, int? target, int? points)
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromSeconds(7));
         string folder = Prefix + mode + "/";
         string own = folder + FileName(uid);
         List<S3Object> candidatesByKey = [];
-        ListObjectsV2Request request = new ListObjectsV2Request { BucketName = _bucket, Prefix = folder, MaxKeys = 128 };
-        lock (_nextPage)
+        ListObjectsV2Request request = new ListObjectsV2Request
         {
-            request.ContinuationToken = _nextPage.GetValueOrDefault(mode);
-        }
+            BucketName = _bucket, Prefix = folder, MaxKeys = 128, ContinuationToken = cursor
+        };
         for (int index = 0; index < 3; index++)
         {
             ListObjectsV2Response page = await _s3!.ListObjectsV2Async(request, timeout.Token);
@@ -193,12 +192,14 @@ internal sealed class S3ReplayStore : IDisposable
             request.ContinuationToken = page.NextContinuationToken;
             if (string.IsNullOrEmpty(request.ContinuationToken))
             {
-                break;
+                if (cursor == null || candidatesByKey.Count > 0)
+                {
+                    break;
+                }
+                // 이어 읽은 끝쪽에 본인만 있으면 세 쪽 한도 안에서 첫 쪽부터 한 번 더 찾는다.
+                cursor = null;
+                request.ContinuationToken = null;
             }
-        }
-        lock (_nextPage)
-        {
-            _nextPage[mode] = request.ContinuationToken;
         }
 
         ReplayMatch? closest = null;
@@ -216,7 +217,7 @@ internal sealed class S3ReplayStore : IDisposable
                 }
                 if (!target.HasValue && !points.HasValue)
                 {
-                    return match;
+                    return (match, request.ContinuationToken);
                 }
                 int gap = int.MaxValue;
                 if (target.HasValue)
@@ -252,7 +253,7 @@ internal sealed class S3ReplayStore : IDisposable
             }
         }
         cancellation.ThrowIfCancellationRequested();
-        return closest;
+        return (closest, request.ContinuationToken);
     }
 
     /// <summary>목록의 <paramref name="item"/>과 같은 버전만 재사용하고 나머지는 <paramref name="cancellation"/> 범위에서

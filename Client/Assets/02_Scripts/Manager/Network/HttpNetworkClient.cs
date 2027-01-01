@@ -16,16 +16,15 @@ public class HttpNetworkClient
 
     /// <summary> 서버 base URL (예: http://localhost:7777) </summary>
     private readonly string _baseUrl;
+    private readonly string _testUid;
 
-    /// <summary>
-    /// HttpNetworkClient를 생성합니다.
-    /// </summary>
-    /// <param name="coroutineRunner">코루틴을 실행할 MonoBehaviour</param>
-    /// <param name="baseUrl">서버 base URL</param>
-    public HttpNetworkClient(MonoBehaviour coroutineRunner, string baseUrl)
+    /// <summary><paramref name="coroutineRunner"/>에서 <paramref name="baseUrl"/>로 요청한다.
+    /// 선택한 <paramref name="testUid"/>는 로컬 계정 API에서만 사용한다.</summary>
+    public HttpNetworkClient(MonoBehaviour coroutineRunner, string baseUrl, string testUid = "")
     {
         _coroutineRunner = coroutineRunner;
         _baseUrl = baseUrl.TrimEnd('/');
+        _testUid = testUid;
     }
 
     /// <summary>
@@ -66,7 +65,7 @@ public class HttpNetworkClient
 
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
-            yield return Send(request, onSuccess, onFailed, cancellation);
+            yield return Send(request, endpoint, onSuccess, onFailed, cancellation);
         }
     }
 
@@ -89,16 +88,42 @@ public class HttpNetworkClient
         {
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
-            yield return Send(request, onSuccess, onFailed);
+            yield return Send(request, endpoint, onSuccess, onFailed);
         }
     }
 
-    /// <summary><paramref name="request"/>의 결과를 <paramref name="onSuccess"/> 또는 <paramref name="onFailed"/>로 전달한다.
+    /// <summary>개발용 계정의 <paramref name="uid"/>가 헤더에 넣을 수 있는 서버 허용 형식인지 검사한다.</summary>
+    private static bool IsValidTestUid(string uid)
+    {
+        if (uid.Length is < 1 or > 64)
+        {
+            return false;
+        }
+        foreach (char c in uid)
+        {
+            if (!(c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_'))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary><paramref name="endpoint"/>로 보낸 <paramref name="request"/>의 결과를 <paramref name="onSuccess"/> 또는 <paramref name="onFailed"/>로 전달한다.
     /// <paramref name="cancellation"/>이 취소되면 전송만 중단한다.</summary>
-    private IEnumerator Send<TResponse>(UnityWebRequest request, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation = default)
+    private IEnumerator Send<TResponse>(UnityWebRequest request, string endpoint, Action<TResponse> onSuccess, Action<string> onFailed, CancellationToken cancellation = default)
     {
         if (cancellation.IsCancellationRequested)
         {
+            yield break;
+        }
+        bool useTestUid = !string.IsNullOrEmpty(_testUid) && endpoint.TrimStart('/').StartsWith("user/", StringComparison.Ordinal);
+        if (useTestUid && (!request.uri.IsLoopback || !IsValidTestUid(_testUid)))
+        {
+            if (onFailed != null)
+            {
+                onFailed("Test UID에는 영문·숫자·하이픈·밑줄 1~64자를 입력하고 로컬 서버 주소를 사용하세요.");
+            }
             yield break;
         }
         UnityWebRequestAsyncOperation operation;
@@ -106,9 +131,14 @@ public class HttpNetworkClient
         {
             request.timeout = 10;
             request.SetRequestHeader("Content-Type", "application/json");
+            if (useTestUid)
+            {
+                request.redirectLimit = 0;
+                request.SetRequestHeader("X-Dev-UID", _testUid);
+            }
             operation = request.SendWebRequest();
         }
-        catch (InvalidOperationException)
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException)
         {
             if (onFailed != null)
             {

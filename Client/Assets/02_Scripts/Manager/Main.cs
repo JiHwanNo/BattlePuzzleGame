@@ -541,11 +541,8 @@ public class Main : MonoBehaviour
             Debug.LogError($"[시작 환경] {settings.Environment} 환경의 서버 주소가 없습니다. 서비스 설정 에셋을 확인하세요.");
             server = UnconfiguredServerUrl;
         }
-        if (server.Length > 0)
-        {
-            // 첫 서버 요청 전에 이 환경의 주소로 통신을 준비한다.
-            NetworkManager.Instance.Initialize(server);
-        }
+        // Dev의 기본 주소를 쓸 때도 첫 조회부터 지정한 테스트 계정으로 요청한다.
+        NetworkManager.Instance.Initialize(server, settings.TestUid);
     }
 
     /// <summary>콘텐츠 팩을 내려받을 CDN 폴더 주소다. CDN을 쓰지 않는 Dev 빌드는 앱에 포함한 어드레서블을 그대로 쓰므로 빈 문자열이다.</summary>

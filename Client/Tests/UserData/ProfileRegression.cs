@@ -6,6 +6,7 @@ using PuzleBattleShared.Models;
 internal sealed class NetworkManager
 {
     public static NetworkManager Instance { get; set; }
+    public string TestUid { get; set; }
     public bool IsInitialized { get; private set; }
     public int Requests { get; private set; }
     public Action<UserIdentity> Respond;
@@ -86,6 +87,21 @@ internal static class ProfileRegression
         Check(received == null, "현재 요청의 통신 실패 전달");
     }
 
+    /// <summary>개발용 UID를 무시하는 구형 서버의 기본 계정 응답으로 진행하지 않는지 <paramref name="network"/>에서 확인한다.</summary>
+    private static void CheckTestUid(NetworkManager network)
+    {
+        IdentityLayer identity = new IdentityLayer();
+        string error = null;
+        network.TestUid = "Dev_10001";
+        identity.Request(null, message => error = message);
+        network.Respond(new UserIdentity { uid = "dev_10001", nickname = "기본", serverUtc = 1 });
+        Check(!identity.IsVerified && identity.Profile == null && error != null, "첫 조회부터 개발용 UID의 대소문자 확인");
+        identity.Request(null, null);
+        network.Respond(new UserIdentity { uid = "Dev_10001", nickname = "첫째", serverUtc = 2 });
+        Check(identity.IsVerified && identity.Profile.Uid == network.TestUid, "개발용 UID가 일치하는 응답만 적용");
+        network.TestUid = string.Empty;
+    }
+
     /// <summary>기본 정보 조회·재시도와 계정 전환 순서를 검증한다.</summary>
     private static void Main()
     {
@@ -146,6 +162,7 @@ internal static class ProfileRegression
         network.Authorize(new AuthLoginResponse { user = new UserData { uid = data.uid } });
         Check(!identity.IsVerified && !auth.IsLoggedIn && identity.Profile == null && changes == 3, "로그아웃 후 응답 무시");
         CheckSession(network);
+        CheckTestUid(network);
         Console.WriteLine("서버 기본 정보와 계정 변경, 접속 확인 취소 회귀 검사 통과");
     }
 }

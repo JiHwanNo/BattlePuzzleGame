@@ -1,0 +1,119 @@
+﻿using System.Net;
+using Microsoft.Extensions.Primitives;
+
+namespace PuzzleGame.Server;
+
+/// <summary>개발용 계정 선택을 검증하고 같은 저장 폴더의 모든 요청을 한 처리기로 보낸다.</summary>
+internal sealed class AccountRouter
+{
+    /// <summary>잠금 대기와 원격 매칭 중에도 처리기가 교체되지 않도록 사용 중인 요청 수를 센다.</summary>
+    private sealed class Entry(AccountStore store)
+    {
+        internal readonly AccountStore Store = store;
+        internal int Users;
+        internal long IdleSince;
+    }
+
+    private readonly Dictionary<string, Entry> _stores = new Dictionary<string, Entry>(StringComparer.Ordinal);
+    private readonly IAccountProfiles _profiles;
+    private readonly ProgressActions _actions;
+    private readonly GameRules _rules;
+    private readonly S3ReplayStore _replays;
+    private readonly ILogger<AccountStore> _log;
+    private readonly bool _enableDevUid;
+    private long _nextCleanup;
+
+    /// <summary>개발 설정 <paramref name="configuration"/>과 계정 조회 <paramref name="profiles"/>를 연결한다.
+    /// <paramref name="actions"/>, <paramref name="rules"/>, <paramref name="log"/>, <paramref name="replays"/>는 계정 간 공유한다.</summary>
+    public AccountRouter(IConfiguration configuration, IAccountProfiles profiles, ProgressActions actions,
+        GameRules rules, ILogger<AccountStore> log, S3ReplayStore replays)
+    {
+        _enableDevUid = configuration.GetValue<bool>("EnableDevUid");
+        _profiles = profiles;
+        _actions = actions;
+        _rules = rules;
+        _log = log;
+        _replays = replays;
+    }
+
+    /// <summary><paramref name="request"/>의 계정을 선택한 뒤 <paramref name="name"/> 조회 또는 <paramref name="command"/> 행동을 처리한다.
+    /// 이력은 <paramref name="offset"/>부터 <paramref name="limit"/>건까지 읽는다.</summary>
+    internal async Task<IResult> Handle(HttpRequest request, string name, Command? command = null, int? offset = null, int? limit = null)
+    {
+        request.HttpContext.Response.Headers.CacheControl = "no-store";
+        if (offset < 0 || limit is < 1 or > 1000)
+        {
+            return Results.BadRequest();
+        }
+        string? devUid = null;
+        if (request.Headers.TryGetValue("X-Dev-UID", out StringValues values))
+        {
+            IPAddress? remote = request.HttpContext.Connection.RemoteIpAddress;
+            if (!_enableDevUid || remote == null || !IPAddress.IsLoopback(remote))
+            {
+                return Results.StatusCode(403);
+            }
+            devUid = values.ToString();
+            if (values.Count != 1 || devUid.Length is < 1 or > 64 ||
+                devUid.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
+            {
+                return Results.BadRequest();
+            }
+            // 기기 저장본은 공용이므로 UID 지정 시 새 계정으로 복사하지 않는다.
+            if (command != null && (!string.IsNullOrEmpty(command.LegacyBoard) ||
+                command.LegacyRecords?.Length > 0 || command.LegacyFullAt != 0))
+            {
+                return Results.BadRequest();
+            }
+        }
+        AccountLocation? location = await _profiles.ReadAsync(devUid);
+        if (location == null)
+        {
+            return Results.StatusCode(503);
+        }
+        if (command != null && command.Uid != location.Profile.Uid)
+        {
+            return Results.BadRequest();
+        }
+        Entry entry = Acquire(location.Directory);
+        try
+        {
+            return await entry.Store.Handle(location.Profile, request, name, command, offset, limit);
+        }
+        finally
+        {
+            lock (_stores)
+            {
+                entry.Users--;
+                entry.IdleSince = Environment.TickCount64;
+            }
+        }
+    }
+
+    /// <summary><paramref name="directory"/> 처리기를 확보한다. 만료가 최대 5분인 제안을 보호하기 위해 10분간 사용하지 않은 처리기만 정리한다.</summary>
+    private Entry Acquire(string directory)
+    {
+        lock (_stores)
+        {
+            long now = Environment.TickCount64;
+            if (now >= _nextCleanup)
+            {
+                _nextCleanup = now + 60_000;
+                foreach (KeyValuePair<string, Entry> pair in _stores)
+                {
+                    if (pair.Value.Users == 0 && now - pair.Value.IdleSince >= 600_000)
+                    {
+                        _stores.Remove(pair.Key);
+                    }
+                }
+            }
+            if (!_stores.TryGetValue(directory, out Entry? entry))
+            {
+                entry = new Entry(new AccountStore(directory, _profiles, _actions, _rules, _log, _replays));
+                _stores.Add(directory, entry);
+            }
+            entry.Users++;
+            return entry;
+        }
+    }
+}

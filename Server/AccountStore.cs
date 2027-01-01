@@ -4,13 +4,14 @@ using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
-/// <summary>단일 테스트 계정의 요청을 순차 처리하고 변경된 저장 영역을 함께 확정한다.</summary>
+/// <summary>한 계정의 요청을 순차 처리하고 변경된 저장 영역을 함께 확정한다.</summary>
 internal sealed class AccountStore
 {
     // 저장 형식과 달리 응답에는 읽기 전용 익명 타입의 속성도 포함한다.
     private static readonly JsonSerializerOptions SnapshotFields = new JsonSerializerOptions { IncludeFields = true };
     private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
-    private readonly LocalProfileStore _profiles;
+    private readonly IAccountProfiles _profiles;
+    private readonly Dictionary<PuzzleType, string?> _nextPage = new Dictionary<PuzzleType, string?>();
     private readonly ProgressActions _actions;
     private readonly GameRules _rules;
     private readonly S3ReplayStore _replays;
@@ -25,13 +26,13 @@ internal sealed class AccountStore
     private readonly ILogger<AccountStore> _log;
     private AccountFiles? _lastDefense;
 
-    /// <summary><paramref name="environment"/>의 저장 경로에 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기,
+    /// <summary><paramref name="directory"/>의 저장 경로에 <paramref name="profiles"/> 기본 정보, <paramref name="actions"/> 처리기,
     /// <paramref name="rules"/> 게임 규칙, <paramref name="log"/>와 <paramref name="replays"/> 저장소를 연결한다.</summary>
-    public AccountStore(IHostEnvironment environment, LocalProfileStore profiles, ProgressActions actions, GameRules rules,
+    internal AccountStore(string directory, IAccountProfiles profiles, ProgressActions actions, GameRules rules,
         ILogger<AccountStore> log, S3ReplayStore replays)
     {
-        _path = Path.Combine(environment.ContentRootPath, "App_Data", "progress.json");
-        _history = new HistoryArchive(Path.Combine(environment.ContentRootPath, "App_Data", "History"));
+        _path = Path.Combine(directory, "progress.json");
+        _history = new HistoryArchive(Path.Combine(directory, "History"));
         _profiles = profiles;
         _actions = actions;
         _rules = rules;
@@ -39,24 +40,14 @@ internal sealed class AccountStore
         _log = log;
     }
 
-    /// <summary><paramref name="request"/>의 등록 경로 <paramref name="name"/>로 조회하고 <paramref name="command"/> 변경을 순차 처리한다.
+    /// <summary><paramref name="profile"/>의 <paramref name="request"/>를 <paramref name="name"/>으로 조회하고 <paramref name="command"/> 변경을 순차 처리한다.
     /// 이력은 <paramref name="offset"/>부터 <paramref name="limit"/>건까지 읽는다.</summary>
-    internal async Task<IResult> Handle(HttpRequest request, string name, Command? command = null, int? offset = null, int? limit = null)
+    internal async Task<IResult> Handle(PlayerProfile profile, HttpRequest request, string name, Command? command, int? offset, int? limit)
     {
-        request.HttpContext.Response.Headers.CacheControl = "no-store";
-        if (offset < 0 || limit is < 1 or > 1000)
-        {
-            return Results.BadRequest();
-        }
         // 조회 중 두 번의 변경으로 같은 파일 번호를 재사용하지 않도록 읽기도 보호한다.
         await _gate.WaitAsync(request.HttpContext.RequestAborted);
         try
         {
-            PlayerProfile? profile = await _profiles.ReadAsync();
-            if (profile == null)
-            {
-                return Results.StatusCode(503);
-            }
             AccountFiles? files = command == null ? null : TakeDefenseState(command);
             if (files == null)
             {
@@ -126,12 +117,12 @@ internal sealed class AccountStore
         }
         if (league?.Current.Placing == true)
         {
-            practice = _rules.Matches.DrawPlacement(league, out int score);
+            practice = _rules.Matches.DrawPlacement(account.Uid, league, out int score);
             target = score;
         }
         else
         {
-            practice = _rules.Matches.Draw(_replays.Enabled ? [] : account.Records, out cpu);
+            practice = _rules.Matches.Draw(account.Uid, _replays.Enabled ? [] : account.Records, out cpu);
         }
         int? points = league?.Current.Placed == true ? league.Current.Points : null;
         if (preview && cpu && points.HasValue)
@@ -141,21 +132,27 @@ internal sealed class AccountStore
         ReplayMatch? match = null;
         if (_replays.Enabled && account.HasCompletedBattle)
         {
+            PuzzleType mode = GameRules.Parse(practice).RecordedPuzzleType;
+            string? page = _nextPage.GetValueOrDefault(mode);
             // 원격 조회 중에는 다른 계정 조회와 전장 저장을 허용한다. 바깥 finally와 잠금 짝을 맞춘다.
             _gate.Release();
             try
             {
-                match = await _replays.DrawAsync(account.Uid, GameRules.Parse(practice).RecordedPuzzleType, cancellation, target, points);
+                (match, page) = await _replays.DrawAsync(account.Uid, mode, page, cancellation, target, points);
             }
             finally
             {
                 await _gate.WaitAsync();
             }
             cancellation.ThrowIfCancellationRequested();
-            if (generation != _matchGeneration || (await _profiles.ReadAsync())?.Uid != account.Uid)
+            AccountLocation? current = await _profiles.ReadAsync(account.Uid);
+            if (generation != _matchGeneration || current == null || current.Profile.Uid != account.Uid ||
+                current.Directory != Path.GetDirectoryName(_path))
             {
                 return Results.Conflict();
             }
+            // 무효가 된 조회는 새 매칭의 탐색 위치를 덮어쓰지 않는다.
+            _nextPage[mode] = page;
             now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
         _offerUntil = Math.Min(now + 300, league?.Current.EndUtc ?? long.MaxValue);

@@ -48,7 +48,7 @@
 | [UI.md](UI.md) | 씬과 프리팹 연결, 참조 검사, 도메인 시스템, 팝업/탭 생명주기, UIButton, [재화 말풍선](../Assets/06_Markdown/00_Guide/PREFAB_STRUCTURE.md#6-공용-재화-말풍선), 추가 방법 | UI 작업 시 |
 | [ART-STYLE.md](ART-STYLE.md) | [전장 스킨 추가](ART-STYLE.md#전장-스킨-추가), 화면별 색·글자, 버튼·게이지·팝업 원본, 로비 유닛·퍼즐 블록의 기준 원화와 임포트 규격 | UI를 구성하거나 게임 이미지를 만들 때 |
 | [SCENE.md](SCENE.md) | 씬 전환, SharedScene, 매니저, AssetManager, PoolManager | 인프라 작업 시 |
-| [서버 실행과 플레이 테스트](../../Server/README.md#플레이-테스트) · [클라이언트 연동](SERVER.md) | 서버 계정 확인·재시도, 기본 정보, 공유 DLL, API 연동 | 서버 API 작업 시 |
+| [서버 실행과 플레이 테스트](../../Server/README.md#플레이-테스트) · [클라이언트 연동](SERVER.md) | [Dev 테스트 UID 전환](../../Server/README.md#unity에서-테스트-계정-바꾸기), 계정 확인·재시도, 공유 DLL, API 연동 | 다른 계정으로 테스트하거나 서버 API를 작업할 때 |
 | [서버 개발 계획](../../Server/ROADMAP.md) | 현재 게임 행동과 서버 처리 범위, 다중 계정·DB·대전·월드 리그 구현 순서와 완료 조건 | 기능별 서버 작업을 정할 때 |
 | [초기 서버 배포와 운영 비용](../../Server/DEPLOYMENT.md) | ECS와 EC2 한 대로 운영하는 구성, 비용 추정과 동시 접속 시험 | 외부 테스트·출시 준비 시 |
 | [HTTPS JSON 요청과 응답](../../Server/JSON-API.md) · [저장 필드 사전](../../Server/STORAGE.md) | 행동별 인자, 응답 예시와 파일별 필드·자료형 | 통신과 저장 데이터 대조 시 |

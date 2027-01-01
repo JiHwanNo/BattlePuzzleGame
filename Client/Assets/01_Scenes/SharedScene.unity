@@ -163,6 +163,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1c84659b1a808604f8b0fb2e9ee9f984, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkManager
+  _directEntrySettings: {fileID: 11400000, guid: 2ea27c66084b432fb1a05b0214a24251, type: 2}
 --- !u!1 &673436357
 GameObject:
   m_ObjectHideFlags: 0
