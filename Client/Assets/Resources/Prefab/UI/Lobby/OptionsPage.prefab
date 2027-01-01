@@ -152,7 +152,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Screen transitions
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -515,7 +515,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Slide between tabs.
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -828,7 +828,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Off
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -1117,7 +1117,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Options
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}

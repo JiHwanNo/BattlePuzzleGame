@@ -60,6 +60,7 @@ public sealed class BattleResultView : MonoBehaviour
     [SerializeField] private BattleProfileView _player;
     [SerializeField] private BattleProfileView _opponent;
     [SerializeField] private RectTransform _versus;
+    [SerializeField] private TMP_Text _versusLabel;
     [SerializeField] private RectTransform _check;
     [SerializeField] private Image _badge;
     [SerializeField] private Image _tray;
@@ -192,6 +193,7 @@ public sealed class BattleResultView : MonoBehaviour
         _right = _opponent.Root.anchoredPosition;
         _buttons = ((RectTransform)_actions.transform).anchoredPosition;
         BindMode(type);
+        _versusLabel.text = LocalizationManager.Text("common.versus");
         _title.text = LocalizationManager.Text("result.counting");
         SetStatus("result.checking");
         _settlement.gameObject.SetActive(false);
@@ -570,7 +572,7 @@ public sealed class BattleResultView : MonoBehaviour
     private static string Penalty(int value, float progress)
     {
         string amount = Number(value, progress);
-        return amount == "0" ? amount : "-" + amount;
+        return amount == "0" ? amount : LocalizationManager.Text("common.loss", amount);
     }
 
     /// <summary>표시 중인 버튼의 의미에 따라 다음 연습이나 재도전을 요청한다.</summary>

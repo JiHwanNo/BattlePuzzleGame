@@ -40,7 +40,7 @@ internal sealed class UIResourceAmount : MonoBehaviour
     {
         _delta.gameObject.SetActive(false);
         _amount.color = Ink;
-        _amount.text = $"+{amount:N0}";
+        _amount.text = LocalizationManager.Text("common.gain_grouped", amount);
     }
 
     /// <summary>팝업의 보상 칸 안에서는 아이콘 터치 영역을 유지하고 <paramref name="amount"/>를 이름 옆에 표시한다.</summary>
@@ -48,7 +48,7 @@ internal sealed class UIResourceAmount : MonoBehaviour
     {
         _surface.color = Color.clear;
         _delta.gameObject.SetActive(false);
-        _amount.text = $"× {amount:N0}";
+        _amount.text = LocalizationManager.Text("common.quantity", amount);
     }
 
     /// <summary>보유량 <paramref name="balance"/>과 증감량 <paramref name="delta"/>로 거래 전후를 표시한다. 부족하면 보유량과 필요량을 나란히 둔다.</summary>
@@ -59,7 +59,7 @@ internal sealed class UIResourceAmount : MonoBehaviour
         _amount.color = shortfall ? Debit : Ink;
         if (shortfall)
         {
-            _amount.text = $"{balance:N0} / {-delta:N0}";
+            _amount.text = LocalizationManager.Text("common.progress_grouped", balance, -delta);
             return;
         }
         if (delta == 0)
@@ -68,7 +68,7 @@ internal sealed class UIResourceAmount : MonoBehaviour
             return;
         }
         _delta.color = delta > 0 ? Credit : Debit;
-        _delta.text = delta.ToString("+#,0;-#,0");
+        _delta.text = LocalizationManager.Text("common.signed", delta);
         _amount.text = LocalizationManager.Text("growth.next", balance.ToString("N0"), (balance + delta).ToString("N0"));
     }
 

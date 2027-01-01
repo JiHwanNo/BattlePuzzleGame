@@ -131,6 +131,7 @@ public sealed class PopupBattle : PopupHandler
         _title.text = LocalizationManager.Text("match.prepare");
         _player.Root.gameObject.SetActive(false);
         _opponent.Root.gameObject.SetActive(false);
+        _versus.text = LocalizationManager.Text("common.versus");
         _versus.gameObject.SetActive(false);
         _tray.gameObject.SetActive(false);
     }
@@ -144,7 +145,7 @@ public sealed class PopupBattle : PopupHandler
         _cost.text = LocalizationManager.Text("match.entry", SpendingCosts.Current.PuzzleEntryLives);
         _player.Show(me.Nickname, me.LeagueRank);
         _opponent.Name.text = LocalizationManager.Text("match.searching");
-        _opponent.Rank.text = "···";
+        _opponent.Rank.text = LocalizationManager.Text("common.ellipsis");
         _left = _player.Root.anchoredPosition;
         _right = _opponent.Root.anchoredPosition;
         _heart.texture = AssetManager.Instance.LoadAsset<Texture2D>("LobbyResourceBar");
@@ -239,8 +240,9 @@ public sealed class PopupBattle : PopupHandler
     {
         _title.text = LocalizationManager.Text("match.error");
         _status.text = LocalizationManager.Text(key);
-        LocalizationManager.ShowNickname(_opponent.Name, "-");
-        _opponent.Rank.text = "-";
+        string blank = LocalizationManager.Text("lobby.profile_blank");
+        LocalizationManager.ShowNickname(_opponent.Name, blank);
+        _opponent.Rank.text = blank;
         _highlight.gameObject.SetActive(false);
         _check.gameObject.SetActive(false);
     }

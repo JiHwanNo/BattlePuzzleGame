@@ -400,7 +400,7 @@ internal sealed class InventorySkins : MonoBehaviour
         _gems[i].enabled = sale;
         if (sale)
         {
-            _badges[i].text = "     " + price;
+            _badges[i].text = LocalizationManager.Text("skin.price", price);
         }
         else
         {
@@ -445,7 +445,7 @@ internal sealed class InventorySkins : MonoBehaviour
             Paint(_tiles[i], _square, board.Finish);
         }
         _combination.text = field ? LocalizationManager.Text(FieldNames[_field]) :
-            LocalizationManager.Text(block.Key) + " + " + LocalizationManager.Text(board.Key);
+            LocalizationManager.Text("skin.combination", LocalizationManager.Text(block.Key), LocalizationManager.Text(board.Key));
         _title.text = LocalizationManager.Text(_menuCounts[_category].name);
         _menuCounts[0].text = Count(0);
         _menuCounts[1].text = Count(1);

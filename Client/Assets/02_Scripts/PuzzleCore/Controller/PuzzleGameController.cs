@@ -51,6 +51,8 @@ public class PuzzleGameController : MonoBehaviour
     [SerializeField] private BattleResultView _battleResult;
     [SerializeField] private PopupPause _pause;
     [SerializeField] private TMP_Text _summaryText;
+    [SerializeField] private TMP_Text _retryLabel;
+    [SerializeField] private TMP_Text _lobbyLabel;
     /// <summary>게임 데이터에서 읽어 이번 경기의 양쪽 전장과 완주 기록에 적용하는 정찰병 수치입니다.</summary>
     private BattleDefenseRules _defenseRules;
     /// <summary>이번 경기에 적용할 게임 데이터의 생존 정찰병 한 마리당 감점이다.</summary>
@@ -253,7 +255,8 @@ public class PuzzleGameController : MonoBehaviour
             }
             catch (ArgumentOutOfRangeException exception)
             {
-                ShowStartError(LocalizationManager.Text("game.err_pivot_invalid", exception.Message));
+                Debug.LogError(exception.Message);
+                ShowStartError(LocalizationManager.Text("game.err_pivot_invalid"));
                 return;
             }
             _pivotSession = new BattlePivotSession(_board, _mode, _pivotSettings);
@@ -357,7 +360,7 @@ public class PuzzleGameController : MonoBehaviour
         countdown.gameObject.SetActive(true);
         for (int digit = 3; digit >= 1; digit--)
         {
-            countdown.SetText("{0}", digit);
+            countdown.SetText(LocalizationManager.Text("common.number"), digit);
             float remaining = 1f;
             while (remaining > 0f)
             {
@@ -619,7 +622,7 @@ public class PuzzleGameController : MonoBehaviour
         {
             if (saveFailed)
             {
-                ShowRoundResult(LocalizationManager.Text("tutorial.score", score) + SaveWarning(true));
+                ShowRoundResult(WithSaveWarning(LocalizationManager.Text("tutorial.score", score)));
                 return;
             }
             _resultText.gameObject.SetActive(false);
@@ -630,7 +633,8 @@ public class PuzzleGameController : MonoBehaviour
         if (_opponent == null || replayController == null || !replayController.HasValidResult ||
             !replayController.HasCompatibleBattleRules(_pivotSettings))
         {
-            ShowRoundResult(LocalizationManager.Text("game.result_unverified", score) + SaveWarning(saveFailed));
+            string summary = LocalizationManager.Text("game.result_unverified", score);
+            ShowRoundResult(saveFailed ? WithSaveWarning(summary) : summary);
             return;
         }
 
@@ -645,8 +649,9 @@ public class PuzzleGameController : MonoBehaviour
             {
                 verdict = "game.win";
             }
-            ShowRoundResult(LocalizationManager.Text("game.result_scores", LocalizationManager.Text(verdict),
-                mine.FinalScore, theirs.FinalScore) + SaveWarning(true));
+            string summary = LocalizationManager.Text("game.result_scores", LocalizationManager.Text(verdict),
+                mine.FinalScore, theirs.FinalScore);
+            ShowRoundResult(WithSaveWarning(summary));
             return;
         }
 
@@ -660,9 +665,9 @@ public class PuzzleGameController : MonoBehaviour
         replayController.FreezeRoundPreview();
     }
 
-    /// <summary>저장 요청을 만들지 못한 경우에만 <paramref name="failed"/>에 따라 한 줄을 덧붙인다.</summary>
-    private static string SaveWarning(bool failed) =>
-        failed ? "\n" + LocalizationManager.Text("game.replay_save_failed") : string.Empty;
+    /// <summary>저장 요청을 만들지 못했을 때 결과 <paramref name="summary"/>에 안내를 덧붙인다.</summary>
+    private static string WithSaveWarning(string summary) =>
+        LocalizationManager.Text("common.two_lines", summary, LocalizationManager.Text("game.replay_save_failed"));
 
     /// <summary>같은 맵과 상대 기록으로 게임 씬에 다시 진입해 새 판을 시작한다.</summary>
     [UnityEngine.Scripting.Preserve]
@@ -709,6 +714,8 @@ public class PuzzleGameController : MonoBehaviour
         RectTransform resultCard = LagoonUI.Backplate(_platePrefab, _summaryText.rectTransform, "ResultCard",
             new Color32(188, 252, 235, 255), new Vector2(38f, 130f)).rectTransform;
         resultCard.anchoredPosition = Vector2.zero;
+        _retryLabel.text = LocalizationManager.Text("game.retry");
+        _lobbyLabel.text = LocalizationManager.Text("result.lobby");
         _summaryText.text = message;
         PopupMotion.Open(_resultPanel, _resultContent);
         if (boardView != null)
@@ -738,12 +745,15 @@ public class PuzzleGameController : MonoBehaviour
             {
                 if (target.type == ObjectiveType.Score)
                 {
-                    hint.Append("\n" + LocalizationManager.Text("game.goal_score", Math.Min(objective.CurrentScore, target.count), target.count));
+                    hint.AppendLine();
+                    hint.Append(LocalizationManager.Text("game.goal_score", Math.Min(objective.CurrentScore, target.count), target.count));
                 }
                 else if (target.type == ObjectiveType.CollectBlock)
                 {
                     string name = target.targetId == "100-1" ? LocalizationManager.Text("game.block_red") : LocalizationManager.Text("game.block_id", target.targetId);
-                    hint.Append($"\n{name} {Math.Min(objective.GetCollectedCount(target.targetId), target.count)} / {target.count}");
+                    hint.AppendLine();
+                    hint.Append(LocalizationManager.Text("game.goal_block", name,
+                        Math.Min(objective.GetCollectedCount(target.targetId), target.count), target.count));
                 }
             }
         }
@@ -784,7 +794,7 @@ public class PuzzleGameController : MonoBehaviour
             }
             else
             {
-                _timerText.SetText("{0}:{1:00}", min, sec);
+                _timerText.SetText(LocalizationManager.Text("battle.clock"), min, sec);
             }
         }
     }
@@ -807,7 +817,7 @@ public class PuzzleGameController : MonoBehaviour
                 _battleHud.PlayScorePulse();
             }
             _lastDisplayedScore = score;
-            string format = _battleHud == null ? LocalizationManager.Text("game.score_label") : "{0}";
+            string format = LocalizationManager.Text(_battleHud == null ? "game.score_label" : "common.number");
             _scoreText.SetText(format, score);
         }
     }

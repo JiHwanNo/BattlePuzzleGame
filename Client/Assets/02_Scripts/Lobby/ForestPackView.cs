@@ -157,7 +157,7 @@ internal sealed partial class ForestPackView : MonoBehaviour
         {
             bool valid = SpendingCosts.Current.TryGetDrawCost(Sizes[i], out ulong cost);
             Offers[i].text = LocalizationManager.Text("pack.buy", Sizes[i]);
-            Prices[i].text = valid ? cost.ToString("N0") : "-";
+            Prices[i].text = valid ? cost.ToString("N0") : LocalizationManager.Text("lobby.profile_blank");
             Purchases[i].interactable = valid && cost <= _gold && Sizes[i] <= _freeSlots;
         }
         if (_freeSlots == 0)

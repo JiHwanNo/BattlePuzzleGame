@@ -9,7 +9,7 @@
 | 찾는 콘텐츠 | 담당 C# 파일 | 주요 메서드·타입·멤버 |
 |---|---|---|
 | SharedScene 로드·빌드 환경·계정 확인·씬 전환·앱 비활성 시간 기록·종료 정리 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `SceneEnum`, `AutoCreate`, `ReadBuildEnvironment`, `MoveScene`, `CoMoveScene`, `ContinueTutorial`, `RequireAccount`, `EnsureLobbyData`, `EnsureLobbyArt`, `IsMovingScene`, `IsSimulationPaused`, `UpdateAwayClock`, `OnApplicationPause`, `OnApplicationFocus`, `OnApplicationQuit` |
-| 로딩·로비 재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) · [StartupRetry.cs](../Assets/02_Scripts/UI/StartupRetry.cs) · [내장 버튼](../Assets/Resources/Prefab/UI/StartupRetry.prefab) | `WaitForLobbyRetry`, `Show`, `OnClickRetry`, `Requested` |
+| 로딩·로비 재시도 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) · [StartupRetry.cs](../Assets/02_Scripts/UI/StartupRetry.cs) · [내장 버튼](../Assets/Resources/Prefab/UI/StartupRetry.prefab) | `SyncGameData`, `WaitForLobbyRetry`, `Show`, `OnClickRetry`, `Requested` |
 | 타이틀 첫 화면·텍스트 로고 연출·로딩 진입 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) | `OnEnable`, `SetOpeningCameraColor`, `Start`, `OnDisable` |
 | 로딩마다 원화 한 장 로드·화면 비율에 맞춘 표시 범위 조정·안전 영역과 진행 표시 | [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) | `Awake`, `UpdateLayout`, `SetProgress`, `Caption`, `Close` |
 | 로비 대전 진입 | [LobbyMain.cs](../Assets/02_Scripts/Lobby/LobbyMain.cs) | `PreloadArt`, `PrepareMatchOnce`, `PrepareMatch`, `OnClickPlay`, `JoinAfterSave`, `PrepareBattle`, `CanDismissLoadingScreen` |
@@ -147,7 +147,7 @@ SharedScene의 메인 카메라는 `CameraController.MainCamera`로 참조한다
 
 ### TitleScene
 
-`Main.Awake()`가 로컬 빌드 환경을 설정한다. 타이틀 카메라와 공용 카메라의 첫 배경은 검정이다. 에디터에서는 첫 그리기 전에 배경·글꼴 셰이더를 준비한다. `TitleMain.Start()`가 1초 동안 배경과 로고를 밝힌 뒤 1초 유지한다. 공용 매니저가 준비되면 로딩 화면에서 [서버 계정](GAME-FLOW.md#서버-계정-확인)과 XML을 확인한 뒤 로비로 이동하며 타이틀이 닫힐 때 공용 카메라의 배경색을 복원한다.
+`Main.Awake()`가 로컬 빌드 환경을 설정한다. 타이틀 카메라와 공용 카메라의 첫 배경은 검정이다. 에디터에서는 첫 그리기 전에 배경·글꼴 셰이더를 준비한다. `TitleMain.Start()`가 1초 동안 배경과 로고를 밝힌 뒤 1초 유지한다. 공용 매니저가 준비되면 접속 설정을 넘기고 로딩 화면을 연다. 타이틀이 닫힐 때 공용 카메라의 배경색을 복원한다. `Main.CoMoveScene`은 [첫 로딩](GAME-FLOW.md#로딩)에서 게임 데이터 팩을 동기화한 뒤 카탈로그·XML과 [서버 계정](GAME-FLOW.md#서버-계정-확인)을 확인한다.
 
 ### LobbyScene
 

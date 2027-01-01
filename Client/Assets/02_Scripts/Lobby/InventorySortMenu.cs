@@ -94,14 +94,14 @@ internal sealed class InventorySortMenu : MonoBehaviour
     /// <summary>기본 폰트에 있는 부등호를 회전해 현재 방향을 두 버튼에 표시한다.</summary>
     private void RefreshLabels()
     {
-        string arrow = Descending ? "<rotate=-90>></rotate>" : "<rotate=90>></rotate>";
+        string arrow = LocalizationManager.Text(Descending ? "inv.sort_down" : "inv.sort_up");
         string direction = Descending ? "inv.highest" : "inv.lowest";
         if (Key == null)
         {
             direction = Descending ? "inv.newest" : "inv.oldest";
         }
-        _triggerLabel.text = LocalizationManager.Text(_options[_selected].Label) + " <color=#92531C>" + arrow + "</color>";
-        _directionLabel.text = arrow + "  " + LocalizationManager.Text(direction);
+        _triggerLabel.text = LocalizationManager.Text("inv.sort_trigger", LocalizationManager.Text(_options[_selected].Label), arrow);
+        _directionLabel.text = LocalizationManager.Text("common.pair_double", arrow, LocalizationManager.Text(direction));
     }
 
     /// <summary>스크롤 위치 <paramref name="position"/>에서 첫 행이 달라질 때만 데이터 연결을 갱신한다.</summary>

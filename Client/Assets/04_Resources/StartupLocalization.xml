@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 타이틀과 로딩에서 카탈로그 없이 읽는 영문 표. 기본 문구 표와 일치하는지 회귀 검사한다. -->
+<Localization default="en">
+  <Language code="en" />
+  <Text key="startup.check_update" en="Checking for updates..." />
+  <Text key="startup.update_failed" en="Could not check for updates." />
+  <Text key="startup.data_download" en="Downloading game data... {0}%" />
+  <Text key="startup.server_missing" en="This build has no server address for its environment." />
+  <Text key="startup.data_mismatch" en="Game data differs from the server. Please restart the app to update." />
+  <Text key="startup.font_download" en="Downloading language data... {0}%" />
+  <Text key="startup.font_failed" en="Could not download language data." />
+  <Text key="startup.loading_costs" en="Loading cost table..." />
+  <Text key="startup.costs_failed" en="Could not read the cost table." />
+  <Text key="startup.battle_rules_failed" en="Could not read the battle score rules." />
+  <Text key="startup.stage_rules_failed" en="Could not read the lobby stage rules." />
+  <Text key="startup.loading_cards" en="Loading card data..." />
+  <Text key="startup.cards_failed" en="Could not read the card data." />
+  <Text key="startup.data_ready" en="Game data ready" />
+  <Text key="startup.preparing_lobby" en="Preparing the lobby..." />
+  <Text key="startup.art_failed" en="Could not load the lobby artwork." />
+  <Text key="startup.retry" en="Retry" />
+  <Text key="loading.scene_load" en="Loading {0}..." />
+  <Text key="loading.scene_open" en="Opening {0}..." />
+  <Text key="loading.puzzle_blocks" en="Preparing puzzle blocks..." />
+  <Text key="loading.lobby_field" en="Preparing battle records and the lobby field..." />
+  <Text key="scene.lobby" en="Lobby" />
+  <Text key="scene.puzzle" en="Puzzle" />
+  <Text key="scene.title" en="Title" />
+  <Text key="scene.stage_editor" en="Stage Editor" />
+  <Text key="scene.next" en="Next" />
+  <Text key="account.checking" en="Checking your account with the server..." />
+  <Text key="account.check_failed" en="Could not check your account with the server." />
+  <Text key="account.expired" en="Signed in as a guest. Restore your linked account in Options." />
+  <Text key="startup.progress_reload" en="Progress differs, so the lobby reopens from the server record." />
+  <Text key="startup.logo" en="NEVER LAND" />
+  <Text key="loading.initial" en="Loading..." />
+  <Text key="startup.text_failed" en="Could not read the text data." />
+</Localization>

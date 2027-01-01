@@ -111,7 +111,7 @@ internal sealed partial class JellyPopView : MaskableGraphic
         {
             return;
         }
-        _points[_slot].SetText("+{0}", gain);
+        _points[_slot].SetText(LocalizationManager.Text("common.gain"), gain);
         _points[_slot].color = _reward.Fever ? new Color32(255, 241, 99, 255) : Color.white;
         _labels[_slot].Start = _now;
         _labels[_slot].Cell = center;
@@ -123,7 +123,7 @@ internal sealed partial class JellyPopView : MaskableGraphic
             if (_reward.Combo >= 2)
             {
                 _comboAt = _now;
-                _combo.SetText(_reward.Fever ? "FEVER  x2" : "COMBO  {0}", _reward.Combo);
+                _combo.SetText(LocalizationManager.Text(_reward.Fever ? "battle.fever_multiplier" : "battle.combo"), _reward.Combo);
             }
         }
         if (expanded)
@@ -153,10 +153,10 @@ internal sealed partial class JellyPopView : MaskableGraphic
         bool enterFever = fever && _feverLeft <= 0;
         if (enterPivot || enterFever)
         {
-            _banner.text = enterPivot ? "PIVOT!" : "FEVER!";
+            _banner.text = LocalizationManager.Text(enterPivot ? "battle.pivot_banner" : "battle.fever_banner");
             if (pivot && fever && (enterPivot && enterFever || _now - _bannerAt < .9f))
             {
-                _banner.text = "PIVOT + FEVER!";
+                _banner.text = LocalizationManager.Text("battle.pivot_fever_banner");
             }
             _bannerAt = _now;
             _banner.color = enterPivot ? Gold : Mint;
@@ -196,7 +196,7 @@ internal sealed partial class JellyPopView : MaskableGraphic
         if (ending && _second != seconds)
         {
             _second = seconds;
-            _seconds.SetText("{0}", seconds);
+            _seconds.SetText(LocalizationManager.Text("common.number"), seconds);
         }
         float pulse = seconds - objective.RemainingTime;
         float countdownX = bannerAge < 1f ? _bounds.xMin + _cell * .55f : center.x;

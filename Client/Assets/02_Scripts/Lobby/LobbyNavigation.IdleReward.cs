@@ -122,7 +122,7 @@ internal sealed partial class LobbyNavigation
         int progress = board.IdleWaves % required;
         _idleWavesText.text = LocalizationManager.Text("idle.waves", board.IdleWaves);
         _idleNextText.text = LocalizationManager.Text("idle.next");
-        _idleProgressText.text = $"{progress:N0} / {required:N0}";
+        _idleProgressText.text = LocalizationManager.Text("common.progress_grouped", progress, required);
         _idleFill.rectTransform.SetAnchors(0f, 0f, (float)progress / required, 1f);
         _idleFeedbackText.text = LocalizationManager.Text("idle.rate", board.IdleStage, board.IdleWaveSeconds, board.IdleMaxHours);
     }

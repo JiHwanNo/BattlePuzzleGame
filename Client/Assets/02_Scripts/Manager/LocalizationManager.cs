@@ -10,6 +10,8 @@ using UnityEngine;
 public class LocalizationManager : MonoBehaviour
 {
     private const string LanguageKey = "Language";
+    [SerializeField] private TextAsset _startupTexts;
+    private static LocalizationTable _startup;
     private static LocalizationManager _instance;
     private LocalizationTable _table;
     private string _requestedCode;
@@ -135,6 +137,20 @@ public class LocalizationManager : MonoBehaviour
         }
 
         _instance = this;
+        PrepareStartup(_startupTexts);
+    }
+
+    /// <summary>공용 씬보다 먼저 뜨는 타이틀과 직접 실행 씬에서 같은 내장 표 <paramref name="asset"/>을 한 번 읽는다.</summary>
+    internal static void PrepareStartup(TextAsset asset)
+    {
+        if (_startup != null || asset == null)
+        {
+            return;
+        }
+        if (!LocalizationTable.TryParse(asset.text, out _startup, out string error))
+        {
+            Debug.LogError($"[시작 문구] {error}");
+        }
     }
 
     /// <summary>검증을 마친 <paramref name="table"/>을 적용하고 저장한 언어, 없으면 기기 언어로 선택 언어를 정한다.</summary>
@@ -199,14 +215,29 @@ public class LocalizationManager : MonoBehaviour
         return string.Format(CultureInfo.InvariantCulture, text, arguments);
     }
 
-    /// <summary>매니저가 있으면 <paramref name="key"/>의 문구를 <paramref name="arguments"/>로 채워 돌려주고, 없으면 키를 그대로 돌려준다.</summary>
+    /// <summary>타이틀과 로딩은 카탈로그와 선택 언어에 관계없이 씬에 포함된 영문 표의 <paramref name="key"/>에 <paramref name="arguments"/>를 채운다.</summary>
+    internal static string StartupText(string key, params object[] arguments)
+    {
+        if (_startup == null)
+        {
+            return key;
+        }
+        string text = _startup.Get(_startup.DefaultCode, key);
+        if (arguments == null || arguments.Length == 0)
+        {
+            return text;
+        }
+        return string.Format(CultureInfo.InvariantCulture, text, arguments);
+    }
+
+    /// <summary>현재 언어로 <paramref name="key"/>의 문구에 <paramref name="arguments"/>를 채운다.</summary>
     internal static string Text(string key, params object[] arguments)
     {
         return Text(TextLanguage.Default, key, arguments);
     }
 
     /// <summary><paramref name="language"/>를 지정하면 선택 언어와 관계없이 그 언어로, Default이면 현재 표시 언어로 <paramref name="key"/>의 문구를 찾아 <paramref name="arguments"/>로 채운다.
-    /// 언어 폰트를 받기 전에 뜨는 로딩 화면처럼 언어를 고정할 문구에 쓴다.</summary>
+    /// 타이틀과 로딩은 별도의 내장 표를 읽는 StartupText를 사용한다.</summary>
     internal static string Text(TextLanguage language, string key, params object[] arguments)
     {
         if (_instance == null || _instance._table == null)

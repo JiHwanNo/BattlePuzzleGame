@@ -118,10 +118,10 @@ internal sealed partial class LobbyNavigation
             }
             PotionItem item = _potionItems[i];
             _shownPotions[i] = count;
-            item.Title.text = $"+{power}";
+            item.Title.text = LocalizationManager.Text("common.gain", power);
             string stock = LocalizationManager.Text("heal.stock", count);
             item.Usage.text = stock;
-            _potionLabels[i].text = $"+{power}\n{stock}";
+            _potionLabels[i].text = LocalizationManager.Text("heal.potion_label", power, stock);
             changed = true;
         }
         return changed;
@@ -181,7 +181,7 @@ internal sealed partial class LobbyNavigation
         float ratio = (float)hp / maximum;
         if (ratio != _targetHealth)
         {
-            _detailRows[2].Total.text = $"{hp} / {maximum}";
+            _detailRows[2].Total.text = LocalizationManager.Text("common.progress", hp, maximum);
             // 처음 연 장과 피격은 바로 표시하고 같은 장의 체력 증가만 부드럽게 채운다.
             bool animate = _motion && _targetHealth >= 0f && ratio > _targetHealth;
             _startHealth = animate ? _healthFill.rectTransform.anchorMax.x : ratio;
@@ -216,7 +216,7 @@ internal sealed partial class LobbyNavigation
                 _healChanges.text = LocalizationManager.Text("heal.count", count, count - 1);
                 if (gain < power)
                 {
-                    _healChanges.text += "\n" + LocalizationManager.Text("heal.surplus", power - gain);
+                    _healChanges.text = LocalizationManager.Text("common.two_lines", _healChanges.text, LocalizationManager.Text("heal.surplus", power - gain));
                 }
             }
         }
@@ -245,7 +245,7 @@ internal sealed partial class LobbyNavigation
             return;
         }
         string title = LocalizationManager.Text(unit.Name + ".trait");
-        _resourceTip.ShowText(source, title + "\n" + LocalizationManager.Text(unit.Name + ".hint"), false);
+        _resourceTip.ShowText(source, LocalizationManager.Text("common.two_lines", title, LocalizationManager.Text(unit.Name + ".hint")), false);
     }
 
     /// <summary>선택한 장의 즉시 치료를 확인하고 남는 회복약 수를 미리 보여준다.</summary>
@@ -451,7 +451,7 @@ internal sealed partial class LobbyNavigation
             }
             row.Summary.anchorMin = new Vector2(0f, expanded ? .594f : 0f);
             row.Breakdown.gameObject.SetActive(expanded);
-            row.Chevron.text = expanded ? "−" : "›";
+            row.Chevron.text = LocalizationManager.Text(expanded ? "common.collapse" : "common.chevron_right");
         }
     }
 
@@ -556,8 +556,9 @@ internal sealed partial class LobbyNavigation
         string breakdown = stat == LobbyCard.Stat.Attack && bonus != applied
             ? LocalizationManager.Text("detail.attack_scaled", baseValue, bonus, applied, growth, total)
             : LocalizationManager.Text("detail.breakdown", baseValue, bonus, growth, total);
-        row.Breakdown.text = breakdown + "\n" +
-            LocalizationManager.Text("detail.grade_line", LocalizationManager.Text(_detailCard.Grade), GradeBand(_detailCard), _detailCard.BonusTotal, remaining);
+        string grade = LocalizationManager.Text("detail.grade_line", LocalizationManager.Text(_detailCard.Grade),
+            GradeBand(_detailCard), _detailCard.BonusTotal, remaining);
+        row.Breakdown.text = LocalizationManager.Text("common.two_lines", breakdown, grade);
     }
 
     /// <summary>목록의 <paramref name="slot"/>으로 작업할 카드를 선택하거나 일반 목록에서 상세 팝업을 확대한다.</summary>
@@ -653,7 +654,9 @@ internal sealed partial class LobbyNavigation
         _traitPanel.gameObject.SetActive(unit.Trait != UnitTrait.None);
         if (unit.Trait != UnitTrait.None)
         {
-            _traitLabel.text = LocalizationManager.Text("trait.caption", LocalizationManager.Text(unit.Name + ".trait")) + "\n" + LocalizationManager.Text(unit.Name + ".hint");
+            _traitLabel.text = LocalizationManager.Text("common.two_lines",
+                LocalizationManager.Text("trait.caption", LocalizationManager.Text(unit.Name + ".trait")),
+                LocalizationManager.Text(unit.Name + ".hint"));
         }
         _detailGrade.text = LocalizationManager.Text(_detailCard.Grade);
         _detailGrade.color = _detailCard.HasGoldStars ? new Color32(168, 76, 8, 255) : new Color32(92, 54, 30, 255);

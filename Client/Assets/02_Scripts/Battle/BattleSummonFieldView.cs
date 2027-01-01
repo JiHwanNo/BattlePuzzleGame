@@ -199,7 +199,7 @@ internal sealed class BattleSummonFieldView : MonoBehaviour
                 actor.Badge.gameObject.SetActive(count > 1);
                 if (count > 1)
                 {
-                    actor.Number.SetText("{0}", count);
+                    actor.Number.SetText(LocalizationManager.Text("common.number"), count);
                 }
             }
         }

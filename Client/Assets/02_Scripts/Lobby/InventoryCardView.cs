@@ -10,6 +10,7 @@ internal sealed class InventoryCardView : MonoBehaviour
     [SerializeField] internal CanvasGroup Visibility;
     [SerializeField] internal Button Inspect;
     [SerializeField] internal Button TraitInfo;
+    [SerializeField] private TMP_Text _infoLabel;
     [SerializeField] internal Image Border;
     [SerializeField] internal Image Badge;
     [SerializeField] internal RawImage InspectIcon;
@@ -43,6 +44,7 @@ internal sealed class InventoryCardView : MonoBehaviour
     internal void Initialize(LobbyNavigation navigation, Texture2D frame, Texture2D icons)
     {
         _navigation = navigation;
+        _infoLabel.text = LocalizationManager.Text("common.info");
         Frame.texture = frame;
         if (frame == null)
         {

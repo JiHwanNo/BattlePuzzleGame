@@ -139,7 +139,8 @@ internal sealed class AccountOptions : MonoBehaviour
         Confirm("account.delete", "account.delete_confirm", Delete);
         if (GameSession.AppleLinked)
         {
-            _description.text += "\n" + LocalizationManager.Text("account.delete_apple");
+            _description.text = LocalizationManager.Text("common.two_lines", _description.text,
+                LocalizationManager.Text("account.delete_apple"));
         }
     }
 

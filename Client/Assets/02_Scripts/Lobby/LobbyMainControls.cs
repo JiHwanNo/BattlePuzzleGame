@@ -96,11 +96,12 @@ internal sealed class LobbyMainControls : MonoBehaviour
             timer = LocalizationManager.Text("defense.cleared");
             if (board.Save.AwardedGold > 0)
             {
-                timer += "  " + LocalizationManager.Text("defense.first_reward", board.Save.AwardedGold);
+                timer = LocalizationManager.Text("common.pair_double", timer, LocalizationManager.Text("defense.first_reward", board.Save.AwardedGold));
             }
             if (board.Save.AwardedPotions > 0)
             {
-                timer += "  " + LocalizationManager.Text("heal.reward", board.Save.AwardedPotions, LobbyUnit.Growth.ClearPotionPower(board.Stage));
+                timer = LocalizationManager.Text("common.pair_double", timer,
+                    LocalizationManager.Text("heal.reward", board.Save.AwardedPotions, LobbyUnit.Growth.ClearPotionPower(board.Stage)));
             }
         }
         else if (board.Finished)

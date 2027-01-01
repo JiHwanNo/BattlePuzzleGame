@@ -9,6 +9,7 @@ internal sealed class PuzzleSkinPicker : MonoBehaviour
     [SerializeField] private PuzzleSkins _skins;
     [SerializeField] private TMP_Text _blockTitle;
     [SerializeField] private TMP_Text _tileTitle;
+    [SerializeField] private LocalizedCaption[] _arrows;
     [SerializeField] private TMP_Text _blockName;
     [SerializeField] private TMP_Text _tileName;
     [SerializeField] private Image[] _blocks;
@@ -47,6 +48,10 @@ internal sealed class PuzzleSkinPicker : MonoBehaviour
             {
                 LoadExample(i, "Block_100-" + (i + 1));
             }
+        }
+        foreach (LocalizedCaption caption in _arrows)
+        {
+            caption.Label.text = LocalizationManager.Text(caption.Key);
         }
         _blockTitle.text = LocalizationManager.Text("skin.block");
         _tileTitle.text = LocalizationManager.Text("skin.board");

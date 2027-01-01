@@ -506,7 +506,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: NEVER LAND
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -695,6 +695,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   _logo: {fileID: 944513514}
+  _startupTexts: {fileID: 4900000, guid: 22c56a016e4b4086aebb9ae33c9c2a3c, type: 3}
   _background: {fileID: 759902474}
   _settings: {fileID: 11400000, guid: 2ea27c66084b432fb1a05b0214a24251, type: 2}
 --- !u!4 &1875680570

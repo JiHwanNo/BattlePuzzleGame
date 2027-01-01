@@ -59,6 +59,7 @@ internal sealed class PopupPause : MonoBehaviour
     [SerializeField] private TMP_Text _detailBody;
     [SerializeField] private TMP_Text _pageNumber;
     [SerializeField] private TMP_Text _penaltyExample;
+    [SerializeField] private LocalizedCaption[] _examples;
     [SerializeField] private ScrollRect _scroll;
     [SerializeField] private TMP_Text _heading;
     [SerializeField] private TMP_Text _body;
@@ -96,6 +97,10 @@ internal sealed class PopupPause : MonoBehaviour
     /// 방어선 감점 <paramref name="penalty"/>와 라이프 사용 여부 <paramref name="paid"/>를 반영한다.</summary>
     internal void Bind(GameSpec spec, bool hex, int? penalty, bool paid)
     {
+        foreach (LocalizedCaption caption in _examples)
+        {
+            caption.Label.text = LocalizationManager.Text(caption.Key);
+        }
         _title.text = LocalizationManager.Text("pause.title");
         _styleLabel.text = LocalizationManager.Text("skin.title");
         _styleBack.text = LocalizationManager.Text("pause.back");
@@ -181,7 +186,7 @@ internal sealed class PopupPause : MonoBehaviour
         topic.Illustration.SetActive(true);
         _heading.text = LocalizationManager.Text(topic.TitleKey);
         _body.text = LocalizationManager.Text(topic.BodyKey, _penalty);
-        _pageNumber.text = $"{_pageIndex + 1} / {_pages.Count}";
+        _pageNumber.text = LocalizationManager.Text("common.progress", _pageIndex + 1, _pages.Count);
     }
 
     /// <summary>앞 설명으로 이동한다.</summary>

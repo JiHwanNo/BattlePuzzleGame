@@ -10,7 +10,8 @@
 
 | 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
 |---|---|---|
-| 타이틀·로딩·로비 전환 | 구현 | [Main](../Assets/02_Scripts/Manager/Main.cs)이 로딩 원화·진행률·재시도를 관리한다. 첫 로비는 카탈로그·XML 4종 → 계정 → 공용 원화 순으로 준비한다. [로딩](GAME-FLOW.md#로딩) |
+| 타이틀·로딩·로비 전환 | 구현 | [Main](../Assets/02_Scripts/Manager/Main.cs)이 로딩 원화·진행률·재시도를 관리한다. 첫 로비는 내장 영문 로딩 화면 → CDN 환경의 게임 데이터 동기화 → 일반 문구·카탈로그·폰트·XML 4종 → 계정 → 공용 원화 순으로 준비한다. [로딩](GAME-FLOW.md#로딩) |
+| 게임 화면과 로그인 복귀 안내 | 구현 | [문구 표](LOCALIZATION.md#문구-표)에서 화면 문구와 표시 형식을 읽는다. 타이틀과 로딩은 씬에 연결한 영문 표를 사용하고, 서버는 같은 기본 표로 브라우저에 한영 안내를 보낸다. |
 | 서버 계정 확인과 진행 조건 | 로컬 연동 구현 | [계정 확인](GAME-FLOW.md#서버-계정-확인) 실패 시 전환과 완주 처리를 멈춘다. [ServerProgress](../Assets/02_Scripts/Manager/UserData/ServerProgress.cs)가 진행도를 복원하고 [서버](../../Server/AccountParts.cs)는 변경 영역과 이력을 저장한다. [정기 접속 확인](../../Server/AccountStore.cs)은 입력을 막지 않는다. [방어 저장 중 참여](../Assets/02_Scripts/Lobby/LobbyMain.cs)는 한 번만 처리한다. [다음 연습](../Assets/02_Scripts/Manager/Main.cs)은 해당 로비 이동에만 전달한다. |
 | 실행 환경과 로비 진입 준비 | 부분 구현 | 플랫폼·버전·빌드 종류와 환경별 서버·CDN 주소를 읽는다. 주소·일정의 원격 수신과 운영 제한은 미연동이다. [환경 설정](MOBILE-BUILD.md) |
 | [Dev 테스트 계정 전환](../../Server/README.md#unity에서-테스트-계정-바꾸기) | 로컬 구현 | [서비스 설정](../Assets/04_Resources/ServiceSettings.asset)의 Test UID를 바꾸고 재생을 다시 시작한다. [클라이언트](SERVER.md#네트워크-초기화-순서)가 선택한 계정을 확인하고 [서버](../../Server/AccountRouter.cs)가 저장·이력·매칭 제안과 S3 목록 위치를 분리한다. [모드 순서](../../Server/LocalBattleMatches.cs)는 유휴 정리 후에도 유지한다. 빈칸에서 Dev Guest Login을 끄면 기존 기본 계정이다. |

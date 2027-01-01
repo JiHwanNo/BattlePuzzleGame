@@ -434,7 +434,7 @@ internal sealed class LeaguePage : MonoBehaviour
     private void Current(LeagueData.Season season, LeagueData.Rules rules, int level)
     {
         UserProfile profile = UserDataManager.Instance.Profile;
-        _notice.text = _shown.PendingCount > 0 ? "!" : string.Empty;
+        _notice.text = _shown.PendingCount > 0 ? Text("common.notice") : string.Empty;
         LocalizationManager.ShowNickname(_playerName, profile.Nickname);
         RefreshEntry(season, rules);
         _unplacedHome.SetActive(!season.placed);
@@ -459,7 +459,7 @@ internal sealed class LeaguePage : MonoBehaviour
         _previewDiamonds.text = rules.tiers[rules.TierIndex(level)].dia.ToString("N0");
         _playerScore.text = Text("league.score", rank, season.points);
         _stats.text = Text("league.stats", season.games, season.wins, season.draws, season.games - season.wins - season.draws,
-            Rate(season), season.best, season.games > 0 ? rules.Rank(season.peak) : "-");
+            Rate(season), season.best, season.games > 0 ? rules.Rank(season.peak) : Text("lobby.profile_blank"));
         _placement.text = Text("league.initial", rules.Rank(season.initial));
         if (_shown.history.Length > 0)
         {
@@ -483,7 +483,7 @@ internal sealed class LeaguePage : MonoBehaviour
         _fill.rectTransform.localScale = new Vector3((float)played / Math.Max(1, total), 1f, 1f);
         _placement.text = _shown.history.Length > 0 ? Text("league.previous", LeagueData.LocalRank(_shown.history[0].rank)) :
             Text("lobby.unranked");
-        _previewDiamonds.text = "-";
+        _previewDiamonds.text = Text("lobby.profile_blank");
     }
 
     /// <summary>참여에 필요한 라이프가 부족하면 <paramref name="season"/>의 <paramref name="rules"/> 안내 자리에 충전 시간을 표시한다.</summary>

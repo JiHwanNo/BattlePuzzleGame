@@ -40,7 +40,7 @@
 
 ### 에셋 및 리소스
 
-- 스프라이트·TextAsset 등 데이터는 `Assets/04_Resources/`에 두고 Addressables에 등록한다. 프리팹은 `Assets/Resources/Prefab/`에만 두고 중복 등록하지 않는다.
+- 스프라이트·TextAsset 등 데이터는 `Assets/04_Resources/`에 두고 Addressables에 등록한다. 예외로 [시작 영문 표](LOCALIZATION.md#문구-표)는 타이틀·로딩·공용 씬에 직접 연결하고 Addressables에서 제외한다. 프리팹은 `Assets/Resources/Prefab/`에만 두고 중복 등록하지 않는다.
 - Resources는 Prefab·Texture·Animation·Font·Stage 등 타입별로 나눈다. 직접 참조로 빌드에 포함하는 비등록 텍스처는 `Resources/Texture/`에 둔다.
 - 로드는 AssetManager의 `LoadAsset<T>`·`LoadAssetAsync<T>`, `LoadResource<T>`·`LoadGameObjectFromResources(Async)`만 쓴다. Addressables나 Resources를 직접 호출하지 않는다.
 - 인게임 시각 요소는 `Ingame` Sorting Layer에 그린다.
