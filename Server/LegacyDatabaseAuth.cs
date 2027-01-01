@@ -17,7 +17,7 @@ internal static class LegacyDatabaseAuth
         PlayerProfile profile = JsonSerializer.Deserialize<PlayerProfile>(
             await File.ReadAllBytesAsync(Path.Combine(sourceRoot, "Data", "player.json")), JsonSerializerOptions.Web)
             ?? throw new InvalidDataException();
-        if (!profile.IsValid() || GameSessions.IsGuestUid(profile.Uid))
+        if (!profile.IsValid())
         {
             throw new InvalidDataException();
         }
@@ -43,7 +43,12 @@ internal static class LegacyDatabaseAuth
         {
             while (await reader.ReadAsync())
             {
-                rows.Add(reader.GetString(0));
+                string uid = reader.GetString(0);
+                if (!guests.ContainsKey(uid) && !PlayerProfile.IsValidDevUid(uid))
+                {
+                    throw new InvalidDataException("인증 목록에 없는 UID가 개발 계정 형식과 일치하지 않습니다.");
+                }
+                rows.Add(uid);
             }
         }
         foreach ((string uid, SessionAccount account) in guests)
@@ -59,10 +64,6 @@ internal static class LegacyDatabaseAuth
         }
         foreach (string uid in rows)
         {
-            if (GameSessions.IsGuestUid(uid))
-            {
-                throw new InvalidDataException();
-            }
             DatabaseAccounts.Insert(connection, transaction, new SessionAccount(uid, null, HasProgressFile: true),
                 uid == profile.Uid ? profile.Nickname : LocalProfileStore.NicknameFor(uid), true);
         }

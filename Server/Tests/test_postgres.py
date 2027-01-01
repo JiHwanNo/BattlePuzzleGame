@@ -1,8 +1,10 @@
 """일회용 PostgreSQL과 파일 저장을 비교한다. 게임 DB에 실제 테스트 행을 생성한다."""
 import json
 import os
+import time
 import unittest
 import uuid
+from xml.etree import ElementTree
 
 if __package__:
     from . import test_local
@@ -73,6 +75,37 @@ class StorageTests(unittest.TestCase):
         api.start_server()
         self.assertEqual(api.request("/health")[0], 200)
 
+    def test_session_projection(self):
+        """정기 조회는 카드가 많은 계정도 전장 조회와 같은 웨이브를 표시하고 진행 번호를 유지한다."""
+        uid = "session-" + uuid.uuid4().hex
+        api = self.server(uid, True)
+        # 임시 규칙에서 한 웨이브를 1초로 줄여 필드 누락으로 항상 0을 반환하는 경우도 검출한다.
+        app = api.copy_test_app("Session")
+        api.rules_root = app / "Rules"
+        rules = api.rules_root / "LobbyStageRules.xml"
+        table = ElementTree.parse(rules)
+        table.find("Stages/Stage").set("timeLimit", "1")
+        table.write(rules, encoding="utf-8")
+        api.start_server(app / test_local.DLL.name)
+        self.assertEqual(api.request("/user/session")[0], 409)
+        board = dict(Cards=[dict(UnitKey="Rabbit", Cell=-1) for _ in range(210)],
+                     Stage=2, HighestClearedStage=1, HasWaveProgress=True)
+        opened = api.action("open", legacyBoard=json.dumps(board))
+        time.sleep(1)
+        before = api.get("snapshot")
+        status, headers, body = api.request("/user/session")
+        self.assertEqual((status, headers["Cache-Control"]), (200, "no-store"))
+        check = json.loads(body)
+        self.assertEqual(set(check), {"uid", "revision", "dataVersion", "serverUtc", "idleWaves"})
+        self.assertEqual((check["uid"], check["revision"], check["dataVersion"]),
+                         (uid, opened["user"]["revision"], test_local.data_version(api.rules_root)))
+        self.assertGreater(check["idleWaves"], 0)
+        after = api.get("snapshot")
+        self.assertEqual(after["revision"], before["revision"])
+        self.assertEqual(after["inventory"], before["inventory"])
+        self.assertLessEqual(before["defense"]["IdleWaves"], check["idleWaves"])
+        self.assertLessEqual(check["idleWaves"], after["defense"]["IdleWaves"])
+
     def test_guest_recovery(self):
         """DB 저장용 게스트는 인증 파일 없이 다시 접속하고 탈퇴 후 갱신할 수 없다."""
         api = self.server("guest-test-" + uuid.uuid4().hex, True)
@@ -85,8 +118,14 @@ class StorageTests(unittest.TestCase):
 
         account = post("/auth/guest", {})
         uid = account["uid"]
+        headers = {"Authorization": "Bearer " + account["accessToken"]}
+        self.assertEqual(api.request("/user/session", headers=headers)[0], 409)
         command = dict(uid=uid, revision=0, requestId=uuid.uuid4().hex, kind="open", data=test_local.data_version())
         receipt = post("/user/actions", command, account["accessToken"])
+        status, _, body = api.request("/user/session", headers=headers)
+        self.assertEqual(status, 200)
+        session = json.loads(body)
+        self.assertEqual((session["uid"], session["revision"]), (uid, 1))
         self.assertFalse((api.root / "App_Data/Postgres/Auth/accounts.json").exists())
         self.assertFalse((api.root / "App_Data/Auth/accounts.json").exists())
         api.stop_server()

@@ -34,16 +34,14 @@ internal sealed partial class GameSessions : IDisposable
         }
     }
 
-    /// <summary>계정마다 한 개의 접근 권한만 둔다.</summary>
-    private sealed record Access(string Hash, DateTimeOffset Until);
+    private readonly object _fileGate = new object();
     private readonly object _gate = new object();
     private readonly string _file;
     private readonly DatabaseAccounts? _database;
     private readonly IProviderLogin _providers;
     private readonly TimeProvider _time;
-    private readonly Dictionary<string, Access> _access = new Dictionary<string, Access>();
     private readonly Dictionary<string, int> _active = new Dictionary<string, int>();
-    private Dictionary<string, SessionAccount> _accounts = new Dictionary<string, SessionAccount>();
+    private readonly Dictionary<string, SessionAccount> _accounts = new Dictionary<string, SessionAccount>();
 
     /// <summary><paramref name="storage"/>의 인증 목록을 복원하고 <paramref name="providers"/>와 <paramref name="time"/>을 사용한다.
     /// DB 연결이 끊기면 <paramref name="lifetime"/>으로 종료를 요청한다.</summary>
@@ -64,7 +62,7 @@ internal sealed partial class GameSessions : IDisposable
             _database = new DatabaseAccounts(storage.Database, lifetime);
             try
             {
-                _accounts = _database.Load();
+                _pending = _database.LoadPending();
             }
             catch
             {
@@ -82,6 +80,11 @@ internal sealed partial class GameSessions : IDisposable
             foreach ((string uid, SessionAccount account) in _accounts)
             {
                 ValidateAccount(uid, account);
+                IndexFile(account, true);
+                if (account.Deleting)
+                {
+                    _pending.Add(uid, account);
+                }
             }
         }
         VerifyGuestFolders(root);
@@ -185,42 +188,90 @@ internal sealed partial class GameSessions : IDisposable
         }
     }
 
-    /// <summary><paramref name="account"/>의 변경과 <paramref name="previous"/> 세션 만료를 함께 확정한다.
-    /// 정리가 끝난 경우 <paramref name="remove"/>로 해당 행을 지운다.</summary>
-    private void Commit(SessionAccount account, SessionAccount? previous = null, bool remove = false)
+    /// <summary>파일의 <paramref name="account"/>와 <paramref name="previous"/>를 함께 저장하고
+    /// <paramref name="remove"/>이면 정리가 끝난 대상을 제외한다. 실패하면 바꾼 행만 되돌린다.</summary>
+    private void CommitFile(SessionAccount account, SessionAccount? previous, bool remove)
     {
-        Dictionary<string, SessionAccount> next = new Dictionary<string, SessionAccount>(_accounts);
-        if (previous != null)
+        lock (_fileGate)
         {
-            // 다른 계정 복구로 접근 수단이 사라진 미연동 게스트는 정리한다. 같은 UID를 연동하면 아래에서 덮어쓴다.
-            next[previous.Uid] = previous with
+            SessionAccount? old = _accounts.GetValueOrDefault(account.Uid);
+            SessionAccount? source = previous == null ? null : _accounts[previous.Uid];
+            if (previous != null)
+            {
+                _accounts[previous.Uid] = previous;
+            }
+            if (remove)
+            {
+                _accounts.Remove(account.Uid);
+            }
+            else
+            {
+                _accounts[account.Uid] = account;
+            }
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+                SaveFile(JsonSerializer.SerializeToUtf8Bytes(_accounts));
+            }
+            catch
+            {
+                if (old == null)
+                {
+                    _accounts.Remove(account.Uid);
+                }
+                else
+                {
+                    _accounts[old.Uid] = old;
+                }
+                if (source != null)
+                {
+                    _accounts[source.Uid] = source;
+                }
+                throw;
+            }
+            if (source != null)
+            {
+                IndexFile(source, false);
+                IndexFile(previous!, true);
+            }
+            if (old != null)
+            {
+                IndexFile(old, false);
+            }
+            if (!remove)
+            {
+                IndexFile(account, true);
+            }
+        }
+    }
+
+    /// <summary>예약한 <paramref name="account"/>의 생성·변경·제거와 <paramref name="previous"/>의 세션 만료를 함께 확정한다.
+    /// <paramref name="create"/>는 신규 발급, <paramref name="remove"/>는 탈퇴 정리 완료 때만 사용한다.</summary>
+    private void Commit(SessionAccount account, SessionAccount? previous = null, bool create = false, bool remove = false)
+    {
+        SessionAccount? source = null;
+        if (previous != null && previous.Uid != account.Uid)
+        {
+            source = previous with
             {
                 RefreshHash = null, Deleting = previous.Google == null && previous.Apple == null
             };
         }
-        next[account.Uid] = account;
-        if (remove)
-        {
-            next.Remove(account.Uid);
-        }
         if (_database != null)
         {
-            _database.Commit(account, !_accounts.ContainsKey(account.Uid), previous == null ? null : next[previous.Uid], remove);
+            _database.Commit(account, create, source, remove);
         }
         else
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-            SaveFile(JsonSerializer.SerializeToUtf8Bytes(next));
+            CommitFile(account, source, remove);
         }
-        if (account.RefreshHash == null || !_accounts.TryGetValue(account.Uid, out SessionAccount? old) ||
-            old.RefreshHash != account.RefreshHash)
+        lock (_gate)
         {
-            _access.Remove(account.Uid);
-        }
-        _accounts = next;
-        if (previous != null)
-        {
-            _access.Remove(previous.Uid);
+            if (source != null)
+            {
+                ApplyCommitted(source, false);
+            }
+            ApplyCommitted(account, remove);
         }
     }
 
@@ -228,7 +279,14 @@ internal sealed partial class GameSessions : IDisposable
     private LoginSession Issue(SessionAccount account, string refresh)
     {
         string token = Token();
-        _access[account.Uid] = new Access(Digest(token), _time.GetUtcNow().AddMinutes(15));
+        Access access = new Access(account, Digest(token), _time.GetUtcNow().AddMinutes(15));
+        lock (_gate)
+        {
+            Revoke(account.Uid);
+            _tokens.Add(access.Hash, access);
+            _byUid.Add(account.Uid, access);
+            _expiry.Add(access);
+        }
         return new LoginSession(account.Uid, token, refresh, account.Google != null, account.Apple != null,
             _providers.IsConfigured("google"), _providers.IsConfigured("apple"));
     }
@@ -236,13 +294,11 @@ internal sealed partial class GameSessions : IDisposable
     /// <summary>기기 저장본을 가져오지 않는 새 게스트를 생성한다.</summary>
     internal LoginSession Guest()
     {
-        lock (_gate)
-        {
-            string refresh = Token();
-            SessionAccount account = new SessionAccount("g." + Guid.NewGuid().ToString("N"), Digest(refresh));
-            Commit(account);
-            return Issue(account, refresh);
-        }
+        string refresh = Token();
+        SessionAccount account = new SessionAccount("g." + Guid.NewGuid().ToString("N"), Digest(refresh));
+        using Reservation change = Reserve(account.Uid);
+        Commit(account, create: true);
+        return Issue(account, refresh);
     }
 
     /// <summary>현재 세션의 <paramref name="refresh"/>만 복귀를 허용한다. 응답 유실 시 같은 자격으로 재시도한다.</summary>
@@ -253,19 +309,32 @@ internal sealed partial class GameSessions : IDisposable
             return null;
         }
         string hash = Digest(refresh);
-        lock (_gate)
+        SessionAccount? found = Find(AccountKey.Refresh, hash);
+        if (found == null)
         {
-            SessionAccount? account = _accounts.Values.FirstOrDefault(row => row.RefreshHash == hash && !row.Deleting);
-            if (account == null)
-            {
-                return null;
-            }
-            _database?.VerifyOwner();
-            return Issue(account, refresh);
+            return null;
+        }
+        using Reservation change = Reserve(found.Uid);
+        // 색인 조회와 예약 사이에 복구나 삭제가 끝났을 수 있다.
+        SessionAccount? account = Find(AccountKey.Uid, found.Uid);
+        if (account == null || account.Deleting || account.RefreshHash != hash)
+        {
+            return null;
+        }
+        VerifyOwner();
+        return Issue(account, refresh);
+    }
+
+    /// <summary>동기 인증 경로에서도 전용 연결을 확인하며 응답을 기다리는 동안 공용 잠금을 잡지 않는다.</summary>
+    private void VerifyOwner()
+    {
+        if (_database != null)
+        {
+            _database.VerifyOwnerAsync().GetAwaiter().GetResult();
         }
     }
 
-    /// <summary><paramref name="token"/>의 유효 기한과 현재 세션을 확인한다.</summary>
+    /// <summary>브라우저 인증에 사용할 <paramref name="token"/>이 아직 이 기기의 자격인지 확인한다.</summary>
     internal SessionAccount? Identify(string? token)
     {
         if (token == null)
@@ -273,41 +342,53 @@ internal sealed partial class GameSessions : IDisposable
             return null;
         }
         string hash = Digest(token);
-        lock (_gate)
+        SessionAccount? found = Lookup(hash);
+        if (found == null)
         {
-            foreach ((string uid, Access access) in _access)
-            {
-                if (access.Hash == hash && access.Until > _time.GetUtcNow())
-                {
-                    _database?.VerifyOwner();
-                    return _accounts[uid];
-                }
-            }
             return null;
         }
+        using Reservation change = Reserve(found.Uid);
+        VerifyOwner();
+        return Lookup(hash);
     }
 
     /// <summary><paramref name="token"/>으로 승인한 게임 요청이 끝날 때까지 계정 교체를 막는다.</summary>
-    internal Lease? Enter(string? token)
+    internal async ValueTask<Lease?> EnterAsync(string? token)
     {
-        lock (_gate)
+        if (token == null)
         {
-            SessionAccount? account = Identify(token);
-            if (account == null)
-            {
-                return null;
-            }
-            _active[account.Uid] = _active.GetValueOrDefault(account.Uid) + 1;
-            return new Lease(this, account.Uid);
+            return null;
         }
+        string hash = Digest(token);
+        SessionAccount? found = Lookup(hash);
+        if (found == null)
+        {
+            return null;
+        }
+        using Reservation change = await ReserveAsync(found.Uid);
+        if (_database != null)
+        {
+            await _database.VerifyOwnerAsync();
+        }
+        return Lookup(hash) == null ? null : BeginRequest(found.Uid);
     }
 
     /// <summary>개발 UID <paramref name="uid"/>도 쓰기 중에는 초기화할 수 없도록 추적한다.</summary>
-    internal Lease EnterDevelopment(string uid)
+    internal async ValueTask<Lease> EnterDevelopmentAsync(string uid)
+    {
+        using Reservation change = await ReserveAsync(uid);
+        if (_database != null)
+        {
+            await _database.VerifyOwnerAsync();
+        }
+        return BeginRequest(uid);
+    }
+
+    /// <summary>변경 예약을 해제하기 전에 <paramref name="uid"/>의 처리 중인 요청 수를 늘린다.</summary>
+    private Lease BeginRequest(string uid)
     {
         lock (_gate)
         {
-            _database?.VerifyOwner();
             _active[uid] = _active.GetValueOrDefault(uid) + 1;
             return new Lease(this, uid);
         }
@@ -317,101 +398,110 @@ internal sealed partial class GameSessions : IDisposable
     /// <paramref name="link"/>에 따라 현재 계정에 연결하거나 기존 계정으로 복귀한다.</summary>
     internal LoginSession? Complete(SessionAccount owner, string provider, ProviderIdentity identity, bool link)
     {
-        lock (_gate)
+        bool google = provider == "google";
+        AccountKey key = google ? AccountKey.Google : AccountKey.Apple;
+        // 값이 아직 등록되지 않은 외부 계정도 한 UID에만 연결한다. 파일 색인도 저장 전에 중복을 판정한다.
+        using Reservation subject = Reserve("subject:" + provider + ":" + identity.Subject);
+        SessionAccount? found = Find(key, identity.Subject);
+        using Reservation change = Reserve(owner.Uid, found?.Uid);
+        SessionAccount? current = Find(AccountKey.Uid, owner.Uid);
+        if (current == null || current.Deleting || current.RefreshHash == null || current.RefreshHash != owner.RefreshHash)
         {
-            if (!_accounts.TryGetValue(owner.Uid, out SessionAccount? current) || current.Deleting ||
-                current.RefreshHash == null || current.RefreshHash != owner.RefreshHash)
-            {
-                throw new InvalidOperationException("cancelled");
-            }
-            bool google = provider == "google";
-            SessionAccount? target = _accounts.Values.FirstOrDefault(row =>
-                (google ? row.Google : row.Apple) == identity.Subject);
-            if (link)
-            {
-                string? existing = google ? current.Google : current.Apple;
-                if ((target != null && target.Uid != current.Uid) || (existing != null && existing != identity.Subject))
-                {
-                    throw new InvalidOperationException("conflict");
-                }
-                target = google ? current with { Google = identity.Subject } : current with { Apple = identity.Subject };
-            }
-            if (target == null)
-            {
-                throw new InvalidOperationException("not_linked");
-            }
-            if (target.Deleting)
+            throw new InvalidOperationException("cancelled");
+        }
+        SessionAccount? target = Find(key, identity.Subject);
+        if (target?.Uid != found?.Uid)
+        {
+            return null;
+        }
+        if (link)
+        {
+            string? existing = google ? current.Google : current.Apple;
+            if ((target != null && target.Uid != current.Uid) || (existing != null && existing != identity.Subject))
             {
                 throw new InvalidOperationException("conflict");
             }
-            if (!link && (_active.ContainsKey(current.Uid) || _active.ContainsKey(target.Uid)))
-            {
-                return null;
-            }
-            if (!google && identity.ProtectedGrant != null)
-            {
-                target = target with { AppleGrant = identity.ProtectedGrant };
-            }
-            // 같은 UID에 로그인 수단을 붙일 때는 응답이 유실돼도 기존 기기의 갱신 자격을 유지한다.
-            if (link)
-            {
-                Commit(target);
-                return Issue(target, string.Empty);
-            }
-            string refresh = Token();
-            target = target with { RefreshHash = Digest(refresh) };
-            Commit(target, current);
-            return Issue(target, refresh);
+            target = google ? current with { Google = identity.Subject } : current with { Apple = identity.Subject };
         }
+        if (target == null)
+        {
+            throw new InvalidOperationException("not_linked");
+        }
+        if (target.Deleting)
+        {
+            throw new InvalidOperationException("conflict");
+        }
+        if (!link && (IsBusy(current.Uid) || IsBusy(target.Uid)))
+        {
+            return null;
+        }
+        if (!google && identity.ProtectedGrant != null)
+        {
+            target = target with { AppleGrant = identity.ProtectedGrant };
+        }
+        if (link)
+        {
+            Commit(target);
+            return Issue(target, string.Empty);
+        }
+        string refresh = Token();
+        target = target with { RefreshHash = Digest(refresh) };
+        Commit(target, current);
+        return Issue(target, refresh);
     }
 
     /// <summary><paramref name="token"/>의 세션을 끝낸다. <paramref name="delete"/> 요청은 영구 삭제 대기로 저장한다.</summary>
     internal IResult End(string? token, bool delete)
     {
-        lock (_gate)
+        if (token == null)
         {
-            SessionAccount? account = Identify(token);
-            if (account == null)
-            {
-                return Results.Unauthorized();
-            }
-            if (_active.ContainsKey(account.Uid) || (!delete && account.Google == null && account.Apple == null))
-            {
-                return Results.Conflict();
-            }
-            if (!delete && !(account.Google != null && _providers.IsConfigured("google")) &&
-                !(account.Apple != null && _providers.IsConfigured("apple")))
-            {
-                return Results.StatusCode(503);
-            }
-            Commit(account with { RefreshHash = null, Deleting = delete });
-            return Results.Ok(new { ok = true });
+            return Results.Unauthorized();
         }
+        string hash = Digest(token);
+        SessionAccount? found = Lookup(hash);
+        if (found == null)
+        {
+            return Results.Unauthorized();
+        }
+        using Reservation change = Reserve(found.Uid);
+        SessionAccount? account = Lookup(hash);
+        if (account == null)
+        {
+            return Results.Unauthorized();
+        }
+        if (IsBusy(account.Uid) || (!delete && account.Google == null && account.Apple == null))
+        {
+            return Results.Conflict();
+        }
+        if (!delete && !(account.Google != null && _providers.IsConfigured("google")) &&
+            !(account.Apple != null && _providers.IsConfigured("apple")))
+        {
+            return Results.StatusCode(503);
+        }
+        Commit(account with { RefreshHash = null, Deleting = delete });
+        return Results.Ok(new { ok = true });
     }
 
     /// <summary><paramref name="uid"/>의 진행 파일이 <paramref name="directory"/>에 생성된 이력을 남긴다.
     /// 저장된 적 있는 진행 파일이 사라지면 새 게임으로 덮어쓰지 않는다.</summary>
     internal bool CheckProgressFile(string uid, string directory)
     {
-        // DB는 계정과 진행 존재 여부를 한 트랜잭션에서 기록하고 조회 시 함께 검사한다.
         if (_database != null)
         {
             return true;
         }
+        using Reservation change = Reserve(uid);
         bool exists = File.Exists(Path.Combine(directory, "progress.json"));
-        lock (_gate)
+        SessionAccount? account = Find(AccountKey.Uid, uid);
+        if (account == null || account.HasProgressFile)
         {
-            SessionAccount account = _accounts[uid];
-            if (account.HasProgressFile)
-            {
-                return exists;
-            }
-            if (exists)
-            {
-                Commit(account with { HasProgressFile = true });
-            }
-            return true;
+            return account != null && exists;
         }
+        if (exists)
+        {
+            Commit(account with { HasProgressFile = true });
+        }
+        return true;
     }
 
     /// <summary>게시 전에 <paramref name="uid"/>의 정리 대상 <paramref name="bucket"/>을 기록한다.</summary>
@@ -421,44 +511,48 @@ internal sealed partial class GameSessions : IDisposable
         {
             return;
         }
-        lock (_gate)
+        using Reservation change = Reserve(uid);
+        SessionAccount? account = Find(AccountKey.Uid, uid);
+        if (account == null || account.Deleting)
         {
-            SessionAccount account = _accounts[uid];
-            string[] buckets = account.Buckets ?? [];
-            if (!buckets.Contains(bucket))
-            {
-                Commit(account with { Buckets = [.. buckets, bucket] });
-            }
+            throw new InvalidDataException("게시 대상 계정이 없습니다.");
+        }
+        string[] buckets = account.Buckets ?? [];
+        if (!buckets.Contains(bucket))
+        {
+            Commit(account with { Buckets = [.. buckets, bucket] });
         }
     }
 
-    /// <summary>재시작 후에도 남아 있는 탈퇴 요청을 찾는다.</summary>
+    /// <summary>만료된 접근 토큰을 정리하고 재시작 후에도 남아 있는 탈퇴 요청을 찾는다.</summary>
     internal SessionAccount[] PendingRemoval()
     {
+        SessionAccount[] pending;
         lock (_gate)
         {
-            SessionAccount[] pending = _accounts.Values.Where(row => row.Deleting).ToArray();
-            if (pending.Length > 0)
-            {
-                _database?.VerifyOwner();
-            }
-            return pending;
+            ExpireTokens();
+            pending = _pending.Values.ToArray();
         }
+        if (pending.Length > 0)
+        {
+            VerifyOwner();
+        }
+        return pending;
     }
 
     /// <summary><paramref name="account"/>의 남은 정리 작업만 보관한다. 모두 끝나면 인증 기록을 제거한다.</summary>
     internal void SaveRemoval(SessionAccount account)
     {
+        using Reservation change = Reserve(account.Uid);
+        bool finished = account.AppleGrant == null && account.Buckets is not { Length: > 0 };
         lock (_gate)
         {
-            if (account.Deleting)
+            if (!account.Deleting || !_pending.TryGetValue(account.Uid, out SessionAccount? saved) ||
+                (!finished && saved == account))
             {
-                bool finished = account.AppleGrant == null && account.Buckets is not { Length: > 0 };
-                if (finished || _accounts[account.Uid] != account)
-                {
-                    Commit(account, remove: finished);
-                }
+                return;
             }
         }
+        Commit(account, remove: finished);
     }
 }

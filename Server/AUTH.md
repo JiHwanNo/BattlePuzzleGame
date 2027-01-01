@@ -51,6 +51,10 @@ JSON 필드는 camelCase다. 게임 요청은 `Authorization: Bearer <accessToke
 
 [GameSessions](GameSessions.cs)는 UID, 갱신 토큰 다이제스트, 제공자별 주체 ID, 보호된 Apple 철회 자격, 게시 버킷과 삭제 상태를 관리한다. 접근 토큰과 브라우저 인증 대기는 재시작하면 사라진다.
 
+- [세션 색인](SessionIndex.cs)은 해시로 자격을 조회한다. 재발급·교체·탈퇴 시 이전 토큰을 즉시 제거한다. 만료 시각은 매 요청에서 확인하며 탈퇴 정리 주기에도 기한이 지난 항목을 제거한다.
+- [게임 요청](AccountRouter.cs)과 인증 변경은 대상 UID에서만 순서를 조율한다. 복구는 원래 계정과 복구 대상을 함께 예약하며, 같은 외부 계정의 연동은 제공자와 주체 ID별로 한 번에 하나씩 처리한다. 처리 중인 게임 요청이 있으면 탈퇴·관리자 삭제는 409, 복구 조회는 `pending`이다.
+- 파일 모드의 인증 목록은 하나의 파일이므로 교체를 순차 처리한다. 인증 변경에 실패하면 이전 메모리 정보와 색인을 유지한다. 첫 `open` 진행도 저장 후 생성 이력 기록만 실패하면 503이다. 같은 요청 ID와 내용을 다시 보내면 생성 이력을 복구하고 저장한 영수증을 반환한다.
+
 - [DB 모드](POSTGRES.md)는 `puzzle_game.accounts`를 사용한다. DB마다 서버 한 개만 실행한다. [관리자 도구](../AdminTool/README.md)에서 삭제를 승인하면 세션을 차단하고 진행 상태와 이력·영수증을 정리한다. 외부 작업이 남으면 삭제 대기 상태를 유지한다.
 - 파일 모드는 `App_Data/Auth/accounts.json`을 임시 파일로 쓴 뒤 교체한다. Windows에서 파일이 잠기면 최대 310ms 동안 재시도하고, 교체 실패 시 기존 자격을 유지하고 503을 반환한다. 저장 루트에 초기화 표식 `auth.initialized`, `Auth` 폴더 또는 게스트 진행 폴더가 남아 있는데 인증 목록이 없으면 기동을 중단한다. 인증 목록에 기존 게스트 진행 폴더의 UID가 빠졌거나 미연동 게스트의 갱신 정보가 손상된 경우에도 중단한다. 이때 같은 시점의 백업에서 목록과 진행 데이터를 복원한다. [게임 진행 파일](STORAGE.md#파일과-조회-경로)은 인증 목록과 함께 백업한다. [AccountRouter](AccountRouter.cs)는 최초 open 후 진행 파일 생성 이력을 인증 목록에 남긴다. 기존 파일 저장 계정도 진행 파일을 처음 확인할 때 기록한다. 이후 진행 폴더가 사라지면 해당 계정의 요청에 503을 반환하고 초기화를 막는다. Apple 철회에는 별도로 ASP.NET Core Data Protection 키도 필요하다.
 
@@ -60,6 +64,8 @@ JSON 필드는 camelCase다. 게임 요청은 `Authorization: Bearer <accessToke
 
 ## 자동 검사
 
+- [DB 인증 검사](Tests/AuthFlow/DatabaseTests.cs)는 [일회용 PostgreSQL](POSTGRES.md#검사)을 지정한 경우에만 실행한다. 한 UID의 잠금을 유지한 채 다른 UID의 요청 승인, 탈퇴 후 대기 요청 거절, 외부 계정 동시 연동과 기기 교체를 확인한다.
+- [프로필 검사](Tests/test_profile.py)는 잘못된 개발 UID와 첫 저장 이력 기록 실패 후의 재시작을 확인한다.
 - `py -3 -B Server/Tests/test_local.py -k test_guest`로 발급·복귀·인증 강제·타 계정 요청 차단·탈퇴·게시 버킷 재연결을 검사한다.
 - `dotnet run --project Server/Tests/AuthFlow -c Release`로 모의 서명과 잘못된 응답 거부, 실제 HTTP 콜백 처리, 취소·중복 연동·기기 전환·만료·로그아웃과 연동 여부 누락·만료 직전 승인 재조회·인증 목록 유실을 검사한다.
 - `dotnet run --project Client/Tests/UserData -c Release`로 클라이언트의 재접속과 응답 처리, 세션 만료, 다른 실행 창의 자격 보존과 취소 재시도를 검사한다. 외부 계정과 실기기 검사는 [별도 절차](PROVIDERS.md#실제-계정-확인-순서)를 따른다.

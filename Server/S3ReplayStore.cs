@@ -153,9 +153,11 @@ internal sealed class S3ReplayStore : IDisposable
         return account with { Buckets = Array.FindAll(account.Buckets, name => name != _bucket) };
     }
 
-    /// <summary>계정 <paramref name="uid"/>의 <paramref name="mode"/> 키에 확정 원문 <paramref name="record"/>와 완주 정보 <paramref name="publication"/>를 게시한다.</summary>
-    internal async Task UploadAsync(string uid, PuzzleType mode, string record, ReplayPublication publication)
+    /// <summary>계정 <paramref name="uid"/>의 <paramref name="mode"/> 키에 확정 원문 <paramref name="record"/>와 완주 정보 <paramref name="publication"/>를 게시한다.
+    /// <paramref name="cancellation"/>으로 요청에 속한 모든 게시의 제한 시간을 공유한다.</summary>
+    internal async Task UploadAsync(string uid, PuzzleType mode, string record, ReplayPublication publication, CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
         _sessions.TrackPublication(uid, publication.Bucket);
         using JsonDocument document = JsonDocument.Parse(record);
         StoredReplay value = new StoredReplay(publication.DataVersion, publication.Nickname, publication.LeagueRank,
@@ -166,13 +168,12 @@ internal sealed class S3ReplayStore : IDisposable
             throw new InvalidDataException("리플레이 크기 초과");
         }
         using MemoryStream body = new MemoryStream(bytes, false);
-        using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(7));
         // 삭제 후 쓰면 요청이 실패한 동안 정상 기록까지 사라진다. 같은 키를 PUT으로 교체한다.
         await _s3!.PutObjectAsync(new PutObjectRequest
         {
             BucketName = _bucket, Key = Prefix + mode + "/" + FileName(uid),
             ContentType = "application/json", InputStream = body, UseChunkEncoding = false
-        }, timeout.Token);
+        }, cancellation);
     }
 
     /// <summary>목록의 <paramref name="key"/>가 지정된 <paramref name="folder"/>의 계정 파일인지 검사한다.</summary>

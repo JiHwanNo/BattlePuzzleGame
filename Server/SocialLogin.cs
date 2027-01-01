@@ -12,6 +12,7 @@ internal sealed class SocialLogin
         internal DateTimeOffset Expires = expires;
         internal readonly string State = GameSessions.Token();
         internal bool Consumed;
+        internal bool Polling;
         internal ProviderIdentity? Identity;
         internal string Status = "pending";
         internal string? Previous;
@@ -90,22 +91,23 @@ internal sealed class SocialLogin
         {
             return Results.StatusCode(503);
         }
+        using IDisposable reservation = _sessions.ReserveFlow(owner.Uid);
+        Flow flow = new Flow(owner, body.Provider, link, _time.GetUtcNow().AddMinutes(5));
+        string pollToken = GameSessions.Token();
+        string url = _providers.Start(flow.Provider, flow.State);
         lock (_flows)
         {
             DateTimeOffset now = _time.GetUtcNow();
             foreach ((string key, Flow old) in _flows)
             {
-                if (old.Expires <= now || (old.Result == null && old.Owner.Uid == owner.Uid))
+                if (!old.Polling && (old.Expires <= now || (old.Result == null && old.Owner.Uid == owner.Uid)))
                 {
                     _flows.Remove(key);
                 }
             }
-            Flow flow = new Flow(owner, body.Provider, link, now.AddMinutes(5));
-            string pollToken = GameSessions.Token();
-            string url = _providers.Start(flow.Provider, flow.State);
             _flows.Add(pollToken, flow);
-            return Results.Ok(new { url, pollToken });
         }
+        return Results.Ok(new { url, pollToken });
     }
 
     /// <summary><paramref name="provider"/>가 돌려준 <paramref name="request"/>의 상태값을 한 번만 소비하고 서버에서 코드를 교환한다.</summary>
@@ -175,32 +177,64 @@ internal sealed class SocialLogin
         {
             return Results.Unauthorized();
         }
+        Flow? flow;
         lock (_flows)
         {
-            if (!_flows.TryGetValue(body.PollToken, out Flow? flow) || flow.Expires <= _time.GetUtcNow())
+            if (!_flows.TryGetValue(body.PollToken, out flow))
             {
                 return Results.Ok(new { status = "timeout" });
             }
-            // 응답을 잃으면 원래 토큰으로 같은 결과만 재조회할 수 있다.
-            if (flow.Result != null)
+        }
+        using IDisposable reservation = _sessions.ReserveFlow(flow.Owner.Uid);
+        lock (_flows)
+        {
+            if (_flows.GetValueOrDefault(body.PollToken) != flow || flow.Expires <= _time.GetUtcNow())
             {
-                if (flow.Previous != bearer || _sessions.Identify(flow.Result.AccessToken) == null)
-                {
-                    return Results.Unauthorized();
-                }
-                return Results.Ok(new { status = "ok", session = flow.Result });
+                return Results.Ok(new { status = "timeout" });
             }
-            if (flow.Previous != null)
+            // 만료 직전 시작한 확정 요청을 다른 UID의 만료 정리가 지우지 않도록 한다.
+            flow.Polling = true;
+        }
+        try
+        {
+            return PollReserved(flow, body.PollToken, bearer, cancel);
+        }
+        finally
+        {
+            lock (_flows)
             {
-                // 취소 응답을 잃은 원래 요청만 취소 결과를 다시 받는다.
-                string status = cancel && flow.Previous == bearer ? "cancelled" : "timeout";
-                return Results.Ok(new { status });
+                flow.Polling = false;
             }
-            SessionAccount? owner = _sessions.Identify(bearer);
-            if (owner == null || owner.Uid != flow.Owner.Uid || owner.RefreshHash != flow.Owner.RefreshHash)
+        }
+    }
+
+    /// <summary>예약한 <paramref name="flow"/>와 <paramref name="pollToken"/>을 <paramref name="bearer"/>로 확인한다.
+    /// <paramref name="cancel"/>이면 취소한다. 인증 DB를 기다리는 동안 다른 계정의 조회와 콜백을 허용한다.</summary>
+    private IResult PollReserved(Flow flow, string pollToken, string bearer, bool cancel)
+    {
+        // 결과와 취소는 같은 UID의 예약을 가진 요청만 바꾼다.
+        if (flow.Result != null)
+        {
+            if (flow.Previous != bearer || _sessions.Identify(flow.Result.AccessToken) == null)
             {
                 return Results.Unauthorized();
             }
+            return Results.Ok(new { status = "ok", session = flow.Result });
+        }
+        if (flow.Previous != null)
+        {
+            // 취소 응답을 잃은 원래 요청만 취소 결과를 다시 받는다.
+            string status = cancel && flow.Previous == bearer ? "cancelled" : "timeout";
+            return Results.Ok(new { status });
+        }
+        SessionAccount? owner = _sessions.Identify(bearer);
+        if (owner == null || owner.Uid != flow.Owner.Uid || owner.RefreshHash != flow.Owner.RefreshHash)
+        {
+            return Results.Unauthorized();
+        }
+        ProviderIdentity? identity;
+        lock (_flows)
+        {
             if (cancel)
             {
                 flow.Consumed = true;
@@ -210,30 +244,39 @@ internal sealed class SocialLogin
             }
             if (flow.Status != "pending")
             {
-                _flows.Remove(body.PollToken);
+                _flows.Remove(pollToken);
                 return Results.Ok(new { status = flow.Status });
             }
-            if (flow.Identity == null)
+            identity = flow.Identity;
+        }
+        if (identity == null)
+        {
+            return Results.Ok(new { status = "pending" });
+        }
+        LoginSession? result;
+        try
+        {
+            result = _sessions.Complete(owner, flow.Provider, identity, flow.Link);
+        }
+        catch (InvalidOperationException error) when (error.Message is "conflict" or "not_linked" or "cancelled")
+        {
+            lock (_flows)
             {
-                return Results.Ok(new { status = "pending" });
+                _flows.Remove(pollToken);
             }
-            try
-            {
-                flow.Result = _sessions.Complete(owner, flow.Provider, flow.Identity, flow.Link);
-            }
-            catch (InvalidOperationException error) when (error.Message is "conflict" or "not_linked" or "cancelled")
-            {
-                _flows.Remove(body.PollToken);
-                return Results.Ok(new { status = error.Message });
-            }
-            if (flow.Result == null)
-            {
-                return Results.Ok(new { status = "pending" });
-            }
-            // 브라우저 만료 직전 확정한 결과도 응답 유실 후 같은 요청으로 다시 받을 수 있다.
+            return Results.Ok(new { status = error.Message });
+        }
+        if (result == null)
+        {
+            return Results.Ok(new { status = "pending" });
+        }
+        // 브라우저 만료 직전 확정한 결과도 응답 유실 후 같은 요청으로 다시 받을 수 있다.
+        lock (_flows)
+        {
+            flow.Result = result;
             flow.Expires = _time.GetUtcNow().AddMinutes(5);
             flow.Previous = bearer;
-            return Results.Ok(new { status = "ok", session = flow.Result });
         }
+        return Results.Ok(new { status = "ok", session = result });
     }
 }

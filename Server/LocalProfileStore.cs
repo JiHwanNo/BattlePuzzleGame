@@ -13,9 +13,26 @@ internal sealed record PlayerProfile
     public required ulong FreeDia { get; init; }
     public required ulong PaidDia { get; init; }
 
-    /// <summary>계정 식별자와 닉네임이 있고 잔액이 모두 유효한지 확인한다.</summary>
-    public bool IsValid() =>
-        !string.IsNullOrWhiteSpace(Uid) && !string.IsNullOrWhiteSpace(Nickname) &&
+    /// <summary>기본 프로필과 개발 헤더의 <paramref name="uid"/>가 DB의 개발 계정 조건에 맞는지 확인한다.</summary>
+    internal static bool IsValidDevUid(string? uid)
+    {
+        if (uid == null || uid.Length is < 1 or > 64)
+        {
+            return false;
+        }
+        foreach (char value in uid)
+        {
+            if (!char.IsAsciiLetterOrDigit(value) && value != '-' && value != '_')
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>개발 계정은 DB 형식까지 확인한다. <paramref name="guest"/>이면 독립된 서버 UID로 초기값만 사용한다.</summary>
+    public bool IsValid(bool guest = false) =>
+        (guest || IsValidDevUid(Uid)) && !string.IsNullOrWhiteSpace(Nickname) &&
         FreeGold <= ulong.MaxValue - PaidGold && FreeDia <= ulong.MaxValue - PaidDia;
 }
 
@@ -65,9 +82,10 @@ internal sealed class LocalProfileStore : IAccountProfiles
         {
             await using FileStream stream = File.OpenRead(_path);
             PlayerProfile? profile = await JsonSerializer.DeserializeAsync<PlayerProfile>(stream, Options);
-            if (profile != null && profile.IsValid() && !GameSessions.IsGuestUid(profile.Uid))
+            bool guest = devUid != null && GameSessions.IsGuestUid(devUid);
+            if (profile != null && profile.IsValid(guest))
             {
-                if (devUid == null || devUid == profile.Uid)
+                if (devUid == null || (!guest && devUid == profile.Uid))
                 {
                     return new AccountLocation(profile, _root);
                 }
@@ -76,7 +94,7 @@ internal sealed class LocalProfileStore : IAccountProfiles
                 PlayerProfile selected = profile with { Uid = devUid, Nickname = nickname, LeagueRank = null };
                 return new AccountLocation(selected, DirectoryFor(_root, devUid));
             }
-            _logger.LogWarning("로컬 계정의 식별자, 닉네임 또는 잔액을 확인하세요.");
+            _logger.LogWarning("Data/player.json의 UID(영문·숫자·밑줄·하이픈 1~64자), 닉네임 또는 잔액을 확인하세요.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {

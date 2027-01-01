@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
+using Puzzle.Core;
 
 namespace PuzzleGame.Server;
 
@@ -12,6 +13,29 @@ internal sealed class PostgresProgress(NpgsqlDataSource database, string uid, st
         long LastSeen, long TickAt, long IdleSince, int LastDefenseSeconds, Grant[] Rewards, ulong PuzzleGold,
         UserData User, InventoryData Inventory, DefenseData Defense);
 
+    private const string SnapshotQuery = """
+        SELECT p.revision, a.has_progress, a.deleting, p.state::text, p.pending::text
+        FROM puzzle_game.accounts a LEFT JOIN puzzle_game.progress p USING (uid) WHERE a.uid = $1
+        """;
+
+    // 큰 JSON을 필드마다 다시 풀지 않도록 한 행에서 필요한 값과 필수 영역의 존재 여부만 추린다.
+    private const string SessionQuery = """
+        SELECT p.revision, a.has_progress, a.deleting,
+               jsonb_typeof(s."Defense"->'Board') = 'object' AND jsonb_typeof(s."Defense"->'States') = 'array'
+               AND jsonb_typeof(s."Inventory"->'CardPoints') = 'array'
+               AND jsonb_typeof(s."Inventory"->'Cards') = 'array' AND jsonb_typeof(s."Inventory"#>'{Cards,0}') = 'object'
+               AND jsonb_typeof(s."User") = 'object' AND jsonb_typeof(s."Rewards") = 'array'
+               AND COALESCE((s."User"->>'ExtraLives')::numeric, 0) BETWEEN 0 AND $2 AS valid,
+               COALESCE(s."IdleSince", 0), COALESCE(b."HighestClearedStage", 0),
+               COALESCE(b."IdleWaveSeconds", 0), COALESCE(b."IdleWaves", 0), COALESCE(b."IdleRemainder", 0)
+        FROM puzzle_game.accounts a LEFT JOIN puzzle_game.progress p USING (uid)
+        LEFT JOIN LATERAL jsonb_to_record(p.state) AS s(
+            "IdleSince" bigint, "Defense" jsonb, "Inventory" jsonb, "User" jsonb, "Rewards" jsonb) ON true
+        LEFT JOIN LATERAL jsonb_to_record(s."Defense"->'Board') AS b(
+            "HighestClearedStage" int, "IdleWaveSeconds" int, "IdleWaves" int, "IdleRemainder" int) ON true
+        WHERE a.uid = $1
+        """;
+
     private readonly Dictionary<LobbyCard, Guid> _ids = new Dictionary<LobbyCard, Guid>();
     private long _revision;
     private bool _registered;
@@ -22,12 +46,13 @@ internal sealed class PostgresProgress(NpgsqlDataSource database, string uid, st
     /// <summary>하나의 확정본에서 <paramref name="query"/>에 필요한 계정과 게시 상태를 복원한다.</summary>
     public async Task LoadAsync(string? query)
     {
-        await using NpgsqlCommand command = database.CreateCommand(
-            """
-            SELECT p.revision, p.state::text, p.pending::text, a.has_progress, a.deleting
-            FROM puzzle_game.accounts a LEFT JOIN puzzle_game.progress p USING (uid) WHERE a.uid = $1
-            """);
+        bool session = query == "session";
+        await using NpgsqlCommand command = database.CreateCommand(session ? SessionQuery : SnapshotQuery);
         command.Parameters.AddWithValue(uid);
+        if (session)
+        {
+            command.Parameters.AddWithValue(NpgsqlDbType.Numeric, (decimal)ulong.MaxValue - PlayerLives.Capacity);
+        }
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
         if (!await reader.ReadAsync())
         {
@@ -38,7 +63,7 @@ internal sealed class PostgresProgress(NpgsqlDataSource database, string uid, st
             return;
         }
         _registered = true;
-        if (reader.GetBoolean(4) || reader.GetBoolean(3) == reader.IsDBNull(0))
+        if (reader.GetBoolean(2) || reader.GetBoolean(1) == reader.IsDBNull(0))
         {
             throw new InvalidDataException("계정과 진행 정보 불일치");
         }
@@ -47,7 +72,12 @@ internal sealed class PostgresProgress(NpgsqlDataSource database, string uid, st
             return;
         }
         _revision = reader.GetInt64(0);
-        Snapshot saved = JsonSerializer.Deserialize<Snapshot>(reader.GetString(1), DefenseData.Fields)
+        if (session)
+        {
+            State = ReadSession(reader);
+            return;
+        }
+        Snapshot saved = JsonSerializer.Deserialize<Snapshot>(reader.GetString(3), DefenseData.Fields)
             ?? throw new InvalidDataException("DB 계정 정보 누락");
         if (saved.Defense?.Board == null || saved.Inventory == null || saved.User == null || saved.Rewards == null ||
             saved.User.ExtraLives > ulong.MaxValue - PlayerLives.Capacity)
@@ -64,8 +94,30 @@ internal sealed class PostgresProgress(NpgsqlDataSource database, string uid, st
         };
         saved.User.Restore(State);
         saved.Inventory.Restore(State, _ids, saved.Defense.States);
-        PendingReplays = JsonSerializer.Deserialize<ReplayPublication[]>(reader.GetString(2), GameRules.Fields)
+        PendingReplays = JsonSerializer.Deserialize<ReplayPublication[]>(reader.GetString(4), GameRules.Fields)
             ?? throw new InvalidDataException("DB 게시 목록 누락");
+    }
+
+    /// <summary>정기 조회의 <paramref name="reader"/>에서 공용 방치 보상 계산에 필요한 값만 복원한다.</summary>
+    private Account ReadSession(NpgsqlDataReader reader)
+    {
+        if (reader.IsDBNull(3) || !reader.GetBoolean(3))
+        {
+            throw new InvalidDataException("DB 저장 영역 오류");
+        }
+        LobbyDefenseBoard.Progress board = new LobbyDefenseBoard.Progress
+        {
+            HighestClearedStage = reader.GetInt32(5),
+            IdleWaveSeconds = reader.GetInt32(6),
+            IdleWaves = reader.GetInt32(7),
+            IdleRemainder = reader.GetInt32(8)
+        };
+        if (board.HighestClearedStage < 0 || board.IdleWaves < 0 ||
+            board.IdleRemainder is < 0 or >= ReturnReward.IdleSecondsPerUnit)
+        {
+            throw new InvalidDataException("DB 방치 보상 정보 오류");
+        }
+        return new Account { Uid = uid, Revision = _revision, IdleSince = reader.GetInt64(4), Board = board };
     }
 
     /// <summary>요청 <paramref name="id"/>가 이미 반영되었다면 처음 승인한 응답을 읽는다.</summary>

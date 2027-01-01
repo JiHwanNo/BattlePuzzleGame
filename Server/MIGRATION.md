@@ -28,6 +28,8 @@ dotnet run --project Server --no-launch-profile -- --import-accounts 'D:\Backups
 
 ## 범위와 점검
 
+[개발 UID 검사](LocalProfileStore.cs)는 기본 프로필·개발 계정 폴더·[구형 DB 인증 이전](LegacyDatabaseAuth.cs)에 [같은 형식](JSON-API.md#통신-규칙)을 적용한다. 점이나 공백 등이 포함된 개발 UID가 있으면 이전을 중단한다. 저장본과 영수증에도 UID가 있으므로 프로필만 바꾸거나 UID를 자동 치환하지 않는다. 게스트 UID는 별도로 인증 목록과 대조한다.
+
 | 원본 | 확인하는 내용 |
 |---|---|
 | `Data/player.json`, 기본 계정과 `App_Data/Accounts` | 기본 UID와 닉네임, 초기 잔액 범위, 대소문자를 구별하는 개발용 UID와 게스트 폴더를 확인한다. 새 계정의 초기값은 계속 서버 프로필이 제공한다. |
@@ -44,3 +46,4 @@ dotnet run --project Server --no-launch-profile -- --import-accounts 'D:\Backups
 - 실제 접속을 열기 전에 새 서버에서 기존 기기의 갱신 자격으로 복귀한다. 이전 서버의 메모리에만 있던 접근 토큰은 만료된다. 대표 계정별 UID·잔액·카드·전장·거래 이력과 기존 요청의 재전송 결과를 확인한다. 탈퇴 대기와 게시 대기는 새 서버가 재개할 수 있다.
 - 전환 전에 대상 DB의 별도 백업과 복원도 확인한다. 원본으로 복귀할 때는 새 서버부터 중단한다. 새 쓰기나 외부 게시·탈퇴 처리가 있었다면 이전 백업으로 바로 되돌리지 말고 변경 내역과 외부 상태를 대조한다.
 - [이전 회귀 검사](Tests/test_migration.py)는 두 스키마가 설치된 **새 일회용 DB**의 연결 문자열을 `PUZZLE_TEST_MIGRATION`에 지정한 뒤 `py -3 -B Server/Tests/test_migration.py`로 실행한다. 임시 원본과 모의 S3를 사용하며 적용된 DB 행은 남긴다. 반복 검사에는 새 DB가 필요하다.
+- [기본 UID와 첫 저장 검사](Tests/test_profile.py)는 `py -3 -B Server/Tests/test_profile.py`로 실행한다. `PUZZLE_TEST_POSTGRES`에 별도 일회용 DB를 지정하면 파일과 DB 양쪽에서 기본 UID와 개발 헤더의 허용 범위를 확인한다.

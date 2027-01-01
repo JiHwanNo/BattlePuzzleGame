@@ -52,7 +52,7 @@ internal sealed class AccountRouter
             return Results.BadRequest();
         }
         bool authorized = request.Headers.ContainsKey("Authorization");
-        using GameSessions.Lease? session = authorized ? _sessions.Enter(GameSessions.Bearer(request)) : null;
+        using GameSessions.Lease? session = authorized ? await _sessions.EnterAsync(GameSessions.Bearer(request)) : null;
         if (authorized && session == null)
         {
             return Results.Unauthorized();
@@ -66,8 +66,7 @@ internal sealed class AccountRouter
                 return Results.StatusCode(403);
             }
             devUid = values.ToString();
-            if (values.Count != 1 || devUid.Length is < 1 or > 64 ||
-                devUid.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
+            if (values.Count != 1 || !PlayerProfile.IsValidDevUid(devUid))
             {
                 return Results.BadRequest();
             }
@@ -91,16 +90,16 @@ internal sealed class AccountRouter
         {
             return Results.BadRequest();
         }
-        if (session != null && !_sessions.CheckProgressFile(session.Uid, location.Directory))
+        if (session != null && !TryCheckProgressFile(session.Uid, location.Directory))
         {
             return Results.StatusCode(503);
         }
-        using GameSessions.Lease? test = session == null ? _sessions.EnterDevelopment(location.Profile.Uid) : null;
+        using GameSessions.Lease? test = session == null ? await _sessions.EnterDevelopmentAsync(location.Profile.Uid) : null;
         Entry entry = Acquire(location.Directory);
         try
         {
             IResult result = await entry.Store.Handle(location.Profile, request, name, command, offset, limit);
-            if (session != null && command?.Kind == "open" && !_sessions.CheckProgressFile(session.Uid, location.Directory))
+            if (session != null && command?.Kind == "open" && !TryCheckProgressFile(session.Uid, location.Directory))
             {
                 return Results.StatusCode(503);
             }
@@ -113,6 +112,21 @@ internal sealed class AccountRouter
                 entry.Users--;
                 entry.IdleSince = Environment.TickCount64;
             }
+        }
+    }
+
+    /// <summary>게스트 <paramref name="uid"/>의 <paramref name="directory"/>에 생성된 진행 파일을 확인한다.
+    /// 최초 저장 후 인증 목록 쓰기만 실패한 경우에도 같은 요청으로 재시도할 수 있도록 실패를 반환한다.</summary>
+    private bool TryCheckProgressFile(string uid, string directory)
+    {
+        try
+        {
+            return _sessions.CheckProgressFile(uid, directory);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning("게스트 진행 파일 생성 이력 기록 실패 ({Kind})", error.GetType().Name);
+            return false;
         }
     }
 

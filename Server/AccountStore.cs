@@ -75,7 +75,7 @@ internal sealed class AccountStore
                 }
                 return Read(name, account, profile, now, request);
             }
-            return await Commit(command, profile, files, now);
+            return await Commit(command, profile, files, now, request.HttpContext.RequestAborted);
         }
         catch (Exception error) when (error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
         {
@@ -256,8 +256,9 @@ internal sealed class AccountStore
         return saved;
     }
 
-    /// <summary><paramref name="cmd"/>를 <paramref name="profile"/>의 <paramref name="files"/> 사본에 적용하고 <paramref name="now"/> 기준으로 한 번만 확정한다.</summary>
-    private async Task<IResult> Commit(Command cmd, PlayerProfile profile, IProgressSession files, long now)
+    /// <summary><paramref name="cmd"/>를 <paramref name="profile"/>의 <paramref name="files"/> 사본에 적용하고 <paramref name="now"/> 기준으로 한 번만 확정한다.
+    /// <paramref name="requestAborted"/>는 확정 후 게시 재시도에만 적용한다.</summary>
+    private async Task<IResult> Commit(Command cmd, PlayerProfile profile, IProgressSession files, long now, CancellationToken requestAborted)
     {
         Account? account = files.State;
         if (cmd.Uid != profile.Uid || !Guid.TryParseExact(cmd.RequestId, "N", out Guid requestId) || string.IsNullOrEmpty(cmd.Kind))
@@ -274,7 +275,7 @@ internal sealed class AccountStore
             }
             if (previous.Revision == account.Revision)
             {
-                await PublishPendingAsync(files, account, replaying: true);
+                await PublishPendingAsync(files, account, requestAborted, replaying: true);
             }
             return previous.Replay(account.Revision);
         }
@@ -297,7 +298,7 @@ internal sealed class AccountStore
             {
                 return Results.Conflict();
             }
-            await PublishPendingAsync(files, account, replaying: true);
+            await PublishPendingAsync(files, account, requestAborted, replaying: true);
             return Results.Ok(Receipt(account, profile, now));
         }
         // 클라이언트가 다른 게임 데이터로 예측한 행동은 판정하지 않고 데이터부터 맞추게 한다. 이미 확정한 요청의 재전송은 위에서 그대로 답한다.
@@ -410,7 +411,7 @@ internal sealed class AccountStore
             _offer = null;
             _offeredTutorial = PuzzleType.None;
         }
-        await PublishPendingAsync(files, account);
+        await PublishPendingAsync(files, account, requestAborted);
         if (cmd.DefenseSeconds > 0 && files is AccountFiles saved)
         {
             saved.RememberFiles();
@@ -420,8 +421,8 @@ internal sealed class AccountStore
     }
 
     /// <summary><paramref name="files"/>에 확정된 <paramref name="account"/>의 이번 완주를 게시하고 재접속 때 남은 모드도 재시도한다.
-    /// <paramref name="replaying"/>이면 게시 장애 중에도 기존 영수증을 반환한다.</summary>
-    private async Task PublishPendingAsync(IProgressSession files, Account account, bool replaying = false)
+    /// <paramref name="replaying"/>이면 기존 영수증을 반환하고 <paramref name="requestAborted"/>로 게시 재시도를 중단한다.</summary>
+    private async Task PublishPendingAsync(IProgressSession files, Account account, CancellationToken requestAborted, bool replaying = false)
     {
         bool reconnect = account.LastKind == "open";
         if (files.PendingReplays.Length == 0 || !_replays.Enabled ||
@@ -429,9 +430,14 @@ internal sealed class AccountStore
         {
             return;
         }
-        // 완주 직후에는 첫 기록만, 재접속 때는 남아 있는 모드별 최신 기록을 모두 확인한다.
+        // 재접속과 영수증 재전송에서는 모든 PUT이 같은 제한 시간을 공유한다. 미완료 건은 다음 접속 때 다시 시도한다.
+        bool retry = reconnect || replaying;
+        using CancellationTokenSource timeout = retry
+            ? CancellationTokenSource.CreateLinkedTokenSource(requestAborted)
+            : new CancellationTokenSource();
+        timeout.CancelAfter(TimeSpan.FromSeconds(retry ? 2 : 7));
         int count = reconnect ? account.Records.Length : 1;
-        for (int i = 0; i < count && files.PendingReplays.Length > 0; i++)
+        for (int i = 0; i < count && files.PendingReplays.Length > 0 && !timeout.IsCancellationRequested; i++)
         {
             string record = account.Records[i];
             ReplayData replay = GameRules.Parse(record);
@@ -442,9 +448,9 @@ internal sealed class AccountStore
             }
             try
             {
-                await _replays.UploadAsync(account.Uid, replay.RecordedPuzzleType, record, publication);
+                await _replays.UploadAsync(account.Uid, replay.RecordedPuzzleType, record, publication, timeout.Token);
             }
-            catch (Exception error) when ((reconnect || replaying) && error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
+            catch (Exception error) when (retry && error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
             {
                 _log.LogWarning("S3 게시 재시도 보류 {Type}", error.GetType().Name);
                 break;

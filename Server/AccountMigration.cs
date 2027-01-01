@@ -82,7 +82,7 @@ internal static class AccountMigration
         };
         using FileStream input = File.OpenRead(Path.Combine(sourceRoot, "Data", "player.json"));
         PlayerProfile? profile = JsonSerializer.Deserialize<PlayerProfile>(input, options);
-        if (profile == null || !profile.IsValid() || GameSessions.IsGuestUid(profile.Uid))
+        if (profile == null || !profile.IsValid())
         {
             throw new InvalidDataException("기본 프로필 오류");
         }
@@ -127,8 +127,7 @@ internal static class AccountMigration
             string uid = Encoding.ASCII.GetString(Convert.FromHexString(Path.GetFileName(folder)));
             if (folder != LocalProfileStore.DirectoryFor(root, uid) || !folders.Add(uid) || uid == defaultUid ||
                 !File.Exists(Path.Combine(folder, "progress.json")) ||
-                (!guests.ContainsKey(uid) && (uid.Length is < 1 or > 64 ||
-                    uid.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))))
+                (!guests.ContainsKey(uid) && !PlayerProfile.IsValidDevUid(uid)))
             {
                 throw new InvalidDataException("계정 진행 폴더와 인증 목록 불일치");
             }

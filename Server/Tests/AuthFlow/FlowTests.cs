@@ -284,8 +284,20 @@ internal static class FlowTests
             }
             await Social(http, sessions.Guest(), "google", "late", true, "ok");
             await VerifyRetry(http, clock, sessions, sessions.Guest());
+            // 재발급과 만료가 같은 시각의 다른 UID를 지우거나 과거 토큰을 되살리지 않는다.
+            LoginSession expired = sessions.Guest();
+            LoginSession valid = sessions.Guest();
+            clock.Now = clock.Now.AddMinutes(5);
+            LoginSession active = sessions.Refresh(valid.RefreshToken)!;
+            clock.Now = clock.Now.AddMinutes(10);
+            sessions.PendingRemoval();
+            Check(sessions.Identify(expired.AccessToken) == null && sessions.Identify(valid.AccessToken) == null &&
+                sessions.Identify(active.AccessToken)?.Uid == valid.Uid, "만료·교체된 토큰만 제외");
+            clock.Now = clock.Now.AddMinutes(-1);
+            Check(sessions.Identify(expired.AccessToken) == null, "만료 목록 청소 후 과거 자격 부활 금지");
             await VerifyFileLock(http, root.FullName, sessions);
             VerifyMissingAccounts(app.Services, root.FullName);
+            await DatabaseTests.RunAsync(app.Services);
             Console.WriteLine("인증 흐름 검사 통과");
         }
         finally

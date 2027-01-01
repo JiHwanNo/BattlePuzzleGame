@@ -27,16 +27,17 @@ Test UID를 비우고 Dev Guest Login을 끄면 [기본 계정](Data/player.json
 
 | 작업 | 소스 | 확인할 선언 |
 |---|---|---|
-| 로컬 서버 시작·UID별 프로필과 저장 폴더 | [Program](Program.cs) · [LocalProfileStore](LocalProfileStore.cs) | `Main`, `Health`, `PlayerProfile`, `IAccountProfiles`, `AccountLocation`, `ReadAsync` |
-| 개발용 헤더 검사·계정별 요청 처리와 잠금 | [AccountRouter](AccountRouter.cs) · [AccountStore](AccountStore.cs) | `Handle`, `Acquire`, `Commit`, `TakeDefenseState` |
-| 게스트 발급·세션 갱신·로그아웃 | [GameSessions](GameSessions.cs) | `Guest`, `Refresh`, `Enter`, `Complete`, `End`, `SessionAccount`, `LoginSession` |
-| 제공자 로그인 시작·콜백·결과 | [SocialLogin](SocialLogin.cs) · [ProviderLogin](ProviderLogin.cs) | `Map`, `Start`, `CallbackAsync`, `Poll`, `IProviderLogin`, `ProviderIdentity`, `IsConfigured`, `ExchangeAsync`, `RevokeAppleAsync` |
+| 로컬 서버 시작·UID별 프로필과 저장 폴더 | [Program](Program.cs) · [LocalProfileStore](LocalProfileStore.cs) | `Main`, `Health`, `PlayerProfile`, `IsValidDevUid`, `IAccountProfiles`, `AccountLocation`, `ReadAsync` |
+| 개발용 헤더 검사·계정별 요청 처리와 잠금 | [AccountRouter](AccountRouter.cs) · [AccountStore](AccountStore.cs) | `Handle`, `TryCheckProgressFile`, `Acquire`, `Commit`, `TakeDefenseState` |
+| 게스트 발급·세션 갱신·로그아웃 | [GameSessions](GameSessions.cs) | `Guest`, `Refresh`, `EnterAsync`, `EnterDevelopmentAsync`, `Complete`, `End`, `SessionAccount`, `LoginSession` |
+| 인증 변경 예약·접근 토큰 만료 | [GameSessions의 계정 색인](SessionIndex.cs) | `ReserveAsync`, `ReserveFlow`, `Lookup`, `ExpireTokens`, `ApplyCommitted` |
+| 제공자 로그인 시작·콜백·결과 | [SocialLogin](SocialLogin.cs) · [ProviderLogin](ProviderLogin.cs) | `Map`, `Start`, `CallbackAsync`, `Poll`, `PollReserved`, `IProviderLogin`, `ProviderIdentity`, `IsConfigured`, `ExchangeAsync`, `RevokeAppleAsync` |
 | 탈퇴와 원격 원본 정리 | [GameSessions](GameSessions.cs) · [AccountRemoval](AccountRemoval.cs) · [S3ReplayStore](S3ReplayStore.cs) | `ExecuteAsync`, `TrackPublication`, `RemoveAsync` |
 | 잔액·등급·팩 상태 | [Account](Account.cs) · [CardPack](CardPack.cs) | `Credit`, `Rank`, `CardPack`, `TryRestore` |
 | 계정 파일 저장·복원 | [AccountFiles](AccountFiles.cs) · [분리 저장 형식](AccountParts.cs) | `LoadAsync`, `SaveAsync`, `MarkPublishedAsync`, `UserData`, `InventoryData`, `DefenseData`, `CardState` |
 | 저장 모드·과거 영수증 | [ProgressStorage](ProgressStorage.cs) · [AccountStore](AccountStore.cs) | `IProgressSession`, `ActionReceipt`, `Fingerprint`, `Validate`, `Replay`, `FindReceiptAsync` |
-| PostgreSQL 저장과 동시 변경 | [PostgresProgress](PostgresProgress.cs) · [ProgressStorage](ProgressStorage.cs) · [초기 SQL](Sql/001_progress.sql) | `LoadAsync`, `SaveAsync`, `ProgressConflictException`, `ReadHistoryAsync`, `MarkPublishedAsync`, `RemoveAsync` |
-| DB 인증·관리자 삭제 | [DatabaseAccounts](DatabaseAccounts.cs) · [계정 SQL](Sql/002_accounts.sql) | `Load`, `Insert`, `Commit`, `DeleteByAdmin` |
+| PostgreSQL 저장과 동시 변경 | [PostgresProgress](PostgresProgress.cs) · [ProgressStorage](ProgressStorage.cs) · [초기 SQL](Sql/001_progress.sql) | `LoadAsync`, `ReadSession`, `SaveAsync`, `ProgressConflictException`, `ReadHistoryAsync`, `MarkPublishedAsync`, `RemoveAsync` |
+| DB 인증·관리자 삭제 | [DatabaseAccounts](DatabaseAccounts.cs) · [계정 SQL](Sql/002_accounts.sql) | `LoadPending`, `Find`, `VerifyOwnerAsync`, `Insert`, `Commit`, `DeleteByAdmin` |
 | [관리자 계정 요약](../AdminTool/README.md#계정-요약)·감사 이력 | [AdminHost](../AdminTool/AdminHost.cs) · [AdminAccounts](../AdminTool/AdminAccounts.cs) | `DispatchAsync`, `ListAsync`, `SummaryAsync`, `ReadProgress`, `HistoryAsync` |
 | [관리자 행동 이력·영수증](../AdminTool/README.md#행동-이력과-영수증) | [AdminHistory](../AdminTool/AdminHistory.cs) · [조회 화면](../AdminTool/Web/history.js) | `ReadAsync`, `ReadItem` · UID별 변경 번호와 요청 ID 조회 |
 | [어드민 자동 로그인](../AdminTool/README.md#더블클릭으로-관리자-접속) | [admin.cmd](../admin.cmd) · [AdminLaunch](../AdminTool/AdminLaunch.cs) · [AdminPreview](../AdminTool/AdminPreview.cs) | `ExecuteAsync`, `Redeem`, `Authorized`, `Revoke` · 기본 관리 7780과 `--admin-preview` 조회 전용 7781의 일회용 코드 분리 |
@@ -123,6 +124,8 @@ aws_secret_access_key =
 [API 추가 안내](../Client/docs/SERVER-API-GUIDE.md) · [모의 응답 검사](../Client/Tests/UserData/ProfileRegression.cs)
 
 [HTTP 회귀 검사](Tests/test_local.py)는 `py -3 -B Server/Tests/test_local.py`로 실행한다. 다중 계정만 검사할 때는 `-k test_dev_uid`를 붙인다. 환경 변수 `TEST_MATCH_IDLE=1`을 설정하면 `test_dev_uid_previews`에서 두 번째 추첨 후 661초를 기다려 유휴 정리까지 검사한다. 임시 데이터와 별도 포트, 모의 S3를 사용한다.
+
+[기본 UID 및 첫 저장 검사](Tests/test_profile.py)는 `py -3 -B Server/Tests/test_profile.py`로 실행한다. [임시 PostgreSQL 검사](POSTGRES.md#검사)에서 DB와 파일의 UID 제한, 탈퇴 대기 중 다른 계정의 접속도 비교한다.
 
 [인증 회귀 검사](AUTH.md#자동-검사)는 `dotnet run --project Server/Tests/AuthFlow -c Release`로 실행한다. 외부 로그인 등록값은 필요하지 않다.
 

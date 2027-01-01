@@ -1734,6 +1734,62 @@ class LocalApiTests(unittest.TestCase):
             self.assertIn(expected, result.stderr)
             self.assertNotIn(b"test-private-value", result.stdout + result.stderr)
 
+    def test_s3_reconnect_upload_budget(self):
+        """재접속에서 두 모드가 게시 시간을 나눠 쓰고, 재시작 후 미완료 건만 다시 보낸다."""
+        from replay_bucket import Handler, ReplayBucket
+        bucket = ReplayBucket()
+        self.addCleanup(bucket.close)
+        self.stop_server()
+        self.replay_environment = bucket.environment
+        self.start_server()
+        self.action("open")
+        core = SERVER.parent / "Client/Tests/PuzzleCore"
+        subprocess.run(["dotnet", "build", "--nologo", "-p:NuGetAudit=false"], cwd=core, check=True)
+        for mode in (3, 1):
+            cpu = json.loads(self.match_mode(mode)["records"][0])
+            mine = dict(cpu, recordId=f"pending-{mode}", playerDefense=self.solo("empty")["playerDefense"])
+            duel = self.duel(mine, cpu)
+            self.action("enter", opponent=duel["opponentInputHash"])
+            self.shift_clock(RoundStart=60)
+            bucket.deny = True
+            self.action("finish", 503, replay=json.dumps(duel))
+            bucket.deny = False
+            self.action("lobby")
+
+        manifest = self.account_dir() / "progress.json"
+        self.assertEqual(len(json.loads(manifest.read_bytes())["PendingReplays"]), 2)
+        put = Handler.do_PUT
+        attempts = []
+
+        def delay(handler):
+            attempts.append(handler.path)
+            if len(attempts) == 1:
+                # 첫 PUT이 1.3초를 사용한다. 두 번째에 새로 2초를 주면 HTTP 검사 제한 3초를 넘는다.
+                time.sleep(1.3)
+                put(handler)
+            else:
+                handler.rfile.read(int(handler.headers["Content-Length"]))
+                bucket.allow_put.clear()
+                bucket.allow_put.wait(timeout=4)
+
+        request = dict(requestId=uuid.uuid4().hex, revision=self.get("identity")["revision"])
+        try:
+            with patch.object(Handler, "do_PUT", delay):
+                opened = self.action("open", **request)
+        finally:
+            bucket.allow_put.set()
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(bucket.puts, 1)
+        pending = json.loads(manifest.read_bytes())["PendingReplays"]
+        self.assertEqual([item["RecordId"] for item in pending], ["pending-3"])
+        self.stop_server()
+        self.start_server()
+        retry = self.action("open", **request)
+        self.assertEqual(retry, dict(opened, latestRevision=request["revision"] + 1))
+        self.assertEqual(bucket.puts, 2)
+        self.assertEqual(len(bucket.objects), 2)
+        self.assertFalse(json.loads(manifest.read_bytes()).get("PendingReplays"))
+
     def test_s3_match(self):
         """두 계정이 한 버킷의 최신 기록을 교환하고 상대가 갱신해도 기존 원문으로 정산한다."""
         from replay_bucket import ReplayBucket

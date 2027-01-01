@@ -195,7 +195,7 @@ internal static class AdminAccounts
     }
 }
 
-/// <summary>접속과 계정 정리를 같은 잠금에서 처리한다.</summary>
+/// <summary>관리자 삭제도 해당 UID의 접속·인증 변경과 조율한다.</summary>
 internal sealed partial class GameSessions
 {
     /// <summary>게임 요청 중인 <paramref name="uid"/>는 삭제를 보류한다.</summary>
@@ -211,34 +211,30 @@ internal sealed partial class GameSessions
     /// <paramref name="router"/>에서 <paramref name="directory"/>의 처리기를 폐기한다.</summary>
     internal int DeleteByAdmin(AdminDelete request, string actor, AccountRouter router, string directory)
     {
-        lock (_gate)
+        using Reservation change = Reserve(request.Uid);
+        if (_database == null || IsBusy(request.Uid))
         {
-            if (_database == null || _active.ContainsKey(request.Uid))
-            {
-                return 409;
-            }
-            _accounts.TryGetValue(request.Uid, out SessionAccount? account);
-            if (account?.Deleting == true)
-            {
-                return 409;
-            }
-            SessionAccount? remaining = account == null ? null : account with { Deleting = true, RefreshHash = null };
-            int status = _database.DeleteByAdmin(request, actor, remaining);
-            if (status != 202)
-            {
-                return status;
-            }
-            _access.Remove(request.Uid);
-            if (remaining != null && (remaining.AppleGrant != null || remaining.Buckets is { Length: > 0 }))
-            {
-                _accounts[request.Uid] = remaining;
-            }
-            else
-            {
-                _accounts.Remove(request.Uid);
-            }
-            router.Forget(request.Uid, directory);
-            return 202;
+            return 409;
         }
+        SessionAccount? account = Find(AccountKey.Uid, request.Uid);
+        if (account?.Deleting == true)
+        {
+            return 409;
+        }
+        SessionAccount? remaining = account == null ? null : account with { Deleting = true, RefreshHash = null };
+        int status = _database.DeleteByAdmin(request, actor, remaining);
+        if (status != 202)
+        {
+            return status;
+        }
+        if (remaining != null)
+        {
+            lock (_gate)
+            {
+                ApplyCommitted(remaining, remaining.AppleGrant == null && remaining.Buckets is not { Length: > 0 });
+            }
+        }
+        router.Forget(request.Uid, directory);
+        return 202;
     }
 }

@@ -33,6 +33,9 @@ dotnet run --project Server --no-launch-profile -- --import-db-auth 'D:\Backups\
 
 [DB 인증](DatabaseAccounts.cs)은 세션 잠금으로 같은 DB에 게임 서버를 하나만 허용한다. 연결을 유지하는 직접 접속 또는 세션 풀을 쓴다. 접근 토큰과 브라우저 로그인 대기는 재시작 시 사라진다. 세션 발급·접근 승인 전에는 잠금을 유지한 전용 연결을 확인하고, 연결을 잃으면 요청을 차단하고 종료한다.
 
+- 전용 연결은 서버 소유권 확인에 사용한다. 동시에 들어온 요청은 진행 중인 확인을 공유한다. 계정 변경과 관리자 삭제는 풀에서 빌린 별도 연결로 실행하고 승인 직전에 소유권을 확인한다. 커밋 결과가 불확실하면 기존 자격을 계속 사용하지 않고 종료한다.
+- 기동 시 이전 서버의 미확정 인증 쓰기가 끝나도록 계정 테이블의 `SHARE` 잠금을 한 번 얻고 해제한다. 이후 진행 유무를 대조하고 삭제 대기 계정만 복원한다. 갱신·연동 시에는 [고유 인덱스](Sql/002_accounts.sql)로 대상 행을 찾는다. 연결 풀에는 전용 연결 외에도 진행도와 인증 변경 요청을 처리할 여유가 필요하다.
+
 ## 저장과 충돌
 
 | 테이블 | 내용 |
@@ -46,7 +49,8 @@ dotnet run --project Server --no-launch-profile -- --import-db-auth 'D:\Backups\
 - [PostgresProgress](PostgresProgress.cs)는 읽은 변경 번호가 그대로인 경우에만 변경한다. 진행·이력·영수증·게시 대기를 한 트랜잭션에서 확정한다. 탈퇴 시 진행 행 삭제를 따라 이력과 영수증도 삭제한다. S3 업로드 성공 후 해당 게시 대기만 제거한다.
 - [AccountStore](AccountStore.cs)는 이전에 승인한 요청 ID를 먼저 확인한다. 같은 명령은 승인 당시 결과와 현재 `latestRevision`을 받는다. 다른 입력이면 409다. 경합으로 저장하지 못한 경우에도 해당 ID로 승인된 결과를 다시 찾는다. [응답 처리](JSON-API.md#실패와-재시도)를 참고한다.
 - 시작 시 연결과 스키마 확인에 실패하면 기동을 중단한다. 동작 중 DB 오류는 503이며 파일 저장으로 전환하지 않는다.
-- 대량 사용 전에 잦은 세션 조회의 전체 스냅샷 읽기 비용, 전투 저장량, 영수증 증가량과 보관 기간을 측정한다. 실제 배포에서는 부하와 계정 복구 검증이 필요하다.
+- 정기 조회 `GET /user/session`은 [PostgresProgress.ReadSession](PostgresProgress.cs)에서 변경 번호와 방치 보상 계산에 필요한 값만 복원한다. 같은 SQL에서 삭제 여부와 진행 행·필수 저장 영역을 확인한다. [보유 카드](AccountParts.cs)는 한 장 이상이어야 하고 전투 상태·성장 재료 배열은 비어 있어도 된다. 전체 스냅샷과 게시 대기 목록을 서버로 전송하지 않는다. 최초 저장 전에는 409, 진행 유무가 맞지 않거나 필수 영역이 누락되면 503을 반환한다.
+- 대량 사용 전에 세션 조회의 DB 부하, 전투 저장량, 영수증 증가량과 보관 기간을 측정한다. 실제 배포에서는 부하와 계정 복구 검증이 필요하다.
 
 ## 검사
 
@@ -57,9 +61,11 @@ $env:PUZZLE_TEST_CONFIGURATION = 'Release'
 $env:PUZZLE_TEST_POSTGRES = 'Host=127.0.0.1;Port=5432;Database=puzzle_test;Username=puzzle_test'
 py -3 -B Server/Tests/test_receipts.py
 py -3 -B Server/Tests/test_postgres.py
+py -3 -B Server/Tests/test_profile.py
+dotnet run --project Server/Tests/AuthFlow -c Release
 Remove-Item Env:PUZZLE_TEST_POSTGRES
 py -3 -B Server/Tests/test_receipts.py
 py -3 -B Server/Tests/test_local.py
 ```
 
-[저장소 비교](Tests/test_postgres.py)는 같은 카드로 시작해 배치, 설정, 팩 구매, 재시작과 이력 조회를 비교한다. 게스트 복구와 탈퇴도 검사한다. [기본 HTTP 검사](Tests/test_local.py)는 상위 프로세스의 진행 DB 설정을 제거하고 임시 파일을 사용한다.
+[저장소 비교](Tests/test_postgres.py)는 같은 카드로 시작해 배치, 설정, 팩 구매, 재시작과 이력 조회를 비교한다. 최초 저장 전후의 정기 조회, 카드 210장 보유 시 웨이브·변경 번호 일치, 게스트 복구와 탈퇴도 검사한다. [기본 HTTP 검사](Tests/test_local.py)는 상위 프로세스의 진행 DB 설정을 제거하고 임시 파일을 사용한다.
