@@ -455,7 +455,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD29C\uD1A0\uB9AC\uC5BC 1/3"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -592,7 +592,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "60\uCD08  \xB7  \uBB34\uB8CC \uC785\uC7A5"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -909,7 +909,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD0ED \uB9E4\uCE58"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -1344,8 +1344,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uBD99\uC5B4 \uC788\uB294 \uAC19\uC740 \uC0C9 2\uAC1C \uC774\uC0C1\uC744
-    \uB20C\uB7EC\uC694."
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -2356,7 +2355,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5290254282973616013, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_text
-      value: "\uC2DC\uC791\uD558\uAE30"
+      value:
       objectReference: {fileID: 0}
     - target: {fileID: 5290254282973616013, guid: 1dd7abb55ae232d44b600f5607c47108, type: 3}
       propertyPath: m_fontSize

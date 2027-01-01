@@ -393,7 +393,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "배틀 매칭"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -600,7 +600,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "플레이어"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -737,7 +737,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "미배치"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -945,7 +945,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "탐색 중"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -1082,7 +1082,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "미배치"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -1287,7 +1287,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "VS"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -1505,7 +1505,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "모드 선택 중"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -1925,7 +1925,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "링크"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -2270,7 +2270,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "3매치"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -2615,7 +2615,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "탭 매치"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -3090,7 +3090,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "60초 대전"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
@@ -3295,7 +3295,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "입장 1개"
+  m_text: ''
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}
   m_sharedMaterial: {fileID: -2463582855636038221, guid: 18da7964ac44c1941b9fcf283d80c0e7, type: 2}

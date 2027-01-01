@@ -331,7 +331,7 @@ public class PuzzleBoardView : MonoBehaviour
 
         if (_board.Cells == null)
         {
-            PreparationError = "보드의 셀을 읽을 수 없습니다.";
+            PreparationError = LocalizationManager.Text("board_view.cells_failed");
             return;
         }
 
@@ -340,13 +340,13 @@ public class PuzzleBoardView : MonoBehaviour
 
         if (_cellPrefabObj == null || _blockPrefabObj == null)
         {
-            PreparationError = "퍼즐 셀 또는 블록 프리팹을 불러오지 못했습니다.";
+            PreparationError = LocalizationManager.Text("board_view.prefab_failed");
             Debug.LogError($"[PuzzleBoardView] {PreparationError}");
             return;
         }
         if (!_cellPrefabObj.TryGetComponent(out PuzzleCellView cellPrefab) || cellPrefab.SpriteRenderer == null)
         {
-            PreparationError = "퍼즐 셀의 표시 구성 요소가 없습니다.";
+            PreparationError = LocalizationManager.Text("board_view.cell_view");
             Debug.LogError($"[PuzzleBoardView] {PreparationError}");
             return;
         }
@@ -355,7 +355,7 @@ public class PuzzleBoardView : MonoBehaviour
             _blockPrefabObj.GetComponentInChildren<PuzzleBlockCollider>(true) == null ||
             _blockPrefabObj.GetComponentInChildren<BoxCollider2D>(true) == null)
         {
-            PreparationError = "퍼즐 블록의 표시 또는 입력 구성 요소가 없습니다.";
+            PreparationError = LocalizationManager.Text("board_view.block_view");
             Debug.LogError($"[PuzzleBoardView] {PreparationError}");
             return;
         }
@@ -404,7 +404,7 @@ public class PuzzleBoardView : MonoBehaviour
         }
         if (_board == null || _board.Cells.Count == 0 || _cellViews.Count != _board.Cells.Count)
         {
-            PreparationError = "퍼즐 셀을 화면에 준비하지 못했습니다.";
+            PreparationError = LocalizationManager.Text("board_view.setup_failed");
             yield break;
         }
         HashSet<string> blockIds = new HashSet<string>();
@@ -442,7 +442,8 @@ public class PuzzleBoardView : MonoBehaviour
             /// <summary>로드하지 못한 원화 주소를 남긴다.</summary>
             void OnFailed()
             {
-                PreparationError = "퍼즐 원화를 불러오지 못했습니다. " + address;
+                Debug.LogError($"[PuzzleBoardView] 원화 로드 실패 {address}");
+                PreparationError = LocalizationManager.Text("board_view.art_failed");
                 pending--;
             }
             AssetManager.Instance.LoadAssetAsync(new AssetManager.AssetArguments<Sprite>
@@ -466,13 +467,13 @@ public class PuzzleBoardView : MonoBehaviour
             if ((cell.CellType == CellType.Normal || cell.CellType == CellType.Generator) &&
                 (tile.SpriteRenderer == null || tile.SpriteRenderer.sprite == null))
             {
-                PreparationError = "퍼즐 셀 원화가 표시되지 않았습니다.";
+                PreparationError = LocalizationManager.Text("board_view.cell_art");
                 yield break;
             }
             if (cell.Block != null && (!_blockViews.TryGetValue(cell.Position, out PuzzleBlockView block) ||
                 block.SpriteRenderer == null || block.SpriteRenderer.sprite == null))
             {
-                PreparationError = "퍼즐 블록 원화가 표시되지 않았습니다.";
+                PreparationError = LocalizationManager.Text("board_view.block_art");
                 yield break;
             }
         }

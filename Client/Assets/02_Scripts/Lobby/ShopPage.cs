@@ -122,7 +122,7 @@ internal sealed class ShopPage : MonoBehaviour
             slot.Price.text = Price(item);
             if (item.Original > 0)
             {
-                _discounts[id - 1].text = $"-{item.Discount}%";
+                _discounts[id - 1].text = LocalizationManager.Text("shop.discount", item.Discount);
             }
         }
         SwitchTab(0);
@@ -156,13 +156,14 @@ internal sealed class ShopPage : MonoBehaviour
         string dia = LocalizationManager.Text("currency.dia");
         switch (item.Id)
         {
-            case 7: return $"{potion} x{item.Potion30}\n{LocalizationManager.Text("shop.potion", 50)} x{item.Potion50}";
-            case 8: return $"{potion} x{item.Potion30}\n{sand} x{item.Sand}";
-            case 12: return $"{dia} {item.Diamonds} + {LocalizationManager.Text("shop.gold")} {item.Coins:N0}";
-            case 13: return $"{dia} x{item.Diamonds}\n{potion} x{item.Potion30}";
-            case 14: return $"{dia} x{item.Diamonds}\n{sand} x{item.Sand}";
+            case 7: return LocalizationManager.Text("shop.bundle_lines", potion, item.Potion30, LocalizationManager.Text("shop.potion", 50), item.Potion50);
+            case 8: return LocalizationManager.Text("shop.bundle_lines", potion, item.Potion30, sand, item.Sand);
+            case 12: return LocalizationManager.Text("shop.bundle_currency", dia, item.Diamonds, LocalizationManager.Text("shop.gold"), item.Coins);
+            case 13: return LocalizationManager.Text("shop.bundle_lines", dia, item.Diamonds, potion, item.Potion30);
+            case 14: return LocalizationManager.Text("shop.bundle_lines", dia, item.Diamonds, sand, item.Sand);
         }
-        return $"x{(decimal)item.Potion10 + item.Potion30 + item.Potion50 + item.Potion100 + item.Sand + item.Coins + item.Diamonds}";
+        decimal count = (decimal)item.Potion10 + item.Potion30 + item.Potion50 + item.Potion100 + item.Sand + item.Coins + item.Diamonds;
+        return LocalizationManager.Text("shop.quantity", count);
     }
 
     /// <summary>원화 상품은 표시가, 할인 상품은 원가와 <paramref name="item"/> 실제 결제액을 보여 준다.</summary>
@@ -173,7 +174,7 @@ internal sealed class ShopPage : MonoBehaviour
             return LocalizationManager.Text("shop.krw", item.Price);
         }
         return item.Original == 0 ? item.Price.ToString(CultureInfo.InvariantCulture) :
-            $"<size=74%><s>{item.Original}</s>  ></size> {item.Price}";
+            LocalizationManager.Text("shop.discount_price", item.Original, item.Price);
     }
 
     /// <summary>선택한 <paramref name="tab"/>의 맨 위로 이동한다.</summary>
@@ -255,14 +256,21 @@ internal sealed class ShopPage : MonoBehaviour
         _preview.uvRect = icon.uvRect;
         _preview.rectTransform.sizeDelta = new Vector2(icon.rectTransform.rect.width / icon.rectTransform.rect.height * 136f, 136f);
         string contents = Contents(item);
-        bool bundle = contents.Contains("\n") || id == 12;
-        _title.text = bundle ? NameOf(item) : $"{NameOf(item)}  {contents}";
+        bool bundle = id is 7 or 8 or 12 or 13 or 14;
+        _title.text = bundle ? NameOf(item) : LocalizationManager.Text("common.pair_double", NameOf(item), contents);
         _description.text = bundle ? contents : LocalizationManager.Text(item.Coins > 0 ? "shop.gold_note" :
             item.Sand > 0 ? "shop.sand_note" : item.Diamonds > 0 ? "shop.charge" : "shop.potion_note");
         string unit = LocalizationManager.Text(item.Currency == "dia" ? "currency.dia" : "shop.gold");
-        _total.text = id == 0 ? LocalizationManager.Text("shop.gift") : item.Currency == "krw" ? Price(item) : $"{Price(item)} {unit}";
-        _saving.text = item.Original == 0 ? "" : $"-{item.Discount}%    " +
-            LocalizationManager.Text("shop.saving", item.Original - item.Price, unit);
+        if (id == 0)
+        {
+            _total.text = LocalizationManager.Text("shop.gift");
+        }
+        else
+        {
+            _total.text = item.Currency == "krw" ? Price(item) : LocalizationManager.Text("common.pair_space", Price(item), unit);
+        }
+        _saving.text = item.Original == 0 ? "" : LocalizationManager.Text("shop.saving_total", item.Discount,
+            LocalizationManager.Text("shop.saving", item.Original - item.Price, unit));
         _balance.text = external ? LocalizationManager.Text(id == 0 ? "shop.ad_wait" : "shop.cash_wait") : "";
         _shownBalance = null;
         PopupMotion.Open(_dialog, _purchasePanel);

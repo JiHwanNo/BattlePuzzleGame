@@ -143,7 +143,7 @@ Unity에서 프리팹을 Canvas 아래에 두고 Animator에서 `Walk_SE`나 `Sp
 
 성장 화면은 허니 클래식으로 통일한다. [대상 선택](../Assets/Resources/Prefab/UI/Lobby/InventoryPage.prefab)과 [강화·분해](../Assets/Resources/Prefab/UI/Lobby/Growth.prefab), [합성](../Assets/Resources/Prefab/UI/Lobby/Fusion.prefab) 창에는 꿀색 제목 바와 갈색 글자를 쓴다. 배치 해제 경고에서는 제목 바를 빨간색으로 바꾸고 실행은 노란색으로 유지한다. 선택한 능력치는 노란색, 다시 선택과 목록 복귀는 크림색이다.
 
-목록 이동·상세 복귀와 카드 및 스킨의 보조 동작은 [바닐라 크림](../Assets/Resources/Texture/UI/button_Image/Btn_MainButton_Cream.png)에 고동색 글자를 쓴다. 공용 크림색·빨간색·노란색·하늘색 버튼은 456 × 152 원본을 9분할한다. 반사광과 모서리를 고정하도록 Sprite Editor의 Border는 왼쪽·아래·오른쪽·위 순서로 `112 / 40 / 40 / 72`를 쓴다. 메인 전장의 참여하기는 별도 원본의 `300 / 300 / 300 / 340`을 유지한다.
+목록 이동·상세 복귀·계정 관리와 카드 및 스킨의 보조 동작은 [바닐라 크림](../Assets/Resources/Texture/UI/button_Image/Btn_MainButton_Cream.png)에 고동색 글자를 쓴다. 공용 크림색·빨간색·노란색·하늘색 버튼은 456 × 152 원본을 9분할한다. 반사광과 모서리를 고정하도록 Sprite Editor의 Border는 왼쪽·아래·오른쪽·위 순서로 `112 / 40 / 40 / 72`를 쓴다. 메인 전장의 참여하기는 별도 원본의 `300 / 300 / 300 / 340`을 유지한다.
 
 ## 보드 블럭
 

@@ -72,8 +72,8 @@ internal sealed class LocalProfileStore : IAccountProfiles
 
     /// <summary>신규 또는 이전된 <paramref name="uid"/>에 같은 기본 표시 이름을 사용한다.</summary>
     internal static string NicknameFor(string uid) =>
-        GameSessions.IsGuestUid(uid) ? "게스트-" + uid.Substring(2, 8) :
-            "테스터-" + uid;
+        GameSessions.IsGuestUid(uid) ? GameText.Get("ko", "account.guest_name", uid.Substring(2, 8)) :
+            GameText.Get("ko", "account.tester_name", uid);
 
     /// <summary>기본 계정은 기존 저장본을 유지하고 별도 <paramref name="devUid"/>는 초기 잔액만 같은 새 계정으로 시작한다.</summary>
     public async Task<AccountLocation?> ReadAsync(string? devUid)

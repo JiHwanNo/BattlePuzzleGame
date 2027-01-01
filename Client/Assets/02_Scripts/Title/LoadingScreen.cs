@@ -9,6 +9,7 @@ public sealed class LoadingScreen : MonoBehaviour
     [SerializeField] private RectTransform _safeArea;
     [SerializeField] private Image _fill;
     [SerializeField] private TMP_Text _caption;
+    [SerializeField] private TextAsset _startupTexts;
 
     private const int ArtworkCount = 5;
     private static readonly System.Random _artRandom = new System.Random();
@@ -21,6 +22,8 @@ public sealed class LoadingScreen : MonoBehaviour
     /// <summary>직전 장면을 제외한 후보 중 균등하게 뽑고 첫 프레임의 화면 크기를 적용한다.</summary>
     private void Awake()
     {
+        LocalizationManager.PrepareStartup(_startupTexts);
+        _caption.text = LocalizationManager.StartupText("loading.initial");
         int choices = _lastArt == 0 ? ArtworkCount : ArtworkCount - 1;
         int artNumber = _artRandom.Next(1, choices + 1);
         if (_lastArt > 0 && artNumber >= _lastArt)

@@ -43,6 +43,8 @@ JSON 필드는 camelCase다. 게임 요청은 `Authorization: Bearer <accessToke
 | POST `/auth/cancel` | Bearer와 `pollToken` | 진행 중인 시도를 취소한다. 이미 확정된 결과는 되돌리지 않는다. |
 | POST `/auth/logout`, `/auth/delete` | Bearer와 빈 객체 | 승인 시 `{"ok":true}`. 계정 요청 처리 중이거나 미연동 로그아웃은 409, 연동 제공자가 모두 비활성인 경우 로그아웃은 503 |
 
+두 콜백은 [GameText.Get](GameText.cs)으로 서버 빌드에 포함된 [게임 문구 표](../Client/docs/LOCALIZATION.md#문구-표)의 `account.return_to_game`을 읽어 한국어와 영어로 복귀 방법을 함께 안내한다.
+
 `LoginSession`은 `uid`, `accessToken`, `refreshToken`, `googleLinked`, `appleLinked`, `googleAvailable`, `appleAvailable`을 보낸다. 같은 계정에 연결한 응답에서 빈 `refreshToken`은 기기의 기존 갱신 토큰을 유지하라는 뜻이다.
 
 브라우저 요청은 5분 동안 유효하다. 같은 계정에서 다시 시작하면 진행 중인 이전 시도를 폐기한다. 확정된 응답은 확정 시점부터 5분간 원래 접근 토큰과 `pollToken`으로 재조회할 수 있다. 발급된 세션이 교체되거나 서버가 재시작하면 재조회할 수 없다. 취소 요청도 같은 토큰으로 재전송하면 취소 결과를 다시 받는다. 응답이 없으면 두 번 재시도하고 이후에는 결과 미확인으로 안내한다. 앱을 유지한 상태에서 다음 인증 요청이 오면 원래 접근 토큰으로 결과를 먼저 조회한다. `pending`은 대기, `ok`는 성공, `conflict`는 중복 연동, `not_linked`는 복구할 계정 없음, `cancelled`·`timeout`·`unavailable`은 취소·시간 초과·검증 실패다. 콜백 재사용은 400, 인증 실패는 401, 제공자 미설정은 시작 시 503이다.

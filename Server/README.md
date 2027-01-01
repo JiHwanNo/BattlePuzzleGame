@@ -41,6 +41,7 @@ Test UID를 비우고 Dev Guest Login을 끄면 [기본 계정](Data/player.json
 | [관리자 계정 요약](../AdminTool/README.md#계정-요약)·감사 이력 | [AdminHost](../AdminTool/AdminHost.cs) · [AdminAccounts](../AdminTool/AdminAccounts.cs) | `DispatchAsync`, `ListAsync`, `SummaryAsync`, `ReadProgress`, `HistoryAsync` |
 | [관리자 행동 이력·영수증](../AdminTool/README.md#행동-이력과-영수증) | [AdminHistory](../AdminTool/AdminHistory.cs) · [조회 화면](../AdminTool/Web/history.js) | `ReadAsync`, `ReadItem` · UID별 변경 번호와 요청 ID 조회 |
 | [어드민 자동 로그인](../AdminTool/README.md#더블클릭으로-관리자-접속) | [admin.cmd](../admin.cmd) · [AdminLaunch](../AdminTool/AdminLaunch.cs) · [AdminPreview](../AdminTool/AdminPreview.cs) | `ExecuteAsync`, `Redeem`, `Authorized`, `Revoke` · 기본 관리 7780과 `--admin-preview` 조회 전용 7781의 일회용 코드 분리 |
+| 로그인 페이지·기본 이름 문구 | [GameText](GameText.cs) | `Load`, `Get` |
 | 파일 계정·기존 DB 인증 이전 | [AccountMigration](AccountMigration.cs) · [LegacyDatabaseAuth](LegacyDatabaseAuth.cs) | `RunAsync` |
 | 계정별 모드 추첨·CPU 기록 생성·검증본 재사용 | [LocalBattleMatches](LocalBattleMatches.cs) · [GameRules](GameRules.cs) | `Rotation`, `Next`, `Draw`, `DrawPlacement`, `CreatePractice`, `PlayMove`, `FindOpponent`, `CompatibleRecords` |
 | S3 인증·최신 기록 저장·다른 계정 매칭 | [S3ReplayStore](S3ReplayStore.cs) · [AccountStore](AccountStore.cs) | `S3ReplayStore`, `FindUsbCredentials`, `ReadCredentials`, `ReplayMatch`, `ReplayPublication`, `PreparePublication`, `CanPublish`, `PublishPendingAsync`, `UploadAsync`, `DrawAsync`, `DownloadAsync`, `MatchAsync` |

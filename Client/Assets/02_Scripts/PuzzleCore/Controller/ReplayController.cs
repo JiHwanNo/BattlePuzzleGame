@@ -355,7 +355,8 @@ public class ReplayController : MonoBehaviour
         if (pivotPercent >= 0)
         {
             string pivotState = pivotActive ? LocalizationManager.Text("replay.pivot_mode") : LocalizationManager.Text("replay.pivot_charge");
-            text += "\n" + LocalizationManager.Text("replay.pivot", pivotState, pivotPercent);
+            text = LocalizationManager.Text("common.two_lines", text,
+                LocalizationManager.Text("replay.pivot", pivotState, pivotPercent));
         }
         _statusText.text = text;
     }

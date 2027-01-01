@@ -20,6 +20,7 @@ internal sealed class AccountOptions : MonoBehaviour
     [SerializeField] private TMP_Text _firstText;
     [SerializeField] private TMP_Text _secondText;
     [SerializeField] private TMP_Text _closeText;
+    [SerializeField] private Sprite _okSprite;
 
     private static readonly Color Mint = new Color32(147, 235, 207, 255);
     private static readonly Color Sky = new Color32(182, 226, 249, 255);
@@ -105,14 +106,15 @@ internal sealed class AccountOptions : MonoBehaviour
     }
 
     /// <summary>같은 패널에서 안내 문구와 조작을 교체할 때 이전 클릭 동작을 지운다.</summary>
-    private void Show(string title, string description)
+    private void Show(string title, string description, bool notice = false)
     {
         _title.text = LocalizationManager.Text(title);
         _description.text = LocalizationManager.Text(description);
         _firstAction = _secondAction = null;
         _first.gameObject.SetActive(false);
         _second.gameObject.SetActive(false);
-        Choice(_close, _closeText, "idle.close", true, Sky);
+        _close.gameObject.SetActive(true);
+        LagoonUI.SetDismiss(_close, _closeText, _okSprite, notice);
     }
 
     /// <summary>선택 버튼의 문구와 활성 상태를 함께 갱신한다.</summary>
@@ -125,7 +127,7 @@ internal sealed class AccountOptions : MonoBehaviour
     }
 
     /// <summary>계정 변경 결과나 현재 기능을 쓸 수 없는 이유를 표시한다.</summary>
-    private void Message(string key) => Show("account.manage", key);
+    private void Message(string key) => Show("account.manage", key, true);
 
     /// <summary>복구할 수 없는 게스트 진행도를 잃을 수 있음을 전환 전에 알린다.</summary>
     private void AskRestore() => Confirm("account.restore", Linked ? "account.switch" : "account.lose_guest", Restore);
@@ -139,7 +141,8 @@ internal sealed class AccountOptions : MonoBehaviour
         Confirm("account.delete", "account.delete_confirm", Delete);
         if (GameSession.AppleLinked)
         {
-            _description.text += "\n" + LocalizationManager.Text("account.delete_apple");
+            _description.text = LocalizationManager.Text("common.two_lines", _description.text,
+                LocalizationManager.Text("account.delete_apple"));
         }
     }
 
@@ -203,7 +206,7 @@ internal sealed class AccountOptions : MonoBehaviour
         }
         _linking = link;
         _waiting = true;
-        Show(_provider == "google" ? "account.google" : "account.apple", "account.authorize");
+        Show(_provider == "google" ? "account.google" : "account.apple", "account.authorize", true);
         _closeText.text = LocalizationManager.Text("common.cancel");
         GameSession.Social(_provider, link, Completed);
     }

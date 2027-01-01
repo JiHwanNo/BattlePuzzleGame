@@ -40,7 +40,7 @@ internal sealed class AudioOptions : MonoBehaviour
         _states[index].rectTransform.SetAnchors(on ? .04f : .46f, .06f, on ? .54f : .96f, .94f);
         _knobs[index].SetAnchors(on ? .57f : .05f, .1f, on ? .95f : .43f, .9f);
         LagoonUI.Surface(_switches[index], on ? new Color32(9,177,138,255) : new Color32(137,173,175,255));
-        _percent[index].text = SoundManager.Level(index) + "%";
+        _percent[index].text = LocalizationManager.Text("common.percent", SoundManager.Level(index));
     }
 
     /// <summary>선택한 채널의 음소거만 전환한다.</summary>
@@ -62,7 +62,7 @@ internal sealed class AudioOptions : MonoBehaviour
             if (level != SoundManager.Level(i))
             {
                 SoundManager.SetChannel(i, SoundManager.Enabled(i), level);
-                _percent[i].text = level + "%";
+                _percent[i].text = LocalizationManager.Text("common.percent", level);
             }
         }
     }

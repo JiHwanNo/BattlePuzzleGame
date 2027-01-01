@@ -166,7 +166,8 @@ internal sealed class SocialLogin
                 flow.Identity = identity;
             }
         }
-        return Results.Text("게임으로 돌아가 결과를 확인하세요. Return to the game to continue.");
+        const string key = "account.return_to_game";
+        return Results.Text(string.Join(" ", GameText.Get("ko", key), GameText.Get("en", key)));
     }
 
     /// <summary><paramref name="request"/>가 시작한 <paramref name="body"/>의 결과만 반환한다. <paramref name="cancel"/>이면 대기를 중단한다.</summary>

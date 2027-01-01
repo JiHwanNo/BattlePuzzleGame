@@ -803,6 +803,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c122845fc6468bf42865a59e43a9ef72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LocalizationManager
+  _startupTexts: {fileID: 4900000, guid: 22c56a016e4b4086aebb9ae33c9c2a3c, type: 3}
 --- !u!1 &2047051862
 GameObject:
   m_ObjectHideFlags: 0

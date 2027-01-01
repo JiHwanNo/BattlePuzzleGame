@@ -10,7 +10,10 @@
 | 선택 언어 보관, 로컬 키 조회, 폰트 연결과 표시 언어 전환 | [LocalizationManager.cs](../Assets/02_Scripts/Manager/LocalizationManager.cs) | `Apply`, `SetLanguage`, `AttachFont`, `ShowNickname`, `LoadNicknameFont`, `HasHangul`, `NeedsFont`, `DisplayCode`, `Get`, `Text`, `TextLanguage`, `Changed` |
 | CDN의 콘텐츠 팩 수신·검증·설치와 다음 시작 때의 교체 | [ContentPackDownloader.cs](../Assets/02_Scripts/Manager/ContentPackDownloader.cs) · [AssetManager.cs](../Assets/02_Scripts/Manager/AssetManager.cs) | `Install`, `ApplyStaged`, `Platform`, `AssetManager.HasPack`, `RefreshCatalogs` |
 | 시작 로딩에서 문구 표 적용과 언어 폰트 준비 | [Main.cs](../Assets/02_Scripts/Manager/Main.cs) | `LoadTexts`, `EnsureLanguageFont`, `EnsureLobbyData` |
-| 문구 표와 [일시정지 도움말](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 제목·요약·상세 한영 키 연결과 정찰병 감점 치환 검사 | [LocalizationRegression.cs](../Tests/PuzzleCore/LocalizationRegression.cs) | `Run`, `CheckPauseGuide`, `CheckTranslation` |
+| [내장 시작 문구](../Assets/04_Resources/StartupLocalization.xml)와 타이틀·로딩·재시도 | [TitleMain.cs](../Assets/02_Scripts/Title/TitleMain.cs) · [LoadingScreen.cs](../Assets/02_Scripts/Title/LoadingScreen.cs) · [StartupRetry.cs](../Assets/02_Scripts/UI/StartupRetry.cs) | `LocalizationManager.PrepareStartup`, `StartupText`, `TitleMain.OnEnable`, `LoadingScreen.Awake`, `StartupRetry.Show` |
+| 서버 기본 이름과 로그인 브라우저 복귀 안내 | [GameText.cs](../../Server/GameText.cs) · [SocialLogin.cs](../../Server/SocialLogin.cs) | `GameText.Get`, `SocialLogin.CallbackAsync` |
+| 시작 문구 일치, 수량·시간 형식과 [일시정지 도움말](../Assets/Resources/Prefab/UI/Popup/PopupPause.prefab)의 한영 키 검사 | [LocalizationRegression.cs](../Tests/PuzzleCore/LocalizationRegression.cs) | `Run`, `CheckStartupAndDisplay`, `CheckPauseGuide`, `CheckTranslation` |
+| 화면 문구 직접 입력과 정적 키 누락 검사 | [check_localization.py](../Tests/check_localization.py) | `check_assets`, `check_script`, `check_startup` |
 
 ## 문구 표
 
@@ -35,13 +38,19 @@
 
 **키를 추가하는 순서.** 문구 표에 `Text`를 추가하고, 코드의 문자열을 `LocalizationManager.Text`로 바꾼 뒤 `dotnet run --project Client/Tests/PuzzleCore`로 표를 검사한다.
 
-**로딩 화면.** 시작 로딩, 씬 전환과 계정 확인 안내(`startup`·`loading`·`scene`·`account` 키)는 언어 폰트를 받기 전에 뜨므로 항상 영어로 지정해 읽는다.
+게임 씬과 프리팹의 TMP 기본 문구와 인스턴스 재정의는 비워 두고 화면을 열 때 키로 채운다. 고정 라벨 묶음에는 `LocalizedCaption`을 쓸 수 있다. TMP 입력란의 폭 없는 공백은 유지한다. 저장소 루트에서 `py -3 -X utf8 -B Client/Tests/check_localization.py`로 씬·프리팹 문구와 게임 C#의 직접 대입, 정적 키 누락을 확인한다. 여러 줄에 걸친 호출이나 실행 중 조합하는 키는 해당 기능의 회귀 검사로 확인한다.
+
+**시작 문구.** 타이틀·로딩·공용 씬이 [내장 영문 표](../Assets/04_Resources/StartupLocalization.xml)를 직접 참조한다. 이 표는 어드레서블 그룹에 등록하지 않는다. 로고부터 다운로드 진행률, 카탈로그 오류, 재시도 버튼, 계정 확인과 씬 전환까지 `LocalizationManager.StartupText`로 읽는다. 일반 문구 표를 적용한 뒤에도 같은 영문 표를 쓴다.
+
+**로딩 문구 수정.** 기본 문구 표와 내장 표의 영문을 함께 고친다. `check_startup`이 시작 키와 씬 참조, 그룹 등록 여부를 확인하고 `CheckStartupAndDisplay`가 두 표의 영문과 치환 형식을 비교한다. 로비·게임에서 사용하는 일반 문구 표는 앱에 포함된 `BuildIn_Document` 그룹에 둔다. 이전 앱에서 설치한 문서 팩이 새 키를 가리지 않도록 게임 데이터 동기화 후 설치 팩 카탈로그를 등록하기 전에 읽는다.
 
 **재화 표시.** [개별 포인트와 공용 포인트](../../Server/PROGRESS.md#공용-보상-번호)의 이름 키는 `currency.card_point`, `currency.all_card_point`다. [아이콘 아래 수량](LOBBY-TABS.md#인벤토리)과 보충 버튼에는 이름을 붙이지 않는다. 인벤토리 탭은 `inv.cards`와 `inv.items`, 용도는 `inv.potion_use`와 `inv.sand_use`, 카드별 모래 제목과 빈 목록은 `inv.unit_sand`와 `inv.no_sand`를 쓴다. 설명은 `inv.card_sand_tip`, `inv.golden_sand_tip`을 공용으로 쓰고, 카드별 보상에는 `inv.unit_sand_tip`에 카드 이름만 넣는다. 보상 번호와 재화 종류는 유지한다.
 
 **카드 데이터.** 공격 유닛의 이름 키에 `.trait`와 `.hint`를 붙여 특성명과 설명을 조회한다. `heal.changes`는 회복약 사용 전후 수량 두 개를, `inv.card_stats`는 공격·방어 두 값을 받는다. `trait.caption`, `heal.*`, `tag.injured`는 [상세·치료 화면](LOBBY-TABS.md#인벤토리)에 쓴다. [카드 XML](../Assets/04_Resources/GameData/LobbyUnitCatalog.xml)의 카드·등급 `name`과 `distance`에는 문구가 아닌 로컬 키(`card.*`, `grade.*`, `distance.*`)를 적는다. 서버와 함께 쓰는 `LobbyUnit`·`LobbyDefenseBoard`는 문구 표를 읽지 않고 이름과 제한 사유를 키로만 돌려주며, 화면 코드가 `LocalizationManager.Text`로 바꿔 표시한다.
 
-**옮기지 않은 문구.** 로그와 예외 메시지, 오브젝트 이름, 맵 에디터(ToolScene) 문구는 개발용이라 한글로 둔다. 계정·통신 오류의 상세 사유도 화면에 내지 않으므로 옮기지 않았다.
+**서버 문구.** 서버 빌드에 같은 문구 표를 포함한다. 로그인 브라우저에는 `account.return_to_game`을 한국어와 영어로 함께 표시한다. 서버가 만드는 게스트·테스터 닉네임은 기존대로 한국어, CPU 이름은 영어로 고정한다. 사용자가 입력한 닉네임은 그대로 표시한다.
+
+**개발용 문구.** 로그와 예외 메시지, 오브젝트 이름, 맵 에디터(ToolScene) 문구는 개발용이라 한글로 둔다. 계정·통신 오류의 상세 사유도 화면에 내지 않으므로 옮기지 않았다.
 
 ## 표시 언어
 

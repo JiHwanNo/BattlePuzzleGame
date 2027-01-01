@@ -449,6 +449,8 @@ MonoBehaviour:
   - {fileID: 5826746730701062875}
   - {fileID: 6092744412419077229}
   _captions:
+  - Label: {fileID: 8925660505410000444}
+    Key: common.chevron_right
   - Label: {fileID: 8150099550000000048}
     Key: inv.potion_use
   - Label: {fileID: 8150099550000000047}
@@ -1053,6 +1055,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
+--- !u!114 &8925660505410000444 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8124917000000030153, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}
+  m_PrefabInstance: {fileID: 1299345281175057120}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!224 &124256888206762029 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 1418987227021660877, guid: bfbfdf76da07349439969e842f60a6dd, type: 3}

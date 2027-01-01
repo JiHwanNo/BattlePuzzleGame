@@ -388,10 +388,10 @@ internal sealed partial class LobbyNavigation
         ulong cost = SpendingCosts.Current.CardFusionGold;
         _fusionCardCount.SetBalance(board.Cards.Count, _fusionGold >= cost ? -1 : 0);
         _fusionGoldAmount.SetBalance(_fusionGold, -(decimal)cost);
-        BindFusionMaterial(_fusionFirstColumn, _growthCard, "A");
+        BindFusionMaterial(_fusionFirstColumn, _growthCard, LocalizationManager.Text("fusion.slot_a"));
         LobbyCard partner = _fusionPartner;
-        _fusionSelection.text = "+";
-        BindFusionMaterial(_fusionSecondColumn, partner, "B");
+        _fusionSelection.text = LocalizationManager.Text("common.plus");
+        BindFusionMaterial(_fusionSecondColumn, partner, LocalizationManager.Text("fusion.slot_b"));
         string restriction = board.FusionRestriction(_growthCard, partner);
         _fusionAllowed = restriction == null;
         _fusionConfirm.interactable = _fusionAllowed && ServerProgress.CanAct;
@@ -405,7 +405,8 @@ internal sealed partial class LobbyNavigation
         _fusionTitle.text = LocalizationManager.Text(_warningMask == 0 ? "fusion.title" : "growth.placed_warning");
         if (_warningMask != 0)
         {
-            string material = _warningMask switch { 1 => "A", 2 => "B", _ => "A + B" };
+            string slot = _warningMask switch { 1 => "fusion.slot_a", 2 => "fusion.slot_b", _ => "fusion.both_slots" };
+            string material = LocalizationManager.Text(slot);
             _fusionSummary.text = LocalizationManager.Text("fusion.placed_warning", material, board.CardPointFor(partner));
         }
         else
@@ -466,7 +467,7 @@ internal sealed partial class LobbyNavigation
         {
             LobbyCard.Stat stat = (LobbyCard.Stat)(i - 1);
             _fusionFirstColumn[i].text = result.TotalStat(stat).ToString();
-            _fusionSecondColumn[i].text = $"+{result.GrowthPoints(stat)}";
+            _fusionSecondColumn[i].text = LocalizationManager.Text("common.gain", result.GrowthPoints(stat));
         }
         _fusionOdds.text = LocalizationManager.Text("fusion.bonus_total", result.BonusTotal, LocalizationManager.Text(result.Grade));
         _fusionNote.text = LocalizationManager.Text("fusion.result_note");
@@ -556,7 +557,8 @@ internal sealed partial class LobbyNavigation
         _growthTitle.text = LocalizationManager.Text(Salvaging ? "growth.title_salvage" : "growth.title_upgrade", LocalizationManager.Text(card.Unit.Name));
         _growthCardInfo.text = LocalizationManager.Text("common.pair_wide", LocalizationManager.Text(card.Grade), LocalizationManager.Text("unit.stats", card.TotalAttack, card.TotalDefense, card.TotalHealth));
         _growthBalanceTitle.text = LocalizationManager.Text("growth.sand", LocalizationManager.Text(card.Unit.Name));
-        _growthCardInfo.text += "   " + LocalizationManager.Text(card.Cell >= 0 ? "inv.placed" : "tag.unplaced");
+        _growthCardInfo.text = LocalizationManager.Text("common.pair_triple", _growthCardInfo.text,
+            LocalizationManager.Text(card.Cell >= 0 ? "inv.placed" : "tag.unplaced"));
         _allCardPointOption.gameObject.SetActive(!Salvaging && normal < SpendingCosts.Current.CardUpgradePoint);
         if (Salvaging)
         {
@@ -617,7 +619,7 @@ internal sealed partial class LobbyNavigation
         _growthNote.text = LocalizationManager.Text("growth.note");
         if (!board.UsesAttack(card.Unit))
         {
-            _growthNote.text = LocalizationManager.Text("board.no_attack") + "\n" + _growthNote.text;
+            _growthNote.text = LocalizationManager.Text("common.two_lines", LocalizationManager.Text("board.no_attack"), _growthNote.text);
         }
         string statName = LocalizationManager.Text(StatNames[(int)_growthStat]);
         _growthConfirmText.text = blocked == null
@@ -700,8 +702,8 @@ internal sealed partial class LobbyNavigation
         {
             _upgradeSand.SetBalance(board.CardPointFor(_growthCard));
             _upgradeGoldenSand.SetBalance(board.Save.AllCardPoint);
-            _growthNote.text = LocalizationManager.Text(StatNames[(int)_growthStat]) + "   " +
-                LocalizationManager.Text("growth.next", before, _growthCard.TotalStat(_growthStat));
+            _growthNote.text = LocalizationManager.Text("common.pair_triple", LocalizationManager.Text(StatNames[(int)_growthStat]),
+                LocalizationManager.Text("growth.next", before, _growthCard.TotalStat(_growthStat)));
         }
         _growthCancel.Select();
         RefreshResources();

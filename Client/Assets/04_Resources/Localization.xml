@@ -673,7 +673,7 @@
   <Text key="game.time_up" en="Time up" ko="시간 종료" />
   <Text key="game.me" en="Me" ko="나" />
   <Text key="game.opponent" en="Opponent" ko="상대" />
-  <Text key="game.err_pivot_invalid" en="Battle pivot settings error: {0}" ko="대전 피벗 설정 오류: {0}" />
+  <Text key="game.err_pivot_invalid" en="Invalid battle pivot settings." ko="대전 피벗 설정이 올바르지 않아요." />
   <Text key="game.result_stage" en="{0}&#10;Final score {1}" ko="{0}&#10;최종 점수 {1}점" />
   <Text key="game.replay_save_failed" en="Could not save the replay" ko="리플레이를 저장하지 못했습니다" />
   <Text key="game.result_unverified" en="Battle over - my score {0}&#10;Opponent record unverified - no win or loss" ko="대전 종료 · 내 점수 {0}&#10;상대 기록 확인 실패 · 승패 비교 제외" />
@@ -718,10 +718,74 @@
   <Text key="battle.exit" en="OUT" ko="출구" />
   <Text key="battle.field_count" en="{0} - {1}" ko="{0} · {1}마리" />
   <Text key="startup.progress_reload" en="Progress differs, so the lobby reopens from the server record." ko="진행 상태가 달라 서버 기록으로 로비를 다시 엽니다." />
+  <Text key="startup.logo" en="NEVER LAND" ko="NEVER LAND" />
+  <Text key="loading.initial" en="Loading..." ko="불러오는 중..." />
+  <Text key="startup.text_failed" en="Could not read the text data." ko="문구를 읽지 못했어요." />
+  <Text key="account.return_to_game" en="Return to the game to continue." ko="게임으로 돌아가 결과를 확인하세요." />
+  <Text key="account.guest_name" en="Guest-{0}" ko="게스트-{0}" />
+  <Text key="account.tester_name" en="Tester-{0}" ko="테스터-{0}" />
+  <Text key="match.cpu" en="CPU" ko="CPU" />
+  <Text key="common.versus" en="VS" ko="VS" />
+  <Text key="common.info" en="i" ko="i" />
+  <Text key="common.ellipsis" en="..." ko="..." />
+  <Text key="common.notice" en="!" ko="!" />
+  <Text key="common.chevron_left" en="&lt;" ko="&lt;" />
+  <Text key="common.chevron_right" en="&gt;" ko="&gt;" />
+  <Text key="common.collapse" en="-" ko="-" />
+  <Text key="common.plus" en="+" ko="+" />
+  <Text key="common.pair_space" en="{0} {1}" ko="{0} {1}" />
+  <Text key="common.pair_double" en="{0}  {1}" ko="{0}  {1}" />
+  <Text key="common.pair_triple" en="{0}   {1}" ko="{0}   {1}" />
+  <Text key="common.two_lines" en="{0}&#10;{1}" ko="{0}&#10;{1}" />
+  <Text key="common.number" en="{0}" ko="{0}" />
+  <Text key="common.gain" en="+{0}" ko="+{0}" />
+  <Text key="common.loss" en="-{0}" ko="-{0}" />
+  <Text key="common.gain_grouped" en="+{0:N0}" ko="+{0:N0}" />
+  <Text key="common.quantity" en="x {0:N0}" ko="x {0:N0}" />
+  <Text key="common.fraction" en="{0}/{1}" ko="{0}/{1}" />
   <Text key="common.progress" en="{0} / {1}" ko="{0} / {1}" />
+  <Text key="common.progress_grouped" en="{0:N0} / {1:N0}" ko="{0:N0} / {1:N0}" />
+  <Text key="common.percent" en="{0}%" ko="{0}%" />
+  <Text key="battle.combo" en="COMBO  {0}" ko="콤보  {0}" />
+  <Text key="battle.fever_multiplier" en="FEVER  x2" ko="피버  x2" />
+  <Text key="battle.pivot_banner" en="PIVOT!" ko="피벗!" />
+  <Text key="battle.fever_banner" en="FEVER!" ko="피버!" />
+  <Text key="battle.pivot_fever_banner" en="PIVOT + FEVER!" ko="피벗 + 피버!" />
+  <Text key="battle.clock" en="{0}:{1:00}" ko="{0}:{1:00}" />
+  <Text key="game.goal_block" en="{0} {1} / {2}" ko="{0} {1} / {2}" />
+  <Text key="game.retry" en="Retry" ko="다시 도전" />
+  <Text key="ready.start" en="START" ko="시작" />
+  <Text key="tutorial.details" en="{0}  -  {1}" ko="{0}  ·  {1}" />
   <Text key="pause.example_gain" en="+30" ko="+30" />
   <Text key="pause.example_combo" en="7" ko="7" />
   <Text key="pause.example_multiplier" en="x2" ko="x2" />
   <Text key="pause.example_scouts" en="2" ko="2" />
   <Text key="pause.example_progress" en="3 / 3" ko="3 / 3" />
+  <Text key="lobby.life_timer" en="&lt;mspace=0.6em&gt;{0:00}:{1:00}&lt;/mspace&gt;" ko="&lt;mspace=0.6em&gt;{0:00}:{1:00}&lt;/mspace&gt;" />
+  <Text key="ready.life_refill" en="{0}     {1}" ko="{0}     {1}" />
+  <Text key="inv.tag" en="#{0}" ko="#{0}" />
+  <Text key="inv.sort_up" en="&lt;rotate=90&gt;&gt;&lt;/rotate&gt;" ko="&lt;rotate=90&gt;&gt;&lt;/rotate&gt;" />
+  <Text key="inv.sort_down" en="&lt;rotate=-90&gt;&gt;&lt;/rotate&gt;" ko="&lt;rotate=-90&gt;&gt;&lt;/rotate&gt;" />
+  <Text key="inv.sort_trigger" en="{0} &lt;color=#92531C&gt;{1}&lt;/color&gt;" ko="{0} &lt;color=#92531C&gt;{1}&lt;/color&gt;" />
+  <Text key="skin.price" en="     {0}" ko="     {0}" />
+  <Text key="skin.combination" en="{0} + {1}" ko="{0} + {1}" />
+  <Text key="heal.potion_label" en="+{0}&#10;{1}" ko="+{0}&#10;{1}" />
+  <Text key="shop.quantity" en="x{0}" ko="x{0}" />
+  <Text key="shop.bundle_lines" en="{0} x{1}&#10;{2} x{3}" ko="{0} x{1}&#10;{2} x{3}" />
+  <Text key="shop.bundle_currency" en="{0} {1} + {2} {3:N0}" ko="{0} {1} + {2} {3:N0}" />
+  <Text key="shop.discount" en="-{0}%" ko="-{0}%" />
+  <Text key="shop.discount_price" en="&lt;size=74%&gt;&lt;s&gt;{0}&lt;/s&gt;  &gt;&lt;/size&gt; {1}" ko="&lt;size=74%&gt;&lt;s&gt;{0}&lt;/s&gt;  &gt;&lt;/size&gt; {1}" />
+  <Text key="shop.saving_total" en="-{0}%    {1}" ko="-{0}%    {1}" />
+  <Text key="board_view.cells_failed" en="Could not read the board cells." ko="보드의 셀을 읽지 못했어요." />
+  <Text key="board_view.prefab_failed" en="Could not load the puzzle cells or blocks." ko="퍼즐 셀 또는 블록을 불러오지 못했어요." />
+  <Text key="board_view.cell_view" en="A puzzle cell cannot be displayed." ko="퍼즐 셀을 표시할 수 없어요." />
+  <Text key="board_view.block_view" en="A puzzle block cannot be displayed or selected." ko="퍼즐 블록을 표시하거나 선택할 수 없어요." />
+  <Text key="board_view.setup_failed" en="Could not prepare the board." ko="퍼즐 셀을 준비하지 못했어요." />
+  <Text key="board_view.art_failed" en="Could not load the puzzle artwork." ko="퍼즐 원화를 불러오지 못했어요." />
+  <Text key="board_view.cell_art" en="Could not display the cell artwork." ko="퍼즐 셀 원화를 표시하지 못했어요." />
+  <Text key="board_view.block_art" en="Could not display the block artwork." ko="퍼즐 블록 원화를 표시하지 못했어요." />
+  <Text key="fusion.slot_a" en="A" ko="A" />
+  <Text key="fusion.slot_b" en="B" ko="B" />
+  <Text key="fusion.both_slots" en="A + B" ko="A + B" />
+  <Text key="common.signed" en="{0:+#,0;-#,0}" ko="{0:+#,0;-#,0}" />
 </Localization>

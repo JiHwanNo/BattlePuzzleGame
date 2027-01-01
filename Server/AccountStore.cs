@@ -162,7 +162,7 @@ internal sealed class AccountStore
         {
             return Results.Conflict();
         }
-        match ??= cpu ? new ReplayMatch(practice, "CPU", null, false)
+        match ??= cpu ? new ReplayMatch(practice, GameText.Get("en", "match.cpu"), null, false)
             : new ReplayMatch(practice, profile.Nickname, account.Rank(profile, now), true);
         _offer = match;
         _offeredTo = account.Uid;

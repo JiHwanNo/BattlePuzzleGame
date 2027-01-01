@@ -29,7 +29,7 @@
 
 ## 데이터 흐름
 
-[서비스 설정](../Assets/04_Resources/ServiceSettings.asset)의 서버·CDN 주소를 `Main.Apply`에 전달한다. `dev`는 앱 내장 데이터를 쓴다. 모바일 `dev_cdn`·`alpha`·`live`는 타이틀에서 [SyncGameData](../Assets/02_Scripts/Manager/Main.cs)로 CDN의 [GameData 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)을 받는다. 실패하면 기존 설치본이나 내장 데이터를 사용한다. 서버 API는 XML을 배포하지 않고 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 대조한다.
+[서비스 설정](../Assets/04_Resources/ServiceSettings.asset)의 서버·CDN 주소를 `Main.Apply`에 전달한다. `dev`는 앱 내장 데이터를 쓴다. 모바일 `dev_cdn`·`alpha`·`live`는 로딩 화면을 표시한 뒤 카탈로그를 열기 전에 [SyncGameData](../Assets/02_Scripts/Manager/Main.cs)로 CDN의 [GameData 팩](MOBILE-BUILD.md#독립-콘텐츠-팩)을 받는다. 실패하면 기존 설치본이나 내장 데이터를 사용한다. 서버 API는 XML을 배포하지 않고 [데이터 버전](../Assets/02_Scripts/Manager/GameDataVersion.cs)을 대조한다.
 - 첫 로비에서 `EnsureLobbyData`가 Addressables 카탈로그를 갱신한다. `AssetManager`는 주소·타입이 일치하는 설치 팩을 우선한다. [XML 4종](../Assets/04_Resources/GameData)을 모두 검증해야 계정을 연다. 이미 읽은 팩의 새 버전은 다음 시작에 적용한다.
 - XML 오류에서 **다시 시도**는 카탈로그와 표를 다시 읽는다. 같은 버전을 강제로 다시 받는 [필수 폰트 복구](LOCALIZATION.md#폰트-팩-배포와-설치)와 달리, [설치기](../Assets/02_Scripts/Manager/ContentPackDownloader.cs)는 파일 구성과 `catalog.hash` 값이 맞으면 기존 팩을 재사용한다. 같은 오류가 반복되면 설치본과 CDN의 실제 XML·번들 및 [서버 버전](SERVER.md#대전-기록-검증)을 대조한다.
 

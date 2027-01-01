@@ -321,7 +321,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         LeagueData league = ServerProgress.League;
         bool pending = league != null && league.PendingCount > 0;
         _tabLabels[LeagueTab].text = LocalizationManager.Text(pending ? "league.notice" : "league.tab");
-        _gemAmount.text = profile == null ? "—" : profile.TotalDia.ToString("N0", CultureInfo.InvariantCulture);
+        _gemAmount.text = profile == null ? LocalizationManager.Text("lobby.profile_blank") : profile.TotalDia.ToString("N0", CultureInfo.InvariantCulture);
     }
 
     /// <summary>화면 안전 영역의 너비에 맞춰 메달을 정사각형으로 유지하고, 그 아래에 탭 페이지 공간을 확보한다.</summary>
@@ -401,7 +401,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         if (lives != _barLives)
         {
             _barLives = lives;
-            _lifeAmount.text = $"{lives}/{PlayerLives.Capacity}";
+            _lifeAmount.text = LocalizationManager.Text("common.fraction", lives, PlayerLives.Capacity);
         }
         if (seconds == _barSecondsToNextLife)
         {
@@ -421,7 +421,7 @@ internal sealed partial class LobbyNavigation : MonoBehaviour
         _barSecondsToNextLife = seconds;
         if (charging)
         {
-            _lifeTimer.SetText("<mspace=0.6em>{0:00}:{1:00}</mspace>", seconds / 60, seconds % 60);
+            _lifeTimer.SetText(LocalizationManager.Text("lobby.life_timer"), seconds / 60, seconds % 60);
         }
     }
 

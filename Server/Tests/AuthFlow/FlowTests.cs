@@ -191,6 +191,9 @@ internal static class FlowTests
         clock.Now = clock.Now.AddSeconds(298);
         using HttpResponseMessage callback = await http.GetAsync("/auth/callback/google?state=" + state + "&code=late");
         callback.EnsureSuccessStatusCode();
+        string browser = await callback.Content.ReadAsStringAsync();
+        Check(browser.Contains(GameText.Get("ko", "account.return_to_game")) &&
+            browser.Contains(GameText.Get("en", "account.return_to_game")), "브라우저 한영 복귀 안내");
         JsonElement result = await Post(http, "poll", body, guest.AccessToken);
         Check(result.GetProperty("status").GetString() == "ok", "만료 직전 복구 확정");
         clock.Now = clock.Now.AddSeconds(3);

@@ -22,7 +22,7 @@ public sealed class PopupTutorial : PopupHandler
     {
         _demo.Show(mode, "#DB3840");
         _clock.texture = AssetManager.Instance.LoadAsset<Texture2D>("InventoryClock");
-        _details.text = LocalizationManager.Text("match.duration") + "  ·  " + LocalizationManager.Text("match.free");
+        _details.text = LocalizationManager.Text("tutorial.details", LocalizationManager.Text("match.duration"), LocalizationManager.Text("match.free"));
         _startLabel.text = LocalizationManager.Text("tutorial.start");
         _enter = enter;
     }

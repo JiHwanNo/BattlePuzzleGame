@@ -23,10 +23,7 @@ internal sealed class StartupRetry : MonoBehaviour
         _label.font = status.font;
         _label.fontSize = status.fontSize;
         _label.color = status.color;
-        if (LocalizationManager.Instance.HasTable)
-        {
-            _label.text = LocalizationManager.Text(TextLanguage.English, "startup.retry");
-        }
+        _label.text = LocalizationManager.StartupText("startup.retry");
         _retry.Select();
     }
 

@@ -17,6 +17,7 @@ internal static class LocalizationRegression
             throw new InvalidOperationException($"실제 문구 표를 읽지 못함: {error}");
         }
         LocalizationTable.Language korean = table.Find("ko");
+        CheckStartupAndDisplay(table);
         CheckPauseGuide(table);
         foreach (string key in new[]
         {
@@ -139,6 +140,61 @@ internal static class LocalizationRegression
         Reject("<Localization default=\"ko\"><Language code=\"ko\" fontPack=\"Font_Ko\" fontAddress=\"Font_Ko\" /></Localization>", "폰트 팩이 필요한 기본 언어");
         Reject("<Localization default=\"en\"><Language code=\"en\" /><Language code=\"ko\" fontPack=\"Font_Ko\" /></Localization>", "폰트 주소 누락");
         Reject("<Localization default=\"en\"><Language code=\"en\" />", "닫히지 않은 XML");
+    }
+
+    /// <summary>내장 영문 표가 외부 <paramref name="table"/>과 일치하며 화면 표시 형식이 두 언어에서 동작하는지 확인한다.</summary>
+    private static void CheckStartupAndDisplay(LocalizationTable table)
+    {
+        string xml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupLocalization.xml"));
+        if (!LocalizationTable.TryParse(xml, out LocalizationTable startup, out string error))
+        {
+            throw new InvalidOperationException($"내장 영문 표를 읽지 못함 {error}");
+        }
+        if (startup.DefaultCode != "en" || startup.Languages.Count != 1 ||
+            string.Format(startup.Get("en", "startup.data_download"), 47) != "Downloading game data... 47%" ||
+            string.Format(startup.Get("en", "loading.scene_open"), "Lobby") != "Opening Lobby...")
+        {
+            throw new InvalidOperationException("내장 영문 표의 언어 또는 다운로드·씬 전환 안내가 다름");
+        }
+        foreach (XElement row in XDocument.Parse(xml).Root.Elements("Text"))
+        {
+            string key = (string)row.Attribute("key");
+            string embedded = startup.Get("en", key);
+            if (embedded == key || embedded != table.Get("en", key))
+            {
+                throw new InvalidOperationException($"시작 문구 누락 또는 불일치 {key}");
+            }
+        }
+        if (table.Get("en", "match.cpu") != "CPU" ||
+            string.Format(table.Get("ko", "account.guest_name"), "12345678") != "게스트-12345678" ||
+            string.Format(table.Get("ko", "account.tester_name"), "demo") != "테스터-demo")
+        {
+            throw new InvalidOperationException("서버 기본 이름의 접두사 또는 식별자 치환이 다름");
+        }
+        foreach (string key in new[] { "battle.combo", "battle.fever_multiplier", "battle.pivot_banner",
+            "battle.fever_banner", "battle.pivot_fever_banner", "board_view.art_failed", "game.retry", "ready.start",
+            "account.return_to_game", "account.guest_name", "account.tester_name" })
+        {
+            CheckTranslation(table, key);
+        }
+        foreach (string language in new[] { "ko", "en" })
+        {
+            string signed = table.Get(language, "common.signed");
+            if (string.Format(System.Globalization.CultureInfo.InvariantCulture, signed, 4500) != "+4,500" ||
+                string.Format(System.Globalization.CultureInfo.InvariantCulture, signed, -4500) != "-4,500")
+            {
+                throw new InvalidOperationException($"재화 증감 부호 또는 천 단위 표시 오류 {language}");
+            }
+            string bundle = string.Format(table.Get(language, "shop.bundle_lines"), "A", 2, "B", 5);
+            string combo = string.Format(table.Get(language, "battle.combo"), 12);
+            string clock = string.Format(table.Get(language, "lobby.life_timer"), 1, 9);
+            string price = string.Format(table.Get(language, "shop.discount_price"), 100, 80);
+            if (bundle != "A x2\nB x5" || !combo.Contains("12") || !clock.Contains("01:09") ||
+                !price.Contains("<s>100</s>") || !price.Contains("80"))
+            {
+                throw new InvalidOperationException($"묶음 수량, 콤보, 라이프 시간 또는 할인가 표시 오류 {language}");
+            }
+        }
     }
 
     /// <summary>일시정지 버튼과 도움말 원본에 등록한 모든 키가 <paramref name="table"/>에서 번역되고 현재 감점이 표시되는지 확인한다.</summary>

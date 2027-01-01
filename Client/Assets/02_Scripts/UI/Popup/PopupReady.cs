@@ -9,6 +9,7 @@ public class PopupReady : PopupHandler
 {
     [SerializeField] private Image _platePrefab;
     [SerializeField] private TMP_Text _titleText;
+    [SerializeField] private TMP_Text _startLabel;
     [SerializeField] private TMP_Text _statusText;
     [SerializeField] private TMP_Text _lifeText;
     [SerializeField] private RawImage _reel;
@@ -27,6 +28,7 @@ public class PopupReady : PopupHandler
     /// <summary>첫 프레임 전에 결과를 정하고 라이프 상태를 표시합니다.</summary>
     private void Awake()
     {
+        _startLabel.text = LocalizationManager.Text("ready.start");
         _titleText.text = LocalizationManager.Text("ready.title_stage");
         _statusText.text = LocalizationManager.Text("ready.modes");
         _previewSize = _reel.rectTransform.sizeDelta;
@@ -79,7 +81,8 @@ public class PopupReady : PopupHandler
             {
                 _charging = StartCoroutine(NextSecond());
             }
-            _lifeText.text += "     " + LocalizationManager.Text("ready.next_life", seconds / 60, seconds % 60);
+            _lifeText.text = LocalizationManager.Text("ready.life_refill", _lifeText.text,
+                LocalizationManager.Text("ready.next_life", seconds / 60, seconds % 60));
         }
         _startButton.interactable = !_spinning && lives >= costs.PuzzleEntryLives;
     }

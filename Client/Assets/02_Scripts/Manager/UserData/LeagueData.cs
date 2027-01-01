@@ -43,7 +43,7 @@ internal sealed class LeagueData
         internal string Rank(int points)
         {
             int level = Level(points);
-            return LocalRank(tiers[TierIndex(level)].name) + " " + DivisionName(level);
+            return LocalizationManager.Text("common.pair_space", LocalRank(tiers[TierIndex(level)].name), DivisionName(level));
         }
     }
 
@@ -145,7 +145,8 @@ internal sealed class LeagueData
             case "Diamond":
             case "Master":
             case "Champion":
-                return LocalizationManager.Text("league." + tier.ToLowerInvariant()) + rank.Substring(tier.Length);
+                string localized = LocalizationManager.Text("league." + tier.ToLowerInvariant());
+                return space < 0 ? localized : LocalizationManager.Text("common.pair_space", localized, rank.Substring(space + 1));
             default:
                 return rank;
         }

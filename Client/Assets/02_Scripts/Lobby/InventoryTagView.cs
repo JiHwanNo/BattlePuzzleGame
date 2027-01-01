@@ -30,6 +30,6 @@ internal sealed class InventoryTagView : MonoBehaviour
         gameObject.SetActive(true);
         Surface.color = selected ? new Color32(255, 219, 124, 255) : Color.white;
         Text.color = selected ? new Color32(100, 53, 9, 255) : new Color32(136, 80, 29, 255);
-        Text.text = selected ? LocalizationManager.Text("inv.tag_selected", tag) : $"#{tag}";
+        Text.text = selected ? LocalizationManager.Text("inv.tag_selected", tag) : LocalizationManager.Text("inv.tag", tag);
     }
 }

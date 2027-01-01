@@ -10,6 +10,7 @@
     <EmbeddedResource Include="../AdminTool/Web/*" LogicalName="AdminTool.%(Filename)%(Extension)" />
     <Content Remove="Engine/**/*;App_Data/**/*;Tests/**/*" />
     <InternalsVisibleTo Include="AuthFlow" />
+    <EmbeddedResource Include="../Client/Assets/04_Resources/Localization.xml" LogicalName="PuzzleGame.Localization.xml" />
     <Content Update="Data/league.json" TargetPath="Rules/league.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="Engine/PuzzleGame.Engine.csproj" />
     <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
