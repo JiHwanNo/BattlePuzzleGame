@@ -237,6 +237,7 @@ MonoBehaviour:
   _selectionIcon: {fileID: 2656654661640790188}
   _selectionTitle: {fileID: 2656654661640790230}
   _selectionHint: {fileID: 2656654661640790232}
+  _selectionBackFace: {fileID: 2656654661640790210}
   _selectionBack: {fileID: 2656654661640790260}
   _growthPortrait: {fileID: 8350890087056140934}
   _firstPortrait: {fileID: 210032222115267929}
@@ -244,6 +245,10 @@ MonoBehaviour:
   _growthBalanceTitle: {fileID: 8150099550000000081}
   _growthCancel: {fileID: 8150099550000000082}
   _growthCancelText: {fileID: 698485827606540514}
+  _growthCreamSprite: {fileID: 21300000, guid: 5cb0ab2501ef4ea2bc6edef1951f858c, type: 3}
+  _growthSelectedSprite: {fileID: 21300000, guid: 804461bef59b141dba258fc997c8ca15, type: 3}
+  _growthWarningSprite: {fileID: 21300000, guid: 9d4d004535364d38847a3b13dcef1d72, type: 3}
+  _growthDisabledSprite: {fileID: 21300000, guid: 3d1811b0aa48830eac0d4d72558c0d0f, type: 3}
   _growthOkSprite: {fileID: 21300000, guid: 362cdbc283a1c43a7abec33080b04398, type: 3}
   _growthHeader: {fileID: 1497243237032386137}
   _fusionHeader: {fileID: 4799502617058009907}

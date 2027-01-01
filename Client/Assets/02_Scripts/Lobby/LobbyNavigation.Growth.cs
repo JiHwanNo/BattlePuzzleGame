@@ -23,6 +23,7 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _selectionTitle;
     [SerializeField] private TMP_Text _selectionHint;
     [SerializeField] private TMP_Text _selectionBack;
+    [SerializeField] private Image _selectionBackFace;
     private GrowthMode _growthMode;
     private bool _savingGrowth;
     private LobbyCard _pendingFusion;
@@ -107,8 +108,14 @@ internal sealed partial class LobbyNavigation
     [SerializeField] private TMP_Text _growthCancelText;
     [SerializeField] private Sprite _growthOkSprite;
     [SerializeField] private TMP_Text _growthBalanceTitle;
-    private static readonly Color ForestGreen = new Color32(19, 112, 93, 255);
-    private static readonly Color WarningRed = new Color32(177, 67, 42, 255);
+    [SerializeField] private Sprite _growthCreamSprite;
+    [SerializeField] private Sprite _growthSelectedSprite;
+    [SerializeField] private Sprite _growthWarningSprite;
+    [SerializeField] private Sprite _growthDisabledSprite;
+    private static readonly Color GrowthInk = new Color32(87, 49, 25, 255);
+    private static readonly Color GrowthWarning = new Color32(172, 47, 38, 255);
+    private static readonly Color GrowthSuccess = new Color32(10, 100, 84, 255);
+
     private bool _growthComplete;
     private bool _growthAllowed;
     private bool _fusionAllowed;
@@ -198,6 +205,8 @@ internal sealed partial class LobbyNavigation
         };
         _selectionTitle.text = LocalizationManager.Text(title);
         _selectionHint.text = LocalizationManager.Text(hint);
+        _selectionBackFace.overrideSprite = ChoosingPartner ? _growthCreamSprite : null;
+        _selectionBack.color = ChoosingPartner ? GrowthInk : Color.white;
         _selectionBack.text = LocalizationManager.Text(ChoosingPartner ? "fusion.reselect" : "common.cancel");
     }
 
@@ -364,7 +373,10 @@ internal sealed partial class LobbyNavigation
         _secondPortrait.gameObject.SetActive(!complete);
         _fusionConfirm.gameObject.SetActive(!complete);
         RectTransform cancel = (RectTransform)_fusionCancel.transform;
-        cancel.SetAnchors(complete ? .22f : .055f, .028f, complete ? .78f : .445f, .128f);
+        cancel.SetAnchors(complete ? .228f : .045f, .039f, complete ? .772f : .413f, .128f);
+        _fusionCancel.image.overrideSprite = complete ? _growthCreamSprite : null;
+        _fusionCancelText.color = complete ? GrowthInk : Color.white;
+        _fusionNote.color = complete ? GrowthSuccess : GrowthWarning;
         _fusionSelection.rectTransform.SetAnchors(complete ? .445f : .407f, .723f, complete ? .825f : .593f, .85f);
     }
 
@@ -388,8 +400,8 @@ internal sealed partial class LobbyNavigation
             _warningMask = 0;
         }
         string name = LocalizationManager.Text(partner.Unit.Name);
-        LagoonUI.Surface(_fusionHeader, _warningMask == 0 ? ForestGreen : WarningRed);
-        LagoonUI.Surface(_fusionConfirm.image, _warningMask == 0 ? Lemon : new Color32(255, 157, 119, 255));
+        SetGrowthHeader(_fusionHeader, _fusionTitle, _fusionSummary, _warningMask != 0);
+        _fusionConfirm.image.overrideSprite = _fusionAllowed ? null : _growthDisabledSprite;
         _fusionTitle.text = LocalizationManager.Text(_warningMask == 0 ? "fusion.title" : "growth.placed_warning");
         if (_warningMask != 0)
         {
@@ -443,7 +455,7 @@ internal sealed partial class LobbyNavigation
     {
         _fusionPartner = null;
         SetFusionResultVisible(true);
-        LagoonUI.Surface(_fusionHeader, ForestGreen);
+        SetGrowthHeader(_fusionHeader, _fusionTitle, _fusionSummary, false);
         _fusionTitle.text = LocalizationManager.Text("fusion.result_title");
         _fusionSummary.text = LocalizationManager.Text("fusion.balance", LocalizationManager.Text(result.Unit.Name),
             LocalizationManager.Text(result.Grade), _field.Board.CardPointFor(result));
@@ -561,10 +573,10 @@ internal sealed partial class LobbyNavigation
                 _growthTitle.text = LocalizationManager.Text("growth.placed_warning");
                 _growthNote.text = LocalizationManager.Text("growth.salvage_warning", LocalizationManager.Text(card.Unit.Name));
             }
-            LagoonUI.Surface(_growthHeader, _warningMask == 0 ? ForestGreen : WarningRed);
-            LagoonUI.Surface(_growthConfirm.image, _warningMask == 0 ? Lemon : new Color32(255, 157, 119, 255));
+            SetGrowthHeader(_growthHeader, _growthTitle, _growthCardInfo, _warningMask != 0);
             _growthConfirmText.text = LocalizationManager.Text(_warningMask == 0 ? "growth.salvage_confirm" : "growth.consume");
             _growthAllowed = restriction == null;
+            _growthConfirm.image.overrideSprite = _growthAllowed ? null : _growthDisabledSprite;
             _growthConfirm.interactable = _growthAllowed && ServerProgress.CanAct;
             return;
         }
@@ -582,7 +594,7 @@ internal sealed partial class LobbyNavigation
             int total = card.TotalStat(stat);
             int points = card.GrowthPoints(stat);
             _statChoices[i].interactable = stat != LobbyCard.Stat.Attack || board.UsesAttack(card.Unit);
-            LagoonUI.Surface((Image)_statChoices[i].targetGraphic, selected ? Lemon : new Color32(220, 245, 206, 255));
+            _statChoices[i].image.overrideSprite = selected ? _growthSelectedSprite : null;
             string value = selected && points < card.GrowthLimit ? LocalizationManager.Text("growth.next", total, total + 1) : total.ToString();
             _statValues[i].text = LocalizationManager.Text("growth.row", value, points, card.GrowthLimit);
         }
@@ -599,7 +611,9 @@ internal sealed partial class LobbyNavigation
         ulong shortage = price > normal ? price - normal : 0;
         _allCardPointText.text = _useAllCardPoint ? LocalizationManager.Text("growth.all_card_point_off") : LocalizationManager.Text("growth.all_card_point_on", shortage);
         _allCardPointOption.interactable = remaining > 0 && allCardPoint > 0;
-        LagoonUI.Surface((Image)_allCardPointOption.targetGraphic, _useAllCardPoint ? Lemon : Mint);
+        _allCardPointOption.image.overrideSprite = !_allCardPointOption.interactable
+            ? _growthDisabledSprite
+            : _useAllCardPoint ? _growthSelectedSprite : null;
         _growthNote.text = LocalizationManager.Text("growth.note");
         if (!board.UsesAttack(card.Unit))
         {
@@ -610,6 +624,7 @@ internal sealed partial class LobbyNavigation
             ? LocalizationManager.Text("growth.upgrade_confirm", statName)
             : LocalizationManager.Text(blocked).TrimEnd('.');
         _growthAllowed = blocked == null;
+        _growthConfirm.image.overrideSprite = _growthAllowed ? null : _growthDisabledSprite;
         _growthConfirm.interactable = _growthAllowed && ServerProgress.CanAct;
     }
 
@@ -640,23 +655,27 @@ internal sealed partial class LobbyNavigation
         _growthComplete = complete;
         bool compact = complete || Salvaging;
         _growthPanel.SetAnchors(.055f, compact ? .226f : .105f, .945f, compact ? .774f : .895f);
-        _growthBalanceTitle.rectTransform.SetAnchors(.045f, compact ? .638f : .427f, .955f, compact ? .755f : .515f);
-        _upgradeMaterials.SetAnchors(.075f, complete ? .292f : .277f, .925f, complete ? .612f : .414f);
-        _growthNote.rectTransform.SetAnchors(.04f, .136f, .96f, compact ? .282f : .206f);
+        _growthHeader.rectTransform.SetAnchors(.045f, compact ? .775f : .791f, .955f, .965f);
+        _growthBalanceTitle.rectTransform.SetAnchors(.05f, compact ? .65f : .44f, .95f, compact ? .768f : .518f);
+        _upgradeMaterials.SetAnchors(0f, complete ? .309f : .28f, 1f, complete ? .642f : .437f);
+        _growthNote.rectTransform.SetAnchors(.045f, compact ? .158f : .14f, .955f, compact ? .304f : .205f);
+        _growthNote.fontSizeMax = compact ? 28 : 24;
+        _growthNote.color = complete ? GrowthSuccess : Salvaging ? GrowthWarning : GrowthInk;
         _growthConfirm.gameObject.SetActive(!complete);
-        ((RectTransform)_growthCancel.transform).SetAnchors(complete ? .18f : .055f, .034f, complete ? .82f : .395f, .13f);
-        _growthCancelText.text = LocalizationManager.Text(complete ? "common.ok" : "common.cancel");
-        LagoonUI.Surface(_growthHeader, ForestGreen);
-        if (complete)
-        {
-            LagoonUI.SetConfirmation(_growthCancel.image, _growthCancelText, _growthOkSprite);
-        }
-        else
-        {
-            LagoonUI.Surface(_growthCancel.image, new Color32(220, 245, 206, 255));
-            _growthCancelText.color = new Color32(92, 54, 30, 255);
-        }
-        LagoonUI.Surface(_growthConfirm.image, Lemon);
+        float top = compact ? .157f : .128f;
+        ((RectTransform)_growthConfirm.transform).SetAnchors(.438f, .039f, .955f, top);
+        ((RectTransform)_growthCancel.transform).SetAnchors(complete ? .228f : .045f, .039f, complete ? .772f : .413f, top);
+        LagoonUI.SetDismiss(_growthCancel, _growthCancelText, _growthOkSprite, complete, "common.cancel");
+        SetGrowthHeader(_growthHeader, _growthTitle, _growthCardInfo, false);
+    }
+
+    /// <summary>배치 해제 경고 <paramref name="warning"/>에 맞춰 <paramref name="header"/> 원화와
+    /// <paramref name="title"/>, <paramref name="summary"/>의 글자색을 함께 전환한다.</summary>
+    private void SetGrowthHeader(Image header, TMP_Text title, TMP_Text summary, bool warning)
+    {
+        header.overrideSprite = warning ? _growthWarningSprite : null;
+        title.color = warning ? Color.white : GrowthInk;
+        summary.color = title.color;
     }
 
     /// <summary>처리한 카드와 능력치의 이전 값 <paramref name="before"/> 및 실제 재료 잔액을 표시한다.</summary>

@@ -2,7 +2,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>재화 아이콘 아래에 보유량이나 지급량을 표시하고 누르면 공용 말풍선으로 용도를 안내한다.</summary>
+/// <summary>재화 아이콘과 함께 보유량이나 지급량을 표시하고 누르면 공용 말풍선으로 용도를 안내한다.</summary>
 internal sealed class UIResourceAmount : MonoBehaviour
 {
     [SerializeField] private Button _button;
@@ -10,6 +10,9 @@ internal sealed class UIResourceAmount : MonoBehaviour
     [SerializeField] private RawImage _icon;
     [SerializeField] private TMP_Text _amount;
     [SerializeField] private TMP_Text _delta;
+    [SerializeField] private TMP_Text _caption;
+    [SerializeField] private string _captionKey;
+    [SerializeField] private bool _horizontal;
     [SerializeField, Range(.01f, 1f)] private float _tipHeightRatio = .11f;
     private UIResourceTooltip _tip;
     private string _descriptionKey;
@@ -32,7 +35,15 @@ internal sealed class UIResourceAmount : MonoBehaviour
         _icon.texture = atlas;
         _icon.uvRect = region;
         _icon.enabled = atlas != null;
-        LagoonUI.Surface(_surface, tint);
+        if (string.IsNullOrEmpty(_captionKey))
+        {
+            LagoonUI.Surface(_surface, tint);
+        }
+        else
+        {
+            _caption.gameObject.SetActive(true);
+            _caption.text = LocalizationManager.Text(_captionKey);
+        }
     }
 
     /// <summary>지급 알림에는 받은 수량 <paramref name="amount"/>만 표시한다.</summary>
@@ -55,7 +66,14 @@ internal sealed class UIResourceAmount : MonoBehaviour
     internal void SetBalance(decimal balance, decimal delta = 0)
     {
         bool shortfall = balance + delta < 0;
-        _delta.gameObject.SetActive(delta != 0 && !shortfall);
+        bool showDelta = delta != 0 && !shortfall;
+        _delta.gameObject.SetActive(showDelta);
+        if (_horizontal)
+        {
+            RectTransform caption = _caption.rectTransform;
+            float right = showDelta ? _delta.rectTransform.anchorMin.x : _amount.rectTransform.anchorMax.x;
+            caption.SetAnchors(_amount.rectTransform.anchorMin.x, caption.anchorMin.y, right, caption.anchorMax.y);
+        }
         _amount.color = shortfall ? Debit : Ink;
         if (shortfall)
         {

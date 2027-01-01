@@ -508,6 +508,7 @@
   <Text key="fusion.final_stats" en="Final stats" ko="최종 능력치" />
   <Text key="fusion.inherited" en="Inherited upgrades" ko="계승한 강화" />
   <Text key="fusion.to_list" en="Back to list" ko="목록으로" />
+  <Text key="growth.owned_cards" en="Owned cards" ko="보유 카드" />
   <Text key="growth.sand" en="{0} stardust" ko="{0}의 별의 모래" />
   <Text key="growth.upgraded" en="Upgrade complete" ko="강화 완료" />
   <Text key="growth.salvaged" en="Salvage complete" ko="분해 완료" />

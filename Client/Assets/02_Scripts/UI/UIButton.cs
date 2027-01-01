@@ -229,22 +229,12 @@ internal static class LagoonUI
 {
     internal static readonly Color ConfirmInk = new Color32(9, 73, 99, 255);
 
-    /// <summary>선택 창의 빨간 닫기와 단독 안내의 파란 확인을 같은 버튼에서 전환한다.</summary>
-    internal static void SetDismiss(Button button, TMPro.TMP_Text label, Sprite sky, bool notice)
+    /// <summary>선택 창의 빨간 닫기·취소 문구 <paramref name="dismissKey"/>와 단독 안내의 파란 확인을 같은 버튼에서 전환한다.</summary>
+    internal static void SetDismiss(Button button, TMPro.TMP_Text label, Sprite sky, bool notice, string dismissKey = "common.close")
     {
         button.image.overrideSprite = notice ? sky : null;
         label.color = notice ? ConfirmInk : Color.white;
-        label.text = LocalizationManager.Text(notice ? "common.ok" : "common.close");
-    }
-
-    /// <summary>상태에 따라 생성한 표면을 공용 확인 원화로 교체한다.</summary>
-    internal static void SetConfirmation(Image face, TMPro.TMP_Text label, Sprite sky)
-    {
-        face.sprite = sky;
-        face.type = Image.Type.Sliced;
-        face.pixelsPerUnitMultiplier = 1.8f;
-        face.color = Color.white;
-        label.color = ConfirmInk;
+        label.text = LocalizationManager.Text(notice ? "common.ok" : dismissKey);
     }
 
     private static readonly System.Collections.Generic.Dictionary<Color32, Sprite> _surfaces =

@@ -100,7 +100,7 @@
 
 ## 리그 화면과 결과창
 
-Unity의 [리그 탭](../Assets/Resources/Prefab/UI/Lobby/PendingPage.prefab)과 [대결 결과창](../Assets/Resources/Prefab/UI/Popup/BattleResult.prefab)은 [등급 방패와 재화 원화](../Assets/Resources/Texture/UI/Lobby/LeagueArt.png)를 공유한다. 리그 탭은 [골든 리그 스타일](ART-STYLE.md#화면별-ui-기준)을 따른다. 튜토리얼과 배치전에서는 휘장 자리에 트로피를 두고 진행 횟수와 안내를 두 줄로 나눈다. `LeagueBadge`가 단계와 진행률을 연결한다. [결과창](../Assets/02_Scripts/UI/Popup/BattleResultView.cs)의 `ShowLeague`에서 공식전 점수 변동을 보여 주며 승급 시 `OnClickPromotion`으로 축하 화면을 열고 닫는다.
+Unity의 [리그 탭](../Assets/Resources/Prefab/UI/Lobby/PendingPage.prefab)과 [대결 결과창](../Assets/Resources/Prefab/UI/Popup/BattleResult.prefab)은 [등급 방패와 재화 원화](../Assets/Resources/Texture/UI/Lobby/LeagueArt.png)를 공유한다. 이 원화는 2048×2048에서 각 이미지 위치를 유지한다. `LeagueBadge`가 직접 좌표를 바꾸는 일곱 방패와 일반·승급용 진행 막대를 함께 보존한다. 결과 확인에는 [공용 하늘색 버튼](ART-STYLE.md#버튼과-닫기-아이콘)을 쓴다. 리그 탭은 [골든 리그 스타일](ART-STYLE.md#화면별-ui-기준)을 따른다. 튜토리얼과 배치전에서는 휘장 자리에 트로피를 두고 진행 횟수와 안내를 두 줄로 나눈다. `LeagueBadge`가 단계와 진행률을 연결한다. [결과창](../Assets/02_Scripts/UI/Popup/BattleResultView.cs)의 `ShowLeague`에서 공식전 점수 변동을 보여 주며 승급 시 `OnClickPromotion`으로 축하 화면을 열고 닫는다.
 
 Unity의 **참여하기**는 실제 대전을 시작한다. 서버가 제공하지 않는 전체 순위·상위 비율은 표시하지 않으며 **내 성적**에서 공식전 성적과 시즌 배치를 조회한다.
 

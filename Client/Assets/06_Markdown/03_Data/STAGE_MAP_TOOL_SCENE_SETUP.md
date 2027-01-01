@@ -2,7 +2,9 @@
 
 [맵 툴](STAGE_MAP_TOOL.md)의 기존 연결과 추가 작업을 구분한다. 그리드와 인스펙터는 현재 씬을 복구하거나 참조를 교체할 때 이 순서로 확인한다.
 
-대상 씬은 [ToolScene](../../01_Scenes/ToolScene.unity)(에디터 전용, `SceneEnum` 미등록)이다. [구조와 데이터 흐름](STAGE_MAP_TOOL_ARCH.md)
+대상 씬은 [ToolScene](../../01_Scenes/ToolScene.unity)(에디터 전용, 플레이어 빌드 목록에서 제외)이다. [구조와 데이터 흐름](STAGE_MAP_TOOL_ARCH.md)
+
+퍼즐 종류·편집 모드·셀 종류의 [UIButtonGroup](../../02_Scripts/UI/UIButtonGroup.cs)은 `_normalSprite`에 공용 크림색, `_selectedSprite`에 공용 노란색을 연결한다. 불러오기는 크림색, 저장과 테스트 시작은 노란색, 셀 삭제는 흰 글자의 빨간색이다. [공용 버튼](../../../docs/ART-STYLE.md#버튼과-닫기-아이콘)의 이미지는 `Sliced`로 두고 `Pixels Per Unit Multiplier`를 `1.8`로 설정한다. 게임 시작 시 폰트를 준비하는 과정을 거치지 않으므로 에디터 전용 씬의 한글 버튼은 [한글 폰트](../../04_Resources/Font/font_Ko.asset)와 해당 기본 머티리얼을 직접 연결한다.
 
 ---
 

@@ -139,7 +139,9 @@ Unity에서 프리팹을 Canvas 아래에 두고 Animator에서 `Walk_SE`나 `Sp
 
 [로비 씬](../Assets/01_Scenes/LobbyScene.unity)은 800 × 1422 기준으로 520 × 175 크림 패널 안에 [참여하기](../Assets/Resources/Texture/UI/button_Image/YellowButton.png)를 500 × 107 크기의 노란 직사각형으로 놓는다. `JoinFace`는 `YellowButton_0`을 9분할로 늘려 네 변을 곧게 유지하고 모서리만 살짝 둥글린다. 문구는 트로피 오른쪽 266 너비 안에서 최대 53pt로 자동 조절한다. 아래 띠에 시계와 리그 일정을 나란히 표시한다. [배치 버튼](../Assets/Resources/Prefab/UI/Lobby/PlacementButton.prefab)은 128 × 167이며 화면 오른쪽에 맞춘다.
 
-선택 창을 취소하고 돌아가는 `닫기`는 빨간색으로 표시한다. 스킨 분류, 상점 안내·구매 완료처럼 읽고 마치는 창은 [하늘색 확인](../Assets/04_Resources/Images/Btn_MainButton_Sky.Png)에 진청록 글자(#094963)를 쓴다. 카드 팩·성장·승급 결과도 같은 확인 버튼을 쓴다.
+선택 창을 취소하고 돌아가는 `닫기`와 성장 화면의 `취소`는 빨간색으로 표시한다. 스킨 분류, 상점 안내·구매 완료, 계정 안내처럼 읽고 마치는 창은 [하늘색 확인](../Assets/04_Resources/Images/Btn_MainButton_Sky.Png)에 진청록 글자(#094963)를 쓴다. 카드 팩·강화·분해·승급 결과도 같은 확인 버튼을 쓴다.
+
+성장 화면은 허니 클래식으로 통일한다. [대상 선택](../Assets/Resources/Prefab/UI/Lobby/InventoryPage.prefab)과 [강화·분해](../Assets/Resources/Prefab/UI/Lobby/Growth.prefab), [합성](../Assets/Resources/Prefab/UI/Lobby/Fusion.prefab) 창에는 꿀색 제목 바와 갈색 글자를 쓴다. 배치 해제 경고에서는 제목 바를 빨간색으로 바꾸고 실행은 노란색으로 유지한다. 선택한 능력치는 노란색, 다시 선택과 목록 복귀는 크림색이다.
 
 목록 이동·상세 복귀와 카드 및 스킨의 보조 동작은 [바닐라 크림](../Assets/Resources/Texture/UI/button_Image/Btn_MainButton_Cream.png)에 고동색 글자를 쓴다. 공용 크림색·빨간색·노란색·하늘색 버튼은 456 × 152 원본을 9분할한다. 반사광과 모서리를 고정하도록 Sprite Editor의 Border는 왼쪽·아래·오른쪽·위 순서로 `112 / 40 / 40 / 72`를 쓴다. 메인 전장의 참여하기는 별도 원본의 `300 / 300 / 300 / 340`을 유지한다.
 

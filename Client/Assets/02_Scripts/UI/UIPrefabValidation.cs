@@ -69,7 +69,15 @@ internal static class UIPrefabValidation
                         {
                             Check(item);
                             using SerializedObject amount = new SerializedObject(item);
-                            CheckResourceBalance(amount, "_button", "_icon", "_amount");
+                            bool horizontal = item == lobby.FindProperty("_upgradeSand").objectReferenceValue
+                                || item == lobby.FindProperty("_upgradeGoldenSand").objectReferenceValue
+                                || item == lobby.FindProperty("_fusionCardCount").objectReferenceValue
+                                || item == lobby.FindProperty("_fusionGoldAmount").objectReferenceValue;
+                            if (amount.FindProperty("_horizontal").boolValue != horizontal)
+                            {
+                                throw new InvalidOperationException($"{item.name} 재료 이름과 수량의 배치 방향을 확인하세요.");
+                            }
+                            CheckResourceBalance(amount, "_button", "_icon", "_amount", horizontal);
                         }
                         Check((LobbyDefenseView)scene.FindProperty("_field").objectReferenceValue);
                     }

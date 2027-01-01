@@ -59,15 +59,15 @@
 | [일반·유료 상점](LOBBY-TABS.md#상점) | 부분 구현 | [ShopPage](../Assets/02_Scripts/Lobby/ShopPage.cs)가 두 탭과 할인·구매 확인을 표시하고 [Purchase](../../Server/ProgressActions.cs)가 무료 수령·일일 한도와 골드·다이아 구매를 검증한다. 광고와 인앱결제는 전시·안내까지 구현했다. |
 | 인벤토리·카드 상세 | 구현 | [인벤토리](LOBBY-TABS.md#인벤토리)는 카드·아이템·스킨 탭을 제공하며 카드 목록에 낱장별 합산값을 표시한다. 저장 중에는 성장 버튼의 문구를 유지하고 입력만 막는다. [태그·정렬](../Assets/02_Scripts/Lobby/LobbyNavigation.Inventory.cs) 상태를 탭 간 유지한다. [상세](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs)에서 모래 잔액·특성·시연·치료를 확인한다. |
 | 상점 1·5·10팩 개봉 | 구현 | 보유 한도와 빈칸 검사 후 [서버](../../Server/CardPack.cs)가 일괄 결제한다. [팩 개봉](LOBBY-CARDS.md#상점-카드-팩-개봉)은 다섯 장 중 한 장 선택, 자동 선택·등급 연출과 재접속을 지원한다. |
-| 분해·모래 강화 | 구현 | [성장](../Assets/02_Scripts/Lobby/LobbyNavigation.Growth.cs)은 마지막 장 분해와 방벽 공격력 강화를 막는다. 배치 재료는 재확인하고 황금 모래는 점별로 선택한다. [비용·상한](LOBBY-CARDS.md#별의-모래와-능력치-강화) |
-| 합성 | 구현 | 같은 종류 두 장의 능력치·예상 등급·강화 손실·배치·비용을 [비교](../Assets/Resources/Prefab/UI/Lobby/Fusion.prefab)한다. 확정 시 능력치별로 추첨하고 결과 한 장과 골드를 저장한다. [합성 규칙](LOBBY-CARDS.md#합성으로-능력치-섞기) |
+| 분해·모래 강화 | 구현 | [성장](../Assets/02_Scripts/Lobby/LobbyNavigation.Growth.cs)은 마지막 장 분해와 방벽 공격력 강화를 막는다. 배치 재료는 재확인하고 황금 모래는 점별로 선택한다. 선택한 능력치와 실행 버튼은 노란색, 취소는 빨간색, 결과 확인은 하늘색이다. [비용·상한](LOBBY-CARDS.md#별의-모래와-능력치-강화) |
+| 합성 | 구현 | 같은 종류 두 장의 능력치·예상 등급·강화 손실·배치·비용을 [비교](../Assets/Resources/Prefab/UI/Lobby/Fusion.prefab)한다. 확정 시 능력치별로 추첨하고 결과 한 장과 골드를 저장한다. 취소는 빨간색, 다시 선택과 목록 복귀는 크림색이다. [합성 규칙](LOBBY-CARDS.md#합성으로-능력치-섞기) |
 
 ## 제작 도구
 
 | 기능 | 상태 | 코드에서 확인할 수 있는 범위 |
 |---|---|---|
 | 로비 배치와 밸런스 리뷰 | 구현 | [단계별 측정](../Tests/PuzzleCore/LobbyBalance.cs)과 [고정 배치·봉쇄 검사](../Tests/PuzzleCore/LobbyBalanceReview.cs)를 `--balance-review`로 실행해 [Markdown 기준표](LOBBY-TEST.md)에서 달라진 행을 출력한다. [조건별 검사](../Tests/PuzzleCore/LobbyBalanceCases.cs)는 `--balance-cases`로 [시드·카드·배치 조건표](../../AI/Skills/balance-test/references/CASES.md)를 읽고 성공률과 실패 원인을 기록한다. [폴더와 단계 범위 검사](../Tests/PuzzleCore/LobbyBalanceSuite.cs)는 [확장 조건](../../AI/Skills/balance-test/references/RANGES.md)의 보유·돌파·시간 초과를 비교하고 `--balance-routes`로 필수 배치 기준의 누락을 확인한다. |
-| 스테이지 맵 편집기 | 부분 구현 | [ToolScene](../Assets/01_Scenes/ToolScene.unity)에서 셀·블럭 편집, 저장·불러오기, 저장 전 테스트 플레이를 연결했다. 생성 목록·타일 ID 편집과 [번호 이동 버튼 연결](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL_SCENE_SETUP.md#3단계-저장과-테스트-플레이)이 남아 있다. [컨트롤러](../Assets/02_Scripts/StageMapTool/Runtime/StageMapToolController.cs) |
+| 스테이지 맵 편집기 | 부분 구현 | [ToolScene](../Assets/01_Scenes/ToolScene.unity)에서 셀·블럭 편집, 저장·불러오기, 저장 전 테스트 플레이를 연결했다. 퍼즐·편집·셀 종류는 공용 크림색과 노란색 버튼으로 선택 상태를 표시한다. 생성 목록·타일 ID 편집과 [번호 이동 버튼 연결](../Assets/06_Markdown/03_Data/STAGE_MAP_TOOL_SCENE_SETUP.md#3단계-저장과-테스트-플레이)이 남아 있다. [컨트롤러](../Assets/02_Scripts/StageMapTool/Runtime/StageMapToolController.cs) |
 | 전장 캐릭터 Blender 연동 | 부분 구현 | [Unity 메뉴](../Assets/02_Scripts/Editor/BlenderBridge.cs)에서 [Blender Python](../Tools/Blender/character_bridge.py)으로 파일을 검사하고 [한 프레임을 크기별로 표시](../Assets/02_Scripts/Editor/BlenderPreview.cs)한다. [그림책 방울펭귄과 남색 실크햇](BLENDER-CHARACTERS.md#방울펭귄-게임-시트-재출력)을 8방향 32칸으로 적용했다. 로비와 배틀에서 처치 시에도 공격 자세로 [물방울](../Assets/02_Scripts/Battle/BattleHitGraphic.cs)을 쏜다. 웃는 점프는 [상세 초상 입력](../Assets/02_Scripts/Lobby/LobbyNavigation.CardDetail.cs)과 [장시간 대기](../Assets/02_Scripts/Lobby/LobbyDefenseView.cs)에 연결했다. 대결 플레이 및 기기별 검증은 남아 있다. [해적단 19종](BLENDER-CHARACTERS.md#꼬마-해적단-모델과-시트-재출력)의 8방향 4자세 시트를 적용했다. 대전은 정찰병과 등불유령 외형만 공유한다. |
 
 ## 구현 참고 문서
